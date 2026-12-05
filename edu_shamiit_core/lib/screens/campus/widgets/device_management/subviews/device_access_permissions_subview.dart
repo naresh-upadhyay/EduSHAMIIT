@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -4041,16 +4042,18 @@ class _CreateRoleDialogState extends State<_CreateRoleDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.admin_panel_settings_outlined, color: Color(0xFF1677F2)),
           SizedBox(width: 8),
-          Text('Enterprise Role Configuration'),
+          Expanded(child: Text('Enterprise Role Configuration')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4099,6 +4102,7 @@ class _CreateRoleDialogState extends State<_CreateRoleDialog> {
               onChanged: (v) => setState(() => _location = v!),
             ),
           ],
+          ),
         ),
       ),
       actions: [
@@ -4288,6 +4292,7 @@ class _AssignUserAccessDialogState extends State<_AssignUserAccessDialog> {
     }).toList();
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         children: [
           Container(
@@ -4300,13 +4305,15 @@ class _AssignUserAccessDialogState extends State<_AssignUserAccessDialog> {
                 color: Color(0xFF10B981), size: 20),
           ),
           const SizedBox(width: 10),
-          Text(widget.user != null
-              ? 'Edit User Device Access'
-              : 'Assign Device Access Permissions'),
+          Expanded(
+            child: Text(widget.user != null
+                ? 'Edit User Device Access'
+                : 'Assign Device Access Permissions'),
+          ),
         ],
       ),
       content: SizedBox(
-        width: 500,
+        width: math.min(500.0, MediaQuery.sizeOf(context).width - 80),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -4704,16 +4711,18 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.group_add_outlined, color: Color(0xFF8B5CF6)),
           SizedBox(width: 8),
-          Text('Create User Group'),
+          Expanded(child: Text('Create User Group')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4742,6 +4751,7 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
                 decoration: const InputDecoration(
                     border: OutlineInputBorder(), isDense: true)),
           ],
+          ),
         ),
       ),
       actions: [
@@ -4792,16 +4802,18 @@ class _DefinePolicyDialogState extends State<_DefinePolicyDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.shield_outlined, color: Color(0xFFEF4444)),
           SizedBox(width: 8),
-          Text('Define Access Policy (ABAC)'),
+          Expanded(child: Text('Define Access Policy (ABAC)')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4842,6 +4854,7 @@ class _DefinePolicyDialogState extends State<_DefinePolicyDialog> {
                 decoration: const InputDecoration(
                     border: OutlineInputBorder(), isDense: true)),
           ],
+          ),
         ),
       ),
       actions: [
@@ -4895,16 +4908,18 @@ class _AccessRequestDialogState extends State<_AccessRequestDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.assignment_outlined, color: Color(0xFF1677F2)),
           SizedBox(width: 8),
-          Text('Submit Access Request'),
+          Expanded(child: Text('Submit Access Request')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4950,6 +4965,7 @@ class _AccessRequestDialogState extends State<_AccessRequestDialog> {
                 decoration: const InputDecoration(
                     border: OutlineInputBorder(), isDense: true)),
           ],
+          ),
         ),
       ),
       actions: [
@@ -5005,17 +5021,19 @@ class _CreateDelegationDialogState extends State<_CreateDelegationDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.transfer_within_a_station_rounded,
               color: Color(0xFF1677F2)),
           SizedBox(width: 8),
-          Text('Grant Temporary Delegation'),
+          Expanded(child: Text('Grant Temporary Delegation')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -5063,6 +5081,7 @@ class _CreateDelegationDialogState extends State<_CreateDelegationDialog> {
                 decoration: const InputDecoration(
                     border: OutlineInputBorder(), isDense: true)),
           ],
+          ),
         ),
       ),
       actions: [

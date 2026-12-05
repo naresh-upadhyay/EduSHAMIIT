@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
@@ -1004,8 +1005,14 @@ class _GatePassDialogState extends ConsumerState<GatePassDialog>
                   CircleAvatar(
                     radius: 26,
                     backgroundColor: const Color(0xFF2563EB),
-                    backgroundImage: photoUrl != null && photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
-                    child: photoUrl == null || photoUrl.isEmpty
+                    backgroundImage: AppConfig.resolveUrl(photoUrl).isNotEmpty
+                        ? NetworkImage(AppConfig.resolveUrl(photoUrl))
+                        : null,
+                    onBackgroundImageError:
+                        AppConfig.resolveUrl(photoUrl).isNotEmpty
+                            ? (_, __) {}
+                            : null,
+                    child: AppConfig.resolveUrl(photoUrl).isEmpty
                         ? Text(
                             studentName.isNotEmpty ? studentName[0].toUpperCase() : 'S',
                             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),

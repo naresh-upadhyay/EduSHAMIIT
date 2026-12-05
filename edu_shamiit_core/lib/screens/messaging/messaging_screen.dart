@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../config/app_config.dart';
 import '../../utils/download_helper.dart';
 import '../../constants/app_fonts.dart';
 import '../../providers/messaging_provider.dart';
@@ -832,10 +834,10 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                                 ? const Color(0xFF8B5CF6)
                                 : const Color(0xFF3B82F6))),
                   ),
-                  child: item.avatarUrl != null && item.avatarUrl!.isNotEmpty
+                  child: AppConfig.resolveUrl(item.avatarUrl).isNotEmpty
                       ? ClipOval(
                           child: Image.network(
-                            item.avatarUrl!,
+                            AppConfig.resolveUrl(item.avatarUrl),
                             fit: BoxFit.cover,
                             width: 44,
                             height: 44,
@@ -1832,11 +1834,12 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                         color: Theme.of(context).colorScheme.primary,
                         shape: BoxShape.circle,
                       ),
-                      child: widget.conversation.avatarUrl != null &&
-                              widget.conversation.avatarUrl!.isNotEmpty
+                      child: AppConfig.resolveUrl(widget.conversation.avatarUrl)
+                              .isNotEmpty
                           ? ClipOval(
                               child: Image.network(
-                                widget.conversation.avatarUrl!,
+                                AppConfig.resolveUrl(
+                                    widget.conversation.avatarUrl),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Center(
                                   child: Text(
@@ -2555,11 +2558,10 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                 color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
               ),
-              child: widget.conversation.avatarUrl != null &&
-                      widget.conversation.avatarUrl!.isNotEmpty
+              child: AppConfig.resolveUrl(widget.conversation.avatarUrl).isNotEmpty
                   ? ClipOval(
                       child: Image.network(
-                        widget.conversation.avatarUrl!,
+                        AppConfig.resolveUrl(widget.conversation.avatarUrl),
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Center(
                           child: Text('U',
@@ -2998,14 +3000,16 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
           }).toList();
 
           return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: cardBg,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: BorderSide(color: borderColor),
             ),
             child: Container(
-              width: 440,
-              height: 520,
+              width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 32),
+              height: math.min(520.0, MediaQuery.sizeOf(ctx).height * 0.85),
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3123,12 +3127,14 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                   radius: 18,
                                   backgroundColor:
                                       Theme.of(context).colorScheme.primary,
-                                  backgroundImage: item.avatarUrl != null &&
-                                          item.avatarUrl!.isNotEmpty
-                                      ? NetworkImage(item.avatarUrl!)
-                                      : null,
-                                  child: item.avatarUrl == null ||
-                                          item.avatarUrl!.isEmpty
+                                  backgroundImage:
+                                      AppConfig.resolveUrl(item.avatarUrl)
+                                              .isNotEmpty
+                                          ? NetworkImage(AppConfig.resolveUrl(
+                                              item.avatarUrl))
+                                          : null,
+                                  child: AppConfig.resolveUrl(item.avatarUrl)
+                                          .isEmpty
                                       ? Text(
                                           item.name.isNotEmpty
                                               ? item.name[0].toUpperCase()
@@ -3618,11 +3624,10 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                     border:
                         Border.all(color: const Color(0xFFDBEAFE), width: 3),
                   ),
-                  child: conversation.avatarUrl != null &&
-                          conversation.avatarUrl!.isNotEmpty
+                  child: AppConfig.resolveUrl(conversation.avatarUrl).isNotEmpty
                       ? ClipOval(
                           child: Image.network(
-                            conversation.avatarUrl!,
+                            AppConfig.resolveUrl(conversation.avatarUrl),
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Center(
                               child: Text(
@@ -4122,10 +4127,10 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                               ? Theme.of(context).colorScheme.primary
                               : const Color(0xFF64748B),
                           backgroundImage:
-                              avatarUrl != null && avatarUrl.isNotEmpty
-                                  ? NetworkImage(avatarUrl)
+                              AppConfig.resolveUrl(avatarUrl).isNotEmpty
+                                  ? NetworkImage(AppConfig.resolveUrl(avatarUrl))
                                   : null,
-                          child: avatarUrl == null || avatarUrl.isEmpty
+                          child: AppConfig.resolveUrl(avatarUrl).isEmpty
                               ? Text(initial,
                                   style: const TextStyle(
                                       fontSize: 13,
@@ -4354,15 +4359,20 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: borderColor),
         ),
         child: Container(
-          width: 440,
+          width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 32),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+          ),
           padding: const EdgeInsets.all(24),
-          child: Column(
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
@@ -4383,12 +4393,12 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               CircleAvatar(
                 radius: 40,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                backgroundImage: conversation.avatarUrl != null &&
-                        conversation.avatarUrl!.isNotEmpty
-                    ? NetworkImage(conversation.avatarUrl!)
-                    : null,
-                child: conversation.avatarUrl == null ||
-                        conversation.avatarUrl!.isEmpty
+                backgroundImage:
+                    AppConfig.resolveUrl(conversation.avatarUrl).isNotEmpty
+                        ? NetworkImage(
+                            AppConfig.resolveUrl(conversation.avatarUrl))
+                        : null,
+                child: AppConfig.resolveUrl(conversation.avatarUrl).isEmpty
                     ? Text(
                         conversation.name.isNotEmpty
                             ? conversation.name[0].toUpperCase()
@@ -4515,6 +4525,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               ),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -4581,51 +4592,62 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: cardBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: borderColor),
         ),
         child: Container(
-          width: 520,
+          width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 32),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+          ),
           padding: const EdgeInsets.all(24),
-          child: Column(
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10)),
-                        child: Icon(Icons.school_rounded,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Academic Student Record',
-                              style: TextStyle(
-                                  fontFamily: AppFonts.heading,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: textPrimary)),
-                          Text('$sName • $sClass • Roll #14',
-                              style: TextStyle(
-                                  fontSize: 12, color: textSecondary)),
-                        ],
-                      ),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10)),
+                          child: Icon(Icons.school_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Academic Student Record',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontFamily: AppFonts.heading,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: textPrimary)),
+                              Text('$sName • $sClass • Roll #14',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12, color: textSecondary)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   IconButton(
                       icon: Icon(Icons.close, color: textSecondary, size: 20),
@@ -4732,6 +4754,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               ),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -4755,15 +4778,21 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: cardBg,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: borderColor),
           ),
           child: Container(
-            width: 480,
+            width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 32),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+            ),
             padding: const EdgeInsets.all(22),
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -4893,6 +4922,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 ),
               ],
             ),
+            ),
           ),
         ),
       ),
@@ -4921,15 +4951,21 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
           final count = smsCtrl.text.length;
           final numSms = (count / 160).ceil().clamp(1, 10);
           return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: cardBg,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(color: borderColor),
             ),
             child: Container(
-              width: 460,
+              width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 32),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+              ),
               padding: const EdgeInsets.all(22),
-              child: Column(
+              child: SingleChildScrollView(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -5078,6 +5114,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   ),
                 ],
               ),
+              ),
             ),
           );
         },
@@ -5109,6 +5146,8 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: cardBg,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -5117,13 +5156,16 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
             title: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Edit Group Details',
-                  style: TextStyle(
-                    fontFamily: AppFonts.heading,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: textPrimary,
+                Expanded(
+                  child: Text(
+                    'Edit Group Details',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -5135,7 +5177,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               ],
             ),
             content: SizedBox(
-              width: 440,
+              width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -5185,10 +5227,11 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                               child: pendingAvatarBytes != null
                                   ? Image.memory(pendingAvatarBytes!,
                                       fit: BoxFit.cover)
-                                  : (conversation.avatarUrl != null &&
-                                          conversation.avatarUrl!.isNotEmpty
+                                  : (AppConfig.resolveUrl(conversation.avatarUrl)
+                                          .isNotEmpty
                                       ? Image.network(
-                                          conversation.avatarUrl!,
+                                          AppConfig.resolveUrl(
+                                              conversation.avatarUrl),
                                           fit: BoxFit.cover,
                                           errorBuilder: (_, __, ___) =>
                                               const Center(
@@ -5474,10 +5517,11 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               CircleAvatar(
                 radius: 36,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty
-                    ? NetworkImage(avatarUrl)
-                    : null,
-                child: avatarUrl == null || avatarUrl.isEmpty
+                backgroundImage:
+                    AppConfig.resolveUrl(avatarUrl).isNotEmpty
+                        ? NetworkImage(AppConfig.resolveUrl(avatarUrl))
+                        : null,
+                child: AppConfig.resolveUrl(avatarUrl).isEmpty
                     ? Text(initial,
                         style: const TextStyle(
                             fontSize: 26,
@@ -5708,14 +5752,16 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
           }).toList();
 
           return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: cardBg,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
               side: BorderSide(color: borderColor),
             ),
             child: Container(
-              width: 500,
-              height: 580,
+              width: math.min(500.0, MediaQuery.sizeOf(ctx).width - 32),
+              height: math.min(580.0, MediaQuery.sizeOf(ctx).height * 0.88),
               padding: const EdgeInsets.all(22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -5724,25 +5770,29 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Add Members to ${conversation.name}',
-                            style: TextStyle(
-                              fontFamily: AppFonts.heading,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.bold,
-                              color: textPrimary,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Add Members to ${conversation.name}',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: AppFonts.heading,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Search from user management for your institute',
-                            style:
-                                TextStyle(fontSize: 11.5, color: textSecondary),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              'Search from user management for your institute',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11.5, color: textSecondary),
+                            ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         icon: Icon(Icons.close, color: textSecondary, size: 20),
@@ -5921,12 +5971,15 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                                       CircleAvatar(
                                         radius: 17,
                                         backgroundColor: roleBadgeColor,
-                                        backgroundImage: avatarUrl != null &&
-                                                avatarUrl.isNotEmpty
-                                            ? NetworkImage(avatarUrl)
-                                            : null,
-                                        child: avatarUrl == null ||
-                                                avatarUrl.isEmpty
+                                        backgroundImage:
+                                            AppConfig.resolveUrl(avatarUrl)
+                                                    .isNotEmpty
+                                                ? NetworkImage(
+                                                    AppConfig.resolveUrl(
+                                                        avatarUrl))
+                                                : null,
+                                        child: AppConfig.resolveUrl(avatarUrl)
+                                                .isEmpty
                                             ? Text(initial,
                                                 style: const TextStyle(
                                                     fontSize: 13,
@@ -6333,11 +6386,12 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
     }).toList();
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 480,
-        height: 560,
+        width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(560.0, MediaQuery.sizeOf(context).height * 0.88),
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [

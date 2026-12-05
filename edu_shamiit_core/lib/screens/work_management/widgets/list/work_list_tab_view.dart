@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -1814,19 +1815,27 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                                               .map((entry) {
                                             final idx = entry.key;
                                             final a = entry.value;
+                                            final resolvedAvatar =
+                                                a.avatarUrl != null
+                                                    ? AppConfig.resolveUrl(
+                                                        a.avatarUrl!)
+                                                    : '';
                                             return Positioned(
                                               left: idx * 14.0,
                                               child: CircleAvatar(
                                                 radius: 10,
                                                 backgroundColor:
                                                     const Color(0xFFE2E8F0),
-                                                backgroundImage: (a.avatarUrl !=
-                                                            null &&
-                                                        a.avatarUrl!.isNotEmpty)
-                                                    ? NetworkImage(a.avatarUrl!)
-                                                    : null,
-                                                child: (a.avatarUrl == null ||
-                                                        a.avatarUrl!.isEmpty)
+                                                backgroundImage:
+                                                    resolvedAvatar.isNotEmpty
+                                                        ? NetworkImage(
+                                                            resolvedAvatar)
+                                                        : null,
+                                                onBackgroundImageError:
+                                                    resolvedAvatar.isNotEmpty
+                                                        ? (_, __) {}
+                                                        : null,
+                                                child: resolvedAvatar.isEmpty
                                                     ? Text(
                                                         a.fullName.isNotEmpty
                                                             ? a.fullName[0]

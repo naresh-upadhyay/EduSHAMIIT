@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'dropdown_models.dart';
 
@@ -411,13 +412,17 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hasBoundedWidth = constraints.hasBoundedWidth;
+        final bool hasBoundedWidth = constraints.hasBoundedWidth;
+        final bool isTightBox = hasBoundedWidth && constraints.maxWidth < 56;
         final shouldExpand = (widget.isExpanded || constraints.hasTightWidth) && hasBoundedWidth;
         final double? effectiveWidth = (widget.width != null && widget.width!.isFinite)
             ? widget.width
             : (shouldExpand ? (constraints.maxWidth.isFinite ? constraints.maxWidth : null) : null);
 
         final bool useExpandedRow = shouldExpand || (effectiveWidth != null);
+        final bool iconIsTrailingArrow = _isArrowDropdownIcon(widget.icon);
+        final double effectiveChevronSize =
+            isTightBox ? math.min(chevronSize, 14.0) : chevronSize;
 
         Widget contentWidget = customSelectedWidget ?? Text(
           displayValue,
@@ -437,6 +442,19 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
           contentWidget = Flexible(child: contentWidget);
         }
 
+        final labelTextWidget = (widget.label != null && widget.label!.isNotEmpty)
+            ? Text(
+                '${widget.label}: ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: widget.compact ? 12 : 13,
+                  fontWeight: FontWeight.w600,
+                  color: labelColor,
+                ),
+              )
+            : null;
+
         return CompositedTransformTarget(
           link: _layerLink,
           child: Tooltip(
@@ -453,7 +471,9 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
                 constraints: BoxConstraints(minHeight: widget.itemHeight ?? 34),
                 padding: widget.padding ??
                     EdgeInsets.symmetric(
-                      horizontal: isBorderless ? 4 : (widget.compact ? 8 : 12),
+                      horizontal: isTightBox
+                          ? 2
+                          : (isBorderless ? 4 : (widget.compact ? 8 : 12)),
                       vertical: isBorderless ? 4 : (widget.compact ? 6 : 8),
                     ),
                 decoration: BoxDecoration(
@@ -464,35 +484,33 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
                 child: Row(
                   mainAxisSize: useExpandedRow ? MainAxisSize.max : MainAxisSize.min,
                   children: [
-                    if (widget.icon is IconData) ...[
+                    if (!iconIsTrailingArrow && widget.icon is IconData) ...[
                       Icon(
                         widget.icon as IconData,
                         size: widget.compact ? 14 : 16,
                         color: isNonDefault ? accent : labelColor,
                       ),
                       const SizedBox(width: 6),
-                    ] else if (widget.icon is Widget) ...[
+                    ] else if (!iconIsTrailingArrow && widget.icon is Widget) ...[
                       widget.icon as Widget,
                       const SizedBox(width: 6),
                     ],
-                    if (widget.label != null && widget.label!.isNotEmpty) ...[
-                      Text(
-                        '${widget.label}: ',
-                        style: TextStyle(
-                          fontSize: widget.compact ? 12 : 13,
-                          fontWeight: FontWeight.w600,
-                          color: labelColor,
-                        ),
-                      ),
+                    if (labelTextWidget != null) ...[
+                      if (hasBoundedWidth)
+                        Flexible(child: labelTextWidget)
+                      else
+                        labelTextWidget,
                     ],
                     contentWidget,
-                    const SizedBox(width: 4),
+                    SizedBox(width: isTightBox ? 2 : 4),
                     if (widget.underline != null)
                       widget.underline!
+                    else if (iconIsTrailingArrow && widget.icon is Widget)
+                      widget.icon as Widget
                     else
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
-                        size: chevronSize,
+                        size: effectiveChevronSize,
                         color: labelColor,
                       ),
                   ],
@@ -503,6 +521,20 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
         );
       },
     );
+  }
+
+  static bool _isArrowDropdownIcon(dynamic icon) {
+    if (icon is Padding) return _isArrowDropdownIcon(icon.child);
+    if (icon is Icon) {
+      final data = icon.icon;
+      return data == Icons.keyboard_arrow_down ||
+          data == Icons.keyboard_arrow_down_rounded ||
+          data == Icons.arrow_drop_down ||
+          data == Icons.arrow_drop_down_rounded ||
+          data == Icons.expand_more ||
+          data == Icons.expand_more_rounded;
+    }
+    return false;
   }
 }
 

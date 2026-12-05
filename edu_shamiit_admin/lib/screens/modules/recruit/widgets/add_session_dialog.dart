@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
@@ -98,11 +99,12 @@ class _AddSessionDialogState extends State<AddSessionDialog> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 600,
-        height: 580,
-        padding: const EdgeInsets.all(24),
+        width: math.min(600.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(580.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),

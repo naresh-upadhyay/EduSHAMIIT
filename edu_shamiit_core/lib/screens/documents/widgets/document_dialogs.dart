@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1036,11 +1037,14 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 540,
-        constraints: const BoxConstraints(maxHeight: 720),
+        width: math.min(540.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: math.min(720.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         padding: const EdgeInsets.all(22),
         child: SingleChildScrollView(
           child: Column(
@@ -1587,9 +1591,13 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 580,
+        width: math.min(580.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+        ),
         padding: const EdgeInsets.all(22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1598,19 +1606,24 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.history_rounded,
-                        color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Version History — ${widget.document.title}',
-                      style: const TextStyle(
-                          fontFamily: AppFonts.heading,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800),
-                    ),
-                  ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.history_rounded,
+                          color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Version History — ${widget.document.title}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontFamily: AppFonts.heading,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                     icon: const Icon(Icons.close_rounded),
@@ -1618,8 +1631,11 @@ class _VersionHistoryDialogState extends State<VersionHistoryDialog> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Total ${widget.versions.length} versions recorded',
                     style: const TextStyle(
@@ -1756,34 +1772,43 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 480,
+        width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
         padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.assignment_turned_in_rounded,
-                        color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 10),
-                    const Text('Request a Document',
-                        style: TextStyle(
-                            fontFamily: AppFonts.heading,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800)),
-                  ],
-                ),
-                IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(context).pop()),
-              ],
-            ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.assignment_turned_in_rounded),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text('Request a Document',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontFamily: AppFonts.heading,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(context).pop()),
+                ],
+              ),
             const SizedBox(height: 14),
             TextField(
               controller: _titleController,
@@ -1856,7 +1881,8 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
                 ),
               ],
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2248,11 +2274,12 @@ class _DocumentRequestsManagerDialogState
             .toList();
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: bg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 780,
-        height: 600,
+        width: math.min(780.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(600.0, MediaQuery.sizeOf(context).height * 0.88),
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

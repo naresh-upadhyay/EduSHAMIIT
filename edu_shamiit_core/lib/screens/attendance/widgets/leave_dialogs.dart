@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../../../../providers/auth_provider.dart';
 import '../models/attendance_models.dart';
@@ -2067,9 +2069,9 @@ class _PermissionRequestDialogState
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
-        width: 520,
+        width: math.min(520.0, MediaQuery.sizeOf(context).width - 32),
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -2535,7 +2537,7 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Drawer(
-      width: 480,
+      width: math.min(480.0, MediaQuery.sizeOf(context).width * 0.92),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: SafeArea(
         child: Column(
@@ -2623,12 +2625,12 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                                 .colorScheme
                                 .primary
                                 .withValues(alpha: 0.2),
-                            backgroundImage: (req.avatarUrl != null &&
-                                    req.avatarUrl!.isNotEmpty)
-                                ? NetworkImage(req.avatarUrl!)
-                                : null,
-                            child: (req.avatarUrl == null ||
-                                    req.avatarUrl!.isEmpty)
+                            backgroundImage:
+                                AppConfig.resolveUrl(req.avatarUrl).isNotEmpty
+                                    ? NetworkImage(
+                                        AppConfig.resolveUrl(req.avatarUrl))
+                                    : null,
+                            child: AppConfig.resolveUrl(req.avatarUrl).isEmpty
                                 ? Text(
                                     req.applicantName.isNotEmpty
                                         ? req.applicantName[0].toUpperCase()
@@ -3171,7 +3173,7 @@ class _PermissionDetailDrawerState
     const permColor = Color(0xFF06B6D4);
 
     return Drawer(
-      width: 480,
+      width: math.min(480.0, MediaQuery.sizeOf(context).width * 0.92),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: SafeArea(
         child: Column(
@@ -3256,12 +3258,12 @@ class _PermissionDetailDrawerState
                           CircleAvatar(
                             radius: 24,
                             backgroundColor: permColor.withValues(alpha: 0.2),
-                            backgroundImage: (perm.avatarUrl != null &&
-                                    perm.avatarUrl!.isNotEmpty)
-                                ? NetworkImage(perm.avatarUrl!)
-                                : null,
-                            child: (perm.avatarUrl == null ||
-                                    perm.avatarUrl!.isEmpty)
+                            backgroundImage:
+                                AppConfig.resolveUrl(perm.avatarUrl).isNotEmpty
+                                    ? NetworkImage(
+                                        AppConfig.resolveUrl(perm.avatarUrl))
+                                    : null,
+                            child: AppConfig.resolveUrl(perm.avatarUrl).isEmpty
                                 ? Text(
                                     perm.applicantName.isNotEmpty
                                         ? perm.applicantName[0].toUpperCase()
@@ -3726,10 +3728,11 @@ class _BalanceAdjustmentDialogState
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Container(
-        width: 480,
+        width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -4062,11 +4065,14 @@ class _LeaveTypeDialogState extends ConsumerState<LeaveTypeDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Container(
-        width: 560,
-        constraints: const BoxConstraints(maxHeight: 700),
+        width: math.min(560.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: math.min(700.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -4556,10 +4562,12 @@ class _LeaveCalendarViewDialogState
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        width: 820,
-        constraints: const BoxConstraints(maxHeight: 750),
+        width: math.min(820.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: math.min(750.0, MediaQuery.sizeOf(context).height * 0.90),
+        ),
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

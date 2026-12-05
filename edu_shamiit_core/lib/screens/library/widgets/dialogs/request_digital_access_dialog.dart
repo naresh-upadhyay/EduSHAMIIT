@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,9 +67,10 @@ class _RequestDigitalAccessDialogState
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: SizedBox(
-        width: 480,
+        width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Form(

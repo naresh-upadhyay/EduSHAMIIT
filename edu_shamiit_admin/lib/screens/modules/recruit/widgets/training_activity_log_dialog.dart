@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
@@ -107,11 +108,12 @@ class _TrainingActivityLogDialogState extends State<TrainingActivityLogDialog> {
     final list = _filteredActivities;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 860,
-        height: 720,
-        padding: const EdgeInsets.all(24),
+        width: math.min(860.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(720.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -123,31 +125,35 @@ class _TrainingActivityLogDialogState extends State<TrainingActivityLogDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
-                      child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
-                    ),
-                    const SizedBox(width: 14),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Institutional Training Audit Trail',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Institutional Training Audit Trail',
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+                            ),
+                            Text(
+                              'Complete tamper-evident log of all training program creation, status updates, assessments, and certifications.',
+                              style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
+                            ),
+                          ],
                         ),
-                        Text(
-                          'Complete tamper-evident log of all training program creation, status updates, assessments, and certifications.',
-                          style: TextStyle(fontSize: 12, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -1198,9 +1199,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('Advanced Queue Filters'),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

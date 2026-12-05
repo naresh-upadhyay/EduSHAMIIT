@@ -4308,6 +4308,7 @@ class _GatewayDiagnosticsProgressDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         children: [
           const Icon(Icons.monitor_heart_outlined, color: Color(0xFF1677F2)),
@@ -4316,8 +4317,9 @@ class _GatewayDiagnosticsProgressDialogState
         ],
       ),
       content: SizedBox(
-        width: 420,
-        child: Column(
+        width: math.min(420.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4389,6 +4391,7 @@ class _GatewayDiagnosticsProgressDialogState
               ),
             ],
           ],
+          ),
         ),
       ),
       actions: [
@@ -4426,16 +4429,18 @@ class _AddIntegrationWizardDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.extension_outlined, color: Color(0xFF1677F2)),
           SizedBox(width: 8),
-          Text('Add New Integration'),
+          Expanded(child: Text('Add New Integration')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4492,6 +4497,7 @@ class _AddIntegrationWizardDialogState
               onChanged: (v) => setState(() => _protocol = v!),
             ),
           ],
+          ),
         ),
       ),
       actions: [
@@ -4543,16 +4549,18 @@ class _RegisterGatewayWizardDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Row(
         children: [
           Icon(Icons.router_outlined, color: Color(0xFF10B981)),
           SizedBox(width: 8),
-          Text('Register Physical IoT Gateway'),
+          Expanded(child: Text('Register Physical IoT Gateway')),
         ],
       ),
       content: SizedBox(
-        width: 440,
-        child: Column(
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4611,6 +4619,7 @@ class _RegisterGatewayWizardDialogState
               onChanged: (v) => _location = v,
             ),
           ],
+          ),
         ),
       ),
       actions: [
@@ -4684,6 +4693,7 @@ class _DeviceDiscoveryModalDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         children: [
           const Icon(Icons.radar_rounded, color: Color(0xFF8B5CF6)),
@@ -4703,7 +4713,8 @@ class _DeviceDiscoveryModalDialogState
         ],
       ),
       content: SizedBox(
-        width: 560,
+        width: math.min(560.0, MediaQuery.sizeOf(context).width - 80),
+        height: math.min(360.0, MediaQuery.sizeOf(context).height * 0.6),
         child: widget.discoveredDevices.isEmpty
             ? const Padding(
                 padding: EdgeInsets.all(24),
@@ -4821,6 +4832,7 @@ class _EditGatewayModalDialogState extends State<_EditGatewayModalDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         children: [
           const Icon(Icons.edit_note_rounded, color: Color(0xFF1677F2)),
@@ -4829,7 +4841,7 @@ class _EditGatewayModalDialogState extends State<_EditGatewayModalDialog> {
         ],
       ),
       content: SizedBox(
-        width: 460,
+        width: math.min(460.0, MediaQuery.sizeOf(context).width - 80),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

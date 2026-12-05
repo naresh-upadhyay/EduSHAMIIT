@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/class_models.dart';
 import '../../services/class_api_service.dart';
@@ -85,11 +86,12 @@ class _ManageSubjectsDialogState extends State<ManageSubjectsDialog> {
         : widget.className;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 560,
+        width: math.min(560.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.85),
         decoration: BoxDecoration(

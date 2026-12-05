@@ -10,6 +10,9 @@ void main() async {
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Resolve live vs local API URL flexibly before any network/Supabase init
+  await AppConfig.initialize();
+
   // Initialize Supabase
   await SupabaseService.initialize();
 

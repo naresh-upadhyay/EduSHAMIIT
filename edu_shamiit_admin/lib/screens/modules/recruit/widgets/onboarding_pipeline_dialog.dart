@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
@@ -207,7 +208,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
         alignment: Alignment.centerRight,
         child: Material(
           child: SizedBox(
-            width: 720,
+            width: math.min(720.0, MediaQuery.sizeOf(ctx).width),
             child: OnboardingDetailDrawer(
               onboardingId: onboardingId,
               onActionCompleted: () {
@@ -289,11 +290,14 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 32,
+        vertical: 24,
+      ),
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.90,
-        height: MediaQuery.of(context).size.height * 0.88,
-        padding: const EdgeInsets.all(24),
+        width: math.min(1100.0, MediaQuery.sizeOf(context).width - 24),
+        height: MediaQuery.sizeOf(context).height * 0.88,
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

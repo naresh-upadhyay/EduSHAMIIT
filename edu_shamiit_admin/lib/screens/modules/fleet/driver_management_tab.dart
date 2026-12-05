@@ -307,6 +307,11 @@ class DriverManagementTabState extends State<DriverManagementTab>
     return s.isNotEmpty ? s.substring(0, 1).toUpperCase() : 'D';
   }
 
+  String? _resolvedPhotoUrl(dynamic item) {
+    final resolved = AppConfig.resolveUrl(item?['photo_url']?.toString());
+    return resolved.isNotEmpty ? resolved : null;
+  }
+
   double _toDouble(dynamic v, [double fallback = 0.0]) =>
       double.tryParse('${v ?? ''}') ?? fallback;
 
@@ -1373,10 +1378,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             CircleAvatar(
                               radius: 16,
                               backgroundColor: _accent.withValues(alpha: 0.1),
-                              backgroundImage: dev['photo_url'] != null
-                                  ? NetworkImage(dev['photo_url'])
+                              backgroundImage: _resolvedPhotoUrl(dev) != null
+                                  ? NetworkImage(_resolvedPhotoUrl(dev)!)
                                   : null,
-                              child: dev['photo_url'] == null
+                              child: _resolvedPhotoUrl(dev) == null
                                   ? Text(_safeInitial(dev['name']),
                                       style: GoogleFonts.inter(
                                           color: _accent,
@@ -1615,10 +1620,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 24,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: dev['photo_url'] != null
-                    ? NetworkImage(dev['photo_url'])
+                backgroundImage: _resolvedPhotoUrl(dev) != null
+                    ? NetworkImage(_resolvedPhotoUrl(dev)!)
                     : null,
-                child: dev['photo_url'] == null
+                child: _resolvedPhotoUrl(dev) == null
                     ? Text(_safeInitial(dev['name']),
                         style: GoogleFonts.inter(
                             color: _accent,
@@ -2301,10 +2306,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null
-                                ? NetworkImage(drv['photo_url'])
+                            backgroundImage: _resolvedPhotoUrl(drv) != null
+                                ? NetworkImage(_resolvedPhotoUrl(drv)!)
                                 : null,
-                            child: drv['photo_url'] == null
+                            child: _resolvedPhotoUrl(drv) == null
                                 ? Text(_safeInitial(drvName),
                                     style: GoogleFonts.inter(
                                         fontSize: 12,
@@ -2511,10 +2516,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 24,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null
-                    ? NetworkImage(drv['photo_url'])
+                backgroundImage: _resolvedPhotoUrl(drv) != null
+                    ? NetworkImage(_resolvedPhotoUrl(drv)!)
                     : null,
-                child: drv['photo_url'] == null
+                child: _resolvedPhotoUrl(drv) == null
                     ? Text(_safeInitial(drvName),
                         style: GoogleFonts.inter(
                             fontSize: 16,
@@ -2721,10 +2726,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
-            width: 420,
+            width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 32),
             padding: const EdgeInsets.all(16),
             child: SingleChildScrollView(
               child: _buildDocDetailsPanelSection(),
@@ -3655,10 +3662,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 15,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null
-                                ? NetworkImage(drv['photo_url'])
+                            backgroundImage: _resolvedPhotoUrl(drv) != null
+                                ? NetworkImage(_resolvedPhotoUrl(drv)!)
                                 : null,
-                            child: drv['photo_url'] == null
+                            child: _resolvedPhotoUrl(drv) == null
                                 ? Text(_safeInitial(drvName),
                                     style: GoogleFonts.inter(
                                         fontSize: 11,
@@ -3858,10 +3865,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 24,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null
-                    ? NetworkImage(drv['photo_url'])
+                backgroundImage: _resolvedPhotoUrl(drv) != null
+                    ? NetworkImage(_resolvedPhotoUrl(drv)!)
                     : null,
-                child: drv['photo_url'] == null
+                child: _resolvedPhotoUrl(drv) == null
                     ? Text(_safeInitial(drvName),
                         style: GoogleFonts.inter(
                             fontSize: 16,
@@ -4579,10 +4586,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 14,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null
-                                ? NetworkImage(drv['photo_url'])
+                            backgroundImage: _resolvedPhotoUrl(drv) != null
+                                ? NetworkImage(_resolvedPhotoUrl(drv)!)
                                 : null,
-                            child: drv['photo_url'] == null
+                            child: _resolvedPhotoUrl(drv) == null
                                 ? Text(
                                     drv['name']?.toString().isNotEmpty == true
                                         ? drv['name']
@@ -4785,10 +4792,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 20,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null
-                    ? NetworkImage(drv['photo_url'])
+                backgroundImage: _resolvedPhotoUrl(drv) != null
+                    ? NetworkImage(_resolvedPhotoUrl(drv)!)
                     : null,
-                child: drv['photo_url'] == null
+                child: _resolvedPhotoUrl(drv) == null
                     ? Text(
                         drv['name']?.toString().isNotEmpty == true
                             ? drv['name']
@@ -5132,11 +5139,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text(
                   isEdit ? 'Edit Training Record' : 'Add Training Record',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 500,
+                width: math.min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: Form(
                   key: formKey,
                   child: ListView(
@@ -5782,10 +5791,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 14,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null
-                                ? NetworkImage(drv['photo_url'])
+                            backgroundImage: _resolvedPhotoUrl(drv) != null
+                                ? NetworkImage(_resolvedPhotoUrl(drv)!)
                                 : null,
-                            child: drv['photo_url'] == null
+                            child: _resolvedPhotoUrl(drv) == null
                                 ? Text(
                                     drv['name']?.toString().isNotEmpty == true
                                         ? drv['name']
@@ -6072,10 +6081,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 20,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null
-                    ? NetworkImage(drv['photo_url'])
+                backgroundImage: _resolvedPhotoUrl(drv) != null
+                    ? NetworkImage(_resolvedPhotoUrl(drv)!)
                     : null,
-                child: drv['photo_url'] == null
+                child: _resolvedPhotoUrl(drv) == null
                     ? Text(
                         drv['name']?.toString().isNotEmpty == true
                             ? drv['name']
@@ -6385,11 +6394,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text(
                   isEdit ? 'Edit Violation Record' : 'Log New Violation',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 500,
+                width: math.min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: Form(
                   key: formKey,
                   child: ListView(
@@ -6759,11 +6770,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 'Selected Driver');
 
         return Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
-            width: 850,
-            height: 600,
+            width: math.min(850.0, MediaQuery.sizeOf(ctx).width - 32),
+            height: math.min(600.0, MediaQuery.sizeOf(ctx).height * 0.85),
             padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -6771,11 +6784,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Document Registry - $driverName',
-                        style: GoogleFonts.inter(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: _textPrimary)),
+                    Expanded(
+                      child: Text('Document Registry - $driverName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: _textPrimary)),
+                    ),
                     IconButton(
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(ctx)),
@@ -7012,11 +7029,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text(
                   isEdit ? 'Edit Document' : 'Upload / Add Driver Document',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 520,
+                width: math.min(520.0, MediaQuery.sizeOf(context).width - 80),
                 child: Form(
                   key: formKey,
                   child: ListView(
@@ -7415,13 +7434,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text(
                   isEdit
                       ? 'Edit Performance Score'
                       : 'Add Driver Performance Record',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 520,
+                width: math.min(520.0, MediaQuery.sizeOf(context).width - 80),
                 child: Form(
                   key: formKey,
                   child: ListView(
@@ -7720,10 +7741,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
-            width: 400,
+            width: math.min(400.0, MediaQuery.sizeOf(ctx).width - 32),
             padding: const EdgeInsets.all(16),
             child: SingleChildScrollView(
               child: Column(
@@ -7802,11 +7825,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text(isEdit ? 'Edit Driver Details' : 'Add New Driver',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 600,
-                height: 520,
+                width: math.min(600.0, MediaQuery.sizeOf(context).width - 80),
+                height: math.min(520.0, MediaQuery.sizeOf(context).height * 0.72),
                 child: Form(
                   key: formKey,
                   child: ListView(

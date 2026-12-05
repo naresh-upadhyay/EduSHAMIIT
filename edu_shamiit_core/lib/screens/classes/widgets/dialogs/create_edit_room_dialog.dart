@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../models/class_models.dart';
@@ -208,10 +209,11 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
-        width: 580,
-        constraints: const BoxConstraints(maxHeight: 700),
+        width: math.min(580.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+            maxHeight: math.min(700.0, MediaQuery.sizeOf(context).height * 0.88)),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(16),

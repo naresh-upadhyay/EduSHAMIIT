@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/ra_provider.dart';
@@ -33,9 +34,10 @@ class _RaModerationApprovalTabState extends ConsumerState<RaModerationApprovalTa
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text('$action — Mandatory Remarks'),
           content: SizedBox(
-            width: 420,
+            width: math.min(420, MediaQuery.sizeOf(ctx).width - 80),
             child: TextField(controller: ctrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Provide reason / moderation note *', border: OutlineInputBorder())),
           ),
           actions: [

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -213,10 +214,10 @@ class _VideobookPlayerDialogState extends ConsumerState<VideobookPlayerDialog> {
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        width: 1050,
-        height: 750,
+        width: math.min(1050.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(750.0, MediaQuery.sizeOf(context).height * 0.88),
         decoration: BoxDecoration(
           color: const Color(0xFF0F172A),
           borderRadius: BorderRadius.circular(18),

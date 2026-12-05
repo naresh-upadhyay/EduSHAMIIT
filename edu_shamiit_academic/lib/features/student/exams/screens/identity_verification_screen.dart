@@ -186,7 +186,7 @@ class _IdentityVerificationScreenState
       final stopwatch = Stopwatch()..start();
       try {
         await http
-            .get(Uri.parse('${AppConfig.apiBaseUrl}/health'))
+            .get(Uri.parse('${AppConfig.baseUrl}/health'))
             .timeout(const Duration(seconds: 4));
         stopwatch.stop();
         _networkLatencyMs = stopwatch.elapsedMilliseconds;
@@ -264,9 +264,12 @@ class _IdentityVerificationScreenState
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
               // Premium Header info
               const Text(
                 'SYSTEM HARDWARE DIAGNOSTIC',
@@ -479,28 +482,41 @@ class _IdentityVerificationScreenState
                           size: 20,
                         ),
                         const SizedBox(width: 12),
-                        const Text(
-                          'Microphone input level',
-                          style:
-                              TextStyle(fontSize: 12.5, color: Colors.white70),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Flexible(
+                                child: Text(
+                                  'Microphone input level',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12.5, color: Colors.white70),
+                                ),
+                              ),
+                              if (_isChecking &&
+                                  _cameraChecked &&
+                                  !_micChecked) ...[
+                                const SizedBox(width: 8),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: _waveformHeights.map((h) {
+                                    return Container(
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 1),
+                                      width: 2.5,
+                                      height: h,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF06B6D4),
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                         const SizedBox(width: 8),
-                        if (_isChecking && _cameraChecked && !_micChecked)
-                          Row(
-                            children: _waveformHeights.map((h) {
-                              return Container(
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 1),
-                                width: 2.5,
-                                height: h,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF06B6D4),
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        const Spacer(),
                         Text(
                           _micChecked ? 'Passed' : 'Pending',
                           style: TextStyle(
@@ -581,6 +597,8 @@ class _IdentityVerificationScreenState
               const SizedBox(height: 24),
             ],
           ),
+            ),
+          ),
         ),
       ),
     );
@@ -597,14 +615,16 @@ class _IdentityVerificationScreenState
           size: 20,
         ),
         const SizedBox(width: 12),
-        Text(
-          checkLabel,
-          style: const TextStyle(
-            fontSize: 12.5,
-            color: Colors.white70,
+        Expanded(
+          child: Text(
+            checkLabel,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Colors.white70,
+            ),
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: 8),
         Text(
           isPassed ? 'Passed' : 'Pending',
           style: TextStyle(

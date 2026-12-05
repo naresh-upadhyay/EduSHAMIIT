@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
@@ -59,34 +60,37 @@ class _RaStudentParentPortalViewState extends ConsumerState<RaStudentParentPorta
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Submit Revaluation / Rechecking Request'),
           content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppSearchableDropdown<String>(
-                  label: 'Subject',
-                  value: subName,
-                  items: result.subjectBreakdown.map((s) => (s['subject_name'] ?? '').toString()).toList(),
-                  itemLabel: (s) => s,
-                  onChanged: (v) {
-                    if (v != null) setD(() => subName = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                AppSearchableDropdown<String>(
-                  label: 'Request Type',
-                  value: reqType,
-                  items: const ['REVALUATION', 'RECHECKING', 'APPEAL'],
-                  itemLabel: (v) => v,
-                  onChanged: (v) {
-                    if (v != null) setD(() => reqType = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: reasonCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Explain reason / discrepancy *', border: OutlineInputBorder())),
-              ],
+            width: math.min(420, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSearchableDropdown<String>(
+                    label: 'Subject',
+                    value: subName,
+                    items: result.subjectBreakdown.map((s) => (s['subject_name'] ?? '').toString()).toList(),
+                    itemLabel: (s) => s,
+                    onChanged: (v) {
+                      if (v != null) setD(() => subName = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  AppSearchableDropdown<String>(
+                    label: 'Request Type',
+                    value: reqType,
+                    items: const ['REVALUATION', 'RECHECKING', 'APPEAL'],
+                    itemLabel: (v) => v,
+                    onChanged: (v) {
+                      if (v != null) setD(() => reqType = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: reasonCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Explain reason / discrepancy *', border: OutlineInputBorder())),
+                ],
+              ),
             ),
           ),
           actions: [

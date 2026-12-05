@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/ra_provider.dart';
@@ -35,43 +36,46 @@ class _RaGradebookTabState extends ConsumerState<RaGradebookTab> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text('${student['student_name']} — ${col['title']}'),
         content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Max Marks: $maxM • Status: ${locked ? "Locked" : "Editable"}', style: RaFonts.inter(fontSize: 12, color: RaPalette.indigo)),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: ctrl,
-                      enabled: !locked,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: 'Obtained Marks (0 - $maxM)', border: const OutlineInputBorder()),
+          width: math.min(400, MediaQuery.sizeOf(ctx).width - 80),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Max Marks: $maxM • Status: ${locked ? "Locked" : "Editable"}', style: RaFonts.inter(fontSize: 12, color: RaPalette.indigo)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: ctrl,
+                        enabled: !locked,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: 'Obtained Marks (0 - $maxM)', border: const OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: graceCtrl,
-                      enabled: !locked,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Grace (+)', border: OutlineInputBorder()),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: graceCtrl,
+                        enabled: !locked,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Grace (+)', border: OutlineInputBorder()),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: remCtrl,
-                enabled: !locked,
-                decoration: const InputDecoration(labelText: 'Revision Reason / Remark', border: OutlineInputBorder()),
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: remCtrl,
+                  enabled: !locked,
+                  decoration: const InputDecoration(labelText: 'Revision Reason / Remark', border: OutlineInputBorder()),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [

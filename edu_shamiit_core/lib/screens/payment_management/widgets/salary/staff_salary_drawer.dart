@@ -291,6 +291,8 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer>
           // 3. Tab Bar
           TabBar(
             controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             labelColor: const Color(0xFF16A34A),
             unselectedLabelColor:
                 isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),

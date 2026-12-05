@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -1763,24 +1764,36 @@ class _CreateEditWorkItemDialogState
                                       borderRadius: BorderRadius.circular(4)),
                                 ),
                                 const SizedBox(width: 4),
-                                CircleAvatar(
-                                  radius: 15,
-                                  backgroundColor:
-                                      roleColor.withValues(alpha: 0.2),
-                                  backgroundImage: user.avatarUrl != null
-                                      ? NetworkImage(user.avatarUrl!)
-                                      : null,
-                                  child: user.avatarUrl == null
-                                      ? Text(
-                                          user.fullName.isNotEmpty
-                                              ? user.fullName[0].toUpperCase()
-                                              : '?',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color: roleColor),
-                                        )
-                                      : null,
+                                Builder(
+                                  builder: (context) {
+                                    final resolvedAvatar = user.avatarUrl != null
+                                        ? AppConfig.resolveUrl(user.avatarUrl!)
+                                        : '';
+                                    return CircleAvatar(
+                                      radius: 15,
+                                      backgroundColor:
+                                          roleColor.withValues(alpha: 0.2),
+                                      backgroundImage: resolvedAvatar.isNotEmpty
+                                          ? NetworkImage(resolvedAvatar)
+                                          : null,
+                                      onBackgroundImageError:
+                                          resolvedAvatar.isNotEmpty
+                                              ? (_, __) {}
+                                              : null,
+                                      child: resolvedAvatar.isEmpty
+                                          ? Text(
+                                              user.fullName.isNotEmpty
+                                                  ? user.fullName[0]
+                                                      .toUpperCase()
+                                                  : '?',
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: roleColor),
+                                            )
+                                          : null,
+                                    );
+                                  },
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(

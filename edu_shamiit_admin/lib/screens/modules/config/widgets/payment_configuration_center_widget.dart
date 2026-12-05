@@ -819,13 +819,17 @@ class _PaymentConfigurationCenterWidgetState
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Add Institutional UPI VPA',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1046,6 +1050,7 @@ class _PaymentConfigurationCenterWidgetState
               ),
             ),
           ),
+          ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
@@ -1106,13 +1111,17 @@ class _PaymentConfigurationCenterWidgetState
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Edit Institutional UPI VPA',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1323,6 +1332,7 @@ class _PaymentConfigurationCenterWidgetState
               ),
             ),
           ),
+          ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
@@ -1377,11 +1387,13 @@ class _PaymentConfigurationCenterWidgetState
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Container(
-          width: 380,
-          padding: const EdgeInsets.all(24),
-          child: Column(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
@@ -1473,6 +1485,7 @@ class _PaymentConfigurationCenterWidgetState
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -1716,12 +1729,15 @@ class _PaymentConfigurationCenterWidgetState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Add Institutional Bank Account',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1757,6 +1773,7 @@ class _PaymentConfigurationCenterWidgetState
               ],
             ),
           ),
+        ),
         ),
         actions: [
           TextButton(
@@ -1808,13 +1825,17 @@ class _PaymentConfigurationCenterWidgetState
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text('Edit Institutional Bank Account',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1845,6 +1866,7 @@ class _PaymentConfigurationCenterWidgetState
                 ],
               ),
             ),
+          ),
           ),
           actions: [
             TextButton(

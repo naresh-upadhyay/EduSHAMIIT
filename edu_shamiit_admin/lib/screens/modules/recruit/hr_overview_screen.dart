@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -148,6 +149,8 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -164,17 +167,21 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                   color: Theme.of(context).colorScheme.primary, size: 20),
             ),
             const SizedBox(width: 12),
-            const Text(
-              'HR Quick Actions',
-              style: TextStyle(
-                  fontFamily: 'Outfit',
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18),
+            const Flexible(
+              child: Text(
+                'HR Quick Actions',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontFamily: 'Outfit',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18),
+              ),
             ),
           ],
         ),
         content: SizedBox(
-          width: 480,
+          width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

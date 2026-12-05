@@ -3,6 +3,7 @@ import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -2096,6 +2097,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 .where((q) => q.toLowerCase().contains(filter.toLowerCase()))
                 .toList();
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: _cardBg,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -2104,18 +2107,21 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 children: [
                   const Icon(Icons.auto_awesome, color: _primaryBlue, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    'All Suggested Prompts',
-                    style: TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: _textPrimary),
+                  Expanded(
+                    child: Text(
+                      'All Suggested Prompts',
+                      style: TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
+                    ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(
+                    480.0, MediaQuery.sizeOf(context).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

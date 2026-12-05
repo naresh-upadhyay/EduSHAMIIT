@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../models/safety_compliance_models.dart';
 
@@ -22,7 +23,7 @@ class SafetyDetailsDrawer extends StatelessWidget {
     final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Container(
-      width: 420,
+      width: math.min(420.0, MediaQuery.sizeOf(context).width),
       color: drawerBg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

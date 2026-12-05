@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,10 +102,11 @@ class _HostelAssetAuditDialogState extends ConsumerState<HostelAssetAuditDialog>
     final bed = widget.bedNumber ?? state.selectedStudentDetail?.bedNo ?? 'Bed';
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Container(
-        width: 780,
-        height: 680,
+        width: math.min(780.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(680.0, MediaQuery.sizeOf(context).height * 0.88),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,

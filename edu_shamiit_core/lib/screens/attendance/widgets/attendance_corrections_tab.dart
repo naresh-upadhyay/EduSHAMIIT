@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../constants/app_fonts.dart';
@@ -85,6 +86,7 @@ class _AttendanceCorrectionsTabState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(
           isApprove
               ? 'Approve Attendance Correction'
@@ -92,7 +94,7 @@ class _AttendanceCorrectionsTabState
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

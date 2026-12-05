@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
@@ -168,11 +169,12 @@ class _PolicyAcknowledgementDialogState
         : 'Open';
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 820,
-        height: 700,
-        padding: const EdgeInsets.all(28),
+        width: math.min(820.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(700.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,9 +62,10 @@ class _AdjustStockDialogState extends ConsumerState<AdjustStockDialog> {
     }
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 580,
+        width: math.min(580.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
         padding: const EdgeInsets.all(24),
         child: Column(

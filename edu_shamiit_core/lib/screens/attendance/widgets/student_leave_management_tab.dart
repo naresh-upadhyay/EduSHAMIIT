@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
@@ -1157,12 +1158,16 @@ class _StudentLeaveManagementTabState
                                             .colorScheme
                                             .primary
                                             .withValues(alpha: 0.14),
-                                        backgroundImage: (req.avatarUrl != null &&
-                                                req.avatarUrl!.isNotEmpty)
-                                            ? NetworkImage(req.avatarUrl!)
-                                            : null,
-                                        child: (req.avatarUrl == null ||
-                                                req.avatarUrl!.isEmpty)
+                                        backgroundImage:
+                                            AppConfig.resolveUrl(req.avatarUrl)
+                                                    .isNotEmpty
+                                                ? NetworkImage(
+                                                    AppConfig.resolveUrl(
+                                                        req.avatarUrl))
+                                                : null,
+                                        child:
+                                            AppConfig.resolveUrl(req.avatarUrl)
+                                                    .isEmpty
                                             ? Text(
                                                 req.studentName.isNotEmpty
                                                     ? req.studentName[0]
@@ -1817,11 +1822,10 @@ class _StudentLeaveManagementTabState
                         .colorScheme
                         .primary
                         .withValues(alpha: 0.15),
-                    backgroundImage: (s.avatarUrl != null &&
-                            s.avatarUrl!.isNotEmpty)
-                        ? NetworkImage(s.avatarUrl!)
+                    backgroundImage: AppConfig.resolveUrl(s.avatarUrl).isNotEmpty
+                        ? NetworkImage(AppConfig.resolveUrl(s.avatarUrl))
                         : null,
-                    child: (s.avatarUrl == null || s.avatarUrl!.isEmpty)
+                    child: AppConfig.resolveUrl(s.avatarUrl).isEmpty
                         ? Text(
                             s.fullName.isNotEmpty
                                 ? s.fullName[0].toUpperCase()
@@ -2461,12 +2465,12 @@ class _StudentLeaveManagementTabState
                           CircleAvatar(
                             radius: 14,
                             backgroundColor: u.color.withValues(alpha: 0.15),
-                            backgroundImage: (u.avatarUrl != null &&
-                                    u.avatarUrl!.isNotEmpty)
-                                ? NetworkImage(u.avatarUrl!)
-                                : null,
-                            child: (u.avatarUrl == null ||
-                                    u.avatarUrl!.isEmpty)
+                            backgroundImage:
+                                AppConfig.resolveUrl(u.avatarUrl).isNotEmpty
+                                    ? NetworkImage(
+                                        AppConfig.resolveUrl(u.avatarUrl))
+                                    : null,
+                            child: AppConfig.resolveUrl(u.avatarUrl).isEmpty
                                 ? Text(
                                     u.studentName.isNotEmpty
                                         ? u.studentName[0].toUpperCase()

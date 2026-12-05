@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../services/call_service.dart';
 
 /// Enterprise WebRTC Call Screen
@@ -403,10 +404,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                     width: 3.5,
                   ),
                 ),
-                child: avatarUrl != null && avatarUrl.isNotEmpty
+                child: avatarUrl != null && AppConfig.resolveUrl(avatarUrl).isNotEmpty
                     ? ClipOval(
                         child: Image.network(
-                          avatarUrl,
+                          AppConfig.resolveUrl(avatarUrl),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Center(
                             child: Text(

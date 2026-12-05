@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/live_class_models.dart';
@@ -469,18 +470,21 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             Icon(Icons.insights_rounded,
                 color: Theme.of(context).colorScheme.primary, size: 22),
             const SizedBox(width: 8),
-            const Text('Live Class Engagement Diagnostics',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Expanded(
+              child: Text('Live Class Engagement Diagnostics',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -705,6 +709,8 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                 Expanded(
                   child: TabBar(
                     controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
                     labelColor: Theme.of(context).colorScheme.primary,
                     unselectedLabelColor: textSecondary,
                     labelStyle: const TextStyle(

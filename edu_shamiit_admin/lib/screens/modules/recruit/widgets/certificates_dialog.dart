@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,15 +129,16 @@ class _CertificatesDialogState extends State<CertificatesDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final screenWidth = MediaQuery.of(context).size.width;
-    final dialogWidth = (screenWidth * 0.85).clamp(960.0, 1100.0);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final dialogWidth = math.min(1100.0, screenWidth - 32);
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: dialogWidth,
-        height: 680,
-        padding: const EdgeInsets.all(24),
+        height: math.min(680.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(screenWidth < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),

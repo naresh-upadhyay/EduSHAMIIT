@@ -1852,18 +1852,19 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: _cardBg,
         title: Text('Live Alerts (${_filteredAlerts.length})',
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
-        content: SizedBox(
-          width: 480,
-          child: _filteredAlerts.isEmpty
-              ? Text('All clear — no unresolved alerts.',
-                  style: GoogleFonts.inter(color: _textSecondary))
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 360),
-                  child: ListView(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 380),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: _filteredAlerts.isEmpty
+                ? Text('All clear — no unresolved alerts.',
+                    style: GoogleFonts.inter(color: _textSecondary))
+                : ListView(
                     shrinkWrap: true,
                     children: _filteredAlerts.map((a) {
                       return ListTile(
@@ -1885,7 +1886,7 @@ class _VehicleLiveDashboardScreenState
                       );
                     }).toList(),
                   ),
-                ),
+          ),
         ),
         actions: [
           TextButton(
@@ -1899,18 +1900,19 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: _cardBg,
         title: Text("Today's Trips (${_filteredTrips.length})",
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
-        content: SizedBox(
-          width: 520,
-          child: _filteredTrips.isEmpty
-              ? Text('No trips scheduled today.',
-                  style: GoogleFonts.inter(color: _textSecondary))
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 380),
-                  child: ListView(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 400),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: _filteredTrips.isEmpty
+                ? Text('No trips scheduled today.',
+                    style: GoogleFonts.inter(color: _textSecondary))
+                : ListView(
                     shrinkWrap: true,
                     children: _filteredTrips.map((t) {
                       final r = t['transport_routes'] ?? t['bus_routes'];
@@ -1931,7 +1933,7 @@ class _VehicleLiveDashboardScreenState
                       );
                     }).toList(),
                   ),
-                ),
+          ),
         ),
         actions: [
           TextButton(
@@ -1950,18 +1952,19 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: _cardBg,
         title: Text('Students On Board ($_studentsOnBoard)',
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
-        content: SizedBox(
-          width: 440,
-          child: activeWithStudents.isEmpty
-              ? Text('No students currently onboard active buses.',
-                  style: GoogleFonts.inter(color: _textSecondary))
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 340),
-                  child: ListView(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440, maxHeight: 360),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: activeWithStudents.isEmpty
+                ? Text('No students currently onboard active buses.',
+                    style: GoogleFonts.inter(color: _textSecondary))
+                : ListView(
                     shrinkWrap: true,
                     children: activeWithStudents
                         .map((v) => ListTile(
@@ -1987,7 +1990,7 @@ class _VehicleLiveDashboardScreenState
                             ))
                         .toList(),
                   ),
-                ),
+          ),
         ),
         actions: [
           TextButton(

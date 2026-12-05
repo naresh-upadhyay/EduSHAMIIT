@@ -680,8 +680,11 @@ class _StudioCoursesCatalogViewState extends State<StudioCoursesCatalogView> {
                   const SizedBox(height: 10),
                   info,
                   const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [statusAndProgress, actionBtns],
                   ),
                 ],

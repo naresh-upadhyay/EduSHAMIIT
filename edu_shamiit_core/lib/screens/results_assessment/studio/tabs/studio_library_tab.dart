@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../widgets/dropdowns/dropdowns.dart';
@@ -63,9 +64,10 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Create New Academic Template Wizard'),
           content: SizedBox(
-            width: 520,
+            width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -247,31 +249,34 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Start From Existing Template'),
           content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'New Template Name *',
-                        border: OutlineInputBorder())),
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                    title: const Text('Copy Theme, Colors & Borders'),
-                    value: copyTheme,
-                    onChanged: (v) => setD(() => copyTheme = v ?? true)),
-                CheckboxListTile(
-                    title: const Text('Copy Dynamic Data Bindings'),
-                    value: copyBindings,
-                    onChanged: (v) => setD(() => copyBindings = v ?? true)),
-                CheckboxListTile(
-                    title: const Text('Copy Grading & Assessment Rules'),
-                    value: copyRules,
-                    onChanged: (v) => setD(() => copyRules = v ?? true)),
-              ],
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'New Template Name *',
+                          border: OutlineInputBorder())),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                      title: const Text('Copy Theme, Colors & Borders'),
+                      value: copyTheme,
+                      onChanged: (v) => setD(() => copyTheme = v ?? true)),
+                  CheckboxListTile(
+                      title: const Text('Copy Dynamic Data Bindings'),
+                      value: copyBindings,
+                      onChanged: (v) => setD(() => copyBindings = v ?? true)),
+                  CheckboxListTile(
+                      title: const Text('Copy Grading & Assessment Rules'),
+                      value: copyRules,
+                      onChanged: (v) => setD(() => copyRules = v ?? true)),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -315,9 +320,10 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Import EduSHAMIIT Template Package'),
           content: SizedBox(
-            width: 520,
+            width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exam_prestart_handoff.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
@@ -3325,7 +3326,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
                         ),
                       ],
                     ),
-                    if (diagramUrl != null) ...[
+                    if (AppConfig.resolveUrl(diagramUrl).isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Container(
                         width: double.infinity,
@@ -3341,7 +3342,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
                             constraints:
                                 BoxConstraints(maxHeight: isMobile ? 190 : 260),
                             child: Image.network(
-                              diagramUrl,
+                              AppConfig.resolveUrl(diagramUrl),
                               fit: BoxFit.contain,
                               errorBuilder: (_, __, ___) => Padding(
                                 padding: const EdgeInsets.all(12),
@@ -4173,6 +4174,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
         child: Column(
           children: [
             TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               labelColor: palette.accentBlue,
               unselectedLabelColor: palette.secondaryText,
               indicatorColor: palette.accentBlue,

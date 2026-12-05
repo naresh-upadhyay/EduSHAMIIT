@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 
@@ -159,6 +160,7 @@ class BoardBottomWidgets extends StatelessWidget {
                   '';
               final timeAgo = log['time_ago']?.toString() ?? 'Just now';
               final avatar = log['avatar']?.toString() ?? '';
+              final resolvedAvatar = AppConfig.resolveUrl(avatar);
               final isSystem = actor.toLowerCase() == 'system';
 
               return Row(
@@ -169,9 +171,12 @@ class BoardBottomWidgets extends StatelessWidget {
                     backgroundColor: isSystem
                         ? const Color(0xFFE0E7FF)
                         : const Color(0xFFE2E8F0),
-                    backgroundImage:
-                        avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                    child: avatar.isEmpty
+                    backgroundImage: resolvedAvatar.isNotEmpty
+                        ? NetworkImage(resolvedAvatar)
+                        : null,
+                    onBackgroundImageError:
+                        resolvedAvatar.isNotEmpty ? (_, __) {} : null,
+                    child: resolvedAvatar.isEmpty
                         ? Icon(
                             isSystem
                                 ? Icons.computer_outlined

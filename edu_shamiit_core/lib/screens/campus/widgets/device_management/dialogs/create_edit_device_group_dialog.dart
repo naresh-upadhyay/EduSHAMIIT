@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../../models/device_management_models.dart';
@@ -148,10 +149,13 @@ class _CreateEditDeviceGroupDialogState extends State<CreateEditDeviceGroupDialo
     }).toList();
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Container(
-        width: 680,
-        constraints: const BoxConstraints(maxHeight: 740),
+        width: math.min(680.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: math.min(740.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,

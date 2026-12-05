@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/visitor_models.dart';
 import '../../providers/visitors_provider.dart';
+import '../../utils/visitor_avatar_helper.dart';
 import '../common/scannable_qr_widget.dart';
 import '../../../../utils/js_helper.dart';
 
@@ -651,27 +652,13 @@ class _VisitorProfilesGatePassDialogState
                                   ),
                                   const SizedBox(width: 6),
                                   // Avatar
-                                  CircleAvatar(
+                                  VisitorAvatar(
+                                    photoUrl: profile.photoUrl,
+                                    name: profile.fullName,
                                     radius: 17,
+                                    fontSize: 12,
                                     backgroundColor: const Color(0xFF2563EB)
                                         .withValues(alpha: 0.15),
-                                    backgroundImage: profile.photoUrl != null &&
-                                            profile.photoUrl!.isNotEmpty
-                                        ? NetworkImage(profile.photoUrl!)
-                                        : null,
-                                    child: profile.photoUrl == null ||
-                                            profile.photoUrl!.isEmpty
-                                        ? Text(
-                                            profile.fullName.isNotEmpty
-                                                ? profile.fullName[0]
-                                                    .toUpperCase()
-                                                : 'V',
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF2563EB)),
-                                          )
-                                        : null,
                                   ),
                                   const SizedBox(width: 10),
                                   // Name & Phone

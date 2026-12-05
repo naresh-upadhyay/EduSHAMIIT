@@ -169,11 +169,12 @@ class _AddCandidateDialogState extends State<AddCandidateDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 720,
-        height: 680,
-        padding: const EdgeInsets.all(24),
+        width: min(720.0, MediaQuery.sizeOf(context).width - 32),
+        height: min(680.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
         child: Form(
           key: _formKey,
           child: Column(

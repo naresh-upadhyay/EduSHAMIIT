@@ -767,12 +767,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                       .colorScheme
                       .primary
                       .withValues(alpha: 0.1),
-                  child: logoUrl != null &&
-                          logoUrl.isNotEmpty &&
-                          (logoUrl.startsWith('http://') ||
-                              logoUrl.startsWith('https://'))
+                  child: logoUrl != null && logoUrl.isNotEmpty
                       ? Image.network(
-                          logoUrl,
+                          AppConfig.resolveUrl(logoUrl),
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Center(
@@ -2176,140 +2173,159 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(title,
           style: const TextStyle(
               fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-      content: SizedBox(
-        width: 700,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 10, bottom: 4),
-          clipBehavior: Clip.none,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Section 1: Brand Info
-                Text('1. Institute Details',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _nameController,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                  decoration: const InputDecoration(
-                      labelText: 'Institute Name *',
-                      hintText: 'Enter name of school/university'),
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _addressController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(labelText: 'Address'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _phoneController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(labelText: 'Phone'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(28),
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.1),
-                        child: _logoController.text.isNotEmpty &&
-                                (_logoController.text.startsWith('http://') ||
-                                    _logoController.text.startsWith('https://'))
-                            ? Image.network(
-                                _logoController.text,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Center(
-                                    child: Icon(Icons.business_rounded,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        size: 28),
-                                  );
-                                },
-                              )
-                            : Center(
-                                child: Icon(Icons.business_rounded,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    size: 28),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 700),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stack = constraints.maxWidth < 460;
+              Widget pair(Widget a, Widget b) => stack
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [a, const SizedBox(height: 10), b],
+                    )
+                  : Row(
                       children: [
-                        ElevatedButton.icon(
-                          onPressed: _isUploadingLogo ? null : _uploadLogo,
-                          icon: _isUploadingLogo
-                              ? const SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 1.5, color: Colors.white),
-                                )
-                              : const Icon(Icons.cloud_upload_outlined,
-                                  size: 14),
-                          label: Text(
-                              _isUploadingLogo
-                                  ? 'Uploading...'
-                                  : 'Upload Logo Icon',
-                              style: const TextStyle(fontSize: 11)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Supported formats: PNG, JPG, SVG. Max 2MB.',
-                          style:
-                              TextStyle(color: Color(0xFF64748B), fontSize: 10),
-                        ),
+                        Expanded(child: a),
+                        const SizedBox(width: 16),
+                        Expanded(child: b),
                       ],
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
+                    );
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                clipBehavior: Clip.none,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Section 1: Brand Info
+                      Text('1. Institute Details',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _nameController,
+                        style: TextStyle(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
+                        decoration: const InputDecoration(
+                            labelText: 'Institute Name *',
+                            hintText: 'Enter name of school/university'),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 10),
+                      pair(
+                        TextFormField(
+                          controller: _addressController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration:
+                              const InputDecoration(labelText: 'Address'),
+                        ),
+                        TextFormField(
+                          controller: _phoneController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(labelText: 'Phone'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(28),
+                            child: Container(
+                              width: 56,
+                              height: 56,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.1),
+                              child: _logoController.text.isNotEmpty
+                                  ? Image.network(
+                                      AppConfig.resolveUrl(
+                                          _logoController.text),
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
+                                        return Center(
+                                          child: Icon(Icons.business_rounded,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              size: 28),
+                                        );
+                                      },
+                                    )
+                                  : Center(
+                                      child: Icon(Icons.business_rounded,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          size: 28),
+                                    ),
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed:
+                                    _isUploadingLogo ? null : _uploadLogo,
+                                icon: _isUploadingLogo
+                                    ? const SizedBox(
+                                        width: 12,
+                                        height: 12,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 1.5,
+                                            color: Colors.white),
+                                      )
+                                    : const Icon(Icons.cloud_upload_outlined,
+                                        size: 14),
+                                label: Text(
+                                    _isUploadingLogo
+                                        ? 'Uploading...'
+                                        : 'Upload Logo Icon',
+                                    style: const TextStyle(fontSize: 11)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      Theme.of(context).colorScheme.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Supported formats: PNG, JPG, SVG. Max 2MB.',
+                                style: TextStyle(
+                                    color: Color(0xFF64748B), fontSize: 10),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
                         controller: _logoController,
                         style: TextStyle(
                             color: isDark
@@ -2323,160 +2339,141 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                           setState(() {});
                         },
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                // Section 2: Owner Details
-                Text('2. Owner & Contact Information',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _ownerNameController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'Owner / Director Name *'),
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
+                      // Section 2: Owner Details
+                      Text('2. Owner & Contact Information',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      pair(
+                        TextFormField(
+                          controller: _ownerNameController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Owner / Director Name *'),
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                        TextFormField(
+                          controller: _ownerEmailController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Owner Email (Billing Contact) *'),
+                          keyboardType: TextInputType.emailAddress,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _ownerEmailController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'Owner Email (Billing Contact) *'),
-                        keyboardType: TextInputType.emailAddress,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
-                      ),
-                    ),
-                  ],
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _sendRenewalReminders,
-                  title: const Text(
-                      'Shoot renewal alert warnings to owner before expiry',
-                      style: TextStyle(fontSize: 12)),
-                  activeColor: Theme.of(context).colorScheme.primary,
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _sendRenewalReminders = val;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Section 3: Subscription Parameters
-                Text('3. SaaS Subscription Parameters',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child:
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                        initialValue: _tier,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'ERP Subscription Plan *'),
-                        items: () {
-                          final erpPlans = widget.plans
-                              .where((p) =>
-                                  p['plan_type'] == null ||
-                                  p['plan_type'] == 'erp')
-                              .toList();
-                          if (!erpPlans.any((p) => p['code'] == _tier)) {
-                            erpPlans.add({
-                              'code': _tier,
-                              'name': _tier.toUpperCase(),
-                              'plan_type': 'erp',
-                              'price_per_month': 0.0,
-                            });
-                          }
-                          return erpPlans.map<DropdownMenuItem<String>>((p) {
-                            final price = p['price_per_month'] ?? 0;
-                            return DropdownMenuItem<String>(
-                              value: p['code'] as String,
-                              child: Text('${p['name']} (₹$price/mo)'),
-                            );
-                          }).toList();
-                        }(),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _sendRenewalReminders,
+                        title: const Text(
+                            'Shoot renewal alert warnings to owner before expiry',
+                            style: TextStyle(fontSize: 12)),
+                        activeColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) {
                           if (val != null) {
                             setState(() {
-                              _tier = val;
-                              // Dynamically update default values
-                              if (val == 'basic') {
-                                _pricingModel = 'per_student';
-                                _rateController.text = '10.00';
-                                _maxStudentsController.text = '500';
-                              } else if (val == 'premium') {
-                                _pricingModel = 'per_student';
-                                _rateController.text = '10.00';
-                                _maxStudentsController.text = '2000';
-                              } else if (val == 'enterprise') {
-                                _pricingModel = 'per_month';
-                                _rateController.text = '4999.00';
-                                _maxStudentsController.text = '50000';
-                              }
+                              _sendRenewalReminders = val;
                             });
                           }
                         },
-                        validator: (val) => val == null ? 'Required' : null,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child:
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                        initialValue: _status,
-                        decoration: const InputDecoration(labelText: 'Status'),
-                        items: () {
-                          final dropdownItems = [
-                            'active',
-                            'expiring',
-                            'suspended'
-                          ];
-                          if (!dropdownItems.contains(_status)) {
-                            dropdownItems.add(_status);
-                          }
-                          return dropdownItems.map((status) {
-                            return DropdownMenuItem(
-                                value: status,
-                                child: Text(status.toUpperCase()));
-                          }).toList();
-                        }(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _status = val);
-                        },
+                      const SizedBox(height: 16),
+
+                      // Section 3: Subscription Parameters
+                      Text('3. SaaS Subscription Parameters',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      pair(
+                        AppSearchableDropdownFormField<String>.fromMenuItems(
+                          initialValue: _tier,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'ERP Subscription Plan *'),
+                          items: () {
+                            final erpPlans = widget.plans
+                                .where((p) =>
+                                    p['plan_type'] == null ||
+                                    p['plan_type'] == 'erp')
+                                .toList();
+                            if (!erpPlans.any((p) => p['code'] == _tier)) {
+                              erpPlans.add({
+                                'code': _tier,
+                                'name': _tier.toUpperCase(),
+                                'plan_type': 'erp',
+                                'price_per_month': 0.0,
+                              });
+                            }
+                            return erpPlans.map<DropdownMenuItem<String>>((p) {
+                              final price = p['price_per_month'] ?? 0;
+                              return DropdownMenuItem<String>(
+                                value: p['code'] as String,
+                                child: Text('${p['name']} (₹$price/mo)'),
+                              );
+                            }).toList();
+                          }(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _tier = val;
+                                if (val == 'basic') {
+                                  _pricingModel = 'per_student';
+                                  _rateController.text = '10.00';
+                                  _maxStudentsController.text = '500';
+                                } else if (val == 'premium') {
+                                  _pricingModel = 'per_student';
+                                  _rateController.text = '10.00';
+                                  _maxStudentsController.text = '2000';
+                                } else if (val == 'enterprise') {
+                                  _pricingModel = 'per_month';
+                                  _rateController.text = '4999.00';
+                                  _maxStudentsController.text = '50000';
+                                }
+                              });
+                            }
+                          },
+                          validator: (val) => val == null ? 'Required' : null,
+                        ),
+                        AppSearchableDropdownFormField<String>.fromMenuItems(
+                          initialValue: _status,
+                          decoration:
+                              const InputDecoration(labelText: 'Status'),
+                          items: () {
+                            final dropdownItems = [
+                              'active',
+                              'expiring',
+                              'suspended'
+                            ];
+                            if (!dropdownItems.contains(_status)) {
+                              dropdownItems.add(_status);
+                            }
+                            return dropdownItems.map((status) {
+                              return DropdownMenuItem(
+                                  value: status,
+                                  child: Text(status.toUpperCase()));
+                            }).toList();
+                          }(),
+                          onChanged: (val) {
+                            if (val != null) setState(() => _status = val);
+                          },
+                        ),
                       ),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 16),
                 // ── Optional Mail Server Feature Toggle ──────────────────
                 Container(
@@ -2587,52 +2584,42 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 ], // end if (_enableMailServer)
 
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child:
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                        initialValue: _pricingModel,
-                        decoration:
-                            const InputDecoration(labelText: 'Pricing Model'),
-                        items: () {
-                          final dropdownItems = [
-                            'per_student',
-                            'per_month',
-                            'per_quarter',
-                            'per_year'
-                          ];
-                          if (!dropdownItems.contains(_pricingModel)) {
-                            dropdownItems.add(_pricingModel);
-                          }
-                          return dropdownItems.map((model) {
-                            return DropdownMenuItem(
-                                value: model,
-                                child: Text(
-                                    model.replaceAll('_', ' ').toUpperCase()));
-                          }).toList();
-                        }(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _pricingModel = val);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _rateController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'Billing Rate (₹) *'),
-                        keyboardType: TextInputType.number,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
-                      ),
-                    ),
-                  ],
+                pair(
+                  AppSearchableDropdownFormField<String>.fromMenuItems(
+                    initialValue: _pricingModel,
+                    decoration:
+                        const InputDecoration(labelText: 'Pricing Model'),
+                    items: () {
+                      final dropdownItems = [
+                        'per_student',
+                        'per_month',
+                        'per_quarter',
+                        'per_year'
+                      ];
+                      if (!dropdownItems.contains(_pricingModel)) {
+                        dropdownItems.add(_pricingModel);
+                      }
+                      return dropdownItems.map((model) {
+                        return DropdownMenuItem(
+                            value: model,
+                            child:
+                                Text(model.replaceAll('_', ' ').toUpperCase()));
+                      }).toList();
+                    }(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _pricingModel = val);
+                    },
+                  ),
+                  TextFormField(
+                    controller: _rateController,
+                    style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                    decoration:
+                        const InputDecoration(labelText: 'Billing Rate (₹) *'),
+                    keyboardType: TextInputType.number,
+                    validator: (val) =>
+                        val == null || val.isEmpty ? 'Required' : null,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
@@ -2648,56 +2635,47 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 const SizedBox(height: 14),
 
                 // Timelines
-                Row(
-                  children: [
-                    Expanded(
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Start Date',
-                            style: TextStyle(
-                                fontSize: 10, color: Color(0xFF64748B))),
-                        subtitle: Text(
-                            DateFormat('dd MMM yyyy').format(_startDate),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 12)),
-                        trailing:
-                            const Icon(Icons.calendar_today_rounded, size: 14),
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: _startDate,
-                            firstDate: DateTime(2025),
-                            lastDate: DateTime(2035),
-                          );
-                          if (date != null) setState(() => _startDate = date);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('End Date (Expiry)',
-                            style: TextStyle(
-                                fontSize: 10, color: Color(0xFF64748B))),
-                        subtitle: Text(
-                            DateFormat('dd MMM yyyy').format(_endDate),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 12)),
-                        trailing:
-                            const Icon(Icons.calendar_today_rounded, size: 14),
-                        onTap: () async {
-                          final date = await showDatePicker(
-                            context: context,
-                            initialDate: _endDate,
-                            firstDate: DateTime(2025),
-                            lastDate: DateTime(2035),
-                          );
-                          if (date != null) setState(() => _endDate = date);
-                        },
-                      ),
-                    ),
-                  ],
+                pair(
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Start Date',
+                        style:
+                            TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                    subtitle: Text(DateFormat('dd MMM yyyy').format(_startDate),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
+                    trailing:
+                        const Icon(Icons.calendar_today_rounded, size: 14),
+                    onTap: () async {
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: _startDate,
+                        firstDate: DateTime(2025),
+                        lastDate: DateTime(2035),
+                      );
+                      if (date != null) setState(() => _startDate = date);
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('End Date (Expiry)',
+                        style:
+                            TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                    subtitle: Text(DateFormat('dd MMM yyyy').format(_endDate),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 12)),
+                    trailing:
+                        const Icon(Icons.calendar_today_rounded, size: 14),
+                    onTap: () async {
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: _endDate,
+                        firstDate: DateTime(2025),
+                        lastDate: DateTime(2035),
+                      );
+                      if (date != null) setState(() => _endDate = date);
+                    },
+                  ),
                 ),
                 const SizedBox(height: 20),
 
@@ -2709,62 +2687,43 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                           fontSize: 12,
                           color: Theme.of(context).colorScheme.primary)),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _mailHostController,
-                          style: TextStyle(
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A)),
-                          decoration: const InputDecoration(
-                              labelText: 'SMTP Host IP/Domain'),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _mailPortController,
-                          style: TextStyle(
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A)),
-                          decoration:
-                              const InputDecoration(labelText: 'SMTP Port'),
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                    ],
+                  pair(
+                    TextFormField(
+                      controller: _mailHostController,
+                      style: TextStyle(
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      decoration: const InputDecoration(
+                          labelText: 'SMTP Host IP/Domain'),
+                    ),
+                    TextFormField(
+                      controller: _mailPortController,
+                      style: TextStyle(
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      decoration: const InputDecoration(labelText: 'SMTP Port'),
+                      keyboardType: TextInputType.number,
+                    ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _mailUsernameController,
-                          style: TextStyle(
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A)),
-                          decoration:
-                              const InputDecoration(labelText: 'SMTP Username'),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _mailPasswordController,
-                          style: TextStyle(
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A)),
-                          decoration:
-                              const InputDecoration(labelText: 'SMTP Password'),
-                          obscureText: true,
-                        ),
-                      ),
-                    ],
+                  pair(
+                    TextFormField(
+                      controller: _mailUsernameController,
+                      style: TextStyle(
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      decoration:
+                          const InputDecoration(labelText: 'SMTP Username'),
+                    ),
+                    TextFormField(
+                      controller: _mailPasswordController,
+                      style: TextStyle(
+                          color:
+                              isDark ? Colors.white : const Color(0xFF0F172A)),
+                      decoration:
+                          const InputDecoration(labelText: 'SMTP Password'),
+                      obscureText: true,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
@@ -2778,6 +2737,9 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 ],
               ],
             ),
+          ),
+        );
+            },
           ),
         ),
       ),
@@ -2999,310 +2961,310 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('Configure Transactional Mail Limits',
           style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-      content: SizedBox(
-        width: 500,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 10, bottom: 4),
-          clipBehavior: Clip.none,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (widget.mailSub == null || widget.mailSub!.isEmpty) ...[
-                  Text('Select Tenant / School',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11,
-                          color: Theme.of(context).colorScheme.primary)),
-                  const SizedBox(height: 10),
-                  AppSearchableDropdownFormField<String>.fromMenuItems(
-                    initialValue: _selectedSchoolId,
-                    style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    decoration: const InputDecoration(
-                      labelText: 'Select Tenant *',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: () {
-                      final dropdownItems =
-                          List<Map<String, dynamic>>.from(widget.schools);
-                      if (_selectedSchoolId != null &&
-                          !dropdownItems
-                              .any((s) => s['id'] == _selectedSchoolId)) {
-                        dropdownItems.insert(0, {
-                          'id': _selectedSchoolId,
-                          'name': 'Unknown School ID ($_selectedSchoolId)',
-                        });
-                      }
-                      return dropdownItems.map<DropdownMenuItem<String>>((s) {
-                        return DropdownMenuItem<String>(
-                          value: s['id'],
-                          child: Text(s['name'] ?? 'Unnamed School'),
-                        );
-                      }).toList();
-                    }(),
-                    onChanged: _onSchoolChanged,
-                    validator: (val) => val == null ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 20),
-                ] else ...[
-                  Text(
-                    'School: ${widget.mailSub!['school_name'] ?? 'Unnamed School'}',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: Theme.of(context).colorScheme.primary),
-                  ),
-                  const SizedBox(height: 20),
-                ],
-                // Mail Plan Selection
-                Text('Mail Subscription Plan',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                AppSearchableDropdownFormField<String>.fromMenuItems(
-                  initialValue: _mailPlanCode,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                  decoration: const InputDecoration(
-                    labelText: 'Mail Subscription Plan *',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: () {
-                    final list = widget.plans
-                        .where((p) => p['plan_type'] == 'mail')
-                        .toList();
-                    if (!list.any((p) => p['code'] == _mailPlanCode)) {
-                      list.add({
-                        'code': _mailPlanCode,
-                        'name':
-                            _mailPlanCode.toUpperCase().replaceAll('_', ' '),
-                        'plan_type': 'mail',
-                        'price_per_month': 0.0,
-                      });
-                    }
-                    return list.map<DropdownMenuItem<String>>((p) {
-                      final price = p['price_per_month'] ?? 0;
-                      return DropdownMenuItem<String>(
-                        value: p['code'] as String,
-                        child: Text('${p['name']} (₹$price/mo)'),
-                      );
-                    }).toList();
-                  }(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _mailPlanCode = val;
-                        // Dynamically update the limit and rate if the user changes the plan
-                        if (val == 'mail_starter') {
-                          _limitController.text = '5000';
-                          _rateController.text = '0.10';
-                          _pricingModel = 'per_email';
-                        } else if (val == 'mail_growth') {
-                          _limitController.text = '25000';
-                          _rateController.text = '0.08';
-                          _pricingModel = 'per_email';
-                        } else if (val == 'mail_enterprise') {
-                          _limitController.text = '100000';
-                          _rateController.text = '0.05';
-                          _pricingModel = 'monthly_flat';
-                        }
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 20),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stack = constraints.maxWidth < 420;
+              Widget pair(Widget a, Widget b) => stack
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [a, const SizedBox(height: 10), b],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: a),
+                        const SizedBox(width: 16),
+                        Expanded(child: b),
+                      ],
+                    );
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                clipBehavior: Clip.none,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.mailSub == null || widget.mailSub!.isEmpty) ...[
+                        Text('Select Tenant / School',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                                color: Theme.of(context).colorScheme.primary)),
+                        const SizedBox(height: 10),
+                        AppSearchableDropdownFormField<String>.fromMenuItems(
+                          initialValue: _selectedSchoolId,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                            labelText: 'Select Tenant *',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: () {
+                            final dropdownItems =
+                                List<Map<String, dynamic>>.from(widget.schools);
+                            if (_selectedSchoolId != null &&
+                                !dropdownItems
+                                    .any((s) => s['id'] == _selectedSchoolId)) {
+                              dropdownItems.insert(0, {
+                                'id': _selectedSchoolId,
+                                'name': 'Unknown School ID ($_selectedSchoolId)',
+                              });
+                            }
+                            return dropdownItems
+                                .map<DropdownMenuItem<String>>((s) {
+                              return DropdownMenuItem<String>(
+                                value: s['id'],
+                                child: Text(s['name'] ?? 'Unnamed School'),
+                              );
+                            }).toList();
+                          }(),
+                          onChanged: _onSchoolChanged,
+                          validator: (val) => val == null ? 'Required' : null,
+                        ),
+                        const SizedBox(height: 20),
+                      ] else ...[
+                        Text(
+                          'School: ${widget.mailSub!['school_name'] ?? 'Unnamed School'}',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      // Mail Plan Selection
+                      Text('Mail Subscription Plan',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: _mailPlanCode,
+                        style: TextStyle(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
+                        decoration: const InputDecoration(
+                          labelText: 'Mail Subscription Plan *',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: () {
+                          final list = widget.plans
+                              .where((p) => p['plan_type'] == 'mail')
+                              .toList();
+                          if (!list.any((p) => p['code'] == _mailPlanCode)) {
+                            list.add({
+                              'code': _mailPlanCode,
+                              'name': _mailPlanCode
+                                  .toUpperCase()
+                                  .replaceAll('_', ' '),
+                              'plan_type': 'mail',
+                              'price_per_month': 0.0,
+                            });
+                          }
+                          return list.map<DropdownMenuItem<String>>((p) {
+                            final price = p['price_per_month'] ?? 0;
+                            return DropdownMenuItem<String>(
+                              value: p['code'] as String,
+                              child: Text('${p['name']} (₹$price/mo)'),
+                            );
+                          }).toList();
+                        }(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() {
+                              _mailPlanCode = val;
+                              if (val == 'mail_starter') {
+                                _limitController.text = '5000';
+                                _rateController.text = '0.10';
+                                _pricingModel = 'per_email';
+                              } else if (val == 'mail_growth') {
+                                _limitController.text = '25000';
+                                _rateController.text = '0.08';
+                                _pricingModel = 'per_email';
+                              } else if (val == 'mail_enterprise') {
+                                _limitController.text = '100000';
+                                _rateController.text = '0.05';
+                                _pricingModel = 'monthly_flat';
+                              }
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 20),
 
-                // Billing
-                Text('Billing Settings',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                AppSearchableDropdownFormField<String>.fromMenuItems(
-                  initialValue: _pricingModel,
-                  decoration:
-                      const InputDecoration(labelText: 'Mail Pricing Model'),
-                  items: () {
-                    final dropdownItems = [
-                      'per_email',
-                      'monthly_flat',
-                      'unlimited'
-                    ];
-                    if (!dropdownItems.contains(_pricingModel)) {
-                      dropdownItems.add(_pricingModel);
-                    }
-                    return dropdownItems.map((model) {
-                      return DropdownMenuItem(
-                          value: model,
-                          child:
-                              Text(model.replaceAll('_', ' ').toUpperCase()));
-                    }).toList();
-                  }(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _pricingModel = val);
-                  },
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _rateController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration:
-                            const InputDecoration(labelText: 'Rate (₹) *'),
-                        keyboardType: TextInputType.number,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _limitController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
+                      // Billing
+                      Text('Billing Settings',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: _pricingModel,
                         decoration: const InputDecoration(
-                            labelText: 'Monthly Limit (Emails) *'),
-                        keyboardType: TextInputType.number,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
+                            labelText: 'Mail Pricing Model'),
+                        items: () {
+                          final dropdownItems = [
+                            'per_email',
+                            'monthly_flat',
+                            'unlimited'
+                          ];
+                          if (!dropdownItems.contains(_pricingModel)) {
+                            dropdownItems.add(_pricingModel);
+                          }
+                          return dropdownItems.map((model) {
+                            return DropdownMenuItem(
+                                value: model,
+                                child: Text(
+                                    model.replaceAll('_', ' ').toUpperCase()));
+                          }).toList();
+                        }(),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _pricingModel = val);
+                        },
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
+                      const SizedBox(height: 10),
+                      pair(
+                        TextFormField(
+                          controller: _rateController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration:
+                              const InputDecoration(labelText: 'Rate (₹) *'),
+                          keyboardType: TextInputType.number,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                        TextFormField(
+                          controller: _limitController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Monthly Limit (Emails) *'),
+                          keyboardType: TextInputType.number,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
 
-                // SMTP Configs
-                Text('SMTP Mail Server Settings',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _hostController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'SMTP Host Server IP / DNS'),
+                      // SMTP Configs
+                      Text('SMTP Mail Server Settings',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      pair(
+                        TextFormField(
+                          controller: _hostController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'SMTP Host Server IP / DNS'),
+                        ),
+                        TextFormField(
+                          controller: _portController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration:
+                              const InputDecoration(labelText: 'SMTP Port'),
+                          keyboardType: TextInputType.number,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _portController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration:
-                            const InputDecoration(labelText: 'SMTP Port'),
-                        keyboardType: TextInputType.number,
+                      const SizedBox(height: 10),
+                      pair(
+                        TextFormField(
+                          controller: _usernameController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration:
+                              const InputDecoration(labelText: 'SMTP Username'),
+                        ),
+                        TextFormField(
+                          controller: _passwordController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration:
+                              const InputDecoration(labelText: 'SMTP Password'),
+                          obscureText: true,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _usernameController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration:
-                            const InputDecoration(labelText: 'SMTP Username'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _passwordController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration:
-                            const InputDecoration(labelText: 'SMTP Password'),
-                        obscureText: true,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                // Storage Capacity Space
-                Text('Mail Storage Limits & Counters',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _storageLimitController,
+                      // Storage Capacity Space
+                      Text('Mail Storage Limits & Counters',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                              color: Theme.of(context).colorScheme.primary)),
+                      const SizedBox(height: 10),
+                      pair(
+                        TextFormField(
+                          controller: _storageLimitController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Server Storage Limit (MB) *'),
+                          keyboardType: TextInputType.number,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                        TextFormField(
+                          controller: _storageUsedController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Storage Space Used (MB) *'),
+                          keyboardType: TextInputType.number,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _sentController,
                         style: TextStyle(
                             color: isDark
                                 ? Colors.white
                                 : const Color(0xFF0F172A)),
                         decoration: const InputDecoration(
-                            labelText: 'Server Storage Limit (MB) *'),
+                            labelText: 'Manual Reset Emails Sent Counter'),
                         keyboardType: TextInputType.number,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _storageUsedController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'Storage Space Used (MB) *'),
-                        keyboardType: TextInputType.number,
-                        validator: (val) =>
-                            val == null || val.isEmpty ? 'Required' : null,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _sentController,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                  decoration: const InputDecoration(
-                      labelText: 'Manual Reset Emails Sent Counter'),
-                  keyboardType: TextInputType.number,
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),
@@ -3455,137 +3417,151 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(title,
           style: const TextStyle(
               fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 10, bottom: 4),
-          clipBehavior: Clip.none,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppSearchableDropdownFormField<String>.fromMenuItems(
-                  initialValue: _planType,
-                  decoration: const InputDecoration(
-                      labelText: 'Plan Category / Type *'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'erp', child: Text('ERP Subscription')),
-                    DropdownMenuItem(
-                        value: 'mail', child: Text('Mail Notification Server')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _planType = val;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _nameController,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                  decoration: const InputDecoration(
-                      labelText: 'Plan Name *',
-                      hintText: 'Basic, Premium, Enterprise...'),
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Required' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _codeController,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                  decoration: const InputDecoration(
-                      labelText: 'Plan Code UNIQUE *',
-                      hintText: 'basic, premium, enterprise'),
-                  validator: (val) =>
-                      val == null || val.isEmpty ? 'Required' : null,
-                  enabled: widget.plan == null,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _priceMonthController,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stack = constraints.maxWidth < 400;
+              Widget pair(Widget a, Widget b) => stack
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [a, const SizedBox(height: 12), b],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: a),
+                        const SizedBox(width: 16),
+                        Expanded(child: b),
+                      ],
+                    );
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                clipBehavior: Clip.none,
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: _planType,
+                        decoration: const InputDecoration(
+                            labelText: 'Plan Category / Type *'),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'erp', child: Text('ERP Subscription')),
+                          DropdownMenuItem(
+                              value: 'mail',
+                              child: Text('Mail Notification Server')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() {
+                              _planType = val;
+                            });
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _nameController,
                         style: TextStyle(
                             color: isDark
                                 ? Colors.white
                                 : const Color(0xFF0F172A)),
                         decoration: const InputDecoration(
-                            labelText: 'Price Per Month (₹) *'),
-                        keyboardType: TextInputType.number,
+                            labelText: 'Plan Name *',
+                            hintText: 'Basic, Premium, Enterprise...'),
                         validator: (val) =>
                             val == null || val.isEmpty ? 'Required' : null,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _priceYearController,
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _codeController,
                         style: TextStyle(
                             color: isDark
                                 ? Colors.white
                                 : const Color(0xFF0F172A)),
                         decoration: const InputDecoration(
-                            labelText: 'Price Per Year (₹) *'),
-                        keyboardType: TextInputType.number,
+                            labelText: 'Plan Code UNIQUE *',
+                            hintText: 'basic, premium, enterprise'),
                         validator: (val) =>
                             val == null || val.isEmpty ? 'Required' : null,
+                        enabled: widget.plan == null,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _discountController,
+                      const SizedBox(height: 12),
+                      pair(
+                        TextFormField(
+                          controller: _priceMonthController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Price Per Month (₹) *'),
+                          keyboardType: TextInputType.number,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                        TextFormField(
+                          controller: _priceYearController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Price Per Year (₹) *'),
+                          keyboardType: TextInputType.number,
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      pair(
+                        TextFormField(
+                          controller: _discountController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Discount Percent (%)'),
+                          keyboardType: TextInputType.number,
+                        ),
+                        TextFormField(
+                          controller: _offerTextController,
+                          style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
+                          decoration: const InputDecoration(
+                              labelText: 'Offer Text Banner',
+                              hintText: 'Festive Sale: 20% Off!'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _featuresController,
                         style: TextStyle(
                             color: isDark
                                 ? Colors.white
                                 : const Color(0xFF0F172A)),
                         decoration: const InputDecoration(
-                            labelText: 'Discount Percent (%)'),
-                        keyboardType: TextInputType.number,
+                          labelText: 'Key Features (comma-separated)',
+                          hintText: 'Core ERP, IoT integration, LMS Access',
+                        ),
+                        maxLines: 2,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _offerTextController,
-                        style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A)),
-                        decoration: const InputDecoration(
-                            labelText: 'Offer Text Banner',
-                            hintText: 'Festive Sale: 20% Off!'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _featuresController,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                  decoration: const InputDecoration(
-                    labelText: 'Key Features (comma-separated)',
-                    hintText: 'Core ERP, IoT integration, LMS Access',
+                    ],
                   ),
-                  maxLines: 2,
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

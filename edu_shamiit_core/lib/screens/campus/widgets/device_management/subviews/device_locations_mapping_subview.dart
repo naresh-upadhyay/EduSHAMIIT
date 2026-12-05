@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -3740,8 +3741,9 @@ class _DeviceLocationsMappingSubviewState
                     isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
               ),
               child: Image.network(
-                details?.imageUrl ??
-                    'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80',
+                AppConfig.resolveUrl(details?.imageUrl).isNotEmpty
+                    ? AppConfig.resolveUrl(details?.imageUrl)
+                    : 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80',
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: 110,

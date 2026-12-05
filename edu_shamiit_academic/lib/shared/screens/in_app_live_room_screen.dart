@@ -271,50 +271,64 @@ class _InAppLiveRoomScreenState extends State<InAppLiveRoomScreen>
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          Row(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 750;
+          final panelW = isWide ? 340.0 : constraints.maxWidth;
+          return Stack(
             children: [
-              // Main Video Grid
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: _buildVideoGrid(tracks),
-                    ),
-                    _buildBottomControls(),
-                  ],
-                ),
-              ),
-              // Sidebar Panels
-              if (_isChatOpen) _buildChatSidebar(),
-              if (_isParticipantsOpen) _buildParticipantsSidebar(tracks),
-            ],
-          ),
-          // Floating reactions layer
-          ..._reactions.map((reaction) {
-            return AnimatedBuilder(
-              animation: reaction.controller,
-              builder: (context, child) {
-                final value = reaction.controller.value;
-                final yPos =
-                    MediaQuery.of(context).size.height * 0.7 * (1 - value);
-                final opacity = (1.0 - value).clamp(0.0, 1.0);
-                return Positioned(
-                  bottom: 100 + yPos,
-                  left: reaction.leftOffset,
-                  child: Opacity(
-                    opacity: opacity,
-                    child: Text(
-                      reaction.emoji,
-                      style: const TextStyle(fontSize: 48),
+              Row(
+                children: [
+                  // Main Video Grid
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: _buildVideoGrid(tracks),
+                        ),
+                        _buildBottomControls(),
+                      ],
                     ),
                   ),
+                  // Desktop/Tablet Docked Sidebar Panels
+                  if (isWide && _isChatOpen) _buildChatSidebar(width: panelW),
+                  if (isWide && _isParticipantsOpen)
+                    _buildParticipantsSidebar(tracks, width: panelW),
+                ],
+              ),
+              // Mobile Overlay Sidebar Panels
+              if (!isWide && (_isChatOpen || _isParticipantsOpen))
+                Positioned.fill(
+                  child: _isChatOpen
+                      ? _buildChatSidebar(width: panelW)
+                      : _buildParticipantsSidebar(tracks, width: panelW),
+                ),
+              // Floating reactions layer
+              ..._reactions.map((reaction) {
+                return AnimatedBuilder(
+                  animation: reaction.controller,
+                  builder: (context, child) {
+                    final value = reaction.controller.value;
+                    final yPos =
+                        MediaQuery.of(context).size.height * 0.7 * (1 - value);
+                    final opacity = (1.0 - value).clamp(0.0, 1.0);
+                    return Positioned(
+                      bottom: 100 + yPos,
+                      left: reaction.leftOffset,
+                      child: Opacity(
+                        opacity: opacity,
+                        child: Text(
+                          reaction.emoji,
+                          style: const TextStyle(fontSize: 48),
+                        ),
+                      ),
+                    );
+                  },
                 );
-              },
-            );
-          }),
-        ],
+              }),
+            ],
+          );
+        },
       ),
     );
   }
@@ -690,8 +704,13 @@ class _InAppLiveRoomScreenState extends State<InAppLiveRoomScreen>
                 isHandRaised: false))
         .isHandRaised;
 
+    final isCompact = MediaQuery.sizeOf(context).width < 480;
+    final btnSize = isCompact ? 44.0 : 52.0;
+    final gap = isCompact ? 8.0 : 14.0;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 10 : 16, vertical: isCompact ? 12 : 16),
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         border: Border(
@@ -700,102 +719,125 @@ class _InAppLiveRoomScreenState extends State<InAppLiveRoomScreen>
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Mic Toggle
-            _buildRoundButton(
-              onPressed: () => _roomService.toggleMic(),
-              icon: _roomService.isMicMuted ? Icons.mic_off : Icons.mic,
-              backgroundColor: _roomService.isMicMuted
-                  ? Colors.red
-                  : const Color(0xFF334155),
-              iconColor: Colors.white,
-              tooltip: _roomService.isMicMuted
-                  ? 'Unmute microphone'
-                  : 'Mute microphone',
+        child: Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Mic Toggle
+                _buildRoundButton(
+                  onPressed: () => _roomService.toggleMic(),
+                  icon: _roomService.isMicMuted ? Icons.mic_off : Icons.mic,
+                  backgroundColor: _roomService.isMicMuted
+                      ? Colors.red
+                      : const Color(0xFF334155),
+                  iconColor: Colors.white,
+                  tooltip: _roomService.isMicMuted
+                      ? 'Unmute microphone'
+                      : 'Mute microphone',
+                  size: btnSize,
+                ),
+                SizedBox(width: gap),
+                // Camera Toggle
+                _buildRoundButton(
+                  onPressed: () => _roomService.toggleCamera(),
+                  icon: _roomService.isCamOff
+                      ? Icons.videocam_off
+                      : Icons.videocam,
+                  backgroundColor: _roomService.isCamOff
+                      ? Colors.red
+                      : const Color(0xFF334155),
+                  iconColor: Colors.white,
+                  tooltip:
+                      _roomService.isCamOff ? 'Start camera' : 'Stop camera',
+                  size: btnSize,
+                ),
+                SizedBox(width: gap),
+                // Screen Share Toggle
+                Builder(
+                  builder: (context) {
+                    final isSomeoneElseSharing =
+                        _roomService.isAnyScreenSharing &&
+                            !_roomService.isScreenSharing;
+                    return _buildRoundButton(
+                      onPressed: isSomeoneElseSharing
+                          ? () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'Only one person is allowed to share their screen at a time.'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          : () => _roomService.toggleScreenShare(),
+                      icon: _roomService.isScreenSharing
+                          ? Icons.stop_screen_share
+                          : Icons.screen_share,
+                      backgroundColor: _roomService.isScreenSharing
+                          ? const Color(0xFF10B981)
+                          : (isSomeoneElseSharing
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFF334155)),
+                      iconColor:
+                          isSomeoneElseSharing ? Colors.white24 : Colors.white,
+                      tooltip: _roomService.isScreenSharing
+                          ? 'Stop screen sharing'
+                          : (isSomeoneElseSharing
+                              ? 'Screen share is currently active by another participant'
+                              : 'Share screen'),
+                      size: btnSize,
+                    );
+                  },
+                ),
+                SizedBox(width: gap),
+                // Hand Raise
+                _buildRoundButton(
+                  onPressed: () => _roomService.toggleHandRaise(),
+                  icon: Icons.pan_tool,
+                  backgroundColor: hasHandRaised
+                      ? const Color(0xFFFBBF24)
+                      : const Color(0xFF334155),
+                  iconColor: hasHandRaised ? Colors.black : Colors.white,
+                  tooltip: hasHandRaised ? 'Lower hand' : 'Raise hand',
+                  size: btnSize,
+                ),
+                SizedBox(width: gap),
+                // Reactions Popup
+                _buildReactionsTrigger(size: btnSize),
+                if (widget.currentUserRole == 'teacher') ...[
+                  SizedBox(width: gap),
+                  // Start/Stop Recording (Teacher only)
+                  _buildRoundButton(
+                    onPressed: () => _toggleRecording(),
+                    icon: _roomService.isRecording
+                        ? Icons.stop
+                        : Icons.fiber_manual_record,
+                    backgroundColor: _roomService.isRecording
+                        ? Colors.red
+                        : const Color(0xFF334155),
+                    iconColor:
+                        _roomService.isRecording ? Colors.white : Colors.red,
+                    tooltip: _roomService.isRecording
+                        ? 'Stop recording'
+                        : 'Start recording',
+                    size: btnSize,
+                  ),
+                ],
+                SizedBox(width: isCompact ? 12 : 24),
+                // Disconnect Call
+                _buildRoundButton(
+                  onPressed: () => _showLeaveConfirmation(),
+                  icon: Icons.call_end,
+                  backgroundColor: Colors.red,
+                  iconColor: Colors.white,
+                  tooltip: 'Disconnect',
+                  size: btnSize,
+                ),
+              ],
             ),
-            const SizedBox(width: 14),
-            // Camera Toggle
-            _buildRoundButton(
-              onPressed: () => _roomService.toggleCamera(),
-              icon: _roomService.isCamOff ? Icons.videocam_off : Icons.videocam,
-              backgroundColor:
-                  _roomService.isCamOff ? Colors.red : const Color(0xFF334155),
-              iconColor: Colors.white,
-              tooltip: _roomService.isCamOff ? 'Start camera' : 'Stop camera',
-            ),
-            const SizedBox(width: 14),
-            // Screen Share Toggle
-            Builder(
-              builder: (context) {
-                final isSomeoneElseSharing = _roomService.isAnyScreenSharing && !_roomService.isScreenSharing;
-                return _buildRoundButton(
-                  onPressed: isSomeoneElseSharing
-                      ? () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Only one person is allowed to share their screen at a time.'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        }
-                      : () => _roomService.toggleScreenShare(),
-                  icon: _roomService.isScreenSharing
-                      ? Icons.stop_screen_share
-                      : Icons.screen_share,
-                  backgroundColor: _roomService.isScreenSharing
-                      ? const Color(0xFF10B981)
-                      : (isSomeoneElseSharing ? const Color(0xFF1E293B) : const Color(0xFF334155)),
-                  iconColor: isSomeoneElseSharing ? Colors.white24 : Colors.white,
-                  tooltip: _roomService.isScreenSharing
-                      ? 'Stop screen sharing'
-                      : (isSomeoneElseSharing ? 'Screen share is currently active by another participant' : 'Share screen'),
-                );
-              }
-            ),
-            const SizedBox(width: 14),
-            // Hand Raise
-            _buildRoundButton(
-              onPressed: () => _roomService.toggleHandRaise(),
-              icon: Icons.pan_tool,
-              backgroundColor: hasHandRaised
-                  ? const Color(0xFFFBBF24)
-                  : const Color(0xFF334155),
-              iconColor: hasHandRaised ? Colors.black : Colors.white,
-              tooltip: hasHandRaised ? 'Lower hand' : 'Raise hand',
-            ),
-            const SizedBox(width: 14),
-            // Reactions Popup
-            _buildReactionsTrigger(),
-            if (widget.currentUserRole == 'teacher') ...[
-              const SizedBox(width: 14),
-              // Start/Stop Recording (Teacher only)
-              _buildRoundButton(
-                onPressed: () => _toggleRecording(),
-                icon: _roomService.isRecording
-                    ? Icons.stop
-                    : Icons.fiber_manual_record,
-                backgroundColor: _roomService.isRecording
-                    ? Colors.red
-                    : const Color(0xFF334155),
-                iconColor:
-                    _roomService.isRecording ? Colors.white : Colors.red,
-                tooltip: _roomService.isRecording
-                    ? 'Stop recording'
-                    : 'Start recording',
-              ),
-            ],
-            const SizedBox(width: 24),
-            // Disconnect Call
-            _buildRoundButton(
-              onPressed: () => _showLeaveConfirmation(),
-              icon: Icons.call_end,
-              backgroundColor: Colors.red,
-              iconColor: Colors.white,
-              tooltip: 'Disconnect',
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -807,36 +849,39 @@ class _InAppLiveRoomScreenState extends State<InAppLiveRoomScreen>
     required Color backgroundColor,
     required Color iconColor,
     required String tooltip,
+    double size = 52,
   }) {
     return Tooltip(
       message: tooltip,
       child: Container(
-        width: 52,
-        height: 52,
+        width: size,
+        height: size,
         decoration:
             BoxDecoration(color: backgroundColor, shape: BoxShape.circle),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(size / 2),
             onTap: onPressed,
-            child: Icon(icon, color: iconColor, size: 22),
+            child: Icon(icon, color: iconColor, size: size * 0.42),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildReactionsTrigger() {
+  Widget _buildReactionsTrigger({double size = 52}) {
     return PopupMenuButton<String>(
       onSelected: (emoji) => _roomService.sendReaction(emoji),
+      padding: EdgeInsets.zero,
       icon: Container(
-        width: 52,
-        height: 52,
+        width: size,
+        height: size,
         decoration: const BoxDecoration(
             color: Color(0xFF334155), shape: BoxShape.circle),
-        child: const Center(
-            child: Icon(Icons.insert_emoticon, color: Colors.white, size: 22)),
+        child: Center(
+            child: Icon(Icons.insert_emoticon,
+                color: Colors.white, size: size * 0.42)),
       ),
       color: const Color(0xFF1E293B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -861,9 +906,9 @@ class _InAppLiveRoomScreenState extends State<InAppLiveRoomScreen>
     );
   }
 
-  Widget _buildChatSidebar() {
+  Widget _buildChatSidebar({double width = 340}) {
     return Container(
-      width: 340,
+      width: width,
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         border: Border(
@@ -1043,10 +1088,11 @@ class _InAppLiveRoomScreenState extends State<InAppLiveRoomScreen>
     }
   }
 
-  Widget _buildParticipantsSidebar(List<LiveKitParticipantTrack> tracks) {
+  Widget _buildParticipantsSidebar(List<LiveKitParticipantTrack> tracks,
+      {double width = 340}) {
     final isTeacher = widget.currentUserRole == 'teacher';
     return Container(
-      width: 340,
+      width: width,
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
         border: Border(

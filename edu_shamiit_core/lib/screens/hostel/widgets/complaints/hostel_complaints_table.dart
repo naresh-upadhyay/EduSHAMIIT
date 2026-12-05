@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -406,11 +407,12 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
   );
 
   Widget _buildComplaintThumbnail(HostelComplaintItem c, bool isDark) {
-    if (c.thumbnailUrl != null && c.thumbnailUrl!.isNotEmpty) {
+    final thumbUrl = AppConfig.resolveUrl(c.thumbnailUrl);
+    if (thumbUrl.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: Image.network(
-          c.thumbnailUrl!,
+          thumbUrl,
           width: 32,
           height: 32,
           fit: BoxFit.cover,

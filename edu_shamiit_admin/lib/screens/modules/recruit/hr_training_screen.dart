@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
@@ -444,6 +445,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
         title: Row(
@@ -488,7 +490,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           ],
         ),
         content: SizedBox(
-          width: 500,
+          width: math.min(500.0, MediaQuery.sizeOf(ctx).width - 80),
           child: dateSessions.isEmpty
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),

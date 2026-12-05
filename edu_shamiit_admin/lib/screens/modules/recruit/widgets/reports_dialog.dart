@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../../../core/file_download_helper.dart';
@@ -100,11 +101,12 @@ class _ReportsDialogState extends State<ReportsDialog> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 840,
-        height: 660,
-        padding: const EdgeInsets.all(28),
+        width: math.min(840.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(660.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

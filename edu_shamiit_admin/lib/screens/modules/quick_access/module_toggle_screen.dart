@@ -307,9 +307,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           backgroundColor: Colors.transparent,
           insetPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-          child: Container(
-            width: 450,
-            decoration: BoxDecoration(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450, maxHeight: 560),
+            child: SingleChildScrollView(
+              child: Container(
+                width: double.maxFinite,
+                decoration: BoxDecoration(
               color: isDark ? const Color(0xFF13182C) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -520,6 +523,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   ),
                 ),
               ],
+            ),
+            ),
             ),
           ),
         );
@@ -836,12 +841,17 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         final isDark = theme.brightness == Brightness.dark;
 
         return Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           backgroundColor: theme.scaffoldBackgroundColor,
-          child: Container(
-            width: 480,
-            padding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              child: Container(
+                width: double.maxFinite,
+                padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
@@ -981,6 +991,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
               ],
             ),
+              ),
+            ),
           ),
         );
       },
@@ -1023,6 +1035,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: theme.scaffoldBackgroundColor,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
@@ -1030,10 +1044,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 isNew ? 'Create Master Module' : 'Edit Master Module',
                 style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
               ),
-              content: SingleChildScrollView(
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
                 child: SizedBox(
-                  width: 500,
-                  child: Column(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const SizedBox(height: 16),
@@ -1188,6 +1204,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     ],
                   ),
                 ),
+              ),
               ),
               actions: [
                 TextButton(
@@ -3424,10 +3441,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                           shape: BoxShape.circle,
                         ),
                         child: ClipOval(
-                          child: (logoUrl.startsWith('http://') ||
-                                  logoUrl.startsWith('https://'))
+                          child: AppConfig.resolveUrl(logoUrl).isNotEmpty
                               ? Image.network(
-                                  logoUrl,
+                                  AppConfig.resolveUrl(logoUrl),
                                   fit: BoxFit.cover,
                                   errorBuilder: (c, o, s) => Icon(
                                     Icons.school_outlined,

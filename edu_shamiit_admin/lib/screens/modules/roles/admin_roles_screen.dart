@@ -603,17 +603,66 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         builder: (context, constraints) {
           final double width = constraints.maxWidth;
           const double spacing = 12.0;
-          final int cols;
-          if (width >= 1100) {
-            cols = 5;
-          } else if (width >= 750) {
-            cols = 3;
-          } else if (width >= 480) {
-            cols = 2;
-          } else {
-            cols = 1;
+          final cards = [
+            (
+              'Total Roles',
+              '${systemRoles + customRoles}',
+              'Active roles in system',
+              Icons.shield_outlined,
+              const Color(0xFF818CF8),
+            ),
+            (
+              'System Roles',
+              '$systemRoles',
+              'Default system roles',
+              Icons.security_outlined,
+              const Color(0xFF38BDF8),
+            ),
+            (
+              'Custom Roles',
+              '$customRoles',
+              'Custom created roles',
+              Icons.group_outlined,
+              const Color(0xFF60A5FA),
+            ),
+            (
+              'Users Assigned',
+              '$usersCount',
+              'Users with roles',
+              Icons.people_outline,
+              const Color(0xFF34D399),
+            ),
+            (
+              'Permissions',
+              '$totalPermissionsAssigned',
+              'Total assigned permissions',
+              Icons.key_outlined,
+              const Color(0xFFFBBF24),
+            ),
+          ];
+
+          if (width < 600) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (int i = 0; i < cards.length; i++) ...[
+                    _buildMetricCardItem(
+                      cards[i].$1,
+                      cards[i].$2,
+                      cards[i].$3,
+                      cards[i].$4,
+                      cards[i].$5,
+                      176,
+                    ),
+                    if (i < cards.length - 1) const SizedBox(width: spacing),
+                  ],
+                ],
+              ),
+            );
           }
 
+          final int cols = width >= 1100 ? 5 : (width >= 750 ? 3 : 2);
           final double totalSpacing = (cols - 1) * spacing;
           final double cardWidth =
               ((width - totalSpacing) / cols).floorToDouble();
@@ -622,41 +671,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             spacing: spacing,
             runSpacing: spacing,
             children: [
-              _buildMetricCardItem(
-                  'Total Roles',
-                  '${systemRoles + customRoles}',
-                  'Active roles in system',
-                  Icons.shield_outlined,
-                  const Color(0xFF818CF8),
-                  cardWidth),
-              _buildMetricCardItem(
-                  'System Roles',
-                  '$systemRoles',
-                  'Default system roles',
-                  Icons.security_outlined,
-                  const Color(0xFF38BDF8),
-                  cardWidth),
-              _buildMetricCardItem(
-                  'Custom Roles',
-                  '$customRoles',
-                  'Custom created roles',
-                  Icons.group_outlined,
-                  const Color(0xFF60A5FA),
-                  cardWidth),
-              _buildMetricCardItem(
-                  'Users Assigned',
-                  '$usersCount',
-                  'Users with roles',
-                  Icons.people_outline,
-                  const Color(0xFF34D399),
-                  cardWidth),
-              _buildMetricCardItem(
-                  'Permissions',
-                  '$totalPermissionsAssigned',
-                  'Total assigned permissions',
-                  Icons.key_outlined,
-                  const Color(0xFFFBBF24),
-                  cardWidth),
+              for (final c in cards)
+                _buildMetricCardItem(c.$1, c.$2, c.$3, c.$4, c.$5, cardWidth),
             ],
           );
         },
@@ -907,31 +923,34 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   // =========================================================================
   Widget _buildRolesTabContent(bool isMobile) {
     if (isMobile) {
-      return Column(
-        children: [
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: _cardBg,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _borderColor),
-              ),
-              child: Column(
-                children: [
-                  _buildFilterSection(),
-                  Expanded(child: _buildRolesTable()),
-                ],
-              ),
-            ),
-          ),
-          if (_selectedRole != null) ...[
-            const SizedBox(height: 12),
+      return SingleChildScrollView(
+        child: Column(
+          children: [
             SizedBox(
-              height: 380,
-              child: _buildRolesRightSidebarSection(),
+              height: 440,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Column(
+                  children: [
+                    _buildFilterSection(),
+                    Expanded(child: _buildRolesTable()),
+                  ],
+                ),
+              ),
             ),
+            if (_selectedRole != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 390,
+                child: _buildRolesRightSidebarSection(),
+              ),
+            ],
           ],
-        ],
+        ),
       );
     }
 
@@ -968,17 +987,24 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
 
   Widget _buildFilterSection() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: _borderColor)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                width: 220,
+                width: 210,
                 height: 32,
                 child: TextField(
                   textAlignVertical: TextAlignVertical.center,
@@ -1016,7 +1042,6 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
               Container(
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1048,7 +1073,6 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
               Container(
                 height: 32,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1138,13 +1162,19 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
 
     return Column(
       children: [
-        // Table Header
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: _scaffoldBg.withValues(alpha: 0.5),
-            border: Border(bottom: BorderSide(color: _borderColor)),
-          ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tableContent = Column(
+                children: [
+                  // Table Header
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _scaffoldBg.withValues(alpha: 0.5),
+                      border: Border(bottom: BorderSide(color: _borderColor)),
+                    ),
           child: Row(
             children: [
               Expanded(
@@ -1569,6 +1599,22 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   },
                 ),
         ),
+                ],
+              );
+              if (constraints.maxWidth < 720) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: 720,
+                    height: constraints.maxHeight,
+                    child: tableContent,
+                  ),
+                );
+              }
+              return tableContent;
+            },
+          ),
+        ),
 
         // Reusable Pagination Footer with Rows Per Page Selection
         _buildPaginationFooter(
@@ -1600,13 +1646,17 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     final endIndex = (currentPage * pageSize).clamp(0, totalCount);
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border(top: BorderSide(color: _borderColor)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
             totalCount == 0
@@ -1614,75 +1664,84 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 : 'Showing $startIndex to $endIndex of $totalCount roles',
             style: TextStyle(color: _textMuted, fontSize: 11.5),
           ),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // Previous Page Button
-              IconButton(
-                icon: Icon(
-                  Icons.chevron_left_rounded,
-                  size: 18,
-                  color: currentPage > 1
-                      ? _textPrimary
-                      : _textMuted.withValues(alpha: 0.3),
-                ),
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: currentPage > 1
-                    ? () => onPageChanged(currentPage - 1)
-                    : null,
-              ),
-              const SizedBox(width: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Previous Page Button
+                  IconButton(
+                    icon: Icon(
+                      Icons.chevron_left_rounded,
+                      size: 18,
+                      color: currentPage > 1
+                          ? _textPrimary
+                          : _textMuted.withValues(alpha: 0.3),
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    constraints:
+                        const BoxConstraints(minWidth: 28, minHeight: 28),
+                    onPressed: currentPage > 1
+                        ? () => onPageChanged(currentPage - 1)
+                        : null,
+                  ),
+                  const SizedBox(width: 2),
 
-              // Numbered Page Pills (e.g. [1], [2], [3])
-              ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
-                final pageNum = i + 1;
-                final isCurrent = pageNum == currentPage;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: InkWell(
-                    onTap: () => onPageChanged(pageNum),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isCurrent
-                            ? Theme.of(context).colorScheme.primary
-                            : _borderColor.withValues(alpha: 0.25),
+                  // Numbered Page Pills (e.g. [1], [2], [3])
+                  ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
+                    final pageNum = i + 1;
+                    final isCurrent = pageNum == currentPage;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: InkWell(
+                        onTap: () => onPageChanged(pageNum),
                         borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '$pageNum',
-                        style: TextStyle(
-                          color: isCurrent ? Colors.white : _textSecondary,
-                          fontSize: 11,
-                          fontWeight:
-                              isCurrent ? FontWeight.bold : FontWeight.normal,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isCurrent
+                                ? Theme.of(context).colorScheme.primary
+                                : _borderColor.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '$pageNum',
+                            style: TextStyle(
+                              color: isCurrent ? Colors.white : _textSecondary,
+                              fontSize: 11,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
                         ),
                       ),
+                    );
+                  }),
+
+                  const SizedBox(width: 2),
+                  // Next Page Button
+                  IconButton(
+                    icon: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: currentPage < totalPages
+                          ? _textPrimary
+                          : _textMuted.withValues(alpha: 0.3),
                     ),
+                    padding: const EdgeInsets.all(4),
+                    constraints:
+                        const BoxConstraints(minWidth: 28, minHeight: 28),
+                    onPressed: currentPage < totalPages
+                        ? () => onPageChanged(currentPage + 1)
+                        : null,
                   ),
-                );
-              }),
-
-              const SizedBox(width: 2),
-              // Next Page Button
-              IconButton(
-                icon: Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: currentPage < totalPages
-                      ? _textPrimary
-                      : _textMuted.withValues(alpha: 0.3),
-                ),
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: currentPage < totalPages
-                    ? () => onPageChanged(currentPage + 1)
-                    : null,
+                ],
               ),
-
-              const SizedBox(width: 14),
 
               // Rows per page dropdown selector
               Row(
@@ -3457,11 +3516,13 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              child: Container(
-                width: 650,
-                padding: const EdgeInsets.all(24),
-                child: Column(
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: 650, maxHeight: 740),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -4095,6 +4156,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     ),
                   ],
                 ),
+                ),
               ),
             );
           },
@@ -4122,12 +4184,13 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              child: Container(
-                width: 600,
-                height: 520,
-                padding: const EdgeInsets.all(24),
-                child: Column(
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: 600, maxHeight: 540),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -4364,6 +4427,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     ),
                   ],
                 ),
+                ),
               ),
             );
           },
@@ -4387,12 +4451,12 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           insetPadding:
-              const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Container(
-            width: 600,
-            height: 480,
-            padding: const EdgeInsets.all(24),
-            child: Column(
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600, maxHeight: 520),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -4540,6 +4604,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 ),
               ],
             ),
+            ),
           ),
         );
       },
@@ -4558,81 +4623,83 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           insetPadding:
-              const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Container(
-            width: 580,
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 580),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(Icons.help_outline_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 20),
                       ),
-                      child: Icon(Icons.help_outline_rounded,
-                          color: Theme.of(context).colorScheme.primary,
-                          size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'How Role Hierarchy Works in EduSHAMIIT ERP',
-                        style: TextStyle(
-                            color: _textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Outfit'),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'How Role Hierarchy Works in EduSHAMIIT ERP',
+                          style: TextStyle(
+                              color: _textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Outfit'),
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, size: 18, color: _textSecondary),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                Divider(height: 24, color: _borderColor),
-                _buildHowItWorksItem(
-                  '1. Tree Hierarchy & Depth Levels',
-                  'Roles exist in a directed tree structure. Level 1 represents root management (e.g. Super Admin), Level 2 covers institutional heads, Level 3 operational roles, and Level 4 specialized functions.',
-                ),
-                const SizedBox(height: 12),
-                _buildHowItWorksItem(
-                  '2. Automatic Permission Inheritance',
-                  'Child roles automatically inherit all functional permissions granted to their ancestor roles. Direct grants supplement inherited privileges.',
-                ),
-                const SizedBox(height: 12),
-                _buildHowItWorksItem(
-                  '3. Graph Integrity & Cycle Prevention',
-                  'The hierarchy engine prevents circular references (e.g. A -> B -> A) and self-parenting to guarantee reliable authorization trees.',
-                ),
-                const SizedBox(height: 12),
-                _buildHowItWorksItem(
-                  '4. Cascading Level Recalculation',
-                  'When a parent role is moved or re-anchored, all subordinate children and grandchildren have their hierarchy depth levels automatically updated.',
-                ),
-                const SizedBox(height: 20),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('Got It'),
+                      IconButton(
+                        icon: Icon(Icons.close, size: 18, color: _textSecondary),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  Divider(height: 24, color: _borderColor),
+                  _buildHowItWorksItem(
+                    '1. Tree Hierarchy & Depth Levels',
+                    'Roles exist in a directed tree structure. Level 1 represents root management (e.g. Super Admin), Level 2 covers institutional heads, Level 3 operational roles, and Level 4 specialized functions.',
+                  ),
+                  const SizedBox(height: 12),
+                  _buildHowItWorksItem(
+                    '2. Automatic Permission Inheritance',
+                    'Child roles automatically inherit all functional permissions granted to their ancestor roles. Direct grants supplement inherited privileges.',
+                  ),
+                  const SizedBox(height: 12),
+                  _buildHowItWorksItem(
+                    '3. Graph Integrity & Cycle Prevention',
+                    'The hierarchy engine prevents circular references (e.g. A -> B -> A) and self-parenting to guarantee reliable authorization trees.',
+                  ),
+                  const SizedBox(height: 12),
+                  _buildHowItWorksItem(
+                    '4. Cascading Level Recalculation',
+                    'When a parent role is moved or re-anchored, all subordinate children and grandchildren have their hierarchy depth levels automatically updated.',
+                  ),
+                  const SizedBox(height: 20),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text('Got It'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

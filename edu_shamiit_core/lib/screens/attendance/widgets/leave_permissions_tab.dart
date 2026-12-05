@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'dart:math' as math;
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
@@ -1255,12 +1256,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                           .colorScheme
                                           .primary
                                           .withValues(alpha: 0.15),
-                                      backgroundImage: (req.avatarUrl != null &&
-                                              req.avatarUrl!.isNotEmpty)
-                                          ? NetworkImage(req.avatarUrl!)
-                                          : null,
-                                      child: (req.avatarUrl == null ||
-                                              req.avatarUrl!.isEmpty)
+                                      backgroundImage:
+                                          AppConfig.resolveUrl(req.avatarUrl)
+                                                  .isNotEmpty
+                                              ? NetworkImage(
+                                                  AppConfig.resolveUrl(
+                                                      req.avatarUrl))
+                                              : null,
+                                      child: AppConfig.resolveUrl(req.avatarUrl)
+                                              .isEmpty
                                           ? Text(
                                               req.applicantName.isNotEmpty
                                                   ? req.applicantName[0]
@@ -1844,10 +1848,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                         .primary
                         .withValues(alpha: 0.15),
                     backgroundImage:
-                        (emp.avatarUrl != null && emp.avatarUrl!.isNotEmpty)
-                            ? NetworkImage(emp.avatarUrl!)
+                        AppConfig.resolveUrl(emp.avatarUrl).isNotEmpty
+                            ? NetworkImage(AppConfig.resolveUrl(emp.avatarUrl))
                             : null,
-                    child: (emp.avatarUrl == null || emp.avatarUrl!.isEmpty)
+                    child: AppConfig.resolveUrl(emp.avatarUrl).isEmpty
                         ? Text(
                             emp.fullName.isNotEmpty
                                 ? emp.fullName[0].toUpperCase()
@@ -2654,12 +2658,15 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                               const Color(0xFF06B6D4)
                                                   .withValues(alpha: 0.15),
                                           backgroundImage:
-                                              (p.avatarUrl != null &&
-                                                      p.avatarUrl!.isNotEmpty)
-                                                  ? NetworkImage(p.avatarUrl!)
+                                              AppConfig.resolveUrl(p.avatarUrl)
+                                                      .isNotEmpty
+                                                  ? NetworkImage(
+                                                      AppConfig.resolveUrl(
+                                                          p.avatarUrl))
                                                   : null,
-                                          child: (p.avatarUrl == null ||
-                                                  p.avatarUrl!.isEmpty)
+                                          child:
+                                              AppConfig.resolveUrl(p.avatarUrl)
+                                                      .isEmpty
                                               ? Text(
                                                   p.applicantName.isNotEmpty
                                                       ? p.applicantName[0]
@@ -3481,10 +3488,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             backgroundColor:
                 Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
             backgroundImage:
-                (item.avatarUrl != null && item.avatarUrl!.isNotEmpty)
-                    ? NetworkImage(item.avatarUrl!)
+                AppConfig.resolveUrl(item.avatarUrl).isNotEmpty
+                    ? NetworkImage(AppConfig.resolveUrl(item.avatarUrl))
                     : null,
-            child: (item.avatarUrl == null || item.avatarUrl!.isEmpty)
+            child: AppConfig.resolveUrl(item.avatarUrl).isEmpty
                 ? Text(
                     item.employeeName.isNotEmpty
                         ? item.employeeName[0].toUpperCase()

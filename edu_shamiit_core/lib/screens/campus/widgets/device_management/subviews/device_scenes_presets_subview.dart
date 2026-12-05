@@ -16,7 +16,7 @@ class DeviceScenesPresetsSubview extends StatefulWidget {
 
   const DeviceScenesPresetsSubview({
     super.key,
-    this.apiBaseUrl = 'http://localhost:8082/api/v1/devices',
+    this.apiBaseUrl = '',
     this.onBackToDashboard,
     this.onExecuteScene,
   });

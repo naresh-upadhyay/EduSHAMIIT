@@ -730,10 +730,29 @@ class DocumentPreviewPanel extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.network(
-              doc.fileUrl!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Center(
+            if (AppConfig.resolveUrl(doc.fileUrl).isNotEmpty)
+              Image.network(
+                AppConfig.resolveUrl(doc.fileUrl),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.image_outlined, size: 40, color: textMuted),
+                      const SizedBox(height: 6),
+                      Text(
+                        doc.fileName ?? doc.title,
+                        style: TextStyle(
+                            fontFamily: AppFonts.body,
+                            fontSize: 11,
+                            color: textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -749,7 +768,6 @@ class DocumentPreviewPanel extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
             Positioned(
               left: 0,
               right: 0,

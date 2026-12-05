@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
@@ -119,84 +120,96 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
           final filteredSecs = selClass == null ? sections : sections.where((s) => s['class_id']?.toString() == selClass).toList();
           return AlertDialog(
             backgroundColor: p.surface,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: Text('Create New Discussion / Q&A Thread', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
             content: SizedBox(
-              width: 580,
+              width: math.min(580.0, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextField(controller: titleCtrl, decoration: InputDecoration(labelText: 'Discussion Title *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                            key: ValueKey('d_c_$selCourse'),
-                            initialValue: selCourse,
-                            isDense: true,
-                            decoration: InputDecoration(labelText: 'Course *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                            items: courses.map((cr) => DropdownMenuItem(value: cr['id'].toString(), child: Text(cr['title'].toString(), overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (v) { if (v != null) setSt(() => selCourse = v); },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                            key: ValueKey('d_tp_$selType'),
-                            initialValue: selType,
-                            isDense: true,
-                            decoration: InputDecoration(labelText: 'Discussion Type', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                            items: (dTypes.isEmpty
-                                    ? [{'code': 'general', 'label': 'General Discussion'}, {'code': 'doubt_qa', 'label': 'Doubt / Q&A'}]
-                                    : dTypes)
-                                .map((t) => DropdownMenuItem(value: t['code'].toString(), child: Text(t['label'].toString())))
-                                .toList(),
-                            onChanged: (v) { if (v != null) setSt(() => selType = v); },
-                          ),
-                        ),
-                      ],
+                    LayoutBuilder(
+                      builder: (_, box) {
+                        final stacked = box.maxWidth < 400;
+                        final courseDrop = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          key: ValueKey('d_c_$selCourse'),
+                          initialValue: selCourse,
+                          isDense: true,
+                          decoration: InputDecoration(labelText: 'Course *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                          items: courses.map((cr) => DropdownMenuItem(value: cr['id'].toString(), child: Text(cr['title'].toString(), overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) { if (v != null) setSt(() => selCourse = v); },
+                        );
+                        final typeDrop = AppSearchableDropdownFormField<String>.fromMenuItems(
+                          key: ValueKey('d_tp_$selType'),
+                          initialValue: selType,
+                          isDense: true,
+                          decoration: InputDecoration(labelText: 'Discussion Type', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                          items: (dTypes.isEmpty
+                                  ? [{'code': 'general', 'label': 'General Discussion'}, {'code': 'doubt_qa', 'label': 'Doubt / Q&A'}]
+                                  : dTypes)
+                              .map((t) => DropdownMenuItem(value: t['code'].toString(), child: Text(t['label'].toString())))
+                              .toList(),
+                          onChanged: (v) { if (v != null) setSt(() => selType = v); },
+                        );
+                        if (stacked) {
+                          return Column(children: [courseDrop, const SizedBox(height: 10), typeDrop]);
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: courseDrop),
+                            const SizedBox(width: 10),
+                            Expanded(child: typeDrop),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppSearchableDropdownFormField<String?>.fromMenuItems(
-                            key: ValueKey('d_sub_${selSubject ?? 'none'}'),
-                            initialValue: selSubject,
-                            isDense: true,
-                            allowClear: true,
-                            decoration: InputDecoration(labelText: 'Subject (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                            items: [const DropdownMenuItem(value: null, child: Text('Course Subject')), ...subjects.map((sb) => DropdownMenuItem(value: sb['id'].toString(), child: Text(sb['name'].toString())))],
-                            onChanged: (v) => setSt(() => selSubject = v),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: AppSearchableDropdownFormField<String?>.fromMenuItems(
-                            key: ValueKey('d_cls_${selClass ?? 'all'}'),
-                            initialValue: selClass,
-                            isDense: true,
-                            allowClear: true,
-                            decoration: InputDecoration(labelText: 'Class (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                            items: [const DropdownMenuItem(value: null, child: Text('All Classes')), ...classes.map((cl) => DropdownMenuItem(value: cl['id'].toString(), child: Text(cl['name'].toString())))],
-                            onChanged: (v) => setSt(() { selClass = v; selSection = null; }),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: AppSearchableDropdownFormField<String?>.fromMenuItems(
-                            key: ValueKey('d_sec_${selClass ?? 'all'}_${selSection ?? 'all'}'),
-                            initialValue: selSection,
-                            isDense: true,
-                            allowClear: true,
-                            decoration: InputDecoration(labelText: 'Section', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                            items: [const DropdownMenuItem(value: null, child: Text('All Sections')), ...filteredSecs.map((sc) => DropdownMenuItem(value: sc['id'].toString(), child: Text(sc['name'].toString())))],
-                            onChanged: (v) => setSt(() => selSection = v),
-                          ),
-                        ),
-                      ],
+                    LayoutBuilder(
+                      builder: (_, box) {
+                        final stacked = box.maxWidth < 460;
+                        final subjDrop = AppSearchableDropdownFormField<String?>.fromMenuItems(
+                          key: ValueKey('d_sub_${selSubject ?? 'none'}'),
+                          initialValue: selSubject,
+                          isDense: true,
+                          allowClear: true,
+                          decoration: InputDecoration(labelText: 'Subject (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                          items: [const DropdownMenuItem(value: null, child: Text('Course Subject')), ...subjects.map((sb) => DropdownMenuItem(value: sb['id'].toString(), child: Text(sb['name'].toString())))],
+                          onChanged: (v) => setSt(() => selSubject = v),
+                        );
+                        final clsDrop = AppSearchableDropdownFormField<String?>.fromMenuItems(
+                          key: ValueKey('d_cls_${selClass ?? 'all'}'),
+                          initialValue: selClass,
+                          isDense: true,
+                          allowClear: true,
+                          decoration: InputDecoration(labelText: 'Class (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                          items: [const DropdownMenuItem(value: null, child: Text('All Classes')), ...classes.map((cl) => DropdownMenuItem(value: cl['id'].toString(), child: Text(cl['name'].toString())))],
+                          onChanged: (v) => setSt(() { selClass = v; selSection = null; }),
+                        );
+                        final secDrop = AppSearchableDropdownFormField<String?>.fromMenuItems(
+                          key: ValueKey('d_sec_${selClass ?? 'all'}_${selSection ?? 'all'}'),
+                          initialValue: selSection,
+                          isDense: true,
+                          allowClear: true,
+                          decoration: InputDecoration(labelText: 'Section', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                          items: [const DropdownMenuItem(value: null, child: Text('All Sections')), ...filteredSecs.map((sc) => DropdownMenuItem(value: sc['id'].toString(), child: Text(sc['name'].toString())))],
+                          onChanged: (v) => setSt(() => selSection = v),
+                        );
+                        if (stacked) {
+                          return Column(children: [subjDrop, const SizedBox(height: 10), clsDrop, const SizedBox(height: 10), secDrop]);
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: subjDrop),
+                            const SizedBox(width: 10),
+                            Expanded(child: clsDrop),
+                            const SizedBox(width: 10),
+                            Expanded(child: secDrop),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 10),
                     TextField(controller: bodyCtrl, maxLines: 5, decoration: InputDecoration(labelText: 'Prompt / Question / Discussion Body *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
@@ -253,6 +266,7 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
       builder: (c) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: p.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
@@ -263,8 +277,8 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
             ],
           ),
           content: SizedBox(
-            width: 700,
-            height: 460,
+            width: math.min(700.0, MediaQuery.sizeOf(ctx).width - 80),
+            height: math.min(460.0, MediaQuery.sizeOf(ctx).height * 0.68),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

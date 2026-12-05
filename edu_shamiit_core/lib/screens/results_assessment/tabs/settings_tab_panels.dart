@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
@@ -922,9 +923,10 @@ class _RaWeightagePanelState extends ConsumerState<RaWeightagePanel> {
           if (!subItems.contains(subName)) subName = 'All Subjects';
 
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Text(asCopy || r == null ? 'Add Weightage Rule' : 'Edit Weightage Rule'),
             content: SizedBox(
-              width: 520,
+              width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1314,9 +1316,10 @@ class _RaGradingSchemesPanelState extends ConsumerState<RaGradingSchemesPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(asCopy || scheme == null ? 'Create Grading Scheme' : 'Edit Grading Scheme'),
           content: SizedBox(
-            width: 560,
+            width: math.min(560, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1409,27 +1412,30 @@ class _RaGradingSchemesPanelState extends ConsumerState<RaGradingSchemesPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(editIdx == null ? 'Add Grade Tier' : 'Edit Grade Tier — ${existing?['grade']}'),
           content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: gradeCtrl, decoration: const InputDecoration(labelText: 'Grade Label (e.g. A+, B) *', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(child: TextField(controller: minCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Min %', border: OutlineInputBorder(), isDense: true))),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextField(controller: maxCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Max %', border: OutlineInputBorder(), isDense: true))),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextField(controller: gpCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Grade Pt', border: OutlineInputBorder(), isDense: true))),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: remCtrl, decoration: const InputDecoration(labelText: 'Descriptor / Remarks', border: OutlineInputBorder(), isDense: true)),
-                SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Passing Grade'), value: isPassing, onChanged: (v) => setD(() => isPassing = v)),
-              ],
+            width: math.min(420, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: gradeCtrl, decoration: const InputDecoration(labelText: 'Grade Label (e.g. A+, B) *', border: OutlineInputBorder(), isDense: true)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: minCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Min %', border: OutlineInputBorder(), isDense: true))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: maxCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Max %', border: OutlineInputBorder(), isDense: true))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: gpCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Grade Pt', border: OutlineInputBorder(), isDense: true))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: remCtrl, decoration: const InputDecoration(labelText: 'Descriptor / Remarks', border: OutlineInputBorder(), isDense: true)),
+                  SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Passing Grade'), value: isPassing, onChanged: (v) => setD(() => isPassing = v)),
+                ],
+              ),
             ),
           ),
           actions: [

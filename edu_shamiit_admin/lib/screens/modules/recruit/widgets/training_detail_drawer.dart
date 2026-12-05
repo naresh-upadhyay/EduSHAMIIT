@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -316,6 +317,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
           }
 
           return AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Row(
               children: [
                 Container(
@@ -331,13 +334,17 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                       color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
-                const Text('Add Course Material',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const Flexible(
+                  child: Text('Add Course Material',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
               ],
             ),
             content: SizedBox(
-              width: 480,
+              width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1359,9 +1366,11 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         contentPadding: const EdgeInsets.all(24),
         content: Container(
-          width: 540,
+          width: math.min(540.0, MediaQuery.sizeOf(ctx).width - 80),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: const Color(0xFFF8FAFC),
@@ -1533,10 +1542,12 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Submit Participant Feedback'),
           content: SingleChildScrollView(
             child: SizedBox(
-              width: 440,
+              width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1723,7 +1734,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
 
     return Dialog(
       alignment: Alignment.centerRight,
-      insetPadding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+      insetPadding: EdgeInsets.symmetric(
+        vertical: 20,
+        horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20,
+      ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(20),
@@ -1731,7 +1745,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
         ),
       ),
       child: Container(
-        width: 880,
+        width: math.min(880.0, MediaQuery.sizeOf(context).width - 16),
         height: double.infinity,
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,

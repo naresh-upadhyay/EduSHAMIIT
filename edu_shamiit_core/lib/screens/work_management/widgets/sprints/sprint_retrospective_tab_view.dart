@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1640,7 +1642,7 @@ class _SprintRetrospectiveTabViewState
               ],
             ),
             content: SizedBox(
-              width: 480,
+              width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3653,7 +3655,7 @@ class _SprintRetrospectiveTabViewState
                 style:
                     const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             content: SizedBox(
-              width: 440,
+              width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3802,7 +3804,7 @@ class _SprintRetrospectiveTabViewState
           title: const Text('Add Retrospective Action Item',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           content: SizedBox(
-            width: 460,
+            width: math.min(460, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -5009,7 +5011,7 @@ class _SprintRetrospectiveTabViewState
             ],
           ),
           content: SizedBox(
-            width: 500,
+            width: math.min(500, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -5254,7 +5256,7 @@ class _SprintRetrospectiveTabViewState
           ],
         ),
         content: SizedBox(
-          width: 480,
+          width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -5341,7 +5343,7 @@ class _SprintRetrospectiveTabViewState
           ],
         ),
         content: SizedBox(
-          width: 440,
+          width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
           child: Text(
             'This will change the retrospective status back to IN_PROGRESS. Team members will be able to submit additional feedback cards, update votes, and modify action items.',
             style: TextStyle(
@@ -5410,7 +5412,7 @@ class _SprintRetrospectiveTabViewState
             ],
           ),
           content: SizedBox(
-            width: 460,
+            width: math.min(460, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5650,7 +5652,7 @@ class _SprintRetrospectiveTabViewState
             ],
           ),
           content: SizedBox(
-            width: 440,
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5899,7 +5901,7 @@ class _SprintRetrospectiveTabViewState
           title: const Text('Edit Retrospective Feedback',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           content: SizedBox(
-            width: 440,
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -6181,10 +6183,12 @@ class _SprintRetrospectiveTabViewState
   }
 
   Widget _buildAvatar(String? url, String name, {double radius = 12}) {
-    if (url != null && url.isNotEmpty) {
+    final resolvedUrl = url != null ? AppConfig.resolveUrl(url) : '';
+    if (resolvedUrl.isNotEmpty) {
       return CircleAvatar(
         radius: radius,
-        backgroundImage: NetworkImage(url),
+        backgroundImage: NetworkImage(resolvedUrl),
+        onBackgroundImageError: (_, __) {},
       );
     }
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
@@ -7157,11 +7161,13 @@ class _LinkOrConvertWorkItemDialogState
     final filtered = _filteredItems;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Container(
-        width: 640,
-        constraints: const BoxConstraints(maxHeight: 640),
+        width: math.min(640, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+            maxHeight: math.min(640, MediaQuery.sizeOf(context).height * 0.88)),
         padding: const EdgeInsets.all(22),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

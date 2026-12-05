@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -3422,18 +3423,21 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Row(
           children: [
             Icon(Icons.shield_outlined,
                 color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
-            Text('Audit Event: ${entry.eventId}',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Expanded(
+              child: Text('Audit Event: ${entry.eventId}',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 550,
+          width: math.min(550.0, MediaQuery.sizeOf(ctx).width - 80),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3488,10 +3492,11 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('Raw Event Payload (JSON)'),
         content: SizedBox(
-          width: 500,
-          height: 350,
+          width: math.min(500.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(350.0, MediaQuery.sizeOf(ctx).height * 0.65),
           child: SingleChildScrollView(
             child: SelectableText(
               const JsonEncoder.withIndent('  ').convert(fullJson),

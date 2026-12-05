@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,9 +129,10 @@ class _BulkGenerateRoomsDialogState extends ConsumerState<BulkGenerateRoomsDialo
             ),
         ],
       ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: SizedBox(
-        width: 520,
+        width: math.min(520.0, MediaQuery.sizeOf(context).width - 80),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

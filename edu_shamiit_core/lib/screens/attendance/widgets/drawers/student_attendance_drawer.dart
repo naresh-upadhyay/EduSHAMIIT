@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../../../../widgets/image_preview_dialog.dart';
 import '../../models/attendance_models.dart';
@@ -47,7 +49,7 @@ class StudentAttendanceDrawer extends StatelessWidget {
             .toList();
 
     return Container(
-      width: 400,
+      width: math.min(400.0, MediaQuery.sizeOf(context).width),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         border: Border(
@@ -137,11 +139,13 @@ class StudentAttendanceDrawer extends StatelessWidget {
                       children: [
                         GestureDetector(
                           onTap: () {
-                            if (student.avatarUrl != null) {
+                            if (AppConfig.resolveUrl(student.avatarUrl)
+                                .isNotEmpty) {
                               showDialog(
                                 context: context,
                                 builder: (_) => ImagePreviewDialog(
-                                    imageUrl: student.avatarUrl!),
+                                    imageUrl: AppConfig.resolveUrl(
+                                        student.avatarUrl)),
                               );
                             }
                           },
@@ -151,10 +155,14 @@ class StudentAttendanceDrawer extends StatelessWidget {
                                 .colorScheme
                                 .primary
                                 .withValues(alpha: 0.15),
-                            backgroundImage: student.avatarUrl != null
-                                ? NetworkImage(student.avatarUrl!)
-                                : null,
-                            child: student.avatarUrl == null
+                            backgroundImage:
+                                AppConfig.resolveUrl(student.avatarUrl)
+                                        .isNotEmpty
+                                    ? NetworkImage(AppConfig.resolveUrl(
+                                        student.avatarUrl))
+                                    : null,
+                            child: AppConfig.resolveUrl(student.avatarUrl)
+                                    .isEmpty
                                 ? Text(
                                     student.fullName.isNotEmpty
                                         ? student.fullName[0].toUpperCase()

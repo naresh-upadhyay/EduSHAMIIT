@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -190,6 +191,8 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Row(
@@ -205,7 +208,8 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                 ],
               ),
               content: SizedBox(
-                width: 440,
+                width: math.min(
+                    440.0, MediaQuery.sizeOf(context).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,

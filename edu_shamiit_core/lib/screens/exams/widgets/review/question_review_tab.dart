@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'review_palette.dart';
 import 'review_dialogs.dart';
@@ -624,12 +625,12 @@ class _QuestionReviewTabState extends State<QuestionReviewTab> {
               ),
             ],
           ),
-          if ((q['image_url'] ?? '').toString().isNotEmpty) ...[
+          if (AppConfig.resolveUrl(q['image_url']?.toString()).isNotEmpty) ...[
             const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.network(
-                q['image_url'].toString(),
+                AppConfig.resolveUrl(q['image_url']?.toString()),
                 height: 180,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),

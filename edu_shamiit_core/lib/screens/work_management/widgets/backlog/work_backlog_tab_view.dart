@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -3106,29 +3108,34 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             border: Border.all(color: const Color(0xFF3B82F6), width: 1.2),
           ),
           alignment: Alignment.center,
-          child: a.avatarUrl != null && a.avatarUrl!.isNotEmpty
-              ? ClipOval(
-                  child: Image.network(
-                    a.avatarUrl!,
-                    width: 22,
-                    height: 22,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Text(
-                      initial,
-                      style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF3B82F6)),
+          child: () {
+            final resolvedAvatar = a.avatarUrl != null
+                ? AppConfig.resolveUrl(a.avatarUrl!)
+                : '';
+            return resolvedAvatar.isNotEmpty
+                ? ClipOval(
+                    child: Image.network(
+                      resolvedAvatar,
+                      width: 22,
+                      height: 22,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Text(
+                        initial,
+                        style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF3B82F6)),
+                      ),
                     ),
-                  ),
-                )
-              : Text(
-                  initial,
-                  style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF3B82F6)),
-                ),
+                  )
+                : Text(
+                    initial,
+                    style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF3B82F6)),
+                  );
+          }(),
         ),
       );
     }
@@ -3156,29 +3163,34 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               border: Border.all(color: const Color(0xFF3B82F6), width: 1.2),
             ),
             alignment: Alignment.center,
-            child: first.avatarUrl != null && first.avatarUrl!.isNotEmpty
-                ? ClipOval(
-                    child: Image.network(
-                      first.avatarUrl!,
-                      width: 20,
-                      height: 20,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Text(
-                        initial1,
-                        style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF3B82F6)),
+            child: () {
+              final resolvedFirst = first.avatarUrl != null
+                  ? AppConfig.resolveUrl(first.avatarUrl!)
+                  : '';
+              return resolvedFirst.isNotEmpty
+                  ? ClipOval(
+                      child: Image.network(
+                        resolvedFirst,
+                        width: 20,
+                        height: 20,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Text(
+                          initial1,
+                          style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF3B82F6)),
+                        ),
                       ),
-                    ),
-                  )
-                : Text(
-                    initial1,
-                    style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF3B82F6)),
-                  ),
+                    )
+                  : Text(
+                      initial1,
+                      style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF3B82F6)),
+                    );
+            }(),
           ),
           const SizedBox(width: 3),
           Container(
@@ -4622,6 +4634,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               title: Row(
@@ -4629,14 +4643,16 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   Icon(Icons.swap_vert_rounded,
                       color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 8),
-                  const Text('Reorder Backlog Items',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const Expanded(
+                    child: Text('Reorder Backlog Items',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                  ),
                 ],
               ),
               content: SizedBox(
-                width: 480,
-                height: 380,
+                width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
+                height: math.min(380, MediaQuery.sizeOf(ctx).height * 0.65),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

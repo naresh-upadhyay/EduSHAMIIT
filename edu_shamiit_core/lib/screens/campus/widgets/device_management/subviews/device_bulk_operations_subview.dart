@@ -4559,9 +4559,10 @@ class _LiveExecutionProgressDialogState
     final isDark = theme.brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
-        width: 480,
+        width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -4766,10 +4767,11 @@ class _BulkOperationHistoryDialogState
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
-        width: 820,
-        height: 560,
+        width: math.min(820.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(560.0, MediaQuery.sizeOf(context).height * 0.88),
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5023,10 +5025,11 @@ class _BulkOperationDetailsDialogState
     final isInProgress = status == 'in_progress' || status == 'pending';
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
-        width: 700,
-        height: 520,
+        width: math.min(700.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(520.0, MediaQuery.sizeOf(context).height * 0.88),
         padding: const EdgeInsets.all(20),
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -5282,9 +5285,10 @@ class _CreateBulkOperationWizardDialogState
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
-        width: 500,
+        width: math.min(500.0, MediaQuery.sizeOf(context).width - 32),
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -5407,9 +5411,10 @@ class _SaveBulkTemplateDialogState extends State<_SaveBulkTemplateDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
-        width: 440,
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 32),
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

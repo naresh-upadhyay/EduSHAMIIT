@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,11 +131,15 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
           radius: 34,
           backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.12),
           backgroundImage:
-              detail.avatarUrl != null && detail.avatarUrl!.startsWith('http')
-                  ? NetworkImage(detail.avatarUrl!)
+              AppConfig.resolveUrl(detail.avatarUrl).isNotEmpty
+                  ? NetworkImage(AppConfig.resolveUrl(detail.avatarUrl))
+                  : null,
+          onBackgroundImageError:
+              AppConfig.resolveUrl(detail.avatarUrl).isNotEmpty
+                  ? (_, __) {}
                   : null,
           child:
-              detail.avatarUrl == null || !detail.avatarUrl!.startsWith('http')
+              AppConfig.resolveUrl(detail.avatarUrl).isEmpty
                   ? Text(
                       detail.studentName.isNotEmpty
                           ? detail.studentName[0].toUpperCase()
@@ -232,18 +238,20 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
-        children: tabs.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final title = entry.value;
-          final isSelected = activeTab == idx;
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: tabs.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final title = entry.value;
+            final isSelected = activeTab == idx;
 
-          return Expanded(
-            child: InkWell(
+            return InkWell(
               onTap: () => notifier.setStudentDrawerTab(idx),
               borderRadius: BorderRadius.circular(6),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: isSelected
                       ? (isDark ? const Color(0xFF1E293B) : Colors.white)
@@ -259,25 +267,21 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
                         ]
                       : null,
                 ),
-                child: Center(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected
-                          ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                          : const Color(0xFF64748B),
-                    ),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected
+                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                        : const Color(0xFF64748B),
                   ),
                 ),
               ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -1719,10 +1723,14 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Activity Log — ${detail.studentName}'),
+            Expanded(
+              child: Text('Activity Log — ${detail.studentName}',
+                  overflow: TextOverflow.ellipsis),
+            ),
             IconButton(
               icon: const Icon(Icons.close, size: 18),
               onPressed: () => Navigator.pop(ctx),
@@ -1730,8 +1738,8 @@ class HostelStudentDetailsDrawer extends ConsumerWidget {
           ],
         ),
         content: SizedBox(
-          width: 480,
-          height: 380,
+          width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(380.0, MediaQuery.sizeOf(ctx).height * 0.65),
           child: detail.activities.isEmpty
               ? const Center(child: Text('No activities recorded yet'))
               : ListView.builder(

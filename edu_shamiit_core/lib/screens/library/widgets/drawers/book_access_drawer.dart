@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -36,7 +38,7 @@ class _BookAccessDrawerState extends ConsumerState<BookAccessDrawer> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      width: 480,
+      width: math.min(480.0, MediaQuery.sizeOf(context).width),
       color: isDark ? const Color(0xFF131B2E) : Colors.white,
       child: Column(
         children: [
@@ -255,10 +257,14 @@ class _BookAccessDrawerState extends ConsumerState<BookAccessDrawer> {
               CircleAvatar(
                 radius: 18,
                 backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                backgroundImage: perm.userAvatar != null
-                    ? NetworkImage(perm.userAvatar!)
+                backgroundImage: AppConfig.resolveUrl(perm.userAvatar).isNotEmpty
+                    ? NetworkImage(AppConfig.resolveUrl(perm.userAvatar))
                     : null,
-                child: perm.userAvatar == null
+                onBackgroundImageError:
+                    AppConfig.resolveUrl(perm.userAvatar).isNotEmpty
+                        ? (_, __) {}
+                        : null,
+                child: AppConfig.resolveUrl(perm.userAvatar).isEmpty
                     ? Text(
                         (perm.userName ?? 'U').substring(0, 1).toUpperCase(),
                         style: TextStyle(

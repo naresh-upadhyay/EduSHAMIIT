@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -151,7 +152,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      width: 480,
+      width: math.min(480.0, MediaQuery.sizeOf(context).width),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
         boxShadow: [
@@ -202,6 +203,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
               child: TabBar(
                 controller: _tabController,
                 isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 labelColor: isDark ? Colors.white : const Color(0xFF1E293B),
                 unselectedLabelColor: isDark
                     ? const Color(0xFF94A3B8)

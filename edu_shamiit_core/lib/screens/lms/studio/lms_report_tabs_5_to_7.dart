@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
@@ -407,25 +408,28 @@ class _LmsCompletionCertificatesTabState extends State<LmsCompletionCertificates
       builder: (c) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: p.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text('Eligibility & Branding — ${courseRow['course_title']}'),
           content: SizedBox(
-            width: 460,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SwitchListTile(contentPadding: EdgeInsets.zero, value: enabled, onChanged: (v) => setSt(() => enabled = v), title: const Text('Enable Completion Certificate for Course')),
-                TextField(controller: minPctCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Minimum Completion Percentage (%)', border: OutlineInputBorder())),
-                SwitchListTile(contentPadding: EdgeInsets.zero, value: reqQuiz, onChanged: (v) => setSt(() => reqQuiz = v), title: const Text('Require Passing All Linked Quizzes')),
-                if (templates.isNotEmpty)
-                  AppSearchableDropdownFormField<String?>.fromMenuItems(
-                    key: ValueKey('cert_tpl_${selTemplate ?? 'def'}'),
-                    initialValue: templates.any((t) => t['id'].toString() == selTemplate) ? selTemplate : null,
-                    allowClear: true,
-                    decoration: const InputDecoration(labelText: 'ERP Certificate Template (Optional)', border: OutlineInputBorder()),
-                    items: [const DropdownMenuItem(value: null, child: Text('Default EduSHAMIIT Certificate')), ...templates.map((t) => DropdownMenuItem(value: t['id'].toString(), child: Text(t['name'].toString())))],
-                    onChanged: (v) => setSt(() => selTemplate = v),
-                  ),
-              ],
+            width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SwitchListTile(contentPadding: EdgeInsets.zero, value: enabled, onChanged: (v) => setSt(() => enabled = v), title: const Text('Enable Completion Certificate for Course')),
+                  TextField(controller: minPctCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Minimum Completion Percentage (%)', border: OutlineInputBorder())),
+                  SwitchListTile(contentPadding: EdgeInsets.zero, value: reqQuiz, onChanged: (v) => setSt(() => reqQuiz = v), title: const Text('Require Passing All Linked Quizzes')),
+                  if (templates.isNotEmpty)
+                    AppSearchableDropdownFormField<String?>.fromMenuItems(
+                      key: ValueKey('cert_tpl_${selTemplate ?? 'def'}'),
+                      initialValue: templates.any((t) => t['id'].toString() == selTemplate) ? selTemplate : null,
+                      allowClear: true,
+                      decoration: const InputDecoration(labelText: 'ERP Certificate Template (Optional)', border: OutlineInputBorder()),
+                      items: [const DropdownMenuItem(value: null, child: Text('Default EduSHAMIIT Certificate')), ...templates.map((t) => DropdownMenuItem(value: t['id'].toString(), child: Text(t['name'].toString())))],
+                      onChanged: (v) => setSt(() => selTemplate = v),
+                    ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -455,47 +459,50 @@ class _LmsCompletionCertificatesTabState extends State<LmsCompletionCertificates
       builder: (c) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: p.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Verify LMS Certificate Authenticity'),
           content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Certificate Number or Verification Token', border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    if (codeCtrl.text.trim().isEmpty) return;
-                    final res = await _api.verifyCertificatePublic(codeCtrl.text.trim());
-                    setSt(() => result = res);
-                  },
-                  icon: const Icon(Icons.verified_user_rounded),
-                  label: const Text('Verify Certificate'),
-                ),
-                if (result != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: (result!['valid'] == true ? p.success : p.danger).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: result!['valid'] == true ? p.success : p.danger),
-                    ),
-                    child: result!['certificate'] != null
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(result!['valid'] == true ? 'VALID CERTIFICATE' : 'INVALID / REVOKED', style: TextStyle(color: result!['valid'] == true ? p.success : p.danger, fontWeight: FontWeight.w900)),
-                              Text('Holder: ${result!['certificate']['student_name']}'),
-                              Text('Course: ${result!['certificate']['course_title']}'),
-                              Text('Number: ${result!['certificate']['certificate_number']}'),
-                            ],
-                          )
-                        : Text(result!['message']?.toString() ?? 'Certificate not found', style: TextStyle(color: p.danger)),
+            width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Certificate Number or Verification Token', border: OutlineInputBorder())),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      if (codeCtrl.text.trim().isEmpty) return;
+                      final res = await _api.verifyCertificatePublic(codeCtrl.text.trim());
+                      setSt(() => result = res);
+                    },
+                    icon: const Icon(Icons.verified_user_rounded),
+                    label: const Text('Verify Certificate'),
                   ),
+                  if (result != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: (result!['valid'] == true ? p.success : p.danger).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: result!['valid'] == true ? p.success : p.danger),
+                      ),
+                      child: result!['certificate'] != null
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(result!['valid'] == true ? 'VALID CERTIFICATE' : 'INVALID / REVOKED', style: TextStyle(color: result!['valid'] == true ? p.success : p.danger, fontWeight: FontWeight.w900)),
+                                Text('Holder: ${result!['certificate']['student_name']}'),
+                                Text('Course: ${result!['certificate']['course_title']}'),
+                                Text('Number: ${result!['certificate']['certificate_number']}'),
+                              ],
+                            )
+                          : Text(result!['message']?.toString() ?? 'Certificate not found', style: TextStyle(color: p.danger)),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],

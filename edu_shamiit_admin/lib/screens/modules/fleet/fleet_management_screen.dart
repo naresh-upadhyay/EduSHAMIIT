@@ -3503,10 +3503,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              scrollable: true,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Edit Service Record',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 450,
+                width: min(450.0, MediaQuery.sizeOf(context).width - 80),
                 child: Form(
                   key: formKey,
                   child: Column(
@@ -4099,10 +4102,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              scrollable: true,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Add Service Record – ${v['registration_no']}',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 450,
+                width: min(450.0, MediaQuery.sizeOf(context).width - 80),
                 child: Form(
                   key: formKey,
                   child: Column(
@@ -5932,8 +5938,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildMockDocumentPreview(dynamic doc) {
-    final docUrl = doc['document_url'] as String?;
-    if (docUrl != null && docUrl.isNotEmpty) {
+    final docUrl = AppConfig.resolveUrl(doc['document_url']?.toString());
+    if (docUrl.isNotEmpty) {
       final lowerUrl = docUrl.toLowerCase();
       final isImage = lowerUrl.contains('.jpg') ||
           lowerUrl.contains('.png') ||
@@ -6360,10 +6366,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             }
 
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Upload Document',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 500,
+                width: min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.none,
@@ -6658,11 +6666,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Add New Vehicle',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 600,
-                height: MediaQuery.of(context).size.height * 0.7,
+                width: min(600.0, MediaQuery.sizeOf(context).width - 80),
+                height: min(620.0, MediaQuery.sizeOf(context).height * 0.72),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.hardEdge,
@@ -7286,11 +7296,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Edit Vehicle',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 600,
-                height: MediaQuery.of(context).size.height * 0.7,
+                width: min(600.0, MediaQuery.sizeOf(context).width - 80),
+                height: min(620.0, MediaQuery.sizeOf(context).height * 0.72),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.hardEdge,
@@ -7886,10 +7898,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Add New Category',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 500,
+                width: min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.none,
@@ -8077,10 +8091,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Edit Category',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 500,
+                width: min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.none,
@@ -8365,38 +8381,47 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           String? selectedVehicleId =
               _vehicles.isNotEmpty ? _vehicles.first['id']?.toString() : null;
           return AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: _cardBg,
             title: Text('Fuel Logs & Cost Tracker',
                 style: GoogleFonts.inter(
                     fontWeight: FontWeight.bold, color: _textPrimary)),
             content: SizedBox(
-              width: 680,
-              height: 460,
+              width: min(680.0, MediaQuery.sizeOf(ctx).width - 80),
+              height: min(480.0, MediaQuery.sizeOf(ctx).height * 0.72),
               child: Column(
                 children: [
                   if (_vehicles.isNotEmpty)
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          flex: 2,
+                        SizedBox(
+                          width: 150,
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedVehicleId,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                                 labelText: 'Vehicle', isDense: true),
                             items: _vehicles
                                 .map((v) => DropdownMenuItem<String>(
                                       value: v['id']?.toString(),
                                       child: Text(
-                                          '${v['vehicle_no'] ?? v['registration_no'] ?? 'Bus'}'),
+                                        '${v['vehicle_no'] ?? v['registration_no'] ?? 'Bus'}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ))
                                 .toList(),
                             onChanged: (val) => selectedVehicleId = val,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: 105,
                           child: DropdownButtonFormField<String>(
                             initialValue: fuelType,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                                 labelText: 'Fuel', isDense: true),
                             items: ['Diesel', 'Petrol', 'CNG', 'Electric']
@@ -8406,8 +8431,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             onChanged: (val) => fuelType = val ?? 'Diesel',
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: 82,
                           child: TextField(
                             controller: fuelCtrl,
                             keyboardType: TextInputType.number,
@@ -8415,8 +8440,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 labelText: 'Liters', isDense: true),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: 92,
                           child: TextField(
                             controller: costCtrl,
                             keyboardType: TextInputType.number,
@@ -8424,8 +8449,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 labelText: 'Cost (₹)', isDense: true),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: 95,
                           child: TextField(
                             controller: odoCtrl,
                             keyboardType: TextInputType.number,
@@ -8433,7 +8458,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 labelText: 'Odometer', isDense: true),
                           ),
                         ),
-                        const SizedBox(width: 8),
                         ElevatedButton(
                           onPressed: () async {
                             final qty = double.tryParse(fuelCtrl.text) ?? 0;

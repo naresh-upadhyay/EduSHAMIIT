@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -296,10 +297,13 @@ class _HostelLeaveRequestTableState
                               CircleAvatar(
                                 radius: 15,
                                 backgroundColor: const Color(0xFFEFF6FF),
-                                backgroundImage: req.studentAvatar != null
-                                    ? NetworkImage(req.studentAvatar!)
+                                backgroundImage: AppConfig.resolveUrl(req.studentAvatar).isNotEmpty
+                                    ? NetworkImage(AppConfig.resolveUrl(req.studentAvatar))
                                     : null,
-                                child: req.studentAvatar == null
+                                onBackgroundImageError: AppConfig.resolveUrl(req.studentAvatar).isNotEmpty
+                                    ? (_, __) {}
+                                    : null,
+                                child: AppConfig.resolveUrl(req.studentAvatar).isEmpty
                                     ? Text(
                                         req.studentName.isNotEmpty
                                             ? req.studentName[0]

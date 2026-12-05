@@ -178,12 +178,15 @@ class _SuperAdminDashboardScreenState
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Container(
-            width: 380,
-            padding: const EdgeInsets.all(20),
-            child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -276,6 +279,7 @@ class _SuperAdminDashboardScreenState
                     isDark),
               ],
             ),
+            ),
           ),
         );
       },
@@ -294,12 +298,15 @@ class _SuperAdminDashboardScreenState
           builder: (context, setDialogState) {
             return Dialog(
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
-              child: Container(
-                width: 340,
-                padding: const EdgeInsets.all(20),
-                child: Column(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -521,6 +528,7 @@ class _SuperAdminDashboardScreenState
                       ],
                     ),
                   ],
+                ),
                 ),
               ),
             );
@@ -874,7 +882,7 @@ class _SuperAdminDashboardScreenState
                       : null,
                   image: (logoUrl != null && logoUrl.isNotEmpty)
                       ? DecorationImage(
-                          image: NetworkImage(logoUrl),
+                          image: NetworkImage(AppConfig.resolveUrl(logoUrl)),
                           fit: BoxFit.cover,
                         )
                       : null,
@@ -1411,19 +1419,21 @@ class _SuperAdminDashboardScreenState
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  gradient: avatarUrl == null
+                  gradient: (avatarUrl == null || avatarUrl.toString().isEmpty)
                       ? LinearGradient(colors: [
                           Theme.of(context).colorScheme.primary,
                           Theme.of(context).colorScheme.primary
                         ])
                       : null,
-                  image: avatarUrl != null
+                  image: (avatarUrl != null && avatarUrl.toString().isNotEmpty)
                       ? DecorationImage(
-                          image: NetworkImage(avatarUrl), fit: BoxFit.cover)
+                          image: NetworkImage(
+                              AppConfig.resolveUrl(avatarUrl.toString())),
+                          fit: BoxFit.cover)
                       : null,
                   shape: BoxShape.circle,
                 ),
-                child: avatarUrl == null
+                child: (avatarUrl == null || avatarUrl.toString().isNotEmpty)
                     ? Center(
                         child: Text(
                           initials,
@@ -1498,21 +1508,25 @@ class _SuperAdminDashboardScreenState
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          gradient: avatarUrl == null
-                              ? LinearGradient(colors: [
-                                  Theme.of(context).colorScheme.primary,
-                                  Theme.of(context).colorScheme.primary
-                                ])
-                              : null,
-                          image: avatarUrl != null
+                          gradient:
+                              (avatarUrl == null || avatarUrl.toString().isEmpty)
+                                  ? LinearGradient(colors: [
+                                      Theme.of(context).colorScheme.primary,
+                                      Theme.of(context).colorScheme.primary
+                                    ])
+                                  : null,
+                          image: (avatarUrl != null &&
+                                  avatarUrl.toString().isNotEmpty)
                               ? DecorationImage(
-                                  image: NetworkImage(avatarUrl),
+                                  image: NetworkImage(AppConfig.resolveUrl(
+                                      avatarUrl.toString())),
                                   fit: BoxFit.cover)
                               : null,
                           shape: BoxShape.circle,
                         ),
-                        child: avatarUrl == null
-                            ? Center(
+                        child:
+                            (avatarUrl == null || avatarUrl.toString().isEmpty)
+                                ? Center(
                                 child: Text(
                                   initials,
                                   style: GoogleFonts.outfit(
@@ -1659,12 +1673,13 @@ class _SuperAdminDashboardScreenState
         return Align(
           alignment: Alignment.topRight,
           child: Padding(
-            padding: const EdgeInsets.only(top: 64, right: 16),
+            padding: const EdgeInsets.fromLTRB(16, 64, 16, 16),
             child: Material(
               color: Colors.transparent,
               child: Container(
-                width: 380,
-                constraints: const BoxConstraints(maxHeight: 520),
+                width: double.infinity,
+                constraints:
+                    const BoxConstraints(maxWidth: 380, maxHeight: 520),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : Colors.white,
                   borderRadius: BorderRadius.circular(16),
@@ -1940,12 +1955,15 @@ class _SuperAdminDashboardScreenState
       builder: (context) {
         return Dialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Container(
-            width: 420,
-            padding: const EdgeInsets.all(24),
-            child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2037,6 +2055,7 @@ class _SuperAdminDashboardScreenState
                   ),
                 ),
               ],
+            ),
             ),
           ),
         );
@@ -4977,11 +4996,13 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: widget.isDark ? const Color(0xFF1E293B) : Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        width: 480,
-        padding: const EdgeInsets.all(24),
-        child: Column(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -5095,6 +5116,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
               ),
             ]
           ],
+        ),
         ),
       ),
     );
@@ -5234,11 +5256,12 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
       backgroundColor: widget.isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       alignment: Alignment.topCenter,
-      insetPadding: const EdgeInsets.only(top: 80, left: 24, right: 24),
-      child: Container(
-        width: 550,
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      insetPadding: const EdgeInsets.fromLTRB(16, 64, 16, 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 550),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
@@ -5351,6 +5374,7 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
                     ),
             ),
           ],
+        ),
         ),
       ),
     );

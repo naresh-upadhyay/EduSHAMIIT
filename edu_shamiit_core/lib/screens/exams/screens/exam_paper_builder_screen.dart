@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -2627,6 +2628,7 @@ class _ExamPaperBuilderScreenState
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: _cardBg,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -2646,14 +2648,17 @@ class _ExamPaperBuilderScreenState
                   color: Color(0xFF3B82F6), size: 20),
             ),
             const SizedBox(width: 12),
-            Text(
-              isEditing ? 'Edit Section' : 'Add New Section',
-              style: _headingFont(fontSize: 16, color: _textPrimary),
+            Expanded(
+              child: Text(
+                isEditing ? 'Edit Section' : 'Add New Section',
+                overflow: TextOverflow.ellipsis,
+                style: _headingFont(fontSize: 16, color: _textPrimary),
+              ),
             ),
           ],
         ),
         content: SizedBox(
-          width: 480,
+          width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3213,6 +3218,8 @@ class _ExamPaperBuilderScreenState
                 }).toList();
 
           return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: _cardBg,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
@@ -3220,7 +3227,10 @@ class _ExamPaperBuilderScreenState
               side: BorderSide(color: _cardBorder),
             ),
             child: Container(
-              width: 520,
+              width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 32),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+              ),
               padding: const EdgeInsets.all(22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -3615,7 +3625,23 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal>
     final textSecondary =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
+    final isCompactPreview = MediaQuery.sizeOf(context).width < 700;
+    final previewTabs = TabBar(
+      controller: _tabController,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      indicatorColor: Theme.of(context).colorScheme.primary,
+      labelColor: Theme.of(context).colorScheme.primary,
+      unselectedLabelColor: textSecondary,
+      labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+      tabs: const [
+        Tab(text: 'Student Copy'),
+        Tab(text: 'Teacher Marking Scheme'),
+      ],
+    );
+
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: cardBg,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -3623,9 +3649,9 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal>
         side: BorderSide(color: cardBorder),
       ),
       child: Container(
-        width: 860,
-        height: 720,
-        padding: const EdgeInsets.all(20),
+        width: math.min(860.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(720.0, MediaQuery.sizeOf(context).height * 0.9),
+        padding: EdgeInsets.all(isCompactPreview ? 14 : 20),
         child: Column(
           children: [
             // Header with Tabs & Close
@@ -3644,37 +3670,31 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal>
                       color: Color(0xFF3B82F6), size: 22),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  'Examination Paper Preview',
-                  style: TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: textPrimary),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 320,
-                  child: TabBar(
-                    controller: _tabController,
-                    indicatorColor: Theme.of(context).colorScheme.primary,
-                    labelColor: Theme.of(context).colorScheme.primary,
-                    unselectedLabelColor: textSecondary,
-                    labelStyle: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 13),
-                    tabs: const [
-                      Tab(text: 'Student Copy'),
-                      Tab(text: 'Teacher Marking Scheme'),
-                    ],
+                Expanded(
+                  child: Text(
+                    'Examination Paper Preview',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: isCompactPreview ? 16 : 18,
+                        fontWeight: FontWeight.bold,
+                        color: textPrimary),
                   ),
                 ),
-                const SizedBox(width: 12),
+                if (!isCompactPreview) ...[
+                  Flexible(child: previewTabs),
+                  const SizedBox(width: 12),
+                ],
                 IconButton(
                   icon: Icon(Icons.close, color: textSecondary),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
+            if (isCompactPreview) ...[
+              const SizedBox(height: 6),
+              Align(alignment: Alignment.centerLeft, child: previewTabs),
+            ],
             Divider(color: cardBorder),
 
             // Content

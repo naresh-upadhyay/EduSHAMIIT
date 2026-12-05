@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../models/class_models.dart';
@@ -177,11 +178,12 @@ class _CreateEditSubjectDialogState extends State<CreateEditSubjectDialog> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 600,
+        width: math.min(600.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.90),
         decoration: BoxDecoration(

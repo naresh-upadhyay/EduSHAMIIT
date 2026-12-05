@@ -140,46 +140,59 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
                 color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
                 border: Border(bottom: BorderSide(color: _borderColor)),
               ),
-            child: Row(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(Icons.rate_review_outlined,
-                    color: Color(0xFFF59E0B), size: 17),
-                const SizedBox(width: 8),
-                Text('Draft Comparison for ',
-                    style: TextStyle(color: _textSecondary, fontSize: 12)),
-                Text(roleName,
-                    style: TextStyle(
-                        color: _textPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${_changes.length} Pending Diffs',
-                    style: const TextStyle(
-                        color: Color(0xFFF59E0B),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Icon(Icons.rate_review_outlined,
+                        color: Color(0xFFF59E0B), size: 17),
+                    Text('Draft Comparison for ',
+                        style: TextStyle(color: _textSecondary, fontSize: 12)),
+                    Text(roleName,
+                        style: TextStyle(
+                            color: _textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold)),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${_changes.length} Pending Diffs',
+                        style: const TextStyle(
+                            color: Color(0xFFF59E0B),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: widget.onEditMatrix,
-                  icon: const Icon(Icons.tune_rounded, size: 14),
-                  label:
-                      const Text('Edit Matrix', style: TextStyle(fontSize: 11)),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back, size: 13),
-                  label: const Text('Back', style: TextStyle(fontSize: 11)),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: widget.onEditMatrix,
+                      icon: const Icon(Icons.tune_rounded, size: 14),
+                      label: const Text('Edit Matrix',
+                          style: TextStyle(fontSize: 11)),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: widget.onBack,
+                      icon: const Icon(Icons.arrow_back, size: 13),
+                      label: const Text('Back', style: TextStyle(fontSize: 11)),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -232,44 +245,66 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: _borderColor),
                             ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  flex: 3,
-                                  child: Column(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final pillsRow = Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    _pill('$pubEff ($pubScope)',
+                                        const Color(0xFF64748B)),
+                                    const Icon(Icons.arrow_forward_rounded,
+                                        size: 16, color: Color(0xFFF59E0B)),
+                                    _pill(
+                                      '$drfEff ($drfScope)',
+                                      drfEff == 'ALLOW'
+                                          ? const Color(0xFF10B981)
+                                          : (drfEff == 'DENY'
+                                              ? const Color(0xFFEF4444)
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
+                                    ),
+                                  ],
+                                );
+                                final infoCol = Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${c['module_name']} • ${c['label']}',
+                                      style: TextStyle(
+                                          color: _textPrimary,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold),
+                                    ),
+                                    Text(
+                                      c['permission_key'].toString(),
+                                      style: TextStyle(
+                                          color: _textSecondary,
+                                          fontSize: 10.5),
+                                    ),
+                                  ],
+                                );
+                                if (constraints.maxWidth < 560) {
+                                  return Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        '${c['module_name']} • ${c['label']}',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.bold),
-                                      ),
-                                      Text(
-                                        c['permission_key'].toString(),
-                                        style: TextStyle(
-                                            color: _textSecondary,
-                                            fontSize: 10.5),
-                                      ),
+                                      infoCol,
+                                      const SizedBox(height: 8),
+                                      pillsRow,
                                     ],
-                                  ),
-                                ),
-                                _pill('$pubEff ($pubScope)',
-                                    const Color(0xFF64748B)),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 10),
-                                  child: Icon(Icons.arrow_forward_rounded,
-                                      size: 16, color: Color(0xFFF59E0B)),
-                                ),
-                                _pill('$drfEff ($drfScope)',
-                                    drfEff == 'ALLOW'
-                                        ? const Color(0xFF10B981)
-                                        : (drfEff == 'DENY'
-                                            ? const Color(0xFFEF4444)
-                                            : Theme.of(context).colorScheme.primary)),
-                              ],
+                                  );
+                                }
+                                return Row(
+                                  children: [
+                                    Expanded(flex: 3, child: infoCol),
+                                    const SizedBox(width: 12),
+                                    pillsRow,
+                                  ],
+                                );
+                              },
                             ),
                           );
                         },
@@ -280,8 +315,10 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: _borderColor))),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
                 children: [
                   OutlinedButton(
                     onPressed: _isBusy ? null : _discardDraft,
@@ -291,7 +328,6 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
                     ),
                     child: const Text('Discard Draft'),
                   ),
-                  const SizedBox(width: 10),
                   ElevatedButton(
                     onPressed: _isBusy ? null : _publishDraft,
                     style: ElevatedButton.styleFrom(
@@ -905,40 +941,47 @@ Future<void> showCloneRoleDialog({
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setModalState) => AlertDialog(
         backgroundColor: dialogBg,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text('Clone Role: $srcName',
             style: TextStyle(
                 color: textPrimary, fontSize: 15, fontWeight: FontWeight.bold)),
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                style: TextStyle(color: textPrimary, fontSize: 13),
-                decoration: const InputDecoration(
-                    labelText: 'New Role Display Name *',
-                    border: OutlineInputBorder()),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    style: TextStyle(color: textPrimary, fontSize: 13),
+                    decoration: const InputDecoration(
+                        labelText: 'New Role Display Name *',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: codeCtrl,
+                    style: TextStyle(color: textPrimary, fontSize: 13),
+                    decoration: const InputDecoration(
+                        labelText: 'New Role Code *',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    style: TextStyle(color: textPrimary, fontSize: 12.5),
+                    decoration: InputDecoration(
+                        labelText: 'Description',
+                        labelStyle: TextStyle(color: textSecondary),
+                        border: const OutlineInputBorder()),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: codeCtrl,
-                style: TextStyle(color: textPrimary, fontSize: 13),
-                decoration: const InputDecoration(
-                    labelText: 'New Role Code *', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descCtrl,
-                maxLines: 2,
-                style: TextStyle(color: textPrimary, fontSize: 12.5),
-                decoration: InputDecoration(
-                    labelText: 'Description',
-                    labelStyle: TextStyle(color: textSecondary),
-                    border: const OutlineInputBorder()),
-              ),
-            ],
+            ),
           ),
         ),
         actions: [
@@ -1043,45 +1086,53 @@ Future<void> showSimulateRoleDialog({
 
         return Dialog(
           backgroundColor: dialogBg,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Container(
-            width: 680,
-            height: 540,
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.visibility_rounded,
-                        color: Color(0xFF6366F1)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Access Simulation: ${role['display_name'] ?? role['name']}',
-                        style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680, maxHeight: 560),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.visibility_rounded,
+                          color: Color(0xFF6366F1)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Access Simulation: ${role['display_name'] ?? role['name']}',
+                          style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold),
+                        ),
                       ),
-                    ),
-                    Switch(
-                      value: useDraft,
-                      onChanged: (v) {
-                        useDraft = v;
-                        simData = null;
-                        load();
-                      },
-                    ),
-                    Text(useDraft ? 'Draft Preview' : 'Published Live',
-                        style: TextStyle(color: textSecondary, fontSize: 11.5)),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Switch(
+                        value: useDraft,
+                        onChanged: (v) {
+                          useDraft = v;
+                          simData = null;
+                          load();
+                        },
+                      ),
+                      Text(useDraft ? 'Draft Preview' : 'Published Live',
+                          style:
+                              TextStyle(color: textSecondary, fontSize: 11.5)),
+                    ],
+                  ),
                 const SizedBox(height: 10),
                 if (loading)
                   const Expanded(
@@ -1156,6 +1207,7 @@ Future<void> showSimulateRoleDialog({
                 ],
               ],
             ),
+            ),
           ),
         );
       },
@@ -1216,13 +1268,14 @@ Future<void> showRoleVersionsDialog({
 
         return Dialog(
           backgroundColor: dialogBg,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Container(
-            width: 580,
-            height: 460,
-            padding: const EdgeInsets.all(20),
-            child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 580, maxHeight: 500),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -1310,6 +1363,7 @@ Future<void> showRoleVersionsDialog({
                             ),
                 ),
               ],
+            ),
             ),
           ),
         );

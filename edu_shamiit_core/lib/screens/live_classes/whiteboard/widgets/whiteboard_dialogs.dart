@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -119,6 +120,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
 
     return AlertDialog(
       backgroundColor: dialogBg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor, width: 1.2),
@@ -133,15 +135,17 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
             size: 22,
           ),
           const SizedBox(width: 10),
-          Text(
-            widget.isStickyNote ? 'Edit Sticky Note' : 'Rich Text Annotation',
-            style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+          Expanded(
+            child: Text(
+              widget.isStickyNote ? 'Edit Sticky Note' : 'Rich Text Annotation',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+            ),
           ),
         ],
       ),
       content: SizedBox(
-        width: 520,
+        width: math.min(520.0, MediaQuery.sizeOf(context).width - 80),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -522,6 +526,7 @@ class _WhiteboardTemplatesDialogState
 
     return AlertDialog(
       backgroundColor: dialogBg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor, width: 1.2),
@@ -531,15 +536,17 @@ class _WhiteboardTemplatesDialogState
           Icon(Icons.dashboard_customize_rounded,
               color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          Text(
-            'Create New Board / Select Template',
-            style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+          Expanded(
+            child: Text(
+              'Create New Board / Select Template',
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary),
+            ),
           ),
         ],
       ),
       content: SizedBox(
-        width: 580,
+        width: math.min(580.0, MediaQuery.sizeOf(context).width - 80),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -758,19 +765,22 @@ class _WhiteboardVersionHistoryDialogState
     final versions = s.document?.versions ?? [];
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
           Icon(Icons.history_rounded,
               color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          const Text('Version History & Checkpoints',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Expanded(
+            child: Text('Version History & Checkpoints',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
         ],
       ),
       content: SizedBox(
-        width: 520,
-        height: 400,
+        width: math.min(520.0, MediaQuery.sizeOf(context).width - 80),
+        height: math.min(400.0, MediaQuery.sizeOf(context).height * 0.65),
         child: Column(
           children: [
             Row(
@@ -2355,18 +2365,21 @@ class _WhiteboardExportDialogState
         isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
           Icon(Icons.download_rounded,
               color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          const Text('Export Whiteboard Notes',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Expanded(
+            child: Text('Export Whiteboard Notes',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
         ],
       ),
       content: SizedBox(
-        width: 420,
+        width: math.min(420.0, MediaQuery.sizeOf(context).width - 80),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2516,18 +2529,21 @@ class WhiteboardPermissionsDialog extends ConsumerWidget {
     if (doc == null) return const SizedBox.shrink();
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
           Icon(Icons.admin_panel_settings_outlined,
               color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
-          const Text('Classroom Whiteboard Permissions',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Expanded(
+            child: Text('Classroom Whiteboard Permissions',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ),
         ],
       ),
       content: SizedBox(
-        width: 460,
+        width: math.min(460.0, MediaQuery.sizeOf(context).width - 80),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2830,9 +2846,12 @@ class _WhiteboardAssetDialogState extends ConsumerState<WhiteboardAssetDialog>
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: borderColor)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 600),
+        constraints: BoxConstraints(
+          maxWidth: 540,
+          maxHeight: math.min(600.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -2889,6 +2908,8 @@ class _WhiteboardAssetDialogState extends ConsumerState<WhiteboardAssetDialog>
                 ),
                 child: TabBar(
                   controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   indicator: BoxDecoration(
                     color: accentBlue,
                     borderRadius: BorderRadius.circular(7),
@@ -3158,7 +3179,7 @@ class _WhiteboardAssetDialogState extends ConsumerState<WhiteboardAssetDialog>
                                   borderSide: BorderSide(color: borderColor)),
                             ),
                           ),
-                          if (_urlCtrl.text.trim().startsWith('http')) ...[
+                          if (AppConfig.resolveUrl(_urlCtrl.text).isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Container(
                               height: 120,
@@ -3171,7 +3192,7 @@ class _WhiteboardAssetDialogState extends ConsumerState<WhiteboardAssetDialog>
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: Image.network(
-                                  _urlCtrl.text.trim(),
+                                  AppConfig.resolveUrl(_urlCtrl.text),
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => Center(
                                     child: Text(

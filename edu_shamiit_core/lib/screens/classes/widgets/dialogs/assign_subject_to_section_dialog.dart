@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../models/class_models.dart';
@@ -165,11 +167,12 @@ class _AssignSubjectToSectionDialogState
         currentSections.every((s) => _selectedSectionIds.contains(s.id));
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 620,
+        width: math.min(620.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.90),
         decoration: BoxDecoration(
@@ -662,11 +665,16 @@ class _AssignSubjectToSectionDialogState
                                               backgroundColor:
                                                   Theme.of(context).colorScheme.primary
                                                       .withValues(alpha: 0.15),
-                                              backgroundImage: t.avatarUrl !=
-                                                      null
-                                                  ? NetworkImage(t.avatarUrl!)
+                                              backgroundImage: AppConfig
+                                                      .resolveUrl(t.avatarUrl)
+                                                      .isNotEmpty
+                                                  ? NetworkImage(
+                                                      AppConfig.resolveUrl(
+                                                          t.avatarUrl))
                                                   : null,
-                                              child: t.avatarUrl == null
+                                              child: AppConfig.resolveUrl(
+                                                          t.avatarUrl)
+                                                      .isEmpty
                                                   ? Text(
                                                       t.fullName.isNotEmpty
                                                           ? t.fullName[0]

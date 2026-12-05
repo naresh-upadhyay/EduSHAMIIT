@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -143,11 +144,13 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 600,
-        constraints: const BoxConstraints(maxHeight: 700),
-        padding: const EdgeInsets.all(24),
+        width: math.min(600.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+            maxHeight: math.min(700.0, MediaQuery.sizeOf(context).height * 0.88)),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
         child: Form(
           key: _formKey,
           child: Column(

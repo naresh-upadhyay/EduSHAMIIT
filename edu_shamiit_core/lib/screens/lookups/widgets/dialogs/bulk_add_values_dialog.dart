@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/lookup_models.dart';
@@ -91,11 +92,14 @@ class _BulkAddValuesDialogState extends ConsumerState<BulkAddValuesDialog> {
     final state = ref.watch(lookupProvider);
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       child: Container(
-        width: 620,
-        constraints: const BoxConstraints(maxHeight: 700),
+        width: math.min(620.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: math.min(700.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         child: Column(
           children: [
             // Header

@@ -300,15 +300,21 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                             children: [
                               Row(
                                 children: [
-                                  Text('Inspection Status *',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: textPrimary)),
+                                  Flexible(
+                                    child: Text('Inspection Status *',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: textPrimary)),
+                                  ),
                                   const SizedBox(width: 4),
-                                  Text('(Lookup Key)',
-                                      style: TextStyle(
-                                          fontSize: 10, color: textMuted)),
+                                  Flexible(
+                                    child: Text('(Lookup Key)',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 10, color: textMuted)),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 5),
@@ -409,12 +415,14 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                                 size: 16,
                                 color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 6),
-                            Text(
-                              'Inspector & Role Assignment (From User Profiles & Roles Master)',
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary),
+                            Expanded(
+                              child: Text(
+                                'Inspector & Role Assignment (From User Profiles & Roles Master)',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: textPrimary),
+                              ),
                             ),
                           ],
                         ),
@@ -525,13 +533,15 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                       // 2. Inspector Role Selection (From app_roles table)
                       Row(
                         children: [
-                          Text(
-                              'Inspector Role (From Role Management / app_roles) *',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: textPrimary)),
-                          const Spacer(),
+                          Expanded(
+                            child: Text(
+                                'Inspector Role (From Role Management / app_roles) *',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: textPrimary)),
+                          ),
+                          const SizedBox(width: 8),
                           InkWell(
                             onTap: () =>
                                 setState(() => _isCustomRole = !_isCustomRole),

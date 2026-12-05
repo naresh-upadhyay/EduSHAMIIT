@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
@@ -117,9 +117,12 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
+          scrollable: true,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Replace Document File (New Version)'),
           content: SizedBox(
-            width: 460,
+            width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -291,7 +294,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
-      width: 680,
+      width: math.min(680.0, MediaQuery.sizeOf(context).width),
       color: isDark ? const Color(0xFF13182C) : Colors.white,
       child: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -419,6 +422,9 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
                     // Tabs
                     TabBar(
                       controller: _tabController,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      padding: EdgeInsets.zero,
                       indicatorColor: Theme.of(context).colorScheme.primary,
                       labelColor: Theme.of(context).colorScheme.primary,
                       unselectedLabelColor: isDark

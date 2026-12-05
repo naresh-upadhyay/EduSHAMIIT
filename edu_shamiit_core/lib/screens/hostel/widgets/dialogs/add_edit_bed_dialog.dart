@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -182,10 +183,13 @@ class _AddEditBedDialogState extends ConsumerState<AddEditBedDialog> {
     final safeStatus = statuses.contains(_status) ? _status : statuses.first;
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(isEditing ? 'Edit Bed (${widget.roomNumber})' : 'Add Bed to Room ${widget.roomNumber}'),
+          Expanded(
+            child: Text(isEditing ? 'Edit Bed (${widget.roomNumber})' : 'Add Bed to Room ${widget.roomNumber}'),
+          ),
           if (_isLoadingLookups)
             const SizedBox(
               width: 14,
@@ -196,10 +200,11 @@ class _AddEditBedDialogState extends ConsumerState<AddEditBedDialog> {
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: SizedBox(
-        width: 420,
+        width: math.min(420.0, MediaQuery.sizeOf(context).width - 80),
         child: Form(
           key: _formKey,
-          child: Column(
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
@@ -255,6 +260,7 @@ class _AddEditBedDialogState extends ConsumerState<AddEditBedDialog> {
                 decoration: const InputDecoration(labelText: 'Monthly Price (₹)', hintText: '6000'),
               ),
             ],
+            ),
           ),
         ),
       ),

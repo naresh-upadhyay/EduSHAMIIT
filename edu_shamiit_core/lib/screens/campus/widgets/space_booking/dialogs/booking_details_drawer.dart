@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/space_booking_models.dart';
@@ -93,7 +94,7 @@ class _BookingDetailsDrawerState extends ConsumerState<BookingDetailsDrawer> {
     final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Drawer(
-      width: 480,
+      width: math.min(480.0, MediaQuery.sizeOf(context).width * 0.92),
       backgroundColor: drawerBg,
       child: SafeArea(
         child: Column(

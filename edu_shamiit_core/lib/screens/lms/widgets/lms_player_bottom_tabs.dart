@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../utils/download_helper.dart';
@@ -64,10 +65,11 @@ class _LmsPlayerBottomTabsState extends State<LmsPlayerBottomTabs> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text(existing == null ? 'Add Personal Note' : 'Edit Note', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 420,
+            width: math.min(420.0, MediaQuery.sizeOf(c).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

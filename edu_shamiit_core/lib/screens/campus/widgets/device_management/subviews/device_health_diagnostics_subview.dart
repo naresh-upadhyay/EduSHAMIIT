@@ -1427,16 +1427,18 @@ class _DeviceHealthDiagnosticsSubviewState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Row(
             children: [
               Icon(Icons.build_circle_outlined, color: Color(0xFF1677F2)),
               SizedBox(width: 8),
-              Text('Create Maintenance Request'),
+              Expanded(child: Text('Create Maintenance Request')),
             ],
           ),
           content: SizedBox(
-            width: 480,
-            child: Column(
+            width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1499,6 +1501,7 @@ class _DeviceHealthDiagnosticsSubviewState
                   ],
                 ),
               ],
+              ),
             ),
           ),
           actions: [

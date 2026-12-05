@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/hostel_models.dart';
@@ -196,9 +197,11 @@ class HostelRightInspector extends ConsumerWidget {
                         },
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: detail.photos.isNotEmpty
+                          child: detail.photos.isNotEmpty &&
+                                  AppConfig.resolveUrl(detail.photos.first)
+                                      .isNotEmpty
                               ? Image.network(
-                                  detail.photos.first,
+                                  AppConfig.resolveUrl(detail.photos.first),
                                   height: 140,
                                   width: double.infinity,
                                   fit: BoxFit.cover,

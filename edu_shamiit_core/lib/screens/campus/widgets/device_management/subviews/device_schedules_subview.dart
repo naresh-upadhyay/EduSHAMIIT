@@ -16,7 +16,7 @@ class DeviceSchedulesSubview extends StatefulWidget {
 
   const DeviceSchedulesSubview({
     super.key,
-    this.apiBaseUrl = 'http://localhost:8082/api/v1/devices',
+    this.apiBaseUrl = '',
     this.schedules,
     this.onBackToDashboard,
     this.onToggleSchedule,

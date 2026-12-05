@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -227,7 +228,8 @@ class StudioCanvasElementWidget extends StatelessWidget {
               ),
       );
     } else if (type == 'student_photo' || type == 'image') {
-      final url = '${props['image_url'] ?? res['avatar_url'] ?? ''}'.trim();
+      final rawUrl = '${props['image_url'] ?? res['avatar_url'] ?? ''}'.trim();
+      final resolvedUrl = AppConfig.resolveUrl(rawUrl);
       final isCircle = '${props['shape'] ?? ''}' == 'circle';
       body = Container(
         decoration: BoxDecoration(
@@ -237,8 +239,8 @@ class StudioCanvasElementWidget extends StatelessWidget {
           border: Border.all(color: bCol, width: bWidth),
         ),
         clipBehavior: Clip.antiAlias,
-        child: url.startsWith('http')
-            ? Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _photoPlaceholder(type))
+        child: resolvedUrl.isNotEmpty
+            ? Image.network(resolvedUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _photoPlaceholder(type))
             : _photoPlaceholder(type),
       );
     } else if (type == 'student_info') {

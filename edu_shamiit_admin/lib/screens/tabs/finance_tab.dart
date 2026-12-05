@@ -96,58 +96,71 @@ class FinanceTab extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Table(
-                  columnWidths: const {
-                    0: FlexColumnWidth(1),
-                    1: FlexColumnWidth(2),
-                    2: FlexColumnWidth(1.5),
-                    3: FlexColumnWidth(1.5),
-                    4: FlexColumnWidth(1.2),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final table = Table(
+                      columnWidths: const {
+                        0: FlexColumnWidth(1),
+                        1: FlexColumnWidth(2),
+                        2: FlexColumnWidth(1.5),
+                        3: FlexColumnWidth(1.5),
+                        4: FlexColumnWidth(1.2),
+                      },
+                      border: TableBorder(
+                        horizontalInside: BorderSide(
+                          color: isDark
+                              ? Colors.white10
+                              : const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
+                      ),
+                      children: [
+                        _buildTableHeader(context),
+                        _buildTableRow(
+                            context,
+                            'TXN-4902',
+                            'Nidhi Sharma (Roll 14, 10A)',
+                            'Tuition Fees',
+                            '₹28,500',
+                            'Success'),
+                        _buildTableRow(
+                            context,
+                            'TXN-4901',
+                            'Rahul Verma (Roll 08, 11A)',
+                            'Transport Fees',
+                            '₹4,500',
+                            'Success'),
+                        _buildTableRow(
+                            context,
+                            'TXN-4900',
+                            'Priya Gupta (Roll 22, 10B)',
+                            'Tuition Fees',
+                            '₹28,500',
+                            'Pending'),
+                        _buildTableRow(
+                            context,
+                            'TXN-4899',
+                            'Amit Patel (Roll 02, 12A)',
+                            'Exam Registration',
+                            '₹1,200',
+                            'Success'),
+                        _buildTableRow(
+                            context,
+                            'TXN-4898',
+                            'Sneha Roy (Roll 31, 9B)',
+                            'Library Overdue',
+                            '₹350',
+                            'Success'),
+                      ],
+                    );
+                    if (constraints.maxWidth < 640) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(width: 640, child: table),
+                      );
+                    }
+                    return table;
                   },
-                  border: TableBorder(
-                    horizontalInside: BorderSide(
-                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-                      width: 1,
-                    ),
-                  ),
-                  children: [
-                    _buildTableHeader(context),
-                    _buildTableRow(
-                        context,
-                        'TXN-4902',
-                        'Nidhi Sharma (Roll 14, 10A)',
-                        'Tuition Fees',
-                        '₹28,500',
-                        'Success'),
-                    _buildTableRow(
-                        context,
-                        'TXN-4901',
-                        'Rahul Verma (Roll 08, 11A)',
-                        'Transport Fees',
-                        '₹4,500',
-                        'Success'),
-                    _buildTableRow(
-                        context,
-                        'TXN-4900',
-                        'Priya Gupta (Roll 22, 10B)',
-                        'Tuition Fees',
-                        '₹28,500',
-                        'Pending'),
-                    _buildTableRow(
-                        context,
-                        'TXN-4899',
-                        'Amit Patel (Roll 02, 12A)',
-                        'Exam Registration',
-                        '₹1,200',
-                        'Success'),
-                    _buildTableRow(
-                        context,
-                        'TXN-4898',
-                        'Sneha Roy (Roll 31, 9B)',
-                        'Library Overdue',
-                        '₹350',
-                        'Success'),
-                  ],
                 ),
               ],
             ),

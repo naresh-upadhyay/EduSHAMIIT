@@ -799,6 +799,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         locPath == '/admin/alerts-notifications' ||
         locPath == '/admin/calendar' ||
         locPath == '/admin/messaging';
+    final bool hideAiFab = locPath.contains('/ai-chat') ||
+        locPath.contains('/messaging') ||
+        locPath.contains('/live-chat') ||
+        locPath.contains('/live-classes/room') ||
+        locPath.contains('/meet/');
 
     if (isDesktop) {
       return Scaffold(
@@ -851,17 +856,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
           ],
         ),
-        floatingActionButton: AiFab(
-          gradient: LinearGradient(
-            colors: [
-              Theme.of(context).colorScheme.primary,
-              Theme.of(context).colorScheme.primary.withOpacity(0.8),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          onPressed: () => _showAiAssistantDialog(context),
-        ),
+        floatingActionButton: hideAiFab
+            ? null
+            : AiFab(
+                gradient: LinearGradient(
+                  colors: [
+                    Theme.of(context).colorScheme.primary,
+                    Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                onPressed: () => _showAiAssistantDialog(context),
+              ),
       );
     } else {
       String currentLabel = (selected >= 0 && selected < filteredItems.length)
@@ -929,17 +936,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           currentLocation: location,
           onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
-        floatingActionButton: AiFab(
-          gradient: LinearGradient(
-            colors: [
-              Theme.of(context).colorScheme.primary,
-              Theme.of(context).colorScheme.primary.withOpacity(0.8),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          onPressed: () => _showAiAssistantDialog(context),
-        ),
+        floatingActionButton: hideAiFab
+            ? null
+            : AiFab(
+                gradient: LinearGradient(
+                  colors: [
+                    Theme.of(context).colorScheme.primary,
+                    Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                onPressed: () => _showAiAssistantDialog(context),
+              ),
       );
     }
   }
@@ -1099,7 +1108,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       radius: isTablet ? 15 : 13,
                       backgroundColor: primaryColor,
                       backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
-                          ? NetworkImage(avatarUrl)
+                          ? NetworkImage(AppConfig.resolveUrl(avatarUrl))
                           : null,
                       child: (avatarUrl == null || avatarUrl.isEmpty)
                           ? Text(
@@ -2057,10 +2066,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             borderRadius: BorderRadius.circular(8),
             child: CircleAvatar(
               backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-              backgroundImage: user?['avatar_url'] != null
-                  ? NetworkImage(user!['avatar_url'].toString())
+              backgroundImage: user?['avatar_url'] != null &&
+                      user!['avatar_url'].toString().trim().isNotEmpty
+                  ? NetworkImage(AppConfig.resolveUrl(user['avatar_url'].toString()))
                   : null,
-              child: user?['avatar_url'] == null
+              child: (user?['avatar_url'] == null ||
+                      user!['avatar_url'].toString().trim().isEmpty)
                   ? Icon(Icons.person, color: Theme.of(context).colorScheme.primary)
                   : null,
             ),
@@ -2085,10 +2096,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     CircleAvatar(
                       backgroundColor:
                           Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                      backgroundImage: user?['avatar_url'] != null
-                          ? NetworkImage(user!['avatar_url'].toString())
+                      backgroundImage: user?['avatar_url'] != null &&
+                              user!['avatar_url'].toString().trim().isNotEmpty
+                          ? NetworkImage(AppConfig.resolveUrl(user['avatar_url'].toString()))
                           : null,
-                      child: user?['avatar_url'] == null
+                      child: (user?['avatar_url'] == null ||
+                              user!['avatar_url'].toString().trim().isEmpty)
                           ? Icon(Icons.person, color: Theme.of(context).colorScheme.primary)
                           : null,
                     ),

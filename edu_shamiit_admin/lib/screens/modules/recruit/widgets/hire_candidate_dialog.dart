@@ -122,11 +122,13 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 580,
-        padding: const EdgeInsets.all(24),
-        child: Form(
+        width: min(580.0, MediaQuery.sizeOf(context).width - 32),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
+        child: SingleChildScrollView(
+          child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -339,6 +341,7 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -124,13 +126,14 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
         .map((e) => e.isNotEmpty ? e[0].toUpperCase() : '')
         .take(2)
         .join();
-    if (url != null && url.isNotEmpty) {
+    final resolvedUrl = url != null ? AppConfig.resolveUrl(url) : '';
+    if (resolvedUrl.isNotEmpty) {
       return CircleAvatar(
         radius: size / 2,
         backgroundColor: const Color(0xFFE2E8F0),
         child: ClipOval(
           child: Image.network(
-            url,
+            resolvedUrl,
             width: size,
             height: size,
             fit: BoxFit.cover,
@@ -3429,8 +3432,8 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               ],
             ),
             content: SizedBox(
-              width: 540,
-              height: 460,
+              width: math.min(540, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(460, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   TextField(
@@ -3694,7 +3697,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
           title: const Text('Create New Team',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           content: SizedBox(
-            width: 480,
+            width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -3902,7 +3905,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               style:
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           content: SizedBox(
-            width: 480,
+            width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -4124,8 +4127,8 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               ],
             ),
             content: SizedBox(
-              width: 540,
-              height: 480,
+              width: math.min(540, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(480, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   // Search Box
@@ -4644,8 +4647,8 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               ],
             ),
             content: SizedBox(
-              width: 480,
-              height: 440,
+              width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(440, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   TextField(

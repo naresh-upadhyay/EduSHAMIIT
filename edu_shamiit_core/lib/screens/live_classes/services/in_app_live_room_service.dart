@@ -680,27 +680,8 @@ class InAppLiveRoomService extends ChangeNotifier {
       if (!_isRecording) {
         _isRecording = tokenResponse['is_recording'] ?? false;
       }
-      String sfuUrl = tokenResponse['livekit_url'] ?? 'ws://localhost:8082';
-
-      // Normalize SFU URL for local vs production
-      if (kIsWeb) {
-        final host = Uri.base.host.isNotEmpty ? Uri.base.host : 'localhost';
-        final isLocal = host == 'localhost' || host == '127.0.0.1' || host.startsWith('192.168.');
-        if (isLocal && (sfuUrl.contains('eduapi.shamiit.com') || sfuUrl.contains(':7880'))) {
-          sfuUrl = 'ws://$host:8082';
-        }
-      }
-      if (sfuUrl.contains('//livekit:')) {
-        sfuUrl = sfuUrl.replaceAll('//livekit:', '//localhost:');
-      }
-      if (sfuUrl.contains(':7880') && !sfuUrl.startsWith('wss://')) {
-        sfuUrl = sfuUrl.replaceAll(':7880', ':8082');
-      }
-      if (sfuUrl.startsWith('http://')) {
-        sfuUrl = sfuUrl.replaceFirst('http://', 'ws://');
-      } else if (sfuUrl.startsWith('https://')) {
-        sfuUrl = sfuUrl.replaceFirst('https://', 'wss://');
-      }
+      final String sfuUrl =
+          AppConfig.resolveSfuUrl(tokenResponse['livekit_url']?.toString());
 
       debugPrint('[LiveKitService] Connecting to SFU: $sfuUrl for room: $liveClassId');
 

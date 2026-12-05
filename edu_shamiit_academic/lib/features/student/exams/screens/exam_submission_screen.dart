@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,7 @@ class _ExamSubmissionScreenState extends ConsumerState<ExamSubmissionScreen> {
   bool _isLoading = true;
   final String _receiptToken = 'TX-EXAM-2026-9874A';
   late String _timestamp;
+  Timer? _submissionTimer;
 
   @override
   void initState() {
@@ -27,14 +29,21 @@ class _ExamSubmissionScreenState extends ConsumerState<ExamSubmissionScreen> {
     _processSubmission();
   }
 
-  Future<void> _processSubmission() async {
+  @override
+  void dispose() {
+    _submissionTimer?.cancel();
+    super.dispose();
+  }
+
+  void _processSubmission() {
     // Simulating secure submission processing on Supabase/PostgreSQL
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+    _submissionTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    });
   }
 
   @override
@@ -186,15 +195,23 @@ class _ExamSubmissionScreenState extends ConsumerState<ExamSubmissionScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label,
-            style: const TextStyle(fontSize: 11.5, color: StudentColors.text2)),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontFamily: isMonospace ? 'monospace' : null,
-            fontWeight: FontWeight.bold,
-            color: valueColor ?? StudentColors.text,
+        Flexible(
+          child: Text(label,
+              style: const TextStyle(fontSize: 11.5, color: StudentColors.text2)),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontFamily: isMonospace ? 'monospace' : null,
+              fontWeight: FontWeight.bold,
+              color: valueColor ?? StudentColors.text,
+            ),
           ),
         ),
       ],

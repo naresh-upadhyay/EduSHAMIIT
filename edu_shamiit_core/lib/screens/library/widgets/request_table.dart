@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/request_models.dart';
 import '../providers/request_provider.dart';
 import 'dialogs/process_request_dialog.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 
@@ -864,11 +865,12 @@ class RequestTable extends ConsumerWidget {
   }
 
   Widget _buildItemThumbnail(LibraryRequestItem item, bool isDark) {
-    if (item.bookCoverUrl != null && item.bookCoverUrl!.isNotEmpty) {
+    final resolvedCover = AppConfig.resolveUrl(item.bookCoverUrl);
+    if (resolvedCover.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: Image.network(
-          item.bookCoverUrl!,
+          resolvedCover,
           width: 34,
           height: 46,
           fit: BoxFit.cover,

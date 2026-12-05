@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -259,7 +260,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               ],
             ),
             content: SizedBox(
-              width: 520,
+              width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -629,7 +630,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             ],
           ),
           content: SizedBox(
-            width: 440,
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -829,7 +830,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             ],
           ),
           content: SizedBox(
-            width: 440,
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1113,7 +1114,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               ],
             ),
             content: SizedBox(
-              width: 520,
+              width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

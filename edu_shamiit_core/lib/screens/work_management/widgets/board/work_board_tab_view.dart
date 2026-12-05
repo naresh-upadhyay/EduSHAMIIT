@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../providers/auth_provider.dart';
@@ -382,18 +383,21 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
         title: Row(
           children: [
             Icon(Icons.history_rounded,
                 color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
-            const Text('Recent Activity & Audit Trail',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Expanded(
+              child: Text('Recent Activity & Audit Trail',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 520,
+          width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
           child: rawLogs.isEmpty
               ? const Text('No recent activities recorded on this board.')
               : ListView.separated(

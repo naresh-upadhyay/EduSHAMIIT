@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/screens/work_management/widgets/dialogs/create_edit_work_item_dialog.dart';
@@ -237,6 +238,7 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
 
           return AlertDialog(
             backgroundColor: p.surface,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: Row(
               children: [
@@ -259,8 +261,8 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
               ],
             ),
             content: SizedBox(
-              width: 720,
-              height: 470,
+              width: math.min(720.0, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(470.0, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   if (isEdit && existingSubmissionsCount > 0)
@@ -550,6 +552,7 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
           backgroundColor: p.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Row(
             children: [
@@ -560,8 +563,8 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
             ],
           ),
           content: SizedBox(
-            width: 780,
-            height: 460,
+            width: math.min(780.0, MediaQuery.sizeOf(c).width - 80),
+            height: math.min(460.0, MediaQuery.sizeOf(c).height * 0.68),
             child: subs.isEmpty
                 ? Center(child: Text('No targeted learners found for this class/course.', style: TextStyle(color: p.textMuted)))
                 : ListView.separated(

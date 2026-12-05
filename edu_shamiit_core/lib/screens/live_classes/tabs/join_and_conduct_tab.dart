@@ -240,22 +240,24 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
 
             return AlertDialog(
               backgroundColor: const Color(0xFF1E222D),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
                   const Icon(Icons.poll_rounded, color: Color(0xFF60A5FA)),
                   const SizedBox(width: 8),
-                  Text(
-                    isCreatingNew
-                        ? 'Create New Live Poll'
-                        : (activePoll?.title ?? 'Live Class Concept Poll'),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: Text(
+                      isCreatingNew
+                          ? 'Create New Live Poll'
+                          : (activePoll?.title ?? 'Live Class Concept Poll'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold),
+                    ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: Icon(
                         isCreatingNew
@@ -271,7 +273,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
                 child: isCreatingNew
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
@@ -761,21 +763,24 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: const Color(0xFF1E222D),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               title: const Row(
                 children: [
                   Icon(Icons.live_help_outlined, color: Color(0xFF60A5FA)),
                   SizedBox(width: 8),
-                  Text('Live Q&A',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold)),
+                  Expanded(
+                    child: Text('Live Q&A',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold)),
+                  ),
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -961,6 +966,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Cancel $classTitle',
             style: const TextStyle(
@@ -968,7 +974,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 fontWeight: FontWeight.bold,
                 color: Color(0xFFDC2626))),
         content: SizedBox(
-          width: 400,
+          width: math.min(400.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1074,6 +1080,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Bulk Cancel (${sessionIds.length} classes)',
             style: const TextStyle(
@@ -1081,7 +1088,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 fontWeight: FontWeight.bold,
                 color: Color(0xFFF59E0B))),
         content: SizedBox(
-          width: 400,
+          width: math.min(400.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2529,6 +2536,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         builder: (context, ref, _) {
           final state = ref.watch(liveClassManagementProvider);
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
@@ -2576,7 +2584,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               ],
             ),
             content: SizedBox(
-              width: 520,
+              width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -8117,6 +8125,7 @@ class _WaitingRoomPollingDialogState extends State<_WaitingRoomPollingDialog> {
 
     return AlertDialog(
       backgroundColor: bg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Row(
         children: [
@@ -8142,7 +8151,7 @@ class _WaitingRoomPollingDialogState extends State<_WaitingRoomPollingDialog> {
         ],
       ),
       content: SizedBox(
-        width: 440,
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

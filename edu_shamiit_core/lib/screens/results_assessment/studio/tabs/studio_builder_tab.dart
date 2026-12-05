@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,10 +177,11 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Select Real Student for Preview'),
           content: SizedBox(
-            width: 440,
-            height: 320,
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+            height: math.min(320, MediaQuery.sizeOf(ctx).height * 0.65),
             child: ListView.builder(
               itemCount: list.length,
               itemBuilder: (_, i) {
@@ -211,10 +213,11 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('Select Real Student for Preview'),
         content: SizedBox(
-          width: 440,
-          height: 320,
+          width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(320, MediaQuery.sizeOf(ctx).height * 0.65),
           child: ListView.builder(
             itemCount: results.length,
             itemBuilder: (_, i) {

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../services/payment_lookup_helper.dart';
 
@@ -158,9 +159,10 @@ Future<({List<String> channels, String customMessage})?> showNotificationChannel
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         content: SizedBox(
-          width: 440,
+          width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

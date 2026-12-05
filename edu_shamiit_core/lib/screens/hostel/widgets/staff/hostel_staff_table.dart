@@ -1,5 +1,7 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
@@ -1169,10 +1171,12 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
 
   // --- Avatar & Badges ---
   Widget _buildAvatar(String name, String? photoUrl) {
-    if (photoUrl != null && photoUrl.isNotEmpty) {
+    final resolved = AppConfig.resolveUrl(photoUrl);
+    if (resolved.isNotEmpty) {
       return CircleAvatar(
         radius: 15,
-        backgroundImage: NetworkImage(photoUrl),
+        backgroundImage: NetworkImage(resolved),
+        onBackgroundImageError: (_, __) {},
       );
     }
 
@@ -1374,9 +1378,10 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               title: Text('Transfer ${selectedIds.length} Staff Members'),
               content: SizedBox(
-                width: 400,
+                width: math.min(400.0, MediaQuery.sizeOf(context).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

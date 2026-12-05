@@ -937,8 +937,9 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
       for (final d in state.calendarDays) (d['day'] as num? ?? 0).toInt(): d,
     };
 
+    final isCompactCal = MediaQuery.sizeOf(context).width < 480;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isCompactCal ? 14 : 20),
       decoration: BoxDecoration(
         color: _cardBg(isDark),
         borderRadius: BorderRadius.circular(16),
@@ -947,28 +948,30 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Attendance Calendar',
-                      style: TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: _txtPrimary(isDark),
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Attendance Calendar',
+                    style: TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: _txtPrimary(isDark),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Select any date to inspect period-by-period faculty marks & leave status',
-                      style: TextStyle(fontSize: 12, color: _txtSecondary(isDark)),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Select any date to inspect period-by-period marks & leave status',
+                    style: TextStyle(fontSize: 12, color: _txtSecondary(isDark)),
+                  ),
+                ],
               ),
               Container(
                 decoration: BoxDecoration(
@@ -980,6 +983,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.chevron_left_rounded, size: 20),
                       onPressed: () {
                         final prev = DateTime(year, month - 1, 1);
@@ -1002,6 +1006,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                       ),
                     ),
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.chevron_right_rounded, size: 20),
                       onPressed: () {
                         final next = DateTime(year, month + 1, 1);
@@ -1041,11 +1046,11 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: firstWeekday + daysInMonth,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1.15,
+              crossAxisSpacing: isCompactCal ? 4 : 8,
+              mainAxisSpacing: isCompactCal ? 5 : 8,
+              childAspectRatio: isCompactCal ? 0.92 : 1.15,
             ),
             itemBuilder: (context, idx) {
               if (idx < firstWeekday) return const SizedBox.shrink();
@@ -2538,6 +2543,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
           builder: (ctx, setDlgState) {
             return AlertDialog(
               backgroundColor: _cardBg(isDark),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
@@ -2558,8 +2564,11 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                   ),
                 ],
               ),
-              content: SizedBox(
-                width: 460,
+              content: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 460,
+                  maxHeight: MediaQuery.sizeOf(dialogCtx).height * 0.72,
+                ),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

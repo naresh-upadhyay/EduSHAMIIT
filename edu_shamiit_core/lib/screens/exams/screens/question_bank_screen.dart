@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/models/teacher_models.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
@@ -2086,31 +2087,34 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                         imgUrl = firstAtt['url'].toString();
                       }
                       if (imgUrl != null && imgUrl.isNotEmpty) {
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF0F172A)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: isDark
-                                    ? const Color(0xFF334155)
-                                    : const Color(0xFFCBD5E1)),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.network(
-                              imgUrl,
+                        final resolvedImgUrl = AppConfig.resolveUrl(imgUrl);
+                        if (resolvedImgUrl.isNotEmpty) {
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFCBD5E1)),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.network(
+                                resolvedImgUrl,
                               height: 150,
                               width: double.infinity,
                               fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) =>
-                                  const SizedBox.shrink(),
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox.shrink(),
+                              ),
                             ),
-                          ),
-                        );
+                          );
+                        }
                       }
                       return const SizedBox.shrink();
                     },
@@ -4481,7 +4485,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                               fit: BoxFit.contain,
                             )
                           : Image.network(
-                              _diagramImageUrl!,
+                              AppConfig.resolveUrl(_diagramImageUrl!),
                               height: 160,
                               fit: BoxFit.contain,
                               errorBuilder: (_, __, ___) => Container(

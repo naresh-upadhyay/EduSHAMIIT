@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/device_management_models.dart';
@@ -503,15 +504,16 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Row(
             children: [
               Icon(Icons.auto_awesome_rounded, color: Color(0xFF9333EA)),
               SizedBox(width: 8),
-              Text('Apply Preset Scene'),
+              Expanded(child: Text('Apply Preset Scene')),
             ],
           ),
           content: SizedBox(
-            width: 400,
+            width: math.min(400.0, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -602,15 +604,16 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Row(
             children: [
               Icon(Icons.bolt_rounded, color: Color(0xFFD97706)),
               SizedBox(width: 8),
-              Text('Power Supply Profile'),
+              Expanded(child: Text('Power Supply Profile')),
             ],
           ),
           content: SizedBox(
-            width: 420,
+            width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

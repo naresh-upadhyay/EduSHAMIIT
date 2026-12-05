@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,9 +27,10 @@ class _RaRevaluationAppealTabState extends ConsumerState<RaRevaluationAppealTab>
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text('Bulk $action — Remarks'),
           content: SizedBox(
-            width: 400,
+            width: math.min(400, MediaQuery.sizeOf(ctx).width - 80),
             child: TextField(controller: ctrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Reviewer Remarks *', border: OutlineInputBorder())),
           ),
           actions: [
@@ -91,9 +93,10 @@ class _RaRevaluationAppealTabState extends ConsumerState<RaRevaluationAppealTab>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('New Revaluation / Appeal Request'),
           content: SizedBox(
-            width: 480,
+            width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -233,32 +236,35 @@ class _RaRevaluationAppealTabState extends ConsumerState<RaRevaluationAppealTab>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text('Review ${req.requestNo} — ${req.studentName}'),
           content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Subject: ${req.subjectName} • Original: ${req.originalMarks} / ${req.maxMarks}'),
-                const SizedBox(height: 12),
-                AppSearchableDropdown<String>(
-                  label: 'Decision',
-                  value: action,
-                  items: const ['APPROVE', 'UPDATE_MARKS', 'RETURN', 'REJECT'],
-                  itemLabel: (v) => v.replaceAll('_', ' '),
-                  onChanged: (v) {
-                    if (v != null) setD(() => action = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: revCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: 'Revised Marks (0 - ${req.maxMarks})', border: const OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: remCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Reviewer Decision Remarks *', border: OutlineInputBorder())),
-              ],
+            width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Subject: ${req.subjectName} • Original: ${req.originalMarks} / ${req.maxMarks}'),
+                  const SizedBox(height: 12),
+                  AppSearchableDropdown<String>(
+                    label: 'Decision',
+                    value: action,
+                    items: const ['APPROVE', 'UPDATE_MARKS', 'RETURN', 'REJECT'],
+                    itemLabel: (v) => v.replaceAll('_', ' '),
+                    onChanged: (v) {
+                      if (v != null) setD(() => action = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: revCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: 'Revised Marks (0 - ${req.maxMarks})', border: const OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: remCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Reviewer Decision Remarks *', border: OutlineInputBorder())),
+                ],
+              ),
             ),
           ),
           actions: [

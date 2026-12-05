@@ -134,6 +134,8 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
             // Tab bar for Universal Controls vs Device Type Subsets
             TabBar(
               controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               labelColor: Theme.of(context).colorScheme.primary,
               unselectedLabelColor: const Color(0xFF64748B),
               indicatorColor: Theme.of(context).colorScheme.primary,

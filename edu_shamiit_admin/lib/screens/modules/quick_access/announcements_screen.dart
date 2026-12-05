@@ -1610,53 +1610,57 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
         return AlertDialog(
           backgroundColor: cardColor,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text("Select Announcement Template",
               style: TextStyle(
                   color: textColor,
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   fontFamily: 'Outfit')),
-          content: SizedBox(
-            width: 400,
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: templates.length,
-              separatorBuilder: (_, __) => const Divider(),
-              itemBuilder: (context, idx) {
-                final t = templates[idx];
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(t['title'] as String,
-                      style: TextStyle(
-                          color: textColor,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold)),
-                  subtitle: Text(t['description'] as String,
-                      style: TextStyle(color: subtitleColor, fontSize: 10),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 10),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _openCreateForm();
-                    // Populate fields
-                    _formControllers.title.text = t['title'] as String;
-                    _formControllers.description.text =
-                        t['description'] as String;
-                    setState(() {
-                      _formAudiences = List<String>.from(t['audience'] as List);
-                      _formPriority = t['priority'] as String;
-                      _formStatus = t['status'] as String;
-                    });
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text("Template '${t['title']}' loaded!"),
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                      ),
-                    );
-                  },
-                );
-              },
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: templates.length,
+                separatorBuilder: (_, __) => const Divider(),
+                itemBuilder: (context, idx) {
+                  final t = templates[idx];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t['title'] as String,
+                        style: TextStyle(
+                            color: textColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold)),
+                    subtitle: Text(t['description'] as String,
+                        style: TextStyle(color: subtitleColor, fontSize: 10),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 10),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _openCreateForm();
+                      // Populate fields
+                      _formControllers.title.text = t['title'] as String;
+                      _formControllers.description.text =
+                          t['description'] as String;
+                      setState(() {
+                        _formAudiences = List<String>.from(t['audience'] as List);
+                        _formPriority = t['priority'] as String;
+                        _formStatus = t['status'] as String;
+                      });
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text("Template '${t['title']}' loaded!"),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
           actions: [

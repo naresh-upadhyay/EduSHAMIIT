@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -902,6 +903,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: Theme.of(context).cardColor,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
@@ -910,15 +913,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   Icon(Icons.security_rounded,
                       color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
-                  Text(
-                    'Setup Two-Factor Authentication',
-                    style: GoogleFonts.outfit(
-                        fontWeight: FontWeight.bold, fontSize: 18),
+                  Expanded(
+                    child: Text(
+                      'Setup Two-Factor Authentication',
+                      style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold, fontSize: 18),
+                    ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(
+                    480.0, MediaQuery.sizeOf(context).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1077,6 +1083,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       barrierDismissible: false,
       builder: (context) {
         return AlertDialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: Theme.of(context).cardColor,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1084,12 +1092,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             children: [
               const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981)),
               const SizedBox(width: 8),
-              Text('2FA Enabled Successfully',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text('2FA Enabled Successfully',
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+              ),
             ],
           ),
           content: SizedBox(
-            width: 440,
+            width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1454,6 +1464,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: Theme.of(context).cardColor,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1462,7 +1474,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
           ),
           content: SizedBox(
-            width: 480,
+            width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
             child: _sessions.isEmpty
                 ? const Padding(
                     padding: EdgeInsets.all(24.0),

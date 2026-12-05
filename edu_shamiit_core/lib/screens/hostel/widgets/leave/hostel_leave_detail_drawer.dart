@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,10 +100,16 @@ class _HostelLeaveDetailDrawerState
                       CircleAvatar(
                         radius: 20,
                         backgroundColor: const Color(0xFFEFF6FF),
-                        backgroundImage: req.studentAvatar != null
-                            ? NetworkImage(req.studentAvatar!)
-                            : null,
-                        child: req.studentAvatar == null
+                        backgroundImage:
+                            AppConfig.resolveUrl(req.studentAvatar).isNotEmpty
+                                ? NetworkImage(
+                                    AppConfig.resolveUrl(req.studentAvatar))
+                                : null,
+                        onBackgroundImageError:
+                            AppConfig.resolveUrl(req.studentAvatar).isNotEmpty
+                                ? (_, __) {}
+                                : null,
+                        child: AppConfig.resolveUrl(req.studentAvatar).isEmpty
                             ? Text(
                                 req.studentName.isNotEmpty
                                     ? req.studentName[0]
@@ -1584,21 +1592,24 @@ class _HostelLeaveDetailDrawerState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           title: Row(
             children: [
               Icon(Icons.cloud_upload_rounded,
                   color: Theme.of(context).colorScheme.primary, size: 22),
               const SizedBox(width: 8),
-              Text('Attach Supporting Document',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A))),
+              Expanded(
+                child: Text('Attach Supporting Document',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A))),
+              ),
             ],
           ),
           content: SizedBox(
-            width: 420,
+            width: math.min(420.0, MediaQuery.sizeOf(context).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1892,7 +1903,7 @@ class _HostelLeaveDetailDrawerState
     bool isDark,
   ) {
     Uint8List? previewImageBytes;
-    final url = doc.fileUrl ?? '';
+    final url = AppConfig.resolveUrl(doc.fileUrl);
     if (url.startsWith('data:image/')) {
       try {
         final commaIdx = url.indexOf(',');
@@ -1919,6 +1930,7 @@ class _HostelLeaveDetailDrawerState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         title: Row(
           children: [
@@ -1950,7 +1962,7 @@ class _HostelLeaveDetailDrawerState
           ],
         ),
         content: SizedBox(
-          width: 440,
+          width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2228,12 +2240,13 @@ class _HostelLeaveDetailDrawerState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           title: Text('Edit Request Details (${req.requestNumber})',
               style:
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           content: SizedBox(
-            width: 440,
+            width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

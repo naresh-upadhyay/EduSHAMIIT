@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,12 +112,13 @@ class _AssignStudentDialogState extends ConsumerState<AssignStudentDialog> {
 
     if (_isLoadingDetail || r == null) {
       return AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text('Assign Student to Room ${widget.roomItem?.roomNumber ?? ""}'),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: const SizedBox(
-          width: 480,
+        content: SizedBox(
+          width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
           height: 140,
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         ),
       );
     }
@@ -126,10 +128,11 @@ class _AssignStudentDialogState extends ConsumerState<AssignStudentDialog> {
     }).toList();
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text('Assign Student to Room ${r.roomNumber}'),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: SizedBox(
-        width: 480,
+        width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

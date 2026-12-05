@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
@@ -327,24 +328,27 @@ class _RaAccessPermissionsPanelState extends ConsumerState<RaAccessPermissionsPa
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Create Custom RA Permission Role'),
           content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: dispCtrl, decoration: const InputDecoration(labelText: 'Display Name (e.g. Exam Coordinator) *', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Role Key (e.g. exam_coordinator)', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                AppSearchableDropdown<String>(
-                  label: 'Data Access Scope',
-                  value: scope,
-                  items: const ['INSTITUTION', 'CAMPUS', 'ASSIGNED_CLASSES', 'OWN_CLASSES', 'OWN_RECORDS'],
-                  itemLabel: (v) => v,
-                  onChanged: (v) => setD(() => scope = v ?? scope),
-                ),
-              ],
+            width: math.min(400, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: dispCtrl, decoration: const InputDecoration(labelText: 'Display Name (e.g. Exam Coordinator) *', border: OutlineInputBorder(), isDense: true)),
+                  const SizedBox(height: 10),
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Role Key (e.g. exam_coordinator)', border: OutlineInputBorder(), isDense: true)),
+                  const SizedBox(height: 10),
+                  AppSearchableDropdown<String>(
+                    label: 'Data Access Scope',
+                    value: scope,
+                    items: const ['INSTITUTION', 'CAMPUS', 'ASSIGNED_CLASSES', 'OWN_CLASSES', 'OWN_RECORDS'],
+                    itemLabel: (v) => v,
+                    onChanged: (v) => setD(() => scope = v ?? scope),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -574,9 +578,10 @@ class _RaAuditLogsPanelState extends ConsumerState<RaAuditLogsPanel> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text('Audit Record — ${l['action'] ?? ''}'),
         content: SizedBox(
-          width: 520,
+          width: math.min(520, MediaQuery.sizeOf(ctx).width - 80),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../config/app_config.dart';
 import '../services/call_service.dart';
 import '../screens/call/call_screen.dart';
 
@@ -168,21 +169,36 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
         child: Row(
           children: [
             // Caller Avatar
-            Container(
-              width: 50,
-              height: 50,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Color(0xFF2563EB), Color(0xFF06B6D4)],
-                ),
-              ),
-              child: incoming.callerAvatarUrl != null && incoming.callerAvatarUrl!.isNotEmpty
-                  ? ClipOval(
-                      child: Image.network(
-                        incoming.callerAvatarUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Center(
+            Builder(
+              builder: (context) {
+                final resolvedAvatar = AppConfig.resolveUrl(incoming.callerAvatarUrl);
+                return Container(
+                  width: 50,
+                  height: 50,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF2563EB), Color(0xFF06B6D4)],
+                    ),
+                  ),
+                  child: resolvedAvatar.isNotEmpty
+                      ? ClipOval(
+                          child: Image.network(
+                            resolvedAvatar,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Center(
+                              child: Text(
+                                initials,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Center(
                           child: Text(
                             initials,
                             style: const TextStyle(
@@ -192,18 +208,8 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                             ),
                           ),
                         ),
-                      ),
-                    )
-                  : Center(
-                      child: Text(
-                        initials,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                );
+              },
             ),
             const SizedBox(width: 14),
             // Caller Name & Call Type
@@ -234,16 +240,20 @@ class _CallNotificationOverlayState extends State<CallNotificationOverlay>
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        incoming.isGroup
-                            ? 'Group ${isVideo ? "Video" : "Voice"} Call • ${incoming.groupName ?? "Group"}'
-                            : (isVideo
-                                ? 'Incoming Video Call...'
-                                : 'Incoming Voice Call...'),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                      Expanded(
+                        child: Text(
+                          incoming.isGroup
+                              ? 'Group ${isVideo ? "Video" : "Voice"} Call • ${incoming.groupName ?? "Group"}'
+                              : (isVideo
+                                  ? 'Incoming Video Call...'
+                                  : 'Incoming Voice Call...'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],

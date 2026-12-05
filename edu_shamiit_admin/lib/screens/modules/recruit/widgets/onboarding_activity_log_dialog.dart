@@ -108,14 +108,16 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
     final totalPages = (_pagination['total_pages'] as num?)?.toInt() ?? 1;
     final currentPage = (_pagination['page'] as num?)?.toInt() ?? 1;
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
+      insetPadding: EdgeInsets.symmetric(
+          horizontal: screenWidth < 600 ? 12 : 40, vertical: 24),
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.85,
-        height: MediaQuery.of(context).size.height * 0.85,
-        padding: const EdgeInsets.all(24),
+        width: screenWidth < 600 ? screenWidth - 24 : screenWidth * 0.85,
+        height: MediaQuery.sizeOf(context).height * 0.85,
+        padding: EdgeInsets.all(screenWidth < 600 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

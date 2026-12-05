@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -358,10 +359,11 @@ class _OnboardingDocumentViewerDialogState
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
-        width: 820,
-        constraints: const BoxConstraints(maxHeight: 780),
+        width: math.min(820.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+            maxHeight: math.min(780.0, MediaQuery.sizeOf(context).height * 0.88)),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),

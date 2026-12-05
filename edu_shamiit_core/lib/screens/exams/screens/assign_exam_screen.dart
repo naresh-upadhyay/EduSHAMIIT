@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/models/teacher_models.dart';
@@ -391,10 +392,13 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                       backgroundColor: isSelected
                           ? const Color(0xFFEEF2FF)
                           : const Color(0xFFF1F5F9),
-                      backgroundImage: student.profileImageUrl != null
-                          ? NetworkImage(student.profileImageUrl!)
-                          : null,
-                      child: student.profileImageUrl == null
+                      backgroundImage:
+                          AppConfig.resolveUrl(student.profileImageUrl).isNotEmpty
+                              ? NetworkImage(
+                                  AppConfig.resolveUrl(student.profileImageUrl))
+                              : null,
+                      child:
+                          AppConfig.resolveUrl(student.profileImageUrl).isEmpty
                           ? Text(
                               student.name.isNotEmpty
                                   ? student.name[0].toUpperCase()

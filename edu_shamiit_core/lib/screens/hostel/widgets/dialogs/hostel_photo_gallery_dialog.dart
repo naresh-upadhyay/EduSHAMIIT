@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -147,6 +148,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       child: ConstrainedBox(
@@ -160,19 +162,24 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.photo_library_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Room ${widget.roomNumber} Photos (${_photos.length})',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.photo_library_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Room ${widget.roomNumber} Photos (${_photos.length})',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   Row(
                     children: [
@@ -263,7 +270,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Image.network(
-                              _photos[_selectedIndex],
+                              AppConfig.resolveUrl(_photos[_selectedIndex]),
                               fit: BoxFit.contain,
                               loadingBuilder: (ctx, child, progress) {
                                 if (progress == null) return child;
@@ -369,7 +376,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: Image.network(
-                            _photos[index],
+                            AppConfig.resolveUrl(_photos[index]),
                             fit: BoxFit.cover,
                             errorBuilder: (ctx, err, stack) => Container(
                               color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),

@@ -1106,7 +1106,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 radius: 18,
                 backgroundImage:
                     user['avatar_url'] != null && user['avatar_url'].isNotEmpty
-                        ? NetworkImage(user['avatar_url'])
+                        ? NetworkImage(AppConfig.resolveUrl(user['avatar_url'].toString()))
                         : null,
                 backgroundColor: roleColor.withValues(alpha: 0.1),
                 child: user['avatar_url'] == null || user['avatar_url'].isEmpty
@@ -1473,7 +1473,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                         backgroundImage: user['avatar_url'] !=
                                                     null &&
                                                 user['avatar_url'].isNotEmpty
-                                            ? NetworkImage(user['avatar_url'])
+                                            ? NetworkImage(AppConfig.resolveUrl(user['avatar_url'].toString()))
                                             : null,
                                         backgroundColor:
                                             roleColor.withValues(alpha: 0.1),
@@ -1598,8 +1598,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                                               null &&
                                                           user['manager_avatar_url']
                                                               .isNotEmpty
-                                                      ? NetworkImage(user[
-                                                          'manager_avatar_url'])
+                                                      ? NetworkImage(AppConfig.resolveUrl(user[
+                                                          'manager_avatar_url'].toString()))
                                                       : null,
                                                   backgroundColor:
                                                       const Color(0xFF0EA5E9)
@@ -2926,6 +2926,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
         return AlertDialog(
           backgroundColor: cardBg,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
@@ -2934,7 +2936,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 radius: 18,
                 backgroundImage:
                     user['avatar_url'] != null && user['avatar_url'].isNotEmpty
-                        ? NetworkImage(user['avatar_url'])
+                        ? NetworkImage(AppConfig.resolveUrl(user['avatar_url'].toString()))
                         : null,
                 backgroundColor: roleColor.withValues(alpha: 0.1),
                 child: user['avatar_url'] == null || user['avatar_url'].isEmpty
@@ -2967,9 +2969,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ),
             ],
           ),
-          content: SizedBox(
-            width: 500,
-            child: SingleChildScrollView(
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3011,6 +3015,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 ],
               ),
             ),
+            ),
           ),
           actions: [
             TextButton.icon(
@@ -3042,15 +3047,20 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 140,
-            child: Text(label,
-                style: GoogleFonts.dmSans(
-                    color: textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500)),
+          Flexible(
+            flex: 2,
+            child: SizedBox(
+              width: 130,
+              child: Text(label,
+                  style: GoogleFonts.dmSans(
+                      color: textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500)),
+            ),
           ),
+          const SizedBox(width: 8),
           Expanded(
+            flex: 3,
             child: Text(value,
                 style: GoogleFonts.dmSans(
                     color: textPrimary,
@@ -3206,11 +3216,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                       borderRadius: BorderRadius.circular(16)),
                   insetPadding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                  child: Container(
-                    width: 640,
-                    constraints: const BoxConstraints(maxHeight: 720),
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(maxWidth: 640, maxHeight: 720),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Header
@@ -3705,8 +3716,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                                                       null &&
                                                                   m['avatar_url']
                                                                       .isNotEmpty
-                                                              ? NetworkImage(m[
-                                                                  'avatar_url'])
+                                                              ? NetworkImage(AppConfig.resolveUrl(m[
+                                                                  'avatar_url'].toString()))
                                                               : null,
                                                           backgroundColor:
                                                               mRoleColor
@@ -4018,6 +4029,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                       ],
                     ),
                   ),
+                ),
                 );
               },
             );
@@ -4327,6 +4339,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           title: Text(
             'Confirm Bulk Delete',
@@ -4335,33 +4349,38 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               color: const Color(0xFFEF4444),
             ),
           ),
-          content: SizedBox(
-            width: 450,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        color: Color(0xFFEF4444), size: 24),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Warning: High Risk Action!',
-                      style: GoogleFonts.dmSans(
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFEF4444),
-                        fontSize: 14,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded,
+                          color: Color(0xFFEF4444), size: 24),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Warning: High Risk Action!',
+                          style: GoogleFonts.dmSans(
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFFEF4444),
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Are you sure you want to permanently delete the ${selectedItems.length} selected users? This will remove their authentication credentials and delete their profiles. This action CANNOT be undone.',
-                  style: GoogleFonts.dmSans(fontSize: 13),
-                ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Are you sure you want to permanently delete the ${selectedItems.length} selected users? This will remove their authentication credentials and delete their profiles. This action CANNOT be undone.',
+                    style: GoogleFonts.dmSans(fontSize: 13),
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -4584,73 +4603,85 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                       const SizedBox(height: 12),
 
                       // Default Role & Institute Selector
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppSearchableDropdownFormField<
-                                String>.fromMenuItems(
-                              isExpanded: true,
-                              initialValue: selectedRole,
-                              decoration: const InputDecoration(
-                                labelText:
-                                    'Default Role (if Role column omitted)',
-                                border: OutlineInputBorder(),
-                                contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 4),
-                              ),
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color:
-                                      isDark ? Colors.white : Colors.black87),
-                              dropdownColor: Theme.of(context).cardColor,
-                              items: _roleLabels.entries
-                                  .map((e) => DropdownMenuItem<String>(
-                                      value: e.key, child: Text(e.value)))
-                                  .toList(),
-                              onChanged: (val) {
-                                if (val != null)
-                                  setStateBuilder(() => selectedRole = val);
-                              },
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final roleDrop = AppSearchableDropdownFormField<
+                              String>.fromMenuItems(
+                            isExpanded: true,
+                            initialValue: selectedRole,
+                            decoration: const InputDecoration(
+                              labelText: 'Default Role (if Role column omitted)',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 4),
                             ),
-                          ),
-                          if (isSuperAdmin && _schools.isNotEmpty) ...[
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: AppSearchableDropdownFormField<
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.white : Colors.black87),
+                            dropdownColor: Theme.of(context).cardColor,
+                            items: _roleLabels.entries
+                                .map((e) => DropdownMenuItem<String>(
+                                    value: e.key, child: Text(e.value)))
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null)
+                                setStateBuilder(() => selectedRole = val);
+                            },
+                          );
+                          final schoolDrop = (isSuperAdmin && _schools.isNotEmpty)
+                              ? AppSearchableDropdownFormField<
                                   String>.fromMenuItems(
-                                isExpanded: true,
-                                initialValue: _schools.any((s) =>
-                                        s['id']?.toString() == selectedSchoolId)
-                                    ? selectedSchoolId
-                                    : null,
-                                decoration: const InputDecoration(
-                                  labelText:
-                                      'Target Institute (Logged-in Default)',
-                                  border: OutlineInputBorder(),
-                                  contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 4),
-                                ),
-                                style: TextStyle(
-                                    fontSize: 13,
-                                    color:
-                                        isDark ? Colors.white : Colors.black87),
-                                dropdownColor: Theme.of(context).cardColor,
-                                items: _schools.map((s) {
-                                  final name = s['name'].toString();
-                                  final isSusp =
-                                      s['subscription_status'] == 'suspended';
-                                  return DropdownMenuItem<String>(
-                                    value: s['id'].toString(),
-                                    child: Text(
-                                        isSusp ? '$name (SUSPENDED)' : name),
-                                  );
-                                }).toList(),
-                                onChanged: (val) => setStateBuilder(
-                                    () => selectedSchoolId = val),
-                              ),
-                            ),
-                          ],
-                        ],
+                                  isExpanded: true,
+                                  initialValue: _schools.any((s) =>
+                                          s['id']?.toString() == selectedSchoolId)
+                                      ? selectedSchoolId
+                                      : null,
+                                  decoration: const InputDecoration(
+                                    labelText:
+                                        'Target Institute (Logged-in Default)',
+                                    border: OutlineInputBorder(),
+                                    contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 4),
+                                  ),
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? Colors.white
+                                          : Colors.black87),
+                                  dropdownColor: Theme.of(context).cardColor,
+                                  items: _schools.map((s) {
+                                    final name = s['name'].toString();
+                                    final isSusp =
+                                        s['subscription_status'] == 'suspended';
+                                    return DropdownMenuItem<String>(
+                                      value: s['id'].toString(),
+                                      child: Text(
+                                          isSusp ? '$name (SUSPENDED)' : name),
+                                    );
+                                  }).toList(),
+                                  onChanged: (val) => setStateBuilder(
+                                      () => selectedSchoolId = val),
+                                )
+                              : null;
+                          if (schoolDrop == null) return roleDrop;
+                          if (constraints.maxWidth < 460) {
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                roleDrop,
+                                const SizedBox(height: 10),
+                                schoolDrop,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: roleDrop),
+                              const SizedBox(width: 12),
+                              Expanded(child: schoolDrop),
+                            ],
+                          );
+                        },
                       ),
 
                       if (isSchoolSuspended) ...[
@@ -4891,49 +4922,57 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           title: Text(
             'Import Summary',
             style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
           ),
-          content: SizedBox(
-            width: 450,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Bulk import completed successfully.',
-                  style: GoogleFonts.dmSans(
-                      fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(Icons.check_circle_outline,
-                        color: Colors.green, size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Successfully Imported: $imported users',
-                      style: GoogleFonts.dmSans(
-                          color: Colors.green, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                if (failed > 0) ...[
-                  const SizedBox(height: 6),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Bulk import completed successfully.',
+                    style: GoogleFonts.dmSans(
+                        fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: Colors.red, size: 18),
+                      const Icon(Icons.check_circle_outline,
+                          color: Colors.green, size: 18),
                       const SizedBox(width: 6),
-                      Text(
-                        'Failed Imports: $failed users',
-                        style: GoogleFonts.dmSans(
-                            color: Colors.red, fontWeight: FontWeight.bold),
+                      Expanded(
+                        child: Text(
+                          'Successfully Imported: $imported users',
+                          style: GoogleFonts.dmSans(
+                              color: Colors.green, fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ],
                   ),
+                  if (failed > 0) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.error_outline,
+                            color: Colors.red, size: 18),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Failed Imports: $failed users',
+                            style: GoogleFonts.dmSans(
+                                color: Colors.red, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 12),
                   Text(
                     'Error Log:',
@@ -4968,6 +5007,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 ],
               ],
             ),
+          ),
           ),
           actions: [
             ElevatedButton(
@@ -5036,15 +5076,19 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             ];
 
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
               title: Text(
                 'Create New User',
                 style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
               ),
-              content: SizedBox(
-                width: 450,
-                child: SingleChildScrollView(
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 450),
+                child: SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.none,
                   child: Form(
@@ -5272,6 +5316,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   ),
                 ),
               ),
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -5425,15 +5470,19 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             }
 
             return AlertDialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
               title: Text(
                 'Edit User Details',
                 style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
               ),
-              content: SizedBox(
-                width: 450,
-                child: SingleChildScrollView(
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 450),
+                child: SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.none,
                   child: Form(
@@ -5757,6 +5806,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     ),
                   ),
                 ),
+              ),
               ),
               actions: [
                 TextButton(

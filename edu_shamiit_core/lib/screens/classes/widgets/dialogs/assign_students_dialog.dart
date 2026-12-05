@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import '../../models/class_models.dart';
 import '../../services/class_api_service.dart';
@@ -146,13 +148,14 @@ class _AssignStudentsDialogState extends State<AssignStudentsDialog> {
         _students.every((s) => _selectedStudentIds.contains(s.id));
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 620,
+        width: math.min(620.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.88),
+            maxHeight: MediaQuery.sizeOf(context).height * 0.88),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -426,10 +429,14 @@ class _AssignStudentsDialogState extends State<AssignStudentsDialog> {
                                               .withValues(alpha: 0.18)
                                           : Theme.of(context).colorScheme.primary
                                               .withValues(alpha: 0.12),
-                                      backgroundImage: s.avatarUrl != null
-                                          ? NetworkImage(s.avatarUrl!)
+                                      backgroundImage: AppConfig.resolveUrl(
+                                              s.avatarUrl)
+                                          .isNotEmpty
+                                          ? NetworkImage(
+                                              AppConfig.resolveUrl(s.avatarUrl))
                                           : null,
-                                      child: s.avatarUrl == null
+                                      child: AppConfig.resolveUrl(s.avatarUrl)
+                                              .isEmpty
                                           ? Text(
                                               s.fullName.isNotEmpty
                                                   ? s.fullName[0].toUpperCase()

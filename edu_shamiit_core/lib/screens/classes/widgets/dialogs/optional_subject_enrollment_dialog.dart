@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/class_models.dart';
@@ -142,11 +144,12 @@ class _OptionalSubjectEnrollmentDialogState
         filtered.every((s) => _selectedStudentIds.contains(s.id));
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 600,
+        width: math.min(600.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.88),
         decoration: BoxDecoration(
@@ -432,10 +435,14 @@ class _OptionalSubjectEnrollmentDialogState
                                       radius: 16,
                                       backgroundColor: const Color(0xFF10B981)
                                           .withValues(alpha: 0.15),
-                                      backgroundImage: s.avatarUrl != null
-                                          ? NetworkImage(s.avatarUrl!)
+                                      backgroundImage: AppConfig.resolveUrl(
+                                              s.avatarUrl)
+                                          .isNotEmpty
+                                          ? NetworkImage(
+                                              AppConfig.resolveUrl(s.avatarUrl))
                                           : null,
-                                      child: s.avatarUrl == null
+                                      child: AppConfig.resolveUrl(s.avatarUrl)
+                                              .isEmpty
                                           ? Text(
                                               s.fullName.isNotEmpty
                                                   ? s.fullName[0].toUpperCase()

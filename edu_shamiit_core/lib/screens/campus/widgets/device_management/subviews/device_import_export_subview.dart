@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' hide TextDirection;
@@ -160,7 +161,7 @@ class DeviceImportExportSubview extends StatefulWidget {
   const DeviceImportExportSubview({
     super.key,
     required this.onBackToDashboard,
-    this.apiBaseUrl = 'http://localhost:8082',
+    this.apiBaseUrl = '',
     this.autoFetch = true,
   });
 
@@ -3900,19 +3901,23 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         title: Row(
           children: [
             Icon(Icons.info_outline,
                 color: Theme.of(context).colorScheme.primary, size: 22),
             const SizedBox(width: 8),
-            Text('Operation Details: ${op.operationId}',
-                style: const TextStyle(fontSize: 15)),
+            Expanded(
+              child: Text('Operation Details: ${op.operationId}',
+                  style: const TextStyle(fontSize: 15)),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 480,
-          child: Column(
+          width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 80),
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -3927,6 +3932,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
               _buildDetailRow('Execution Duration:', op.duration, isDark),
               _buildDetailRow('Final Status:', op.status, isDark),
             ],
+            ),
           ),
         ),
         actions: [

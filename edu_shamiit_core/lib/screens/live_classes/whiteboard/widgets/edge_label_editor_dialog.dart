@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/whiteboard_models.dart';
 
@@ -66,6 +67,7 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
 
     return AlertDialog(
       backgroundColor: dialogBg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor, width: 1.2),
@@ -102,7 +104,7 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
         ],
       ),
       content: SizedBox(
-        width: 520,
+        width: math.min(520.0, MediaQuery.sizeOf(context).width - 80),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

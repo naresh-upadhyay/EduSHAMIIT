@@ -20,6 +20,9 @@ void main() async {
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Resolve live vs local API URL flexibly before any network/Supabase init
+  await AppConfig.initialize();
+
   // Register auth callbacks for CallService initialization
   AuthNotifier.onLogin = (userId, baseUrl) {
     CallService.instance.initialize(userId, baseUrl);

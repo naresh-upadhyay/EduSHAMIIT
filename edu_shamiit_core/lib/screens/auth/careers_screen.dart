@@ -99,9 +99,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
     }
   }
 
-  String get _baseUrl {
-    return AppConfig.resolveUrl('http://localhost:8082');
-  }
+  String get _baseUrl => AppConfig.baseUrl;
 
   String get _activeSchoolId => widget.schoolId ?? '';
 

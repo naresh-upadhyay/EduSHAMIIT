@@ -137,9 +137,11 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
     final state = ref.watch(studentFeesProvider);
     final notifier = ref.read(studentFeesProvider.notifier);
     final isWide = MediaQuery.of(context).size.width >= 960;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: isDark ? const Color(0xFF0B1120) : const Color(0xFFF1F5F9),
       body: Column(
         children: [
           _buildHeader(context, state, notifier, isWide),
@@ -478,17 +480,25 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
   }
 
   Widget _buildKpiCard(_KpiCardData c) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: c.onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDark ? const Color(0xFF111827) : Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x0A0F172A), blurRadius: 8, offset: Offset(0, 2)),
+          border: Border.all(
+            color: isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0),
+          ),
+          boxShadow: [
+            if (!isDark)
+              const BoxShadow(
+                color: Color(0x0A0F172A),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
           ],
         ),
         child: Column(
@@ -500,10 +510,10 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                 Expanded(
                   child: Text(
                     c.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -511,7 +521,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: c.color.withValues(alpha: 0.1),
+                    color: c.color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: Icon(c.icon, size: 17, color: c.color),
@@ -519,15 +529,19 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              c.value,
-              style: const TextStyle(
-                fontFamily: AppFonts.heading,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                c.value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: AppFonts.heading,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
               ),
-              overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 6),
             if (c.progress != null) ...[
@@ -536,7 +550,8 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                 child: LinearProgressIndicator(
                   value: c.progress,
                   minHeight: 5,
-                  backgroundColor: const Color(0xFFE2E8F0),
+                  backgroundColor:
+                      isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0),
                   valueColor: AlwaysStoppedAnimation(c.color),
                 ),
               ),
@@ -1660,70 +1675,77 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
               ),
             )
           else
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: heads.map((h) {
-                return Container(
-                  width: 310,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final availW = constraints.maxWidth;
+                final cols = availW >= 980 ? 3 : (availW >= 600 ? 2 : 1);
+                final cardW = (availW - (12 * (cols - 1))) / cols;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: heads.map((h) {
+                    return Container(
+                      width: cardW,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(_feeTypeIcon(h.feeType), size: 18, color: const Color(0xFF7C3AED)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(h.feeName, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: h.isMandatory ? const Color(0xFFEDE9FE) : const Color(0xFFE2E8F0),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              h.isMandatory ? 'Mandatory' : 'Optional',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: h.isMandatory ? const Color(0xFF6D28D9) : const Color(0xFF475569),
+                          Row(
+                            children: [
+                              Icon(_feeTypeIcon(h.feeType), size: 18, color: const Color(0xFF7C3AED)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(h.feeName, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                               ),
-                            ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: h.isMandatory ? const Color(0xFFEDE9FE) : const Color(0xFFE2E8F0),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  h.isMandatory ? 'Mandatory' : 'Optional',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: h.isMandatory ? const Color(0xFF6D28D9) : const Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('${h.billingCycle} Installment', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                              Text(_fmtCurrency(h.amount), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Annual Total', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              Text(_fmtCurrency(h.annualLiability), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF7C3AED))),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Due Day: ${h.dueDayOfCycle} • Grace: ${h.gracePeriodDays}d${h.lateFineAmount > 0 ? ' • Late Fine: ${_fmtCurrency(h.lateFineAmount)}' : ''}',
+                            style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('${h.billingCycle} Installment', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
-                          Text(_fmtCurrency(h.amount), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Annual Total', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                          Text(_fmtCurrency(h.annualLiability), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF7C3AED))),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Due Day: ${h.dueDayOfCycle} • Grace: ${h.gracePeriodDays}d${h.lateFineAmount > 0 ? ' • Late Fine: ${_fmtCurrency(h.lateFineAmount)}' : ''}',
-                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-                      ),
-                    ],
-                  ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
+              },
             ),
         ],
       ),
@@ -1734,14 +1756,21 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 14,
-          runSpacing: 14,
-          children: [
-            _buildAdjustmentCard('Concessions & Scholarships', state.concessions, const Color(0xFF7C3AED), '-'),
-            _buildAdjustmentCard('Late Penalties & Fines', state.penalties, const Color(0xFFDC2626), '+'),
-            _buildAdjustmentCard('Refunds Processed', state.refunds, const Color(0xFF059669), ''),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final availW = constraints.maxWidth;
+            final cols = availW >= 1060 ? 3 : (availW >= 680 ? 2 : 1);
+            final cardW = (availW - (14 * (cols - 1))) / cols;
+            return Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                _buildAdjustmentCard('Concessions & Scholarships', state.concessions, const Color(0xFF7C3AED), '-', width: cardW),
+                _buildAdjustmentCard('Late Penalties & Fines', state.penalties, const Color(0xFFDC2626), '+', width: cardW),
+                _buildAdjustmentCard('Refunds Processed', state.refunds, const Color(0xFF059669), '', width: cardW),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 16),
         Container(
@@ -1822,10 +1851,12 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
     String title,
     List<Map<String, dynamic>> items,
     Color color,
-    String sign,
-  ) {
+    String sign, {
+    double? width,
+  }) {
     return Container(
-      width: 450,
+      width: width ?? 450,
+      constraints: const BoxConstraints(maxWidth: 520),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -2274,13 +2305,12 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
             surfaceTintColor: Colors.transparent,
             insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            child: SizedBox(
-              width: 520,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-                ),
-                child: Column(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 520,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+              ),
+              child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Modal Header
@@ -2764,8 +2794,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                   ],
                 ),
               ),
-            ),
-          );
+            );
         },
       ),
     );

@@ -175,14 +175,16 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
     final draftCount =
         _jobs.where((j) => j['publishing_status'] == 'Draft').length;
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
+      insetPadding: EdgeInsets.symmetric(
+          horizontal: screenWidth < 600 ? 12 : 40, vertical: 24),
       child: Container(
-        width: MediaQuery.of(context).size.width * 0.90,
-        height: MediaQuery.of(context).size.height * 0.88,
-        padding: const EdgeInsets.all(24),
+        width: screenWidth < 600 ? screenWidth - 24 : screenWidth * 0.90,
+        height: MediaQuery.sizeOf(context).height * 0.88,
+        padding: EdgeInsets.all(screenWidth < 600 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

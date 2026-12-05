@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../../utils/download_helper.dart';
 import '../../providers/hostel_provider.dart';
 import '../../models/hostel_complaint_models.dart';
@@ -190,9 +191,9 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                 // Photo Thumbnail
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: c.thumbnailUrl != null && c.thumbnailUrl!.isNotEmpty
+                  child: AppConfig.resolveUrl(c.thumbnailUrl).isNotEmpty
                       ? Image.network(
-                          c.thumbnailUrl!,
+                          AppConfig.resolveUrl(c.thumbnailUrl),
                           width: 72,
                           height: 72,
                           fit: BoxFit.cover,
@@ -1388,13 +1389,13 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
           ],
         ),
         const SizedBox(height: 12),
-        if (c.thumbnailUrl != null && c.thumbnailUrl!.isNotEmpty) ...[
+        if (AppConfig.resolveUrl(c.thumbnailUrl).isNotEmpty) ...[
           Text('Primary Evidence Photo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Image.network(
-              c.thumbnailUrl!,
+              AppConfig.resolveUrl(c.thumbnailUrl),
               height: 180,
               width: double.infinity,
               fit: BoxFit.cover,
@@ -1403,7 +1404,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
           ),
           const SizedBox(height: 16),
         ],
-        if (c.attachments.isEmpty && (c.thumbnailUrl == null || c.thumbnailUrl!.isEmpty))
+        if (c.attachments.isEmpty && AppConfig.resolveUrl(c.thumbnailUrl).isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
             alignment: Alignment.center,

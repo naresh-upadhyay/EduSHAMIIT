@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/screens/exams/screens/exam_paper_builder_screen.dart';
 import 'package:edu_shamiit_core/utils/math_formatter.dart';
@@ -162,6 +163,7 @@ class _StudioPaperQuizBuilderViewState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Row(
           children: [
             Icon(Icons.bookmarks_outlined, color: p.primary),
@@ -174,8 +176,8 @@ class _StudioPaperQuizBuilderViewState
           ],
         ),
         content: SizedBox(
-          width: 680,
-          height: 430,
+          width: math.min(680.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(430.0, MediaQuery.sizeOf(ctx).height * 0.65),
           child: templates.isEmpty
               ? Center(
                   child: Text(
@@ -272,62 +274,92 @@ class _StudioPaperQuizBuilderViewState
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => Dialog(
           backgroundColor: p.surface,
-          insetPadding: const EdgeInsets.all(20),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: SizedBox(
-            width: mobileView ? 400 : 840,
-            height: 600,
+            width: math.min(
+                mobileView ? 400.0 : 840.0, MediaQuery.sizeOf(c).width - 32),
+            height: math.min(600.0, MediaQuery.sizeOf(c).height * 0.88),
             child: Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
+                  child: LayoutBuilder(
+                    builder: (_, box) {
+                      final compact = box.maxWidth < 600;
+                      final titleCol = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(exam['title']?.toString() ?? 'Preview',
+                              style: TextStyle(
+                                  color: p.text,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16)),
+                          Text(
+                              '${exam['duration_minutes'] ?? 30} mins • ${exam['total_marks'] ?? 100} marks • ${questions.length} Questions',
+                              style:
+                                  TextStyle(color: p.textMuted, fontSize: 12)),
+                        ],
+                      );
+                      final controls = Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                  value: false,
+                                  icon: Icon(Icons.desktop_windows_outlined,
+                                      size: 15),
+                                  label: Text('Desktop')),
+                              ButtonSegment(
+                                  value: true,
+                                  icon:
+                                      Icon(Icons.smartphone_outlined, size: 15),
+                                  label: Text('Mobile')),
+                            ],
+                            selected: {mobileView},
+                            onSelectionChanged: (v) =>
+                                setSt(() => mobileView = v.first),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _api.downloadStudioPaperPdf(
+                                it['id'].toString(),
+                                copyType: 'student'),
+                            icon: const Icon(Icons.print_outlined, size: 16),
+                            label: const Text('Student PDF'),
+                          ),
+                        ],
+                      );
+                      if (compact) {
+                        return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(exam['title']?.toString() ?? 'Preview',
-                                style: TextStyle(
-                                    color: p.text,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16)),
-                            Text(
-                                '${exam['duration_minutes'] ?? 30} mins • ${exam['total_marks'] ?? 100} marks • ${questions.length} Questions',
-                                style: TextStyle(
-                                    color: p.textMuted, fontSize: 12)),
+                            Row(
+                              children: [
+                                Expanded(child: titleCol),
+                                IconButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    icon: const Icon(Icons.close_rounded)),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            controls,
                           ],
-                        ),
-                      ),
-                      SegmentedButton<bool>(
-                        segments: const [
-                          ButtonSegment(
-                              value: false,
-                              icon: Icon(Icons.desktop_windows_outlined,
-                                  size: 15),
-                              label: Text('Desktop')),
-                          ButtonSegment(
-                              value: true,
-                              icon: Icon(Icons.smartphone_outlined, size: 15),
-                              label: Text('Mobile')),
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: titleCol),
+                          controls,
+                          IconButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              icon: const Icon(Icons.close_rounded)),
                         ],
-                        selected: {mobileView},
-                        onSelectionChanged: (v) =>
-                            setSt(() => mobileView = v.first),
-                      ),
-                      const SizedBox(width: 6),
-                      OutlinedButton.icon(
-                        onPressed: () => _api.downloadStudioPaperPdf(
-                            it['id'].toString(),
-                            copyType: 'student'),
-                        icon: const Icon(Icons.print_outlined, size: 16),
-                        label: const Text('Student PDF'),
-                      ),
-                      IconButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close_rounded)),
-                    ],
+                      );
+                    },
                   ),
                 ),
                 const Divider(height: 1),
@@ -437,53 +469,57 @@ class _StudioPaperQuizBuilderViewState
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text('Assessment Analytics & Versions: ${it['title']}',
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 520,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  LmsStatusBadge(
-                      'Attempts: ${it['attempt_count'] ?? 0}', p.primary),
-                  LmsStatusBadge(
-                      'Pass %: ${exam['pass_percentage'] ?? 0}%', p.success),
-                  LmsStatusBadge(
-                      'Avg Score: ${exam['average_score'] ?? 0}', p.info),
-                  LmsStatusBadge(
-                      'Questions: ${it['question_count'] ?? 0}', p.purple),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text('Saved Paper Versions (${versions.length})',
-                  style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              if (versions.isEmpty)
-                Text('Initial draft version.',
-                    style: TextStyle(color: p.textMuted, fontSize: 12))
-              else
-                ...versions.take(5).map((v) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                          radius: 13,
-                          child: Text('v${v['version_number']}',
-                              style: const TextStyle(fontSize: 11))),
-                      title: Text(v['paper_title']?.toString() ?? '',
-                          style: TextStyle(
-                              color: p.text,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${v['notes']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}',
-                          style: TextStyle(color: p.textMuted, fontSize: 11)),
-                    )),
-            ],
+          width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 80),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    LmsStatusBadge(
+                        'Attempts: ${it['attempt_count'] ?? 0}', p.primary),
+                    LmsStatusBadge(
+                        'Pass %: ${exam['pass_percentage'] ?? 0}%', p.success),
+                    LmsStatusBadge(
+                        'Avg Score: ${exam['average_score'] ?? 0}', p.info),
+                    LmsStatusBadge(
+                        'Questions: ${it['question_count'] ?? 0}', p.purple),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text('Saved Paper Versions (${versions.length})',
+                    style:
+                        TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                if (versions.isEmpty)
+                  Text('Initial draft version.',
+                      style: TextStyle(color: p.textMuted, fontSize: 12))
+                else
+                  ...versions.take(5).map((v) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                            radius: 13,
+                            child: Text('v${v['version_number']}',
+                                style: const TextStyle(fontSize: 11))),
+                        title: Text(v['paper_title']?.toString() ?? '',
+                            style: TextStyle(
+                                color: p.text,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                            '${v['notes']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}',
+                            style: TextStyle(color: p.textMuted, fontSize: 11)),
+                      )),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -1709,11 +1745,11 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
 
     return Dialog(
       backgroundColor: p.surface,
-      insetPadding: const EdgeInsets.all(18),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: SizedBox(
-        width: 1060,
-        height: 680,
+        width: math.min(1060.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(680.0, MediaQuery.sizeOf(context).height * 0.90),
         child: Column(
           children: [
             Padding(
@@ -1727,16 +1763,20 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                       _examId == null
                           ? 'Build New ${_examType == 'quiz' ? 'Online Quiz' : 'Question Paper'}'
                           : 'Edit ${_titleCtrl.text}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: p.text,
                           fontWeight: FontWeight.w800,
                           fontSize: 16),
                     ),
                   ),
-                  LmsStatusBadge(
-                      '$_totalQuestions Questions • $_totalMarks Marks',
-                      p.primary),
-                  const SizedBox(width: 8),
+                  if (MediaQuery.sizeOf(context).width >= 520) ...[
+                    LmsStatusBadge(
+                        '$_totalQuestions Questions • $_totalMarks Marks',
+                        p.primary),
+                    const SizedBox(width: 8),
+                  ],
                   IconButton(
                       onPressed: () => Navigator.pop(context, false),
                       icon: const Icon(Icons.close_rounded)),

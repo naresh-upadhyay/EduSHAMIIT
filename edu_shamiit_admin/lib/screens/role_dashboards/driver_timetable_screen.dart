@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,6 +140,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -153,32 +155,37 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             ),
           ],
         ),
-        content: SizedBox(
-          width: 500,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: _trips.map((t) {
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFFEEF2FF),
-                  child: Text(
-                      t['route_code'].toString().replaceAll('Route ', ''),
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 11)),
-                ),
-                title: Text("${t['route_code']} - ${t['route_name']}",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text("${t['duty_type']} • ${t['time_window']}"),
-                trailing: Chip(
-                  label: Text("${t['total_stops']} Stops",
-                      style:
-                          const TextStyle(fontSize: 10, color: Colors.white)),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                ),
-              );
-            }).toList(),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _trips.map((t) {
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFEEF2FF),
+                      child: Text(
+                          t['route_code'].toString().replaceAll('Route ', ''),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11)),
+                    ),
+                    title: Text("${t['route_code']} - ${t['route_name']}",
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text("${t['duty_type']} • ${t['time_window']}"),
+                    trailing: Chip(
+                      label: Text("${t['total_stops']} Stops",
+                          style: const TextStyle(
+                              fontSize: 10, color: Colors.white)),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
           ),
         ),
         actions: [
@@ -193,6 +200,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -207,32 +215,35 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             ),
           ],
         ),
-        content: SizedBox(
-          width: 550,
-          height: 380,
-          child: ListView.builder(
-            itemCount: _trips.length,
-            itemBuilder: (context, index) {
-              final trip = _trips[index];
-              final stops = trip['stops'] as List<dynamic>? ?? [];
-              return ExpansionTile(
-                title: Text("${trip['route_code']} (${stops.length} Stops)",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(trip['route_name']),
-                children: stops.map<Widget>((s) {
-                  return ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.location_on_outlined,
-                        size: 18, color: Color(0xFF64748B)),
-                    title:
-                        Text(s['stop_name'].toString().replaceAll('\n', ' ')),
-                    trailing: Text(s['stop_time'] ?? '',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 11)),
-                  );
-                }).toList(),
-              );
-            },
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 550, maxHeight: 380),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: _trips.length,
+              itemBuilder: (context, index) {
+                final trip = _trips[index];
+                final stops = trip['stops'] as List<dynamic>? ?? [];
+                return ExpansionTile(
+                  title: Text("${trip['route_code']} (${stops.length} Stops)",
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(trip['route_name']),
+                  children: stops.map<Widget>((s) {
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.location_on_outlined,
+                          size: 18, color: Color(0xFF64748B)),
+                      title:
+                          Text(s['stop_name'].toString().replaceAll('\n', ' ')),
+                      trailing: Text(s['stop_time'] ?? '',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 11)),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
           ),
         ),
         actions: [
@@ -250,6 +261,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -264,23 +276,31 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             ),
           ],
         ),
-        content: SizedBox(
-          width: 450,
-          child: completedTrips.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text("No completed trips for the selected date."),
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: completedTrips.map((t) {
-                    return ListTile(
-                      leading: const Icon(Icons.check_circle, color: Color(0xFF10B981)),
-                      title: Text("${t['route_code'] ?? ''} - ${t['route_name'] ?? 'Route'}"),
-                      subtitle: Text("${t['duty_type'] ?? ''} • ${t['time_window'] ?? ''}"),
-                    );
-                  }).toList(),
-                ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 450),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: completedTrips.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text("No completed trips for the selected date."),
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: completedTrips.map((t) {
+                        return ListTile(
+                          leading: const Icon(Icons.check_circle,
+                              color: Color(0xFF10B981)),
+                          title: Text(
+                              "${t['route_code'] ?? ''} - ${t['route_name'] ?? 'Route'}"),
+                          subtitle: Text(
+                              "${t['duty_type'] ?? ''} • ${t['time_window'] ?? ''}"),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+          ),
         ),
         actions: [
           TextButton(
@@ -415,9 +435,10 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: Theme.of(context).colorScheme.primary,
-                            backgroundImage:
-                                avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                            child: avatarUrl == null
+                            backgroundImage: AppConfig.resolveUrl(avatarUrl?.toString()).isNotEmpty
+                                ? NetworkImage(AppConfig.resolveUrl(avatarUrl?.toString()))
+                                : null,
+                            child: AppConfig.resolveUrl(avatarUrl?.toString()).isEmpty
                                 ? Text(fullName.isNotEmpty ? fullName[0] : 'R',
                                     style: const TextStyle(
                                         color: Colors.white,

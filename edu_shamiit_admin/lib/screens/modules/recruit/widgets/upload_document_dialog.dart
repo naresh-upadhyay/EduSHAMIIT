@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -342,11 +343,12 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 780,
-        height: 700,
-        padding: const EdgeInsets.all(28),
+        width: math.min(780.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(700.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 28),
         child: Form(
           key: _formKey,
           child: Column(

@@ -427,7 +427,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: LayoutBuilder(
               builder: (context, footerConstraints) {
-                final isNarrow = footerConstraints.maxWidth < 500;
+                final isNarrow = footerConstraints.maxWidth < 680;
                 if (isNarrow) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -491,15 +491,19 @@ class HostelStudentFeeTable extends ConsumerWidget {
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Showing ${students.isEmpty ? 0 : (pagination.page - 1) * pagination.pageSize + 1} to ${((pagination.page - 1) * pagination.pageSize + students.length)} of ${pagination.total} students',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
+                    Expanded(
+                      child: Text(
+                        'Showing ${students.isEmpty ? 0 : (pagination.page - 1) * pagination.pageSize + 1} to ${((pagination.page - 1) * pagination.pageSize + students.length)} of ${pagination.total} students',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 12),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

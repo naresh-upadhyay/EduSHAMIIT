@@ -321,39 +321,43 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
                 ),
                 const SizedBox(width: 14),
               ],
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!hasShellTopBar(context)) ...[
-                    const Text(
-                      'Leave Management',
-                      style: TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.3,
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!hasShellTopBar(context)) ...[
+                      const Text(
+                        'Leave Management',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'AY ${state.academicYear}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 2),
                   ],
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'AY ${state.academicYear}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -520,16 +524,19 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
               children: [
                 Icon(Icons.pie_chart_outline_rounded, size: 17, color: primary),
                 const SizedBox(width: 8),
-                Text(
-                  'Leave Balance Breakdown by Category',
-                  style: TextStyle(
-                    fontFamily: AppFonts.heading,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? StudentColors.darkText : StudentColors.text,
+                Expanded(
+                  child: Text(
+                    'Leave Balance Breakdown by Category',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? StudentColors.darkText : StudentColors.text,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   _showQuotaStrip ? 'Hide' : 'Show',
                   style: TextStyle(
@@ -549,71 +556,80 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
           ),
           if (_showQuotaStrip) ...[
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: state.balances.map((b) {
-                final ratio = b.allocatedDays > 0
-                    ? (b.availableDays / b.allocatedDays).clamp(0.0, 1.0)
-                    : 1.0;
-                return Container(
-                  width: 190,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? StudentColors.darkBackground
-                        : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border:
-                        Border.all(color: b.color.withValues(alpha: 0.28)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final availW = constraints.maxWidth;
+                final cols = availW >= 960
+                    ? 4
+                    : (availW >= 620 ? 3 : (availW >= 340 ? 2 : 1));
+                final cardW = (availW - (10 * (cols - 1))) / cols;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: state.balances.map((b) {
+                    final ratio = b.allocatedDays > 0
+                        ? (b.availableDays / b.allocatedDays).clamp(0.0, 1.0)
+                        : 1.0;
+                    return Container(
+                      width: cardW,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? StudentColors.darkBackground
+                            : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: b.color.withValues(alpha: 0.28)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_leaveEmoji(b.leaveTypeName),
-                              style: const TextStyle(fontSize: 13)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              b.leaveTypeName,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: isDark
-                                    ? StudentColors.darkText
-                                    : StudentColors.text,
+                          Row(
+                            children: [
+                              Text(_leaveEmoji(b.leaveTypeName),
+                                  style: const TextStyle(fontSize: 13)),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  b.leaveTypeName,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? StudentColors.darkText
+                                        : StudentColors.text,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              Text(
+                                '${_fmtNum(b.availableDays)}/${_fmtNum(b.allocatedDays)}',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: b.color),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '${_fmtNum(b.availableDays)}/${_fmtNum(b.allocatedDays)}',
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: b.color),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: ratio,
+                              minHeight: 5,
+                              backgroundColor: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0),
+                              valueColor: AlwaysStoppedAnimation<Color>(b.color),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: ratio,
-                          minHeight: 5,
-                          backgroundColor: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFE2E8F0),
-                          valueColor: AlwaysStoppedAnimation<Color>(b.color),
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
+              },
             ),
           ],
         ],
@@ -1565,15 +1581,18 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                leave.leaveType,
-                                style: TextStyle(
-                                  fontFamily: AppFonts.heading,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark
-                                      ? Colors.white
-                                      : StudentColors.text,
+                              Flexible(
+                                child: Text(
+                                  leave.leaveType,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.heading,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark
+                                        ? Colors.white
+                                        : StudentColors.text,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -1639,40 +1658,49 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
                   ),
                 ],
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
                   children: [
                     Text(
                       'Applied ${DateFormat('dd MMM yyyy').format(leave.appliedAt)}',
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
-                    const Spacer(),
-                    if (leave.isPending) ...[
-                      TextButton.icon(
-                        onPressed: () =>
-                            _showApplySheet(context, editLeave: leave),
-                        icon: const Icon(Icons.edit_outlined, size: 14),
-                        label:
-                            const Text('Edit', style: TextStyle(fontSize: 12)),
-                      ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            _confirmCancelOrDelete(context, leave, true),
-                        icon: const Icon(Icons.cancel_outlined,
-                            size: 14, color: StudentColors.error),
-                        label: const Text('Cancel',
-                            style: TextStyle(
-                                fontSize: 12, color: StudentColors.error)),
-                      ),
-                    ] else if (leave.isRejected || leave.isCancelled)
-                      TextButton.icon(
-                        onPressed: () =>
-                            _confirmCancelOrDelete(context, leave, false),
-                        icon: const Icon(Icons.delete_outline,
-                            size: 14, color: StudentColors.error),
-                        label: const Text('Delete',
-                            style: TextStyle(
-                                fontSize: 12, color: StudentColors.error)),
-                      ),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        if (leave.isPending) ...[
+                          TextButton.icon(
+                            onPressed: () =>
+                                _showApplySheet(context, editLeave: leave),
+                            icon: const Icon(Icons.edit_outlined, size: 14),
+                            label: const Text('Edit',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _confirmCancelOrDelete(context, leave, true),
+                            icon: const Icon(Icons.cancel_outlined,
+                                size: 14, color: StudentColors.error),
+                            label: const Text('Cancel',
+                                style: TextStyle(
+                                    fontSize: 12, color: StudentColors.error)),
+                          ),
+                        ] else if (leave.isRejected || leave.isCancelled)
+                          TextButton.icon(
+                            onPressed: () =>
+                                _confirmCancelOrDelete(context, leave, false),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 14, color: StudentColors.error),
+                            label: const Text('Delete',
+                                style: TextStyle(
+                                    fontSize: 12, color: StudentColors.error)),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ],
@@ -2531,6 +2559,7 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
                 if (selectedBal != null) ...[
                   const SizedBox(height: 10),
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
@@ -2539,8 +2568,10 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
                       border: Border.all(
                           color: selectedBal.color.withValues(alpha: 0.25)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
                         Text(
                           '${selectedBal.leaveTypeName} Balance:',
@@ -2656,40 +2687,58 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
                 const SizedBox(height: 12),
 
                 // Contact & Document
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _contactCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'Parent / Emergency Contact',
-                          prefixIcon:
-                              const Icon(Icons.phone_outlined, size: 17),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final contactField = TextFormField(
+                      controller: _contactCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Parent / Emergency Contact',
+                        prefixIcon:
+                            const Icon(Icons.phone_outlined, size: 17),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                    );
+                    final proofButton = ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 180),
+                      child: OutlinedButton.icon(
+                        onPressed: _isUploading ? null : _pickAttachment,
+                        icon: Icon(
+                          _attachmentUrl != null
+                              ? Icons.check_circle
+                              : Icons.attach_file_rounded,
+                          size: 16,
+                          color: _attachmentUrl != null
+                              ? StudentColors.success
+                              : null,
+                        ),
+                        label: Text(
+                          _isUploading
+                              ? 'Uploading...'
+                              : (_attachmentName ?? 'Attach Proof'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    OutlinedButton.icon(
-                      onPressed: _isUploading ? null : _pickAttachment,
-                      icon: Icon(
-                        _attachmentUrl != null
-                            ? Icons.check_circle
-                            : Icons.attach_file_rounded,
-                        size: 16,
-                        color: _attachmentUrl != null
-                            ? StudentColors.success
-                            : null,
-                      ),
-                      label: Text(
-                        _isUploading
-                            ? 'Uploading...'
-                            : (_attachmentName ?? 'Attach Proof'),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                    );
+                    if (constraints.maxWidth < 380) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          contactField,
+                          const SizedBox(height: 10),
+                          proofButton,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: contactField),
+                        const SizedBox(width: 12),
+                        proofButton,
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 20),
 

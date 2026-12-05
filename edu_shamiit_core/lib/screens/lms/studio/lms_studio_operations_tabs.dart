@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -534,9 +535,10 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
       builder: (c) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: p.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? 'Assign Learning Content to Class' : 'Edit Assignment', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 500,
+            width: math.min(500.0, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -654,10 +656,11 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: p.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text('Completion Progress: ${a['title']}', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 560,
-          height: 360,
+          width: math.min(560.0, MediaQuery.sizeOf(c).width - 80),
+          height: math.min(360.0, MediaQuery.sizeOf(c).height * 0.65),
           child: rows.isEmpty
               ? const Center(child: Text('No assigned learners found.'))
               : ListView.separated(
@@ -685,8 +688,11 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
           children: [
             Text('Teacher Learning Assignments (${_assignments.length})', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 16)),
             ElevatedButton.icon(onPressed: () => _openCreateOrEdit(), style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white), icon: const Icon(Icons.add_rounded, size: 17), label: const Text('Create Assignment')),
@@ -794,10 +800,11 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
           }
           return AlertDialog(
             backgroundColor: p.surface,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Text('Enrol Students in Course', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
             content: SizedBox(
-              width: 540,
-              height: 400,
+              width: math.min(540.0, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(400.0, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -809,20 +816,17 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                     onChanged: (v) { if (v != null) setSt(() => targetCourse = v); },
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppSearchableDropdownFormField<String?>.fromMenuItems(
-                          key: ValueKey('enr_cl_${classId ?? 'all'}'),
-                          initialValue: classId,
-                          allowClear: true,
-                          decoration: const InputDecoration(labelText: 'Filter by Class', border: OutlineInputBorder(), isDense: true),
-                          items: [const DropdownMenuItem(value: null, child: Text('All Classes')), ...classes.map((cl) => DropdownMenuItem(value: cl['id'].toString(), child: Text(cl['name'].toString())))],
-                          onChanged: (v) => setSt(() { classId = v; loadingSt = true; }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
+                  LayoutBuilder(
+                    builder: (_, box) {
+                      final classDrop = AppSearchableDropdownFormField<String?>.fromMenuItems(
+                        key: ValueKey('enr_cl_${classId ?? 'all'}'),
+                        initialValue: classId,
+                        allowClear: true,
+                        decoration: const InputDecoration(labelText: 'Filter by Class', border: OutlineInputBorder(), isDense: true),
+                        items: [const DropdownMenuItem(value: null, child: Text('All Classes')), ...classes.map((cl) => DropdownMenuItem(value: cl['id'].toString(), child: Text(cl['name'].toString())))],
+                        onChanged: (v) => setSt(() { classId = v; loadingSt = true; }),
+                      );
+                      final enrolBtn = ElevatedButton(
                         onPressed: () async {
                           final r = await _api.runEnrolmentsOp('enroll_class_section', payload: {'course_id': targetCourse, 'class_id': classId});
                           if (!c.mounted) return;
@@ -832,8 +836,21 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                           _load();
                         },
                         child: const Text('Enrol Entire Class'),
-                      ),
-                    ],
+                      );
+                      if (box.maxWidth < 360) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [classDrop, const SizedBox(height: 8), enrolBtn],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: classDrop),
+                          const SizedBox(width: 8),
+                          enrolBtn,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   Expanded(

@@ -1,7 +1,9 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
@@ -1260,9 +1262,25 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                                         .withValues(alpha: 0.2)),
                               ),
                               child: ClipOval(
-                                child: emp.avatarUrl != null
-                                    ? Image.network(emp.avatarUrl!,
-                                        fit: BoxFit.cover)
+                                child: AppConfig.resolveUrl(emp.avatarUrl)
+                                        .isNotEmpty
+                                    ? Image.network(
+                                        AppConfig.resolveUrl(emp.avatarUrl),
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => Center(
+                                          child: Text(
+                                            emp.fullName.isNotEmpty
+                                                ? emp.fullName[0].toUpperCase()
+                                                : 'E',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary),
+                                          ),
+                                        ),
+                                      )
                                     : Center(
                                         child: Text(
                                           emp.fullName.isNotEmpty
@@ -2000,6 +2018,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -2008,7 +2027,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           ),
           content: SizedBox(
-            width: 440,
+            width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -394,29 +394,35 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('Handover Chat to AI Assistant'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Transfer this conversation back to EduAI so automated AI replies resume for the visitor.',
-                style: TextStyle(fontSize: 13),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Transfer this conversation back to EduAI so automated AI replies resume for the visitor.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Handover Note (optional)',
+                      hintText:
+                          'e.g. Issue resolved, returning to AI for follow-ups',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Handover Note (optional)',
-                  hintText:
-                      'e.g. Issue resolved, returning to AI for follow-ups',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         actions: [
@@ -468,24 +474,30 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('Convert Conversation to Contact Enquiry'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Visitor Name *',
-                      border: OutlineInputBorder())),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Visitor Email *',
-                      border: OutlineInputBorder())),
-            ],
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Visitor Name *',
+                          border: OutlineInputBorder())),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: emailCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Visitor Email *',
+                          border: OutlineInputBorder())),
+                ],
+              ),
+            ),
           ),
         ),
         actions: [
@@ -560,22 +572,25 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                   color: Colors.white, size: 22),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Live Chat & AI Support',
-                    style: GoogleFonts.outfit(
-                        fontSize: 22, fontWeight: FontWeight.bold)),
-                Text(
-                    'Manage website live chat, EduAI assistant, support agents, handovers and automation.',
-                    style:
-                        GoogleFonts.dmSans(fontSize: 12.5, color: Colors.grey)),
-              ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Live Chat & AI Support',
+                      style: GoogleFonts.outfit(
+                          fontSize: 22, fontWeight: FontWeight.bold)),
+                  Text(
+                      'Manage website live chat, EduAI assistant, support agents, handovers and automation.',
+                      style:
+                          GoogleFonts.dmSans(fontSize: 12.5, color: Colors.grey)),
+                ],
+              ),
             ),
           ],
         ),
         Wrap(
           spacing: 10,
+          runSpacing: 8,
           children: [
             Chip(
               avatar: CircleAvatar(

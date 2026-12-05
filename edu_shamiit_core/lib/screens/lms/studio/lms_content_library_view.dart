@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,12 +78,13 @@ class StudioContentLibraryV2View extends StatefulWidget {
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: p.surface,
             title: Text('Select Resource from Content Library',
                 style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
             content: SizedBox(
-              width: 680,
-              height: 460,
+              width: math.min(680.0, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(460.0, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   Row(
@@ -381,11 +383,12 @@ class _StudioContentLibraryV2ViewState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Add External / Embedded Resource',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 500,
+            width: math.min(500.0, MediaQuery.sizeOf(c).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -531,11 +534,12 @@ class _StudioContentLibraryV2ViewState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Edit Resource Metadata',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 520,
+            width: math.min(520.0, MediaQuery.sizeOf(c).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -717,11 +721,11 @@ class _StudioContentLibraryV2ViewState
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: p.surface,
-        insetPadding: const EdgeInsets.all(24),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         child: SizedBox(
-          width: 880,
-          height: 600,
+          width: math.min(880.0, MediaQuery.sizeOf(ctx).width - 32),
+          height: math.min(600.0, MediaQuery.sizeOf(ctx).height * 0.88),
           child: Column(
             children: [
               Padding(
@@ -859,12 +863,13 @@ class _StudioContentLibraryV2ViewState
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: p.surface,
         title: Text('Resource Usage: ${item['title']}',
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 640,
-          height: 380,
+          width: math.min(640.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(380.0, MediaQuery.sizeOf(ctx).height * 0.62),
           child: usages.isEmpty
               ? Center(
                   child: Text('Not linked to any courses or lessons yet.',
@@ -961,12 +966,13 @@ class _StudioContentLibraryV2ViewState
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: p.surface,
         title: Text('Version History: ${item['title']}',
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 580,
-          height: 360,
+          width: math.min(580.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(360.0, MediaQuery.sizeOf(ctx).height * 0.62),
           child: versions.isEmpty
               ? Center(
                   child: Text('No historical versions recorded.',
@@ -1065,12 +1071,13 @@ class _StudioContentLibraryV2ViewState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text(
               'Link ${resourceIds.length} Resource(s) to Course / Lesson',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 480,
+            width: math.min(480.0, MediaQuery.sizeOf(c).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2577,6 +2584,7 @@ class _ContentLibraryUploadDialogState
         .toList();
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: p.surface,
       title: Text(
           widget.initialMulti
@@ -2584,8 +2592,8 @@ class _ContentLibraryUploadDialogState
               : 'Upload Resource to Content Library',
           style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
       content: SizedBox(
-        width: 660,
-        height: 500,
+        width: math.min(660.0, MediaQuery.sizeOf(context).width - 80),
+        height: math.min(500.0, MediaQuery.sizeOf(context).height * 0.7),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

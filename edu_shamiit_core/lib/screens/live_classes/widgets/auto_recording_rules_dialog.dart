@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -204,9 +205,12 @@ class _AutoRecordingRulesDialogState
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: cardBorder),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820, maxHeight: 800),
+        constraints: BoxConstraints(
+          maxWidth: 820,
+          maxHeight: math.min(800.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(22),
           child: Column(
@@ -234,7 +238,10 @@ class _AutoRecordingRulesDialogState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               'Auto-Recording Rules & Class Triggers',
@@ -243,7 +250,6 @@ class _AutoRecordingRulesDialogState
                                   fontWeight: FontWeight.bold,
                                   color: textPrimary),
                             ),
-                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 2.5),
@@ -295,6 +301,8 @@ class _AutoRecordingRulesDialogState
                 padding: const EdgeInsets.all(3),
                 child: TabBar(
                   controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   indicator: BoxDecoration(
                     color: Theme.of(context).colorScheme.primary,
                     borderRadius: BorderRadius.circular(6),
@@ -306,25 +314,31 @@ class _AutoRecordingRulesDialogState
                   indicatorSize: TabBarIndicatorSize.tab,
                   tabs: [
                     Tab(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.class_outlined, size: 15),
-                          const SizedBox(width: 6),
-                          Text(
-                              'Assigned Classes (${_enabledClasses.length} Enabled)'),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.class_outlined, size: 15),
+                            const SizedBox(width: 6),
+                            Text(
+                                'Assigned Classes (${_enabledClasses.length} Enabled)'),
+                          ],
+                        ),
                       ),
                     ),
                     Tab(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.alt_route_rounded, size: 15),
-                          const SizedBox(width: 6),
-                          Text(
-                              'Conditional Query Rules (${_clauses.length} Clauses)'),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.alt_route_rounded, size: 15),
+                            const SizedBox(width: 6),
+                            Text(
+                                'Conditional Query Rules (${_clauses.length} Clauses)'),
+                          ],
+                        ),
                       ),
                     ),
                   ],

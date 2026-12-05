@@ -582,6 +582,8 @@ class _ManualEvaluationScreenState extends ConsumerState<ManualEvaluationScreen>
         children: [
           TabBar(
             controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             indicatorColor: _primary,
             labelColor: _primary,
             unselectedLabelColor: Colors.grey,

@@ -660,72 +660,137 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
               decoration: BoxDecoration(
                   color: _scaffoldBg.withValues(alpha: 0.35),
                   border: Border(bottom: BorderSide(color: _borderColor))),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+              child: isMobile
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final p in ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER'])
-                          ChoiceChip(
-                            label: Text(p == 'ALL' ? 'All Portals' : p,
-                                style: const TextStyle(
-                                    fontSize: 11, fontWeight: FontWeight.w600)),
-                            selected: _portalFilter == p,
-                            onSelected: (_) => setState(() => _portalFilter = p),
-                            selectedColor:
-                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                            labelStyle: TextStyle(
-                                color: _portalFilter == p
-                                    ? const Color(0xFF818CF8)
-                                    : _textSecondary),
-                            side: BorderSide(
-                                color: _portalFilter == p
-                                    ? Theme.of(context).colorScheme.primary
-                                        .withValues(alpha: 0.5)
-                                    : _borderColor),
-                            visualDensity: VisualDensity.compact,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            for (final p in ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER'])
+                              ChoiceChip(
+                                label: Text(p == 'ALL' ? 'All Portals' : p,
+                                    style: const TextStyle(
+                                        fontSize: 11, fontWeight: FontWeight.w600)),
+                                selected: _portalFilter == p,
+                                onSelected: (_) => setState(() => _portalFilter = p),
+                                selectedColor:
+                                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                                labelStyle: TextStyle(
+                                    color: _portalFilter == p
+                                        ? const Color(0xFF818CF8)
+                                        : _textSecondary),
+                                side: BorderSide(
+                                    color: _portalFilter == p
+                                        ? Theme.of(context).colorScheme.primary
+                                            .withValues(alpha: 0.5)
+                                        : _borderColor),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 36,
+                          child: TextField(
+                            style: TextStyle(color: _textPrimary, fontSize: 12),
+                            onChanged: (v) => setState(() => _searchQuery = v),
+                            decoration: InputDecoration(
+                              hintText: 'Search modules, screens, tabs, routes...',
+                              hintStyle: TextStyle(color: _textMuted, fontSize: 11.5),
+                              prefixIcon:
+                                  Icon(Icons.search_rounded, size: 15, color: _textMuted),
+                              filled: true,
+                              fillColor: _scaffoldBg,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _borderColor),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _borderColor),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: Theme.of(context).colorScheme.primary, width: 1.5),
+                              ),
+                            ),
                           ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              for (final p in ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER'])
+                                ChoiceChip(
+                                  label: Text(p == 'ALL' ? 'All Portals' : p,
+                                      style: const TextStyle(
+                                          fontSize: 11, fontWeight: FontWeight.w600)),
+                                  selected: _portalFilter == p,
+                                  onSelected: (_) => setState(() => _portalFilter = p),
+                                  selectedColor:
+                                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                                  labelStyle: TextStyle(
+                                      color: _portalFilter == p
+                                          ? const Color(0xFF818CF8)
+                                          : _textSecondary),
+                                  side: BorderSide(
+                                      color: _portalFilter == p
+                                          ? Theme.of(context).colorScheme.primary
+                                              .withValues(alpha: 0.5)
+                                          : _borderColor),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 320,
+                          height: 36,
+                          child: TextField(
+                            style: TextStyle(color: _textPrimary, fontSize: 12),
+                            onChanged: (v) => setState(() => _searchQuery = v),
+                            decoration: InputDecoration(
+                              hintText: 'Search modules, screens, tabs, routes...',
+                              hintStyle: TextStyle(color: _textMuted, fontSize: 11.5),
+                              prefixIcon:
+                                  Icon(Icons.search_rounded, size: 15, color: _textMuted),
+                              filled: true,
+                              fillColor: _scaffoldBg,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _borderColor),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: _borderColor),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                    color: Theme.of(context).colorScheme.primary, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: isMobile ? 190 : 320,
-                    height: 36,
-                    child: TextField(
-                      style: TextStyle(color: _textPrimary, fontSize: 12),
-                      onChanged: (v) => setState(() => _searchQuery = v),
-                      decoration: InputDecoration(
-                        hintText: 'Search modules, screens, tabs, routes...',
-                        hintStyle: TextStyle(color: _textMuted, fontSize: 11.5),
-                        prefixIcon:
-                            Icon(Icons.search_rounded, size: 15, color: _textMuted),
-                        filled: true,
-                        fillColor: _scaffoldBg,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: _borderColor),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: _borderColor),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                              color: Theme.of(context).colorScheme.primary, width: 1.5),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
 
             // Main Split View: Modules Left | Screen->Tab->Feature->CRUD Tree Right
@@ -748,11 +813,127 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                             ],
                           ),
                         )
-                      : Row(
+                      : isMobile
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: _scaffoldBg.withValues(alpha: 0.45),
+                                    border: Border(
+                                        bottom:
+                                            BorderSide(color: _borderColor)),
+                                  ),
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
+                                    itemCount: filteredModuleIds.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(width: 8),
+                                    itemBuilder: (context, idx) {
+                                      final modId = filteredModuleIds[idx];
+                                      final meta = modulesMeta[modId]!;
+                                      final modItems =
+                                          itemsByModule[modId] ?? [];
+                                      final isSel = modId == _selectedModuleId;
+                                      final allowedCnt = modItems
+                                          .where((it) =>
+                                              _effectiveEffect(it) == 'allow')
+                                          .length;
+                                      return InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            _selectedModuleId = modId;
+                                            final firstScr = modItems.firstWhere(
+                                              (it) =>
+                                                  it['resource_type'] ==
+                                                  'SCREEN',
+                                              orElse: () => {},
+                                            );
+                                            if (firstScr['screen_key'] !=
+                                                null) {
+                                              _expandedScreens.add(
+                                                  '$modId:${firstScr['screen_key']}');
+                                            }
+                                          });
+                                        },
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: isSel
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.16)
+                                                : _cardBg,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: isSel
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                      .withValues(alpha: 0.45)
+                                                  : _borderColor,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                meta['name'].toString(),
+                                                style: GoogleFonts.inter(
+                                                  color: isSel
+                                                      ? const Color(0xFF818CF8)
+                                                      : _textPrimary,
+                                                  fontSize: 11.5,
+                                                  fontWeight: isSel
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '$allowedCnt/${modItems.length}',
+                                                style: TextStyle(
+                                                  color: allowedCnt > 0
+                                                      ? const Color(0xFF10B981)
+                                                      : _textMuted,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _selectedModuleId == null
+                                      ? Center(
+                                          child: Text('No matching modules',
+                                              style:
+                                                  TextStyle(color: _textMuted)))
+                                      : _buildModuleDetailPane(
+                                          _selectedModuleId!,
+                                          modulesMeta[_selectedModuleId!]!,
+                                          itemsByModule[_selectedModuleId!] ??
+                                              [],
+                                        ),
+                                ),
+                              ],
+                            )
+                          : Row(
                           children: [
                             // Modules Sidebar with clean header & left indicator
                             Container(
-                              width: isMobile ? 170 : 268,
+                              width: 268,
                               decoration: BoxDecoration(
                                 color: _scaffoldBg.withValues(alpha: 0.45),
                                 border: Border(
@@ -941,7 +1122,11 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: _borderColor))),
-              child: Row(
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     _localEdits.isNotEmpty
@@ -951,41 +1136,46 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                             : 'Synced with live published permissions'),
                     style: TextStyle(color: _textSecondary, fontSize: 11.5),
                   ),
-                  const Spacer(),
-                  if (!_isReadOnly &&
-                      (_pendingDraftCount > 0 || _localEdits.isNotEmpty))
-                    OutlinedButton(
-                      onPressed: _isSaving ? null : _discardDraft,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFEF4444),
-                        side: const BorderSide(color: Color(0xFFEF4444)),
-                      ),
-                      child: const Text('Discard Draft',
-                          style: TextStyle(fontSize: 12)),
-                    ),
-                  const SizedBox(width: 10),
-                  if (!_isReadOnly) ...[
-                    OutlinedButton.icon(
-                      onPressed: _isSaving ? null : () => _saveDraft(),
-                      icon: const Icon(Icons.save_outlined, size: 15),
-                      label: const Text('Save Draft',
-                          style: TextStyle(fontSize: 12)),
-                    ),
-                    const SizedBox(width: 10),
-                    ElevatedButton.icon(
-                      onPressed: _isSaving ? null : _publishWithNote,
-                      icon: const Icon(Icons.publish_rounded, size: 15),
-                      label: Text(
-                        _isSaving ? 'Saving...' : 'Save & Publish Live',
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (!_isReadOnly &&
+                          (_pendingDraftCount > 0 || _localEdits.isNotEmpty))
+                        OutlinedButton(
+                          onPressed: _isSaving ? null : _discardDraft,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
+                            side: const BorderSide(color: Color(0xFFEF4444)),
+                          ),
+                          child: const Text('Discard Draft',
+                              style: TextStyle(fontSize: 12)),
+                        ),
+                      if (!_isReadOnly) ...[
+                        OutlinedButton.icon(
+                          onPressed: _isSaving ? null : () => _saveDraft(),
+                          icon: const Icon(Icons.save_outlined, size: 15),
+                          label: const Text('Save Draft',
+                              style: TextStyle(fontSize: 12)),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _isSaving ? null : _publishWithNote,
+                          icon: const Icon(Icons.publish_rounded, size: 15),
+                          label: Text(
+                            _isSaving ? 'Saving...' : 'Save & Publish Live',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                Theme.of(context).colorScheme.primary,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1200,94 +1390,129 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
             borderRadius: BorderRadius.circular(12),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_right_rounded,
-                    size: 18,
-                    color: _textSecondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stackControls = constraints.maxWidth < 580;
+                  final controls = Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (crudItems.isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              scr['label']?.toString() ?? screenKey,
-                              style: TextStyle(
-                                color: _textPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            for (final c in crudItems) _crudPill(c),
+                          ],
+                        ),
+                      _scopeDropdown(scr),
+                      _buildEffectSegment(scr),
+                    ],
+                  );
+                  final titleBlock = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            scr['label']?.toString() ?? screenKey,
+                            style: TextStyle(
+                              color: _textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
                             ),
-                            if (route.isNotEmpty)
-                              Container(
+                          ),
+                          if (route.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: _surfaceAlt,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(route,
+                                  style: TextStyle(
+                                      color: _textSecondary, fontSize: 10)),
+                            ),
+                          if (inheritedFrom != null &&
+                              inheritedFrom.isNotEmpty)
+                            Tooltip(
+                              message:
+                                  'Effective fallback inherited from $inheritedFrom (${scr['inherited_effect']})',
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 6, vertical: 1.5),
                                 decoration: BoxDecoration(
-                                  color: _surfaceAlt,
+                                  color: const Color(0xFF3B82F6)
+                                      .withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: Text(route,
-                                    style: TextStyle(
-                                        color: _textSecondary, fontSize: 10)),
-                              ),
-                            if (inheritedFrom != null &&
-                                inheritedFrom.isNotEmpty)
-                              Tooltip(
-                                message:
-                                    'Effective fallback inherited from $inheritedFrom (${scr['inherited_effect']})',
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF3B82F6)
-                                        .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    'From $inheritedFrom',
-                                    style: const TextStyle(
-                                        color: Color(0xFF60A5FA),
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w600),
-                                  ),
+                                child: Text(
+                                  'From $inheritedFrom',
+                                  style: const TextStyle(
+                                      color: Color(0xFF60A5FA),
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600),
                                 ),
                               ),
-                            if (scr['has_draft_change'] == true ||
-                                _localEdits.containsKey(scr['permission_key']))
-                              _draftTag(),
+                            ),
+                          if (scr['has_draft_change'] == true ||
+                              _localEdits.containsKey(scr['permission_key']))
+                            _draftTag(),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${tabItems.length} tabs • ${screenFeatures.length} features • ${crudItems.length} CRUD actions',
+                        style: TextStyle(color: _textMuted, fontSize: 10),
+                      ),
+                    ],
+                  );
+                  if (stackControls) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              isExpanded
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_right_rounded,
+                              size: 18,
+                              color: _textSecondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(child: titleBlock),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${tabItems.length} tabs • ${screenFeatures.length} features • ${crudItems.length} CRUD actions',
-                          style: TextStyle(color: _textMuted, fontSize: 10),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 24),
+                          child: controls,
                         ),
                       ],
-                    ),
-                  ),
-
-                  // Quick C/R/U/D mini pills directly on Screen Header
-                  if (crudItems.isNotEmpty) ...[
-                    for (final c in crudItems) _crudPill(c),
-                    const SizedBox(width: 8),
-                  ],
-
-                  // Screen Data Scope dropdown
-                  _scopeDropdown(scr),
-                  const SizedBox(width: 8),
-
-                  // Screen View Effect Switcher
-                  _buildEffectSegment(scr),
-                ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Icon(
+                        isExpanded
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_right_rounded,
+                        size: 18,
+                        color: _textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(child: titleBlock),
+                      const SizedBox(width: 8),
+                      controls,
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -1404,64 +1629,99 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
       decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: _borderColor, width: 0.5))),
-      child: Row(
-        children: [
-          Icon(
-            isSensitive
-                ? Icons.gpp_maybe_rounded
-                : (rType == 'TAB'
-                    ? Icons.tab_rounded
-                    : (rType == 'CRUD'
-                        ? Icons.storage_rounded
-                        : Icons.tune_rounded)),
-            size: 14,
-            color: isSensitive ? const Color(0xFFF59E0B) : _textMuted,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackControls = constraints.maxWidth < 500;
+          final titleRow = Row(
+            children: [
+              Icon(
+                isSensitive
+                    ? Icons.gpp_maybe_rounded
+                    : (rType == 'TAB'
+                        ? Icons.tab_rounded
+                        : (rType == 'CRUD'
+                            ? Icons.storage_rounded
+                            : Icons.tune_rounded)),
+                size: 14,
+                color: isSensitive ? const Color(0xFFF59E0B) : _textMuted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item['label']?.toString() ??
-                          item['permission_key'].toString(),
-                      style: TextStyle(
-                          color: _textPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500),
-                    ),
-                    if (isSensitive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(4),
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          item['label']?.toString() ??
+                              item['permission_key'].toString(),
+                          style: TextStyle(
+                              color: _textPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500),
                         ),
-                        child: const Text('SENSITIVE',
-                            style: TextStyle(
-                                color: Color(0xFFF59E0B),
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.bold)),
-                      ),
-                    if (hasDraft) _draftTag(),
+                        if (isSensitive)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text('SENSITIVE',
+                                style: TextStyle(
+                                    color: Color(0xFFF59E0B),
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.bold)),
+                          ),
+                        if (hasDraft) _draftTag(),
+                      ],
+                    ),
+                    Text(
+                      item['permission_key'].toString(),
+                      style: TextStyle(color: _textMuted, fontSize: 9.5),
+                    ),
                   ],
                 ),
-                Text(
-                  item['permission_key'].toString(),
-                  style: TextStyle(color: _textMuted, fontSize: 9.5),
+              ),
+            ],
+          );
+
+          if (stackControls) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleRow,
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 22),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _scopeDropdown(item),
+                      _buildEffectSegment(item),
+                    ],
+                  ),
                 ),
               ],
-            ),
-          ),
-          _scopeDropdown(item),
-          const SizedBox(width: 8),
-          _buildEffectSegment(item),
-        ],
+            );
+          }
+
+          return Row(
+            children: [
+              Expanded(child: titleRow),
+              const SizedBox(width: 8),
+              _scopeDropdown(item),
+              const SizedBox(width: 8),
+              _buildEffectSegment(item),
+            ],
+          );
+        },
       ),
     );
   }

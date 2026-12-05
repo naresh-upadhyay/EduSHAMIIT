@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../services/inventory_api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,9 +49,10 @@ class _ReceiveGrnDialogState extends ConsumerState<ReceiveGrnDialog> {
     final po = widget.po;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 720,
+        width: math.min(720.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
         padding: const EdgeInsets.all(24),
         child: Column(

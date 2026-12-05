@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../../config/app_config.dart';
 
 /// Decodes and returns an appropriate [ImageProvider] for visitor photos,
 /// safely handling data URIs (`data:image/...;base64,...`), raw base64 strings,
-/// and HTTP/HTTPS network URLs without throwing exceptions.
+/// and HTTP/HTTPS or relative network URLs without throwing exceptions.
 ImageProvider? getVisitorImageProvider(String? photoUrl) {
   if (photoUrl == null) return null;
   final trimmed = photoUrl.trim();
@@ -19,10 +20,6 @@ ImageProvider? getVisitorImageProvider(String? photoUrl) {
     }
   }
 
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return NetworkImage(trimmed);
-  }
-
   // Handle potential raw base64 string
   if (trimmed.length > 100 && !trimmed.contains('/') && !trimmed.contains(' ')) {
     try {
@@ -33,7 +30,9 @@ ImageProvider? getVisitorImageProvider(String? photoUrl) {
     }
   }
 
-  return NetworkImage(trimmed);
+  final resolved = AppConfig.resolveUrl(trimmed);
+  if (resolved.isEmpty) return null;
+  return NetworkImage(resolved);
 }
 
 /// A standardized visitor avatar that seamlessly displays network URLs,

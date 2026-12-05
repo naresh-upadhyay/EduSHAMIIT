@@ -395,7 +395,7 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
                     borderRadius: BorderRadius.circular(13),
                     child: avatarUrl != null && avatarUrl.isNotEmpty
                         ? CachedNetworkImage(
-                            imageUrl: avatarUrl,
+                            imageUrl: AppConfig.resolveUrl(avatarUrl),
                             fit: BoxFit.cover,
                             errorWidget: (_, __, ___) => Center(
                               child: Text(
@@ -517,18 +517,21 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
           const SizedBox(height: 20),
           LayoutBuilder(
             builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 780 ? 4 : 2;
-              final w = (constraints.maxWidth - (12 * (cols - 1))) / cols;
+              final wMax = constraints.maxWidth;
+              final cols = wMax >= 780 ? 4 : 2;
+              final spacing = wMax < 380 ? 8.0 : 12.0;
+              final w = (wMax - (spacing * (cols - 1))) / cols;
+              final compactCard = w < 170;
               return Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: spacing,
+                runSpacing: spacing,
                 children: metricCards.map((m) {
                   return InkWell(
                     onTap: () => context.go(m.route),
                     borderRadius: BorderRadius.circular(13),
                     child: Container(
                       width: w,
-                      padding: const EdgeInsets.all(14),
+                      padding: EdgeInsets.all(compactCard ? 10 : 14),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(13),
@@ -538,31 +541,40 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
                       child: Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(9),
+                            padding: EdgeInsets.all(compactCard ? 7 : 9),
                             decoration: BoxDecoration(
                               color: m.color.withValues(alpha: 0.22),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Icon(m.icon, color: m.color, size: 19),
+                            child: Icon(
+                              m.icon,
+                              color: m.color,
+                              size: compactCard ? 17 : 19,
+                            ),
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: compactCard ? 8 : 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  m.value,
-                                  style: const TextStyle(
-                                    fontFamily: AppFonts.heading,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    m.value,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontFamily: AppFonts.heading,
+                                      fontSize: compactCard ? 18 : 20,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                                 Text(
                                   m.label,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: compactCard ? 11 : 12,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white.withValues(alpha: 0.9),
                                   ),
@@ -572,7 +584,7 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
                                 Text(
                                   m.sub,
                                   style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: compactCard ? 10 : 10.5,
                                     color:
                                         Colors.white.withValues(alpha: 0.68),
                                   ),
@@ -633,75 +645,84 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
       );
     }
 
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: insights.map((ins) {
-        final t = ins['type']?.toString().toUpperCase() ?? 'INFO';
-        final col = t == 'URGENT'
-            ? const Color(0xFF4F46E5)
-            : (t == 'WARNING'
-                ? const Color(0xFFF59E0B)
-                : (t == 'SUCCESS'
-                    ? const Color(0xFF10B981)
-                    : const Color(0xFF2563EB)));
-        final route = ins['route']?.toString();
-
-        return Container(
-          constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-          decoration: BoxDecoration(
-            color: col.withValues(alpha: isDark ? 0.14 : 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: col.withValues(alpha: 0.28)),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                t == 'WARNING'
-                    ? Icons.warning_amber_rounded
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availW = constraints.maxWidth;
+        final cols = availW >= 960 ? 3 : (availW >= 620 ? 2 : 1);
+        final cardW = (availW - (12 * (cols - 1))) / cols;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: insights.map((ins) {
+            final t = ins['type']?.toString().toUpperCase() ?? 'INFO';
+            final col = t == 'URGENT'
+                ? const Color(0xFF4F46E5)
+                : (t == 'WARNING'
+                    ? const Color(0xFFF59E0B)
                     : (t == 'SUCCESS'
-                        ? Icons.trending_up_rounded
-                        : Icons.bolt_rounded),
-                color: col,
-                size: 20,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFF2563EB)));
+            final route = ins['route']?.toString();
+
+            return SizedBox(
+              width: cardW,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                decoration: BoxDecoration(
+                  color: col.withValues(alpha: isDark ? 0.14 : 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: col.withValues(alpha: 0.28)),
+                ),
+                child: Row(
                   children: [
-                    Text(
-                      ins['title']?.toString() ?? '',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: _txtPrimary(isDark),
+                    Icon(
+                      t == 'WARNING'
+                          ? Icons.warning_amber_rounded
+                          : (t == 'SUCCESS'
+                              ? Icons.trending_up_rounded
+                              : Icons.bolt_rounded),
+                      color: col,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ins['title']?.toString() ?? '',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: _txtPrimary(isDark),
+                            ),
+                          ),
+                          Text(
+                            ins['message']?.toString() ?? '',
+                            style: TextStyle(
+                                fontSize: 11.5, color: _txtSecondary(isDark)),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      ins['message']?.toString() ?? '',
-                      style:
-                          TextStyle(fontSize: 11.5, color: _txtSecondary(isDark)),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    if (route != null && _allowedRoutes.contains(route))
+                      TextButton(
+                        onPressed: () => context.go(route),
+                        child: Text(ins['cta']?.toString() ?? 'Open',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: col)),
+                      ),
                   ],
                 ),
               ),
-              if (route != null && _allowedRoutes.contains(route))
-                TextButton(
-                  onPressed: () => context.go(route),
-                  child: Text(ins['cta']?.toString() ?? 'Open',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: col)),
-                ),
-            ],
-          ),
+            );
+          }).toList(),
         );
-      }).toList(),
+      },
     );
   }
 
@@ -711,7 +732,7 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
   Widget _buildQuickAccessSection(
       Map<String, dynamic> data, bool isDark, bool isCompact) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(isCompact ? 14 : 18),
       decoration: BoxDecoration(
         color: _cardBg(isDark),
         borderRadius: BorderRadius.circular(16),
@@ -732,10 +753,19 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
-              final tileW = isCompact ? 96.0 : 106.0;
+              final availW = constraints.maxWidth;
+              final cols = availW >= 960
+                  ? 6
+                  : (availW >= 680
+                      ? 5
+                      : (availW >= 480
+                          ? 4
+                          : (availW >= 300 ? 3 : 2)));
+              const spacing = 10.0;
+              final tileW = (availW - (spacing * (cols - 1))) / cols;
               return Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: spacing,
+                runSpacing: spacing,
                 children: _verifiedQuickAccess.map((item) {
                   final c = Color(item['color'] as int);
                   return InkWell(
@@ -744,7 +774,7 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
                     child: Container(
                       width: tileW,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 12),
+                          horizontal: 6, vertical: 12),
                       decoration: BoxDecoration(
                         color: _canvasBg(isDark),
                         borderRadius: BorderRadius.circular(12),

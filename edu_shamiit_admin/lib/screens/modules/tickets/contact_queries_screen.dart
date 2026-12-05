@@ -312,16 +312,22 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('Add / Edit Internal Note (Private)'),
-        content: SizedBox(
-          width: 440,
-          child: TextField(
-            controller: ctrl,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              hintText:
-                  'Only visible to internal staff; never sent to visitor or shown on public tracking.',
-              border: OutlineInputBorder(),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: TextField(
+                controller: ctrl,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText:
+                      'Only visible to internal staff; never sent to visitor or shown on public tracking.',
+                  border: OutlineInputBorder(),
+                ),
+              ),
             ),
           ),
         ),
@@ -361,62 +367,89 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Log Offline / Direct Enquiry'),
-          content: SizedBox(
-            width: 460,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(
-                          labelText: 'Sender Full Name *',
-                          border: OutlineInputBorder())),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(
-                        child: TextField(
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                        controller: nameCtrl,
+                        decoration: const InputDecoration(
+                            labelText: 'Sender Full Name *',
+                            border: OutlineInputBorder())),
+                    const SizedBox(height: 8),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final emailField = TextField(
                             controller: emailCtrl,
                             decoration: const InputDecoration(
                                 labelText: 'Email *',
-                                border: OutlineInputBorder()))),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: TextField(
+                                border: OutlineInputBorder()));
+                        final mobileField = TextField(
                             controller: mobileCtrl,
                             decoration: const InputDecoration(
                                 labelText: 'Mobile',
-                                border: OutlineInputBorder()))),
-                  ]),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: cat,
-                        label: 'Category',
-                        items: _categories
-                            .map((c) => DropdownMenuItem(
-                                value: c.code, child: Text(c.name)))
-                            .toList(),
-                        onChanged: (v) => setS(() => cat = v ?? cat),
-                      ),
+                                border: OutlineInputBorder()));
+                        if (constraints.maxWidth < 360) {
+                          return Column(
+                            children: [
+                              emailField,
+                              const SizedBox(height: 8),
+                              mobileField,
+                            ],
+                          );
+                        }
+                        return Row(children: [
+                          Expanded(child: emailField),
+                          const SizedBox(width: 8),
+                          Expanded(child: mobileField),
+                        ]);
+                      },
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: channel,
-                        label: 'Source Channel',
-                        items: (_channels.isNotEmpty
-                                ? _channels.map((c) => c.name).toList()
-                                : ['Phone', 'Email', 'WhatsApp', 'Live Chat'])
-                            .map((ch) =>
-                                DropdownMenuItem(value: ch, child: Text(ch)))
-                            .toList(),
-                        onChanged: (v) => setS(() => channel = v ?? channel),
-                      ),
+                    const SizedBox(height: 8),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final catField = AppSearchableDropdown<String>.fromMenuItems(
+                          value: cat,
+                          label: 'Category',
+                          items: _categories
+                              .map((c) => DropdownMenuItem(
+                                  value: c.code, child: Text(c.name)))
+                              .toList(),
+                          onChanged: (v) => setS(() => cat = v ?? cat),
+                        );
+                        final chField = AppSearchableDropdown<String>.fromMenuItems(
+                          value: channel,
+                          label: 'Source Channel',
+                          items: (_channels.isNotEmpty
+                                  ? _channels.map((c) => c.name).toList()
+                                  : ['Phone', 'Email', 'WhatsApp', 'Live Chat'])
+                              .map((ch) =>
+                                  DropdownMenuItem(value: ch, child: Text(ch)))
+                              .toList(),
+                          onChanged: (v) => setS(() => channel = v ?? channel),
+                        );
+                        if (constraints.maxWidth < 360) {
+                          return Column(
+                            children: [
+                              catField,
+                              const SizedBox(height: 8),
+                              chField,
+                            ],
+                          );
+                        }
+                        return Row(children: [
+                          Expanded(child: catField),
+                          const SizedBox(width: 8),
+                          Expanded(child: chField),
+                        ]);
+                      },
                     ),
-                  ]),
                   const SizedBox(height: 8),
                   TextField(
                       controller: subjCtrl,
@@ -430,7 +463,8 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                       decoration: const InputDecoration(
                           labelText: 'Enquiry Details *',
                           border: OutlineInputBorder())),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -578,17 +612,19 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                   color: Colors.white, size: 22),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Contact Management',
-                    style: GoogleFonts.outfit(
-                        fontSize: 22, fontWeight: FontWeight.bold)),
-                Text(
-                    'Manage public enquiries, SLA compliance, templates, channels, and live Contact Us settings.',
-                    style:
-                        GoogleFonts.dmSans(fontSize: 12.5, color: Colors.grey)),
-              ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Contact Management',
+                      style: GoogleFonts.outfit(
+                          fontSize: 22, fontWeight: FontWeight.bold)),
+                  Text(
+                      'Manage public enquiries, SLA compliance, templates, channels, and live Contact Us settings.',
+                      style:
+                          GoogleFonts.dmSans(fontSize: 12.5, color: Colors.grey)),
+                ],
+              ),
             ),
           ],
         ),

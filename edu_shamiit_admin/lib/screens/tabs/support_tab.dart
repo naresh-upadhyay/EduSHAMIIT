@@ -928,8 +928,10 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                                   CircleAvatar(
                                     radius: 12,
                                     backgroundColor: Theme.of(context).colorScheme.primary,
-                                    backgroundImage: reqUser['avatar_url'] != null ? NetworkImage(reqUser['avatar_url']) : null,
-                                    child: reqUser['avatar_url'] == null
+                                    backgroundImage: AppConfig.resolveUrl(reqUser['avatar_url']?.toString()).isNotEmpty
+                                        ? NetworkImage(AppConfig.resolveUrl(reqUser['avatar_url']?.toString()))
+                                        : null,
+                                    child: AppConfig.resolveUrl(reqUser['avatar_url']?.toString()).isEmpty
                                         ? Text(
                                             (reqUser['full_name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
                                             style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
@@ -1612,8 +1614,10 @@ class _SupportTabState extends ConsumerState<SupportTab> {
               CircleAvatar(
                 radius: 14,
                 backgroundColor: Theme.of(context).colorScheme.primary,
-                backgroundImage: sender['avatar_url'] != null ? NetworkImage(sender['avatar_url']) : null,
-                child: sender['avatar_url'] == null
+                backgroundImage: AppConfig.resolveUrl(sender['avatar_url']?.toString()).isNotEmpty
+                    ? NetworkImage(AppConfig.resolveUrl(sender['avatar_url']?.toString()))
+                    : null,
+                child: AppConfig.resolveUrl(sender['avatar_url']?.toString()).isEmpty
                     ? Text(
                         (sender['full_name'] ?? 'U').toString().substring(0, 1).toUpperCase(),
                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),

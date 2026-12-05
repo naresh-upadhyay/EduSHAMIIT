@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../../../../utils/responsive.dart';
 import '../models/attendance_models.dart';
@@ -1730,20 +1731,24 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Row(
           children: [
             Icon(Icons.edit_note_rounded,
                 color: Theme.of(context).colorScheme.primary, size: 22),
             const SizedBox(width: 8),
-            Text(
-              'Add Remarks for $count ${count == 1 ? "Student" : "Students"}',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            Expanded(
+              child: Text(
+                'Add Remarks for $count ${count == 1 ? "Student" : "Students"}',
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
             ),
           ],
         ),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2074,9 +2079,27 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                                           .withValues(alpha: 0.2)),
                                 ),
                                 child: ClipOval(
-                                  child: student.avatarUrl != null
-                                      ? Image.network(student.avatarUrl!,
-                                          fit: BoxFit.cover)
+                                  child: AppConfig.resolveUrl(student.avatarUrl)
+                                          .isNotEmpty
+                                      ? Image.network(
+                                          AppConfig.resolveUrl(
+                                              student.avatarUrl),
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Center(
+                                            child: Text(
+                                              student.fullName.isNotEmpty
+                                                  ? student.fullName[0]
+                                                      .toUpperCase()
+                                                  : 'S',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary),
+                                            ),
+                                          ),
+                                        )
                                       : Center(
                                           child: Text(
                                             student.fullName.isNotEmpty
@@ -4185,11 +4208,13 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return Dialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
               child: Container(
-                width: 480,
+                width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 32),
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),

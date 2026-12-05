@@ -233,13 +233,17 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
     final isAiChat = currentLoc.contains('/ai-chat');
     final isMessaging = currentLoc.contains('/messaging');
     final isExam = currentLoc.contains('/student/exams');
+    final isLiveRoom = currentLoc.contains('/live-classes/room') ||
+        currentLoc.contains('/meet/');
     final isDesktop = Responsive.isDesktop(context);
     final showDockedSidebar = isDesktop;
     final isSidebarExtended = _desktopMode == _SidebarMode.expanded;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     final drawerWidget = Drawer(
       width: 268,
-      backgroundColor: Colors.white,
+      backgroundColor: theme.cardColor,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         child: _DesktopSidebar(
@@ -281,10 +285,10 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
                   onItemTap: _navigateTo,
                 ),
               ),
-              const VerticalDivider(
+              VerticalDivider(
                 thickness: 1,
                 width: 1,
-                color: Color(0xFFE2E8F0),
+                color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
               ),
               Expanded(child: scopedChild),
             ],
@@ -315,7 +319,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
       drawerEnableOpenDragGesture: true,
       body: bodyContent,
       bottomNavigationBar: isDesktop ? null : StudentBottomNav(currentLocation: currentLoc),
-      floatingActionButton: (isAiChat || isMessaging || isExam)
+      floatingActionButton: (isAiChat || isMessaging || isExam || isLiveRoom)
           ? null
           : AiFab(
               gradient: AppGradients.studentPrimary,
@@ -371,6 +375,8 @@ class _TopCornerNavBar extends ConsumerWidget {
             orElse: () => wards.first,
           );
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final double barHeight = isTablet ? 48.0 : 42.0;
     final double hPadRight = isTablet ? 16.0 : 8.0;
     final double hPadLeft = isTablet ? 12.0 : 6.0;
@@ -378,16 +384,24 @@ class _TopCornerNavBar extends ConsumerWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(hPadLeft, topPad + vPad, hPadRight, vPad),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        border: Border(
+          bottom: BorderSide(
+            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+          ),
+        ),
       ),
       child: SizedBox(
         height: barHeight,
         child: Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.menu_rounded, color: Color(0xFF0F172A), size: 22),
+              icon: Icon(
+                Icons.menu_rounded,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                size: 22,
+              ),
               tooltip: 'Open Navigation Sidebar',
               onPressed: onMenuTap,
               visualDensity: VisualDensity.compact,
@@ -407,17 +421,18 @@ class _TopCornerNavBar extends ConsumerWidget {
                 child: Text('📖', style: TextStyle(fontSize: isTablet ? 15 : 14)),
               ),
             ),
-            const SizedBox(width: 8),
-            if (!isMobile || width >= 360 || !showWardPicker)
+            if (!isMobile || width >= 380 || !showWardPicker) ...[
+              const SizedBox(width: 8),
               Text(
                 'EduSHAMIIT',
                 style: TextStyle(
                   fontFamily: AppFonts.heading,
                   fontSize: isTablet ? 15 : 14,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0F172A),
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
               ),
+            ],
             const SizedBox(width: 7),
             Flexible(
               child: Container(
@@ -426,7 +441,9 @@ class _TopCornerNavBar extends ConsumerWidget {
                   vertical: isTablet ? 4 : 3,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: isDark
+                      ? const Color(0xFF4F46E5).withValues(alpha: 0.22)
+                      : const Color(0xFFEEF2FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -434,7 +451,7 @@ class _TopCornerNavBar extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: isTablet ? 11.5 : 11,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF4F46E5),
+                    color: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -448,10 +465,10 @@ class _TopCornerNavBar extends ConsumerWidget {
                   '• ${activeCtx!.subtitle}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF64748B),
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                   ),
                 ),
               ),
@@ -642,16 +659,18 @@ class _DesktopSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       width: isDrawer ? double.infinity : (isExtended ? 236 : 72),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFFFF),
+        color: theme.cardColor,
         boxShadow: isDrawer
             ? null
             : [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
+                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
                   blurRadius: 12,
                   offset: const Offset(2, 0),
                 ),
@@ -691,14 +710,14 @@ class _DesktopSidebar extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            const Flexible(
+                            Flexible(
                               child: Text(
                                 'EduSHAMIIT',
                                 style: TextStyle(
                                   fontFamily: AppFonts.heading,
                                   fontSize: 15.5,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -724,7 +743,7 @@ class _DesktopSidebar extends StatelessWidget {
                                       ? Icons.menu_open_rounded
                                       : Icons.menu_rounded),
                               size: 20,
-                              color: const Color(0xFF475569),
+                              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
                             ),
                           ),
                       ],
@@ -734,7 +753,7 @@ class _DesktopSidebar extends StatelessWidget {
               );
             },
           ),
-          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+          Divider(height: 1, color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
           const SizedBox(height: 6),
           // Nav items (scrollable)
           Expanded(
@@ -774,6 +793,7 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
@@ -788,7 +808,11 @@ class _SidebarItem extends StatelessWidget {
               vertical: 10,
             ),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFFEEF2FF) : Colors.transparent,
+              color: isSelected
+                  ? (isDark
+                      ? const Color(0xFF4F46E5).withValues(alpha: 0.22)
+                      : const Color(0xFFEEF2FF))
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -800,8 +824,8 @@ class _SidebarItem extends StatelessWidget {
                   item.icon,
                   size: 20,
                   color: isSelected
-                      ? const Color(0xFF4F46E5)
-                      : const Color(0xFF94A3B8),
+                      ? (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5))
+                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF94A3B8)),
                 ),
                 if (isExtended) ...[
                   const SizedBox(width: 12),
@@ -814,8 +838,8 @@ class _SidebarItem extends StatelessWidget {
                         fontWeight:
                             isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected
-                            ? const Color(0xFF4F46E5)
-                            : const Color(0xFF64748B),
+                            ? (isDark ? Colors.white : const Color(0xFF4F46E5))
+                            : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B)),
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),

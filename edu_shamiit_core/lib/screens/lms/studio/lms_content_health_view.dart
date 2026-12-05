@@ -231,11 +231,12 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Ignore Health Alert',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 440,
+            width: math.min(440.0, MediaQuery.sizeOf(c).width - 80),
             child: TextField(
               controller: ctrl,
               maxLines: 3,
@@ -273,12 +274,13 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Configurable Content Validation Rules',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 620,
-            height: 440,
+            width: math.min(620.0, MediaQuery.sizeOf(ctx).width - 80),
+            height: math.min(440.0, MediaQuery.sizeOf(ctx).height * 0.65),
             child: ListView.separated(
               itemCount: rules.length,
               separatorBuilder: (_, __) => const Divider(height: 1),

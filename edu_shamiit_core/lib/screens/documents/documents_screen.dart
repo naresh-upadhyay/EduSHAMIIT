@@ -399,13 +399,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           ),
           body: Center(
             child: isImage &&
-                    doc.fileUrl != null &&
-                    doc.fileUrl!.startsWith('http')
+                    AppConfig.resolveUrl(doc.fileUrl).isNotEmpty
                 ? InteractiveViewer(
                     minScale: 0.5,
                     maxScale: 5.0,
                     child: Image.network(
-                      doc.fileUrl!,
+                      AppConfig.resolveUrl(doc.fileUrl),
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => _buildFullscreenDocFallback(
                           doc, textPrimary, textMuted, isDark, borderCol),

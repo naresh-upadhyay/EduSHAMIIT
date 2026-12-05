@@ -236,166 +236,262 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
         color: _cardBg(isDark),
         border: Border(bottom: BorderSide(color: _borderCol(isDark))),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showBack)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded,
-                    size: 18, color: _txtPrimary(isDark)),
-                onPressed: () => safeGoBack(context, '/student/dashboard'),
-              ),
-            ),
-          if (!shellBar) ...[
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(Icons.analytics_rounded,
-                  color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 14),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!shellBar) ...[
-                  Text(
-                    'Academic Performance & Results',
-                    style: TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontSize: isCompact ? 18 : 22,
-                      fontWeight: FontWeight.w800,
-                      color: _txtPrimary(isDark),
-                    ),
+          Row(
+            children: [
+              if (showBack)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: IconButton(
+                    icon: Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 18, color: _txtPrimary(isDark)),
+                    onPressed: () => safeGoBack(context, '/student/dashboard'),
                   ),
-                  const SizedBox(height: 2),
-                ],
-                Text(
-                  'Unified grades from Examinations, Homework, Work Assignments & Report Cards',
-                  style: TextStyle(fontSize: 12.5, color: _txtSecondary(isDark)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                ),
+              if (!shellBar) ...[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(Icons.analytics_rounded,
+                      color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!shellBar) ...[
+                      Text(
+                        'Academic Performance & Results',
+                        style: TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontSize: isCompact ? 18 : 22,
+                          fontWeight: FontWeight.w800,
+                          color: _txtPrimary(isDark),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    Text(
+                      'Unified grades from Examinations, Homework, Work Assignments & Report Cards',
+                      style: TextStyle(fontSize: 12.5, color: _txtSecondary(isDark)),
+                      maxLines: isCompact ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (!isCompact) ...[
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 136,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue:
+                        years.contains(state.academicYear) ? state.academicYear : 'ALL',
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      filled: true,
+                      fillColor: _canvasBg(isDark),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: years
+                        .map((y) => DropdownMenuItem(
+                            value: y,
+                            child: Text(
+                              y == 'ALL' ? 'All Years' : y,
+                              style: const TextStyle(fontSize: 12.5),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            )))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        ref
+                            .read(studentResultsPortalProvider.notifier)
+                            .fetchPortal(academicYear: v, page: 1);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 136,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue:
+                        terms.contains(state.termCode) ? state.termCode : 'ALL',
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      filled: true,
+                      fillColor: _canvasBg(isDark),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: terms
+                        .map((t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(
+                              t == 'ALL' ? 'All Terms' : t.replaceAll('_', ' '),
+                              style: const TextStyle(fontSize: 12.5),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            )))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        ref
+                            .read(studentResultsPortalProvider.notifier)
+                            .fetchPortal(termCode: v, page: 1);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  onPressed: () => setState(() => _activeTab = 4),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF4F46E5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.verified_rounded, size: 17),
+                  label: const Text('Report Cards'),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Refresh Academic Data',
+                child: IconButton(
+                  onPressed: () =>
+                      ref.read(studentResultsPortalProvider.notifier).fetchPortal(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: isDark
+                        ? const Color(0xFF1F2937)
+                        : const Color(0xFFF1F5F9),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: state.isLoading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(Icons.refresh_rounded,
+                          size: 20, color: _txtPrimary(isDark)),
+                ),
+              ),
+            ],
+          ),
+          if (isCompact) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue:
+                        years.contains(state.academicYear) ? state.academicYear : 'ALL',
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      filled: true,
+                      fillColor: _canvasBg(isDark),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: years
+                        .map((y) => DropdownMenuItem(
+                            value: y,
+                            child: Text(
+                              y == 'ALL' ? 'All Years' : y,
+                              style: const TextStyle(fontSize: 12),
+                              overflow: TextOverflow.ellipsis,
+                            )))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        ref
+                            .read(studentResultsPortalProvider.notifier)
+                            .fetchPortal(academicYear: v, page: 1);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue:
+                        terms.contains(state.termCode) ? state.termCode : 'ALL',
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      filled: true,
+                      fillColor: _canvasBg(isDark),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: terms
+                        .map((t) => DropdownMenuItem(
+                            value: t,
+                            child: Text(
+                              t == 'ALL' ? 'All Terms' : t.replaceAll('_', ' '),
+                              style: const TextStyle(fontSize: 12),
+                              overflow: TextOverflow.ellipsis,
+                            )))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        ref
+                            .read(studentResultsPortalProvider.notifier)
+                            .fetchPortal(termCode: v, page: 1);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => setState(() => _activeTab = 4),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF4F46E5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.verified_rounded, size: 15),
+                      SizedBox(width: 4),
+                      Text('Reports', style: TextStyle(fontSize: 12)),
+                    ],
+                  ),
                 ),
               ],
             ),
-          ),
-          if (!isCompact) ...[
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 136,
-              child: DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue:
-                    years.contains(state.academicYear) ? state.academicYear : 'ALL',
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  filled: true,
-                  fillColor: _canvasBg(isDark),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                items: years
-                    .map((y) => DropdownMenuItem(
-                        value: y,
-                        child: Text(
-                          y == 'ALL' ? 'All Years' : y,
-                          style: const TextStyle(fontSize: 12.5),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                        )))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) {
-                    ref
-                        .read(studentResultsPortalProvider.notifier)
-                        .fetchPortal(academicYear: v, page: 1);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 136,
-              child: DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue:
-                    terms.contains(state.termCode) ? state.termCode : 'ALL',
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  filled: true,
-                  fillColor: _canvasBg(isDark),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                items: terms
-                    .map((t) => DropdownMenuItem(
-                        value: t,
-                        child: Text(
-                          t == 'ALL' ? 'All Terms' : t.replaceAll('_', ' '),
-                          style: const TextStyle(fontSize: 12.5),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                        )))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) {
-                    ref
-                        .read(studentResultsPortalProvider.notifier)
-                        .fetchPortal(termCode: v, page: 1);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            FilledButton.icon(
-              onPressed: () => setState(() => _activeTab = 4),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.verified_rounded, size: 17),
-              label: const Text('Report Cards'),
-            ),
           ],
-          const SizedBox(width: 8),
-          Tooltip(
-            message: 'Refresh Academic Data',
-            child: IconButton(
-              onPressed: () =>
-                  ref.read(studentResultsPortalProvider.notifier).fetchPortal(),
-              style: IconButton.styleFrom(
-                backgroundColor: isDark
-                    ? const Color(0xFF1F2937)
-                    : const Color(0xFFF1F5F9),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: state.isLoading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(Icons.refresh_rounded,
-                      size: 20, color: _txtPrimary(isDark)),
-            ),
-          ),
         ],
       ),
     );
@@ -1768,17 +1864,22 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg(isDark),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           it['title']?.toString() ?? 'Evaluation Detail',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 440,
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Text(
                 '${it['subject_name']} • ${it['type_label']} • ${it['formatted_date']}',
                 style: TextStyle(fontSize: 12.5, color: _txtSecondary(isDark)),
@@ -1858,7 +1959,8 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
                 Text(it['remarks'].toString(),
                     style: TextStyle(fontSize: 13, color: _txtPrimary(isDark))),
               ],
-            ],
+              ],
+            ),
           ),
         ),
         actions: [

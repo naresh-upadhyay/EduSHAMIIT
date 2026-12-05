@@ -1,5 +1,6 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -456,18 +457,23 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
             backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Row(
               children: [
                 Icon(isLive ? Icons.live_tv_rounded : Icons.link_rounded,
                     color: isLive ? Colors.red : const Color(0xFF6366F1)),
                 const SizedBox(width: 10),
-                Text(isLive ? 'Add Live Stream Link' : 'Add Direct Stream URL',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
+                Expanded(
+                  child: Text(
+                      isLive ? 'Add Live Stream Link' : 'Add Direct Stream URL',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
               ],
             ),
             content: SizedBox(
-              width: 480,
+              width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -812,6 +818,8 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               child: TabBar(
                 controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 indicatorColor: Theme.of(context).colorScheme.primary,
                 labelColor: Theme.of(context).colorScheme.primary,
                 unselectedLabelColor:

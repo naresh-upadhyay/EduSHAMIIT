@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/file_download_helper.dart';
@@ -135,12 +136,13 @@ class _RecruitmentAnalyticsReportDialogState
         : 100.0;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Container(
-        width: 960,
-        height: 720,
-        padding: const EdgeInsets.all(28),
+        width: math.min(960.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(720.0, MediaQuery.sizeOf(context).height * 0.88),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

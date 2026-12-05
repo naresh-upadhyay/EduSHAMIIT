@@ -492,20 +492,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           }
 
           return AlertDialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Row(
               children: [
                 const Icon(Icons.swap_horiz_rounded, color: _accent),
                 const SizedBox(width: 8),
-                Text(
-                  'Route Change Requests',
-                  style: GoogleFonts.inter(
-                      fontSize: 16, fontWeight: FontWeight.w700),
+                Flexible(
+                  child: Text(
+                    'Route Change Requests',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
             content: SizedBox(
-              width: 560,
-              height: 420,
+              width: math.min(560.0, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(420.0, MediaQuery.sizeOf(ctx).height * 0.65),
               child: loading
                   ? const Center(
                       child: CircularProgressIndicator(color: _accent))
@@ -9630,12 +9636,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       context: context,
       builder: (context) {
         return Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           backgroundColor: _cardBg,
           child: Container(
-            width: 700,
-            padding: const EdgeInsets.all(24),
+            width: math.min(700.0, MediaQuery.sizeOf(context).width - 32),
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+            padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -9644,27 +9654,33 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                              color: _accent.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(4)),
-                          child: Text(code,
-                              style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: _accent)),
-                        ),
-                        const SizedBox(width: 12),
-                        Text('$name Analytics',
-                            style: GoogleFonts.inter(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: _textPrimary)),
-                      ],
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                                color: _accent.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4)),
+                            child: Text(code,
+                                style: GoogleFonts.inter(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                    color: _accent)),
+                          ),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text('$name Analytics',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, size: 20),
@@ -9672,183 +9688,201 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 const Divider(height: 1),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
                 // Content layout
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Left Column (KPI Metrics)
-                    Expanded(
-                      flex: 4,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text('Route Performance Metrics',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: _textPrimary)),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                  child: _buildDialogMetricBox(
-                                      'Total Trips', '$trips', _accent)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                  child: _buildDialogMetricBox(
-                                      'On-Time Rate', '$onTimePct%', _green)),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                  child: _buildDialogMetricBox(
-                                      'Completed', '$completed', _blue)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                  child: _buildDialogMetricBox(
-                                      'Cancelled', '$cancelled', _red)),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Text('Assignments',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: _textPrimary)),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _bg,
-                              border: Border.all(color: _border),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Column(
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final leftCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Route Performance Metrics',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                            const SizedBox(height: 12),
+                            Row(
                               children: [
-                                _buildDialogAssignmentRow('Assigned Driver',
-                                    driverName, Icons.person),
-                                const Divider(height: 16),
-                                _buildDialogAssignmentRow('Assigned Bus',
-                                    busNumber, Icons.directions_bus),
-                                const Divider(height: 16),
-                                _buildDialogAssignmentRow('Total Distance',
-                                    '$distance km', Icons.map),
-                                const Divider(height: 16),
-                                _buildDialogAssignmentRow('Passengers',
-                                    '$students students', Icons.people),
+                                Expanded(
+                                    child: _buildDialogMetricBox(
+                                        'Total Trips', '$trips', _accent)),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: _buildDialogMetricBox(
+                                        'On-Time Rate', '$onTimePct%', _green)),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    // Right Column (Stops Timeline)
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text('Stops Sequence (${routeStops.length})',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: _textPrimary)),
-                          const SizedBox(height: 12),
-                          routeStops.isEmpty
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(32),
-                                    child: Text(
-                                        'No stops registered for this route.',
-                                        style: GoogleFonts.inter(
-                                            fontSize: 11,
-                                            color: _textSecondary)),
-                                  ),
-                                )
-                              : Container(
-                                  constraints:
-                                      const BoxConstraints(maxHeight: 280),
-                                  child: ListView.builder(
-                                    shrinkWrap: true,
-                                    itemCount: routeStops.length,
-                                    itemBuilder: (context, index) {
-                                      final stop = routeStops[index];
-                                      final stopName =
-                                          stop['stop_name'] ?? 'Stop';
-                                      final arrRaw = stop['estimated_arrival']
-                                              ?.toString() ??
-                                          '';
-                                      final arrival = arrRaw.length >= 5
-                                          ? arrRaw.substring(0, 5)
-                                          : (arrRaw.isNotEmpty ? arrRaw : '—');
-                                      final isLast =
-                                          index == routeStops.length - 1;
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                    child: _buildDialogMetricBox(
+                                        'Completed', '$completed', _blue)),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: _buildDialogMetricBox(
+                                        'Cancelled', '$cancelled', _red)),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Text('Assignments',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: _bg,
+                                border: Border.all(color: _border),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                children: [
+                                  _buildDialogAssignmentRow('Assigned Driver',
+                                      driverName, Icons.person),
+                                  const Divider(height: 16),
+                                  _buildDialogAssignmentRow('Assigned Bus',
+                                      busNumber, Icons.directions_bus),
+                                  const Divider(height: 16),
+                                  _buildDialogAssignmentRow('Total Distance',
+                                      '$distance km', Icons.map),
+                                  const Divider(height: 16),
+                                  _buildDialogAssignmentRow('Passengers',
+                                      '$students students', Icons.people),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
 
-                                      return Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Column(
-                                            children: [
-                                              Container(
-                                                width: 16,
-                                                height: 16,
-                                                decoration: const BoxDecoration(
-                                                    color: _accent,
-                                                    shape: BoxShape.circle),
-                                                child: Center(
-                                                  child: Text('${index + 1}',
-                                                      style: const TextStyle(
-                                                          fontSize: 9,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          color: Colors.white)),
-                                                ),
-                                              ),
-                                              if (!isLast)
-                                                Container(
-                                                  width: 2,
-                                                  height: 32,
-                                                  color: _border,
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                        final rightCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Stops Sequence (${routeStops.length})',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                            const SizedBox(height: 12),
+                            routeStops.isEmpty
+                                ? Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(32),
+                                      child: Text(
+                                          'No stops registered for this route.',
+                                          style: GoogleFonts.inter(
+                                              fontSize: 11,
+                                              color: _textSecondary)),
+                                    ),
+                                  )
+                                : Container(
+                                    constraints:
+                                        const BoxConstraints(maxHeight: 280),
+                                    child: ListView.builder(
+                                      shrinkWrap: true,
+                                      itemCount: routeStops.length,
+                                      itemBuilder: (context, index) {
+                                        final stop = routeStops[index];
+                                        final stopName =
+                                            stop['stop_name'] ?? 'Stop';
+                                        final arrRaw = stop['estimated_arrival']
+                                                ?.toString() ??
+                                            '';
+                                        final arrival = arrRaw.length >= 5
+                                            ? arrRaw.substring(0, 5)
+                                            : (arrRaw.isNotEmpty ? arrRaw : '—');
+                                        final isLast =
+                                            index == routeStops.length - 1;
+
+                                        return Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Column(
                                               children: [
-                                                Text(stopName,
-                                                    style: GoogleFonts.inter(
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        color: _textPrimary)),
-                                                Text('Est: $arrival',
-                                                    style: GoogleFonts.inter(
-                                                        fontSize: 9,
-                                                        color: _textSecondary)),
-                                                const SizedBox(height: 8),
+                                                Container(
+                                                  width: 16,
+                                                  height: 16,
+                                                  decoration:
+                                                      const BoxDecoration(
+                                                          color: _accent,
+                                                          shape:
+                                                              BoxShape.circle),
+                                                  child: Center(
+                                                    child: Text('${index + 1}',
+                                                        style: const TextStyle(
+                                                            fontSize: 9,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color:
+                                                                Colors.white)),
+                                                  ),
+                                                ),
+                                                if (!isLast)
+                                                  Container(
+                                                    width: 2,
+                                                    height: 32,
+                                                    color: _border,
+                                                  ),
                                               ],
                                             ),
-                                          ),
-                                        ],
-                                      );
-                                    },
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(stopName,
+                                                      style: GoogleFonts.inter(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: _textPrimary)),
+                                                  Text('Est: $arrival',
+                                                      style: GoogleFonts.inter(
+                                                          fontSize: 9,
+                                                          color:
+                                                              _textSecondary)),
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
                                   ),
-                                ),
-                        ],
-                      ),
+                          ],
+                        );
+
+                        if (constraints.maxWidth < 520) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              leftCol,
+                              const SizedBox(height: 20),
+                              rightCol,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 4, child: leftCol),
+                            const SizedBox(width: 24),
+                            Expanded(flex: 3, child: rightCol),
+                          ],
+                        );
+                      },
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -12651,16 +12685,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                               role.toLowerCase().contains('admin'))
                             roleColor = const Color(0xFF8B5CF6);
 
-                          final rawAvatar = (st['avatar_url'] ??
+                          final rawAvatarRaw = (st['avatar_url'] ??
                                   st['avatar'] ??
                                   st['photo_url'] ??
                                   st['profile_photo'])
                               ?.toString()
                               .trim();
-                          final hasAvatar = rawAvatar != null &&
-                              rawAvatar.isNotEmpty &&
-                              rawAvatar != 'null' &&
-                              rawAvatar != '—';
+                          final rawAvatar = (rawAvatarRaw != null &&
+                                  rawAvatarRaw.isNotEmpty &&
+                                  rawAvatarRaw != 'null' &&
+                                  rawAvatarRaw != '—')
+                              ? AppConfig.resolveUrl(rawAvatarRaw)
+                              : '';
+                          final hasAvatar = rawAvatar.isNotEmpty;
 
                           return DataRow(
                             selected: isChecked,
@@ -13141,16 +13178,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         : 'Staff';
                     final subtitle = '$email • $clsStr';
 
-                    final rawAvatar = (st['avatar_url'] ??
+                    final rawAvatarRaw = (st['avatar_url'] ??
                             st['avatar'] ??
                             st['photo_url'] ??
                             st['profile_photo'])
                         ?.toString()
                         .trim();
-                    final hasAvatar = rawAvatar != null &&
-                        rawAvatar.isNotEmpty &&
-                        rawAvatar != 'null' &&
-                        rawAvatar != '—';
+                    final rawAvatar = (rawAvatarRaw != null &&
+                            rawAvatarRaw.isNotEmpty &&
+                            rawAvatarRaw != 'null' &&
+                            rawAvatarRaw != '—')
+                        ? AppConfig.resolveUrl(rawAvatarRaw)
+                        : '';
+                    final hasAvatar = rawAvatar.isNotEmpty;
 
                     return Container(
                       padding: const EdgeInsets.all(10),
@@ -13487,6 +13527,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Row(
           children: [
@@ -13516,7 +13558,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           ],
         ),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -234,8 +235,8 @@ class _EbookReaderDialogState extends ConsumerState<EbookReaderDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 1200,
-        height: 860,
+        width: math.min(1200.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(860.0, MediaQuery.sizeOf(context).height * 0.90),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(16),

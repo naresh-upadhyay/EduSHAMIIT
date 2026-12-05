@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -458,6 +459,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
 
     return AlertDialog(
       backgroundColor: dialogBg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: borderColor, width: 1.2),
@@ -525,7 +527,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
         ],
       ),
       content: SizedBox(
-        width: 620,
+        width: math.min(620.0, MediaQuery.sizeOf(context).width - 80),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

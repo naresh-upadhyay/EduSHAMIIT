@@ -854,143 +854,148 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return Dialog(
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-              child: Container(
-                width: 480,
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Version History',
-                          style: GoogleFonts.outfit(
-                              fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _isLoadingVersions
-                        ? const Center(
-                            child: Padding(
-                                padding: EdgeInsets.all(24.0),
-                                child: CircularProgressIndicator()))
-                        : _secretVersions.isEmpty
-                            ? Center(
-                                child: Padding(
-                                    padding: const EdgeInsets.all(24.0),
-                                    child: Text('No version history found',
-                                        style: GoogleFonts.dmSans(
-                                            color: Colors.grey))))
-                            : Expanded(
-                                child: ListView.separated(
-                                  shrinkWrap: true,
-                                  itemCount: _secretVersions.length,
-                                  separatorBuilder: (_, __) =>
-                                      const Divider(color: Colors.white10),
-                                  itemBuilder: (context, index) {
-                                    final ver = _secretVersions[index];
-                                    final dateStr = ver['created_at'] != null
-                                        ? DateFormat('dd MMM yyyy, hh:mm a')
-                                            .format(DateTime.parse(
-                                                    ver['created_at'])
-                                                .toLocal())
-                                        : '';
+              child: ConstrainedBox(
+                constraints:
+                    const BoxConstraints(maxWidth: 480, maxHeight: 560),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Version History',
+                            style: GoogleFonts.outfit(
+                                fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _isLoadingVersions
+                          ? const Center(
+                              child: Padding(
+                                  padding: EdgeInsets.all(24.0),
+                                  child: CircularProgressIndicator()))
+                          : _secretVersions.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                      padding: const EdgeInsets.all(24.0),
+                                      child: Text('No version history found',
+                                          style: GoogleFonts.dmSans(
+                                              color: Colors.grey))))
+                              : Flexible(
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    itemCount: _secretVersions.length,
+                                    separatorBuilder: (_, __) =>
+                                        const Divider(color: Colors.white10),
+                                    itemBuilder: (context, index) {
+                                      final ver = _secretVersions[index];
+                                      final dateStr = ver['created_at'] != null
+                                          ? DateFormat('dd MMM yyyy, hh:mm a')
+                                              .format(DateTime.parse(
+                                                      ver['created_at'])
+                                                  .toLocal())
+                                          : '';
 
-                                    return ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: CircleAvatar(
-                                        backgroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withValues(alpha: 0.1),
-                                        child: Text('v${ver['version']}',
+                                      return ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: CircleAvatar(
+                                          backgroundColor: Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.1),
+                                          child: Text('v${ver['version']}',
+                                              style: GoogleFonts.dmSans(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13)),
+                                        ),
+                                        title: Text('Version ${ver['version']}',
                                             style: GoogleFonts.dmSans(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
                                                 fontWeight: FontWeight.bold,
-                                                fontSize: 13)),
-                                      ),
-                                      title: Text('Version ${ver['version']}',
-                                          style: GoogleFonts.dmSans(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14)),
-                                      subtitle: Text(
-                                          'Rotated by ${ver['created_by']} on $dateStr',
-                                          style: GoogleFonts.dmSans(
-                                              fontSize: 11,
-                                              color: Colors.grey)),
-                                      trailing: TextButton.icon(
-                                        icon: const Icon(Icons.vpn_key_outlined,
-                                            size: 14),
-                                        label: const Text('Decrypt'),
-                                        onPressed: () async {
-                                          try {
-                                            final res = await ApiService().get(
-                                                '/admin/vault/secrets/versions/${ver['id']}/value',
-                                                useCache: false);
-                                            if (res['success'] == true) {
-                                              if (!context.mounted) return;
-                                              showDialog(
-                                                context: context,
-                                                builder: (context) =>
-                                                    AlertDialog(
-                                                  title: Text(
-                                                      'Decrypted Value (v${ver['version']})'),
-                                                  content: SelectableText(
-                                                      res['value']
-                                                              ?.toString() ??
-                                                          '',
-                                                      style: const TextStyle(
-                                                          fontFamily:
-                                                              'monospace')),
-                                                  actions: [
-                                                    TextButton(
-                                                      child: const Text('Copy'),
-                                                      onPressed: () {
-                                                        Clipboard.setData(
-                                                            ClipboardData(
-                                                                text: res['value']
-                                                                        ?.toString() ??
-                                                                    ''));
-                                                        _showSnackBar(
-                                                            'Copied to clipboard',
-                                                            Colors.green);
-                                                        Navigator.pop(context);
-                                                      },
-                                                    ),
-                                                    TextButton(
-                                                        child:
-                                                            const Text('Close'),
-                                                        onPressed: () =>
-                                                            Navigator.pop(
-                                                                context)),
-                                                  ],
-                                                ),
-                                              );
+                                                fontSize: 14)),
+                                        subtitle: Text(
+                                            'Rotated by ${ver['created_by']} on $dateStr',
+                                            style: GoogleFonts.dmSans(
+                                                fontSize: 11,
+                                                color: Colors.grey)),
+                                        trailing: TextButton.icon(
+                                          icon: const Icon(Icons.vpn_key_outlined,
+                                              size: 14),
+                                          label: const Text('Decrypt'),
+                                          onPressed: () async {
+                                            try {
+                                              final res = await ApiService().get(
+                                                  '/admin/vault/secrets/versions/${ver['id']}/value',
+                                                  useCache: false);
+                                              if (res['success'] == true) {
+                                                if (!context.mounted) return;
+                                                showDialog(
+                                                  context: context,
+                                                  builder: (context) =>
+                                                      AlertDialog(
+                                                    title: Text(
+                                                        'Decrypted Value (v${ver['version']})'),
+                                                    content: SelectableText(
+                                                        res['value']
+                                                                ?.toString() ??
+                                                            '',
+                                                        style: const TextStyle(
+                                                            fontFamily:
+                                                                'monospace')),
+                                                    actions: [
+                                                      TextButton(
+                                                        child: const Text('Copy'),
+                                                        onPressed: () {
+                                                          Clipboard.setData(
+                                                              ClipboardData(
+                                                                  text: res['value']
+                                                                          ?.toString() ??
+                                                                      ''));
+                                                          _showSnackBar(
+                                                              'Copied to clipboard',
+                                                              Colors.green);
+                                                          Navigator.pop(context);
+                                                        },
+                                                      ),
+                                                      TextButton(
+                                                          child:
+                                                              const Text('Close'),
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                  context)),
+                                                    ],
+                                                  ),
+                                                );
+                                              }
+                                            } catch (e) {
+                                              _showSnackBar(
+                                                  'Failed to decrypt version value: $e',
+                                                  Colors.red);
                                             }
-                                          } catch (e) {
-                                            _showSnackBar(
-                                                'Failed to decrypt version value: $e',
-                                                Colors.red);
-                                          }
-                                        },
-                                      ),
-                                    );
-                                  },
+                                          },
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
-                              ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );

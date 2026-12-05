@@ -860,7 +860,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
           ],
         ),
         content: SizedBox(
-          width: 580,
+          width: math.min(580.0, MediaQuery.sizeOf(context).width - 80),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

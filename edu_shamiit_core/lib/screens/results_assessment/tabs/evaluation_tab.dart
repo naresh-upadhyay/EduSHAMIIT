@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -204,10 +205,11 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
         await showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Text('Import Completed ($imp imported, ${errs.length} errors)'),
             content: SizedBox(
-              width: 440,
-              height: 240,
+              width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(240, MediaQuery.sizeOf(ctx).height * 0.65),
               child: ListView(
                 children: errs.map((e) => ListTile(dense: true, title: Text('Row ${e['row']}: ${e['error']}'))).toList(),
               ),
@@ -300,9 +302,10 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
             subName = subChoices.first;
           }
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             title: Text(existing == null ? 'Create Assessment' : 'Edit Assessment (${existing.assessmentCode})'),
             content: SizedBox(
-              width: 540,
+              width: math.min(540, MediaQuery.sizeOf(ctx).width - 80),
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -453,22 +456,25 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text('Assign Evaluator — ${ass.title}'),
           content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppSearchableDropdown<String>(
-                  label: 'Select Evaluator',
-                  value: selId,
-                  items: evaluators.map((e) => e.code).toList(),
-                  itemLabel: (id) => evaluators.firstWhere((e) => e.code == id, orElse: () => RaLookupOption(code: id, label: id)).label,
-                  onChanged: (v) => setD(() => selId = v),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: notesCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Assignment Notes / Deadline Note', border: OutlineInputBorder())),
-              ],
+            width: math.min(400, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSearchableDropdown<String>(
+                    label: 'Select Evaluator',
+                    value: selId,
+                    items: evaluators.map((e) => e.code).toList(),
+                    itemLabel: (id) => evaluators.firstWhere((e) => e.code == id, orElse: () => RaLookupOption(code: id, label: id)).label,
+                    onChanged: (v) => setD(() => selId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: notesCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Assignment Notes / Deadline Note', border: OutlineInputBorder())),
+                ],
+              ),
             ),
           ),
           actions: [

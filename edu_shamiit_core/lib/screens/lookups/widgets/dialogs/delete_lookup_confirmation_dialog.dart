@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/lookup_models.dart';
@@ -47,6 +48,7 @@ class _DeleteLookupConfirmationDialogState extends ConsumerState<DeleteLookupCon
     final hasUsage = widget.lookupKey.usage.totalRecords > 0;
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       title: Row(
@@ -60,18 +62,20 @@ class _DeleteLookupConfirmationDialogState extends ConsumerState<DeleteLookupCon
             child: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 24),
           ),
           const SizedBox(width: 12),
-          Text(
-            'Delete Lookup Key',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+          Expanded(
+            child: Text(
+              'Delete Lookup Key',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
             ),
           ),
         ],
       ),
       content: SizedBox(
-        width: 440,
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
@@ -549,9 +550,10 @@ class _RaRemedialSettingsPanelState extends ConsumerState<RaRemedialSettingsPane
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? 'Create Remedial / Improvement Program' : 'Edit Program — ${existing['title']}'),
           content: SizedBox(
-            width: 460,
+            width: math.min(460, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -639,32 +641,35 @@ class _RaRemedialSettingsPanelState extends ConsumerState<RaRemedialSettingsPane
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text('Update Remedial Progress — ${a['student_name']}'),
           content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Subject: ${a['subject_name']} • Original: ${a['original_marks'] ?? '-'} / ${a['max_marks'] ?? 100}', style: RaFonts.inter(fontSize: 12)),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(child: TextField(controller: impCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Improved Marks', border: OutlineInputBorder(), isDense: true))),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextField(controller: sessCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Sessions Attended', border: OutlineInputBorder(), isDense: true))),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                AppSearchableDropdown<String>(
-                  label: 'Cohort Status',
-                  value: status,
-                  items: raSafeItems(['IDENTIFIED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'APPROVED'], status),
-                  itemLabel: (v) => v,
-                  onChanged: (v) => setD(() => status = v ?? status),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: remCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Progress / Outcome Remarks', border: OutlineInputBorder(), isDense: true)),
-              ],
+            width: math.min(420, MediaQuery.sizeOf(ctx).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Subject: ${a['subject_name']} • Original: ${a['original_marks'] ?? '-'} / ${a['max_marks'] ?? 100}', style: RaFonts.inter(fontSize: 12)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: impCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Improved Marks', border: OutlineInputBorder(), isDense: true))),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: sessCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Sessions Attended', border: OutlineInputBorder(), isDense: true))),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  AppSearchableDropdown<String>(
+                    label: 'Cohort Status',
+                    value: status,
+                    items: raSafeItems(['IDENTIFIED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'APPROVED'], status),
+                    itemLabel: (v) => v,
+                    onChanged: (v) => setD(() => status = v ?? status),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: remCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Progress / Outcome Remarks', border: OutlineInputBorder(), isDense: true)),
+                ],
+              ),
             ),
           ),
           actions: [

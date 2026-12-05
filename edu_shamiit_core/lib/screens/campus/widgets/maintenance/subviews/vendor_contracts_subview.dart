@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,6 +77,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: bg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Row(
@@ -92,8 +94,9 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
           ],
         ),
         content: SizedBox(
-          width: 520,
-          child: Column(
+          width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 80),
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -128,6 +131,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                 Text(v.notes!, style: TextStyle(fontSize: 11.5, color: textPrimary)),
               ],
             ],
+            ),
           ),
         ),
         actions: [

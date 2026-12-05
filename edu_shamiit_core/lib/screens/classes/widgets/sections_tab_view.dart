@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -1191,12 +1192,17 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                                   .colorScheme
                                                   .primary
                                                   .withValues(alpha: 0.15),
-                                              backgroundImage:
-                                                  teacher.avatarUrl != null
-                                                      ? NetworkImage(
-                                                          teacher.avatarUrl!)
-                                                      : null,
-                                              child: teacher.avatarUrl == null
+                                              backgroundImage: AppConfig
+                                                      .resolveUrl(
+                                                          teacher.avatarUrl)
+                                                      .isNotEmpty
+                                                  ? NetworkImage(
+                                                      AppConfig.resolveUrl(
+                                                          teacher.avatarUrl))
+                                                  : null,
+                                              child: AppConfig.resolveUrl(
+                                                          teacher.avatarUrl)
+                                                      .isEmpty
                                                   ? Text(
                                                       teacher.fullName
                                                               .isNotEmpty

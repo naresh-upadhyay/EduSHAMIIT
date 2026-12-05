@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -435,9 +436,13 @@ class _AssignHostelStaffDialogState extends ConsumerState<AssignHostelStaffDialo
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundImage: p.avatarUrl != null && p.avatarUrl!.isNotEmpty ? NetworkImage(p.avatarUrl!) : null,
+            backgroundImage: AppConfig.resolveUrl(p.avatarUrl).isNotEmpty
+                ? NetworkImage(AppConfig.resolveUrl(p.avatarUrl))
+                : null,
+            onBackgroundImageError:
+                AppConfig.resolveUrl(p.avatarUrl).isNotEmpty ? (_, __) {} : null,
             backgroundColor: const Color(0xFFEFF6FF),
-            child: p.avatarUrl == null || p.avatarUrl!.isEmpty
+            child: AppConfig.resolveUrl(p.avatarUrl).isEmpty
                 ? Text(p.fullName.isNotEmpty ? p.fullName[0] : 'S', style: TextStyle(color: Theme.of(context).colorScheme.primary))
                 : null,
           ),

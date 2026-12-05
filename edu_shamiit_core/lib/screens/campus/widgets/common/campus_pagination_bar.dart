@@ -59,10 +59,11 @@ class CampusPaginationBar extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isCompact = constraints.maxWidth < 760;
+          final isCompact = constraints.maxWidth < 880;
 
           final recordInfo = Text(
             'Showing $startRecord - $endRecord of $totalCount $itemLabel',
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -210,7 +211,8 @@ class CampusPaginationBar extends StatelessWidget {
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              recordInfo,
+              Expanded(child: recordInfo),
+              const SizedBox(width: 12),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

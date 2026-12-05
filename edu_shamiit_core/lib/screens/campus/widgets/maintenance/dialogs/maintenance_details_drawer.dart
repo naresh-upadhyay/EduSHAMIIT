@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../models/maintenance_models.dart';
 
@@ -24,7 +25,7 @@ class MaintenanceDetailsDrawer extends StatelessWidget {
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     return Container(
-      width: 440,
+      width: math.min(440.0, MediaQuery.sizeOf(context).width),
       decoration: BoxDecoration(
         color: bg,
         boxShadow: [

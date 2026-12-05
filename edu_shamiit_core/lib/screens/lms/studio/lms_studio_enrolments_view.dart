@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
@@ -150,27 +151,30 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
         context: context,
         builder: (rc) => AlertDialog(
           backgroundColor: p.surface,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: const Text('Import Summary'),
           content: SizedBox(
-            width: 460,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Processed Rows: ${res['total_rows']}'),
-                Text('Newly Enrolled: ${res['enrolled_count']}', style: TextStyle(color: p.success, fontWeight: FontWeight.w800)),
-                Text('Duplicates Skipped: ${res['duplicate_count']}', style: TextStyle(color: p.warning, fontWeight: FontWeight.w700)),
-                Text('Failed Rows: ${res['failed_count']}', style: TextStyle(color: p.danger, fontWeight: FontWeight.w700)),
-                if (failed.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 140,
-                    child: ListView(
-                      children: failed.map((f) => Text('Row ${(f as Map)['row']}: ${f['identifier']} — ${f['reason']}', style: TextStyle(color: p.danger, fontSize: 12))).toList(),
+            width: math.min(460.0, MediaQuery.sizeOf(rc).width - 80),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Processed Rows: ${res['total_rows']}'),
+                  Text('Newly Enrolled: ${res['enrolled_count']}', style: TextStyle(color: p.success, fontWeight: FontWeight.w800)),
+                  Text('Duplicates Skipped: ${res['duplicate_count']}', style: TextStyle(color: p.warning, fontWeight: FontWeight.w700)),
+                  Text('Failed Rows: ${res['failed_count']}', style: TextStyle(color: p.danger, fontWeight: FontWeight.w700)),
+                  if (failed.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 140,
+                      child: ListView(
+                        children: failed.map((f) => Text('Row ${(f as Map)['row']}: ${f['identifier']} — ${f['reason']}', style: TextStyle(color: p.danger, fontSize: 12))).toList(),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           actions: [ElevatedButton(onPressed: () => Navigator.pop(rc), child: const Text('Close'))],
@@ -213,11 +217,12 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
 
           return AlertDialog(
             backgroundColor: p.surface,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: Text('Enrol Students in Course', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
             content: SizedBox(
-              width: 580,
-              height: 430,
+              width: math.min(580.0, MediaQuery.sizeOf(ctx).width - 80),
+              height: math.min(430.0, MediaQuery.sizeOf(ctx).height * 0.68),
               child: Column(
                 children: [
                   AppSearchableDropdownFormField<String>.fromMenuItems(

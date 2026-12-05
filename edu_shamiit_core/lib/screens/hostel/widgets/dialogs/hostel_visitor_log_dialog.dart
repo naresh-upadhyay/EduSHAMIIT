@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/hostel_provider.dart';
@@ -107,10 +108,11 @@ class _HostelVisitorLogDialogState extends ConsumerState<HostelVisitorLogDialog>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Container(
-        width: 840,
-        height: 680,
+        width: math.min(840.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(680.0, MediaQuery.sizeOf(context).height * 0.88),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,

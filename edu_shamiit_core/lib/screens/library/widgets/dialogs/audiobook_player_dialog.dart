@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -284,10 +286,10 @@ class _AudiobookPlayerDialogState extends ConsumerState<AudiobookPlayerDialog> {
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        width: 860,
-        height: 640,
+        width: math.min(860.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(640.0, MediaQuery.sizeOf(context).height * 0.88),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -421,12 +423,12 @@ class _AudiobookPlayerDialogState extends ConsumerState<AudiobookPlayerDialog> {
                                       offset: const Offset(0, 8),
                                     ),
                                   ],
-                                  image: widget.book.coverUrl != null && widget.book.coverUrl!.isNotEmpty
-                                      ? DecorationImage(image: NetworkImage(widget.book.coverUrl!), fit: BoxFit.cover)
+                                  image: AppConfig.resolveUrl(widget.book.coverUrl).isNotEmpty
+                                      ? DecorationImage(image: NetworkImage(AppConfig.resolveUrl(widget.book.coverUrl)), fit: BoxFit.cover)
                                       : null,
                                   color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
                                 ),
-                                child: widget.book.coverUrl == null || widget.book.coverUrl!.isEmpty
+                                child: AppConfig.resolveUrl(widget.book.coverUrl).isEmpty
                                     ? const Icon(Icons.auto_stories, color: Color(0xFF8B5CF6), size: 48)
                                     : null,
                               ),

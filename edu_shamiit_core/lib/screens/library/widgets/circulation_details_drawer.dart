@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -23,7 +25,7 @@ class CirculationDetailsDrawer extends ConsumerWidget {
     final data = state.selectedTransaction;
     if (data == null) {
       return Container(
-        width: 440,
+        width: math.min(440.0, MediaQuery.sizeOf(context).width),
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
         child: Center(
             child: CircularProgressIndicator(
@@ -52,7 +54,7 @@ class CirculationDetailsDrawer extends ConsumerWidget {
         .firstOrNull;
 
     return Container(
-      width: 440,
+      width: math.min(440.0, MediaQuery.sizeOf(context).width),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
         border: Border(
@@ -132,11 +134,12 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (book['cover_url'] != null)
+                        if (AppConfig.resolveUrl(book['cover_url']?.toString())
+                            .isNotEmpty)
                           ClipRRect(
                             borderRadius: BorderRadius.circular(6),
                             child: Image.network(
-                              book['cover_url'].toString(),
+                              AppConfig.resolveUrl(book['cover_url']?.toString()),
                               width: 48,
                               height: 68,
                               fit: BoxFit.cover,

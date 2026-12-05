@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import '../../models/class_models.dart';
 import '../../services/class_api_service.dart';
@@ -86,13 +88,14 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
         : null;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
       backgroundColor: Colors.transparent,
       child: Container(
-        width: 560,
+        width: math.min(560.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.85),
+            maxHeight: MediaQuery.sizeOf(context).height * 0.85),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -334,10 +337,14 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                                       radius: 20,
                                       backgroundColor: Theme.of(context).colorScheme.primary
                                           .withValues(alpha: 0.15),
-                                      backgroundImage: t.avatarUrl != null
-                                          ? NetworkImage(t.avatarUrl!)
+                                      backgroundImage: AppConfig.resolveUrl(
+                                              t.avatarUrl)
+                                          .isNotEmpty
+                                          ? NetworkImage(
+                                              AppConfig.resolveUrl(t.avatarUrl))
                                           : null,
-                                      child: t.avatarUrl == null
+                                      child: AppConfig.resolveUrl(t.avatarUrl)
+                                              .isEmpty
                                           ? Text(
                                               t.fullName.isNotEmpty
                                                   ? t.fullName[0].toUpperCase()

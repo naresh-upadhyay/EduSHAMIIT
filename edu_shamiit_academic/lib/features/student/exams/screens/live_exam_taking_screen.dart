@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart' hide ConnectionState, Priority;
 import 'package:livekit_client/livekit_client.dart' as lk show ConnectionState;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_academic/core/services/student_api_service.dart';
@@ -473,15 +474,8 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
       );
 
       final token = tokenRes['token'] as String;
-      String sfuUrl = tokenRes['livekit_url'] ?? 'ws://localhost:7880';
-      if (sfuUrl.contains('//livekit:')) {
-        sfuUrl = sfuUrl.replaceAll('//livekit:', '//localhost:');
-      }
-      if (sfuUrl.startsWith('http://')) {
-        sfuUrl = sfuUrl.replaceFirst('http://', 'ws://');
-      } else if (sfuUrl.startsWith('https://')) {
-        sfuUrl = sfuUrl.replaceFirst('https://', 'wss://');
-      }
+      final String sfuUrl =
+          AppConfig.resolveSfuUrl(tokenRes['livekit_url']?.toString());
 
       debugPrint(
           '[ProctorSignaling] Connecting to LiveKit: $sfuUrl, Room: $roomName');
@@ -1282,62 +1276,74 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
 
   Widget _buildTopBar(bool isCritical) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: const BoxDecoration(
         color: Color(0xFF0F172A),
       ),
       child: Row(
         children: [
           // Logo & Warning Level
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _examData?['title'] ?? 'Online Exam',
-                style: const TextStyle(
-                  fontFamily: AppFonts.heading,
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _examData?['title'] ?? 'Online Exam',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: _isPaused ? Colors.orange : Colors.green,
-                      shape: BoxShape.circle,
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: _isPaused ? Colors.orange : Colors.green,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    _isPaused ? 'AI Proctor: Paused' : 'AI Proctor: Monitored',
-                    style: const TextStyle(fontSize: 9, color: Colors.white60),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        _isPaused
+                            ? 'AI Proctor: Paused'
+                            : 'AI Proctor: Monitored',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 9.5, color: Colors.white60),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
 
           // Autosaved status
           if (_showAutoSavedText)
             Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              margin: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
               decoration: BoxDecoration(
                 color: Colors.white12,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.cloud_done_outlined,
                       size: 12, color: Colors.greenAccent),
                   SizedBox(width: 4),
-                  Text('Auto-saved',
+                  Text('Saved',
                       style: TextStyle(fontSize: 10, color: Colors.white70)),
                 ],
               ),
@@ -1346,15 +1352,15 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
           // Warnings Badge
           if (_warningCount > 0)
             Container(
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              margin: const EdgeInsets.only(right: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
               decoration: BoxDecoration(
                 color: Colors.red.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.red),
               ),
               child: Text(
-                'Warnings: $_warningCount/$_maxWarnings',
+                '$_warningCount/$_maxWarnings',
                 style: const TextStyle(
                     fontSize: 10,
                     color: Colors.redAccent,
@@ -1364,7 +1370,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
 
           // Timer Countdown Widget
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: isCritical
                   ? Colors.red.withValues(alpha: 0.2)
@@ -1374,10 +1380,11 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
                   Border.all(color: isCritical ? Colors.red : Colors.white24),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.timer_outlined,
                     size: 14, color: isCritical ? Colors.red : Colors.white),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Text(
                   _formatDuration(_secondsRemaining),
                   style: TextStyle(
@@ -1897,17 +1904,20 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
   }
 
   Widget _buildBottomControlBar() {
+    final isCompact = MediaQuery.sizeOf(context).width < 430;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 8 : 12, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Row(
         children: [
-          if (MediaQuery.of(context).size.width <= 700)
+          if (MediaQuery.sizeOf(context).width <= 700)
             Builder(
               builder: (context) => IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.grid_view, color: StudentColors.text2),
                 onPressed: () => Scaffold.of(context).openDrawer(),
               ),
@@ -1928,8 +1938,10 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
                   ? StudentColors.warning
                   : StudentColors.text2,
             ),
-            label: const Text('Review'),
+            label: Text(isCompact ? 'Mark' : 'Review'),
             style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 8 : 12, vertical: 8),
               foregroundColor: _markedForReview[_currentQuestionIndex] == true
                   ? StudentColors.warning
                   : StudentColors.text2,
@@ -1937,6 +1949,10 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
           ),
           const Spacer(),
           TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.symmetric(horizontal: isCompact ? 6 : 12),
+              minimumSize: const Size(40, 36),
+            ),
             onPressed: () {
               setState(() {
                 _studentAnswers.remove(_currentQuestionIndex);
@@ -1948,6 +1964,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
             child: const Text('Clear'),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
             onPressed: _currentQuestionIndex > 0
                 ? () {
@@ -1967,6 +1984,8 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF134E4A),
                 foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? 12 : 16, vertical: 10),
               ),
               child: const Text('Next'),
             )
@@ -1976,8 +1995,10 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
               style: ElevatedButton.styleFrom(
                 backgroundColor: StudentColors.success,
                 foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? 12 : 16, vertical: 10),
               ),
-              child: const Text('Submit Exam'),
+              child: Text(isCompact ? 'Submit' : 'Submit Exam'),
             ),
         ],
       ),

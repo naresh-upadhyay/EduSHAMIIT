@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -142,11 +143,15 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
         CircleAvatar(
           radius: 36,
           backgroundImage:
-              detail.avatarUrl != null && detail.avatarUrl!.isNotEmpty
-                  ? NetworkImage(detail.avatarUrl!)
+              AppConfig.resolveUrl(detail.avatarUrl).isNotEmpty
+                  ? NetworkImage(AppConfig.resolveUrl(detail.avatarUrl))
+                  : null,
+          onBackgroundImageError:
+              AppConfig.resolveUrl(detail.avatarUrl).isNotEmpty
+                  ? (_, __) {}
                   : null,
           backgroundColor: const Color(0xFFEFF6FF),
-          child: detail.avatarUrl == null || detail.avatarUrl!.isEmpty
+          child: AppConfig.resolveUrl(detail.avatarUrl).isEmpty
               ? Text(
                   detail.fullName.isNotEmpty ? detail.fullName[0] : 'S',
                   style: const TextStyle(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../config/app_config.dart';
 import '../utils/download_helper_stub.dart'
     if (dart.library.js) '../utils/download_helper_web.dart'
     if (dart.library.io) '../utils/download_helper_mobile.dart';
@@ -16,8 +17,7 @@ class ImagePreviewDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Dynamically replace kong:8000 with 127.0.0.1:8000 for local development resolution
-    final String resolvedUrl = imageUrl.replaceAll('http://kong:8000', 'http://127.0.0.1:8000');
+    final String resolvedUrl = AppConfig.resolveUrl(imageUrl);
 
     return Dialog(
       backgroundColor: Colors.black,

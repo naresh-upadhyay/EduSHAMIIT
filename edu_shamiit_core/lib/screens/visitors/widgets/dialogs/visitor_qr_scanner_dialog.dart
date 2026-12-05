@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/visitor_models.dart';
 import '../../providers/visitors_provider.dart';
+import '../../utils/visitor_avatar_helper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'camera/web_qr_camera_helper.dart';
 
@@ -936,22 +937,13 @@ class _VisitorQrScannerDialogState extends ConsumerState<VisitorQrScannerDialog>
           // Visitor Summary Row
           Row(
             children: [
-              CircleAvatar(
+              VisitorAvatar(
+                photoUrl: photoUrl,
+                name: visitorName,
                 radius: 24,
+                fontSize: 18,
                 backgroundColor:
                     const Color(0xFF2563EB).withValues(alpha: 0.15),
-                backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-                    ? NetworkImage(photoUrl)
-                    : null,
-                child: photoUrl == null || photoUrl.isEmpty
-                    ? Text(
-                        visitorName.isNotEmpty ? visitorName[0] : 'V',
-                        style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF2563EB)),
-                      )
-                    : null,
               ),
               const SizedBox(width: 12),
               Expanded(

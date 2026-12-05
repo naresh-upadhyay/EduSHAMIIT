@@ -5,6 +5,7 @@ import '../models/member_models.dart';
 import '../providers/member_provider.dart';
 import 'dialogs/edit_member_dialog.dart';
 import 'dialogs/renew_membership_dialog.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 
 class MemberDetailsDrawer extends ConsumerStatefulWidget {
@@ -194,7 +195,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
   }
 
   Widget _buildLargeAvatar(LibraryMemberModel member, bool isDark) {
-    if (member.avatarUrl != null && member.avatarUrl!.startsWith('http')) {
+    final resolvedAvatar = AppConfig.resolveUrl(member.avatarUrl);
+    if (resolvedAvatar.isNotEmpty) {
       return Container(
         width: 72,
         height: 72,
@@ -204,7 +206,7 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
               color:
                   isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           image: DecorationImage(
-              image: NetworkImage(member.avatarUrl!), fit: BoxFit.cover),
+              image: NetworkImage(resolvedAvatar), fit: BoxFit.cover),
         ),
       );
     }

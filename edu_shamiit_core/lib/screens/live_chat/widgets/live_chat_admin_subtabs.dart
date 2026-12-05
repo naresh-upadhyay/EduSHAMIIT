@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -179,11 +180,12 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(v['full_name']?.toString().isNotEmpty == true
             ? v['full_name'].toString()
             : (v['anonymous_code']?.toString() ?? 'Visitor')),
         content: SizedBox(
-          width: 460,
+          width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2643,184 +2645,197 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
               padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
     final w = Map<String, dynamic>.from((_draft['widget'] as Map?) ?? {});
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 400,
-          child: _panel(
-            context,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Public Chat Widget Setup',
-                    style: GoogleFonts.outfit(
-                        fontSize: 16.5, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Enable Floating Widget on Public Pages'),
-                  value: w['enabled'] != false,
-                  onChanged: (v) =>
-                      setState(() => _draft['widget'] = {...w, 'enabled': v}),
-                ),
-                TextField(
-                  controller: _titleCtrl,
-                  onChanged: (v) =>
-                      setState(() => _draft['widget'] = {...w, 'title': v}),
-                  decoration: const InputDecoration(
-                      labelText: 'Widget Header Title',
-                      border: OutlineInputBorder(),
-                      isDense: true),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _btnCtrl,
-                  onChanged: (v) => setState(
-                      () => _draft['widget'] = {...w, 'button_text': v}),
-                  decoration: const InputDecoration(
-                      labelText: 'Launcher Tooltip / Button Text',
-                      border: OutlineInputBorder(),
-                      isDense: true),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _welcomeCtrl,
-                  maxLines: 3,
-                  onChanged: (v) => setState(
-                      () => _draft['widget'] = {...w, 'welcome_message': v}),
-                  decoration: const InputDecoration(
-                      labelText: 'Welcome Message',
-                      border: OutlineInputBorder(),
-                      isDense: true),
-                ),
-                const SizedBox(height: 10),
-                AppSearchableDropdownFormField<String>.fromMenuItems(
-                  value: const ['BEFORE_HANDOVER', 'BEFORE_CHAT', 'OPTIONAL']
-                          .contains(w['identity_collection']?.toString())
-                      ? w['identity_collection']?.toString()
-                      : 'BEFORE_HANDOVER',
-                  initialValue: const [
-                    'BEFORE_HANDOVER',
-                    'BEFORE_CHAT',
-                    'OPTIONAL'
-                  ].contains(w['identity_collection']?.toString())
-                      ? w['identity_collection']?.toString()
-                      : 'BEFORE_HANDOVER',
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'BEFORE_HANDOVER',
-                        child: Text('Collect Identity Before Handover')),
-                    DropdownMenuItem(
-                        value: 'BEFORE_CHAT',
-                        child: Text('Collect Identity Before Chat')),
-                    DropdownMenuItem(
-                        value: 'OPTIONAL', child: Text('Optional Identity')),
-                  ],
-                  onChanged: (v) => setState(() =>
-                      _draft['widget'] = {...w, 'identity_collection': v}),
-                  decoration: const InputDecoration(
-                      labelText: 'Visitor Identity Collection',
-                      border: OutlineInputBorder(),
-                      isDense: true),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _saving
-                            ? null
-                            : () async {
-                                await LiveChatApiService.instance
-                                    .revertConfig();
-                                _load();
-                              },
-                        child: const Text('Revert'),
-                      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 860;
+        final setupPanel = _panel(
+          context,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Public Chat Widget Setup',
+                  style: GoogleFonts.outfit(
+                      fontSize: 16.5, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Enable Floating Widget on Public Pages'),
+                value: w['enabled'] != false,
+                onChanged: (v) =>
+                    setState(() => _draft['widget'] = {...w, 'enabled': v}),
+              ),
+              TextField(
+                controller: _titleCtrl,
+                onChanged: (v) =>
+                    setState(() => _draft['widget'] = {...w, 'title': v}),
+                decoration: const InputDecoration(
+                    labelText: 'Widget Header Title',
+                    border: OutlineInputBorder(),
+                    isDense: true),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _btnCtrl,
+                onChanged: (v) => setState(
+                    () => _draft['widget'] = {...w, 'button_text': v}),
+                decoration: const InputDecoration(
+                    labelText: 'Launcher Tooltip / Button Text',
+                    border: OutlineInputBorder(),
+                    isDense: true),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _welcomeCtrl,
+                maxLines: 3,
+                onChanged: (v) => setState(
+                    () => _draft['widget'] = {...w, 'welcome_message': v}),
+                decoration: const InputDecoration(
+                    labelText: 'Welcome Message',
+                    border: OutlineInputBorder(),
+                    isDense: true),
+              ),
+              const SizedBox(height: 10),
+              AppSearchableDropdownFormField<String>.fromMenuItems(
+                value: const ['BEFORE_HANDOVER', 'BEFORE_CHAT', 'OPTIONAL']
+                        .contains(w['identity_collection']?.toString())
+                    ? w['identity_collection']?.toString()
+                    : 'BEFORE_HANDOVER',
+                initialValue: const [
+                  'BEFORE_HANDOVER',
+                  'BEFORE_CHAT',
+                  'OPTIONAL'
+                ].contains(w['identity_collection']?.toString())
+                    ? w['identity_collection']?.toString()
+                    : 'BEFORE_HANDOVER',
+                items: const [
+                  DropdownMenuItem(
+                      value: 'BEFORE_HANDOVER',
+                      child: Text('Collect Identity Before Handover')),
+                  DropdownMenuItem(
+                      value: 'BEFORE_CHAT',
+                      child: Text('Collect Identity Before Chat')),
+                  DropdownMenuItem(
+                      value: 'OPTIONAL', child: Text('Optional Identity')),
+                ],
+                onChanged: (v) => setState(() =>
+                    _draft['widget'] = {...w, 'identity_collection': v}),
+                decoration: const InputDecoration(
+                    labelText: 'Visitor Identity Collection',
+                    border: OutlineInputBorder(),
+                    isDense: true),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _saving
+                          ? null
+                          : () async {
+                              await LiveChatApiService.instance
+                                  .revertConfig();
+                              _load();
+                            },
+                      child: const Text('Revert'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: _saving
-                            ? null
-                            : () async {
-                                final messenger = ScaffoldMessenger.of(context);
-                                setState(() => _saving = true);
-                                await LiveChatApiService.instance
-                                    .saveConfigDraft(_draft);
-                                await LiveChatApiService.instance
-                                    .publishConfig();
-                                widget.onPublished();
-                                if (mounted) {
-                                  setState(() => _saving = false);
-                                  messenger.showSnackBar(const SnackBar(
-                                      content: Text(
-                                          'Widget settings published live!'),
-                                      backgroundColor: Colors.green));
-                                }
-                              },
-                        icon: const Icon(Icons.publish, size: 15),
-                        label: const Text('Publish Live'),
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _panel(
-            context,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Live Widget Preview',
-                        style: GoogleFonts.outfit(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                            value: 'DESKTOP',
-                            label: Text('Desktop',
-                                style: TextStyle(fontSize: 11))),
-                        ButtonSegment(
-                            value: 'TABLET',
-                            label:
-                                Text('Tablet', style: TextStyle(fontSize: 11))),
-                        ButtonSegment(
-                            value: 'MOBILE',
-                            label:
-                                Text('Mobile', style: TextStyle(fontSize: 11))),
-                      ],
-                      selected: {_viewport},
-                      onSelectionChanged: (s) =>
-                          setState(() => _viewport = s.first),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: PublicSupportChatWidget(
-                    previewMode: true,
-                    forceExpanded: true,
-                    overrideConfig: _draft,
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: _saving
+                          ? null
+                          : () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              setState(() => _saving = true);
+                              await LiveChatApiService.instance
+                                  .saveConfigDraft(_draft);
+                              await LiveChatApiService.instance
+                                  .publishConfig();
+                              widget.onPublished();
+                              if (mounted) {
+                                setState(() => _saving = false);
+                                messenger.showSnackBar(const SnackBar(
+                                    content: Text(
+                                        'Widget settings published live!'),
+                                    backgroundColor: Colors.green));
+                              }
+                            },
+                      icon: const Icon(Icons.publish, size: 15),
+                      label: const Text('Publish Live'),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          foregroundColor: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ),
-      ],
+        );
+
+        final previewPanel = _panel(
+          context,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  Text('Live Widget Preview',
+                      style: GoogleFonts.outfit(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                          value: 'DESKTOP',
+                          label: Text('Desktop',
+                              style: TextStyle(fontSize: 11))),
+                      ButtonSegment(
+                          value: 'TABLET',
+                          label:
+                              Text('Tablet', style: TextStyle(fontSize: 11))),
+                      ButtonSegment(
+                          value: 'MOBILE',
+                          label:
+                              Text('Mobile', style: TextStyle(fontSize: 11))),
+                    ],
+                    selected: {_viewport},
+                    onSelectionChanged: (s) =>
+                        setState(() => _viewport = s.first),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: PublicSupportChatWidget(
+                  previewMode: true,
+                  forceExpanded: true,
+                  overrideConfig: _draft,
+                ),
+              ),
+            ],
+          ),
+        );
+
+        if (!wide) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [setupPanel, const SizedBox(height: 16), previewPanel],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 400, child: setupPanel),
+            const SizedBox(width: 16),
+            Expanded(child: previewPanel),
+          ],
+        );
+      },
     );
   }
 }
@@ -2936,7 +2951,7 @@ class _LiveChatCannedResponsesSubtabState
           ],
         ),
         content: SizedBox(
-          width: 480,
+          width: math.min(480.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3619,6 +3634,7 @@ class _LiveChatKnowledgeBaseSubtabState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Row(
           children: [
             Expanded(
@@ -3630,7 +3646,7 @@ class _LiveChatKnowledgeBaseSubtabState
           ],
         ),
         content: SizedBox(
-          width: 560,
+          width: math.min(560.0, MediaQuery.sizeOf(ctx).width - 80),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5315,9 +5331,10 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text('${l['event_type'] ?? 'Audit Event'}'),
         content: SizedBox(
-          width: 520,
+          width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 80),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

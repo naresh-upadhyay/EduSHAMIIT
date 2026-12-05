@@ -1000,15 +1000,17 @@ class _AdminSystemConfigScreenState
         return Dialog(
           backgroundColor: dialogBg,
           elevation: 24,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: borderColor, width: 1.5),
           ),
-          child: Container(
-            width: 600,
-            height: 500,
-            padding: const EdgeInsets.all(24),
-            child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600, maxHeight: 500),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1121,7 +1123,8 @@ class _AdminSystemConfigScreenState
               ],
             ),
           ),
-        );
+        ),
+      );
       },
     );
   }
@@ -1143,14 +1146,17 @@ class _AdminSystemConfigScreenState
         return Dialog(
           backgroundColor: dialogBg,
           elevation: 24,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: borderColor, width: 1.5),
           ),
-          child: Container(
-            width: 400,
-            padding: const EdgeInsets.all(24),
-            child: Column(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -1226,6 +1232,7 @@ class _AdminSystemConfigScreenState
                   ),
                 ),
               ],
+            ),
             ),
           ),
         );

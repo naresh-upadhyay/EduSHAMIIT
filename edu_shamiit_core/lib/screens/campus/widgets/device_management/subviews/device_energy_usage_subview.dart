@@ -5692,29 +5692,36 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Container(
-            width: 580,
+            width: math.min(580.0, MediaQuery.sizeOf(ctx).width - 32),
             padding: const EdgeInsets.all(20),
-            child: Column(
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Icon(Icons.business_rounded,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 22),
-                        const SizedBox(width: 8),
-                        Text(loc.buildingName,
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700)),
-                      ],
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(Icons.business_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 22),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(loc.buildingName,
+                                style: const TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w700),
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
                         icon: const Icon(Icons.close_rounded, size: 18),
@@ -5746,6 +5753,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         );
@@ -5946,6 +5954,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               title: Text(
                   existing == null
@@ -5954,7 +5963,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 440,
+                width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -6308,6 +6317,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               title: Text(
                   existing == null
@@ -6316,7 +6326,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 440,
+                width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -6542,6 +6552,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         return StatefulBuilder(
           builder: (context, setDlgState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               title: Text(
                   existing == null
@@ -6550,7 +6561,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold)),
               content: SizedBox(
-                width: 440,
+                width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

@@ -8,6 +8,7 @@ import 'dialogs/edit_member_dialog.dart';
 import 'dialogs/renew_membership_dialog.dart';
 import 'dialogs/suspend_member_dialog.dart';
 import 'dialogs/bulk_members_dialog.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 
@@ -1032,10 +1033,12 @@ class _MemberTableState extends ConsumerState<MemberTable> {
   }
 
   Widget _buildAvatar(LibraryMemberModel member, bool isDark) {
-    if (member.avatarUrl != null && member.avatarUrl!.startsWith('http')) {
+    final resolvedAvatar = AppConfig.resolveUrl(member.avatarUrl);
+    if (resolvedAvatar.isNotEmpty) {
       return CircleAvatar(
         radius: 16,
-        backgroundImage: NetworkImage(member.avatarUrl!),
+        backgroundImage: NetworkImage(resolvedAvatar),
+        onBackgroundImageError: (_, __) {},
         backgroundColor:
             Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
       );

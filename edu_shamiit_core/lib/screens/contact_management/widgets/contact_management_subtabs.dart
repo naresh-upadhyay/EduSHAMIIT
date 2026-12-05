@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -90,9 +91,10 @@ class _DepartmentsSubjectsSubtabState extends State<DepartmentsSubjectsSubtab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(existing == null ? 'Add Category & Department Mapping' : 'Edit Mapping'),
           content: SizedBox(
-            width: 460,
+            width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -401,9 +403,10 @@ class _OfficeLocationsSubtabState extends State<OfficeLocationsSubtab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(office == null ? 'Add Office / Campus Location' : 'Edit ${office.name}'),
           content: SizedBox(
-            width: 440,
+            width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -500,7 +503,7 @@ class _OfficeLocationsSubtabState extends State<OfficeLocationsSubtab> {
               children: _offices.map((o) {
                 final isPrimary = o.metadata['is_primary'] == true;
                 return SizedBox(
-                  width: 340,
+                  width: math.min(340.0, MediaQuery.sizeOf(context).width - 48),
                   child: buildContactPanel(
                     context,
                     child: Column(
@@ -584,9 +587,10 @@ class _AutoRepliesTemplatesSubtabState extends State<AutoRepliesTemplatesSubtab>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(tpl == null ? 'Create Email Template' : 'Edit ${tpl['template_name']}'),
           content: SizedBox(
-            width: 520,
+            width: math.min(520.0, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -839,161 +843,174 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
     final fields = Map<String, dynamic>.from((_draft['fields'] as Map?) ?? {});
     final previewWidth = _viewport == 'MOBILE' ? 420.0 : (_viewport == 'TABLET' ? 760.0 : double.infinity);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Left Config Editor
-        SizedBox(
-          width: 400,
-          child: buildContactPanel(
-            context,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 860;
+        final configPanel = buildContactPanel(
+          context,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: Text('Public Page Configuration', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold))),
+                  if (_hasUnpublished) const Chip(label: Text('Draft Pending', style: TextStyle(fontSize: 10)), backgroundColor: Colors.amber, visualDensity: VisualDensity.compact),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: _emailCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Public Contact Email', border: OutlineInputBorder(), isDense: true)),
+              const SizedBox(height: 10),
+              TextField(controller: _phoneCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Public Phone Number', border: OutlineInputBorder(), isDense: true)),
+              const SizedBox(height: 10),
+              TextField(controller: _whatsappCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'WhatsApp Desk Number', border: OutlineInputBorder(), isDense: true)),
+              const SizedBox(height: 10),
+              TextField(controller: _hoursCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Support Hours', border: OutlineInputBorder(), isDense: true)),
+              const SizedBox(height: 10),
+              TextField(controller: _addrCtrl, maxLines: 2, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Head Office Address', border: OutlineInputBorder(), isDense: true)),
+              const Divider(height: 22),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Auto-Acknowledgement Email', style: TextStyle(fontSize: 13)),
+                value: _draft['auto_ack_enabled'] != false,
+                onChanged: (v) => setState(() => _draft['auto_ack_enabled'] = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Enable Live Chat Link', style: TextStyle(fontSize: 13)),
+                value: _draft['live_chat_enabled'] != false,
+                onChanged: (v) => setState(() => _draft['live_chat_enabled'] = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Require OTP on Public Track', style: TextStyle(fontSize: 13)),
+                value: _draft['tracking_otp_required'] != false,
+                onChanged: (v) => setState(() => _draft['tracking_otp_required'] = v),
+              ),
+              const Divider(height: 18),
+              Text('Form Fields Visibility & Mandatory Flags', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              ...['mobile_number', 'category', 'department', 'campus', 'attachments', 'consent'].map((k) {
+                final f = Map<String, dynamic>.from((fields[k] as Map?) ?? {'visible': true, 'required': false, 'label': k});
+                return Row(
                   children: [
-                    Text('Public Page Configuration', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-                    if (_hasUnpublished) const Chip(label: Text('Draft Pending', style: TextStyle(fontSize: 10)), backgroundColor: Colors.amber, visualDensity: VisualDensity.compact),
+                    Expanded(child: Text(f['label']?.toString() ?? k, style: const TextStyle(fontSize: 12))),
+                    Checkbox(
+                      value: f['visible'] != false,
+                      onChanged: (v) {
+                        setState(() {
+                          f['visible'] = v ?? true;
+                          fields[k] = f;
+                          _draft['fields'] = fields;
+                        });
+                      },
+                    ),
+                    const Text('Vis', style: TextStyle(fontSize: 10.5)),
+                    Checkbox(
+                      value: f['required'] == true,
+                      onChanged: (v) {
+                        setState(() {
+                          f['required'] = v ?? false;
+                          fields[k] = f;
+                          _draft['fields'] = fields;
+                        });
+                      },
+                    ),
+                    const Text('Req', style: TextStyle(fontSize: 10.5)),
                   ],
-                ),
-                const SizedBox(height: 12),
-                TextField(controller: _emailCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Public Contact Email', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                TextField(controller: _phoneCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Public Phone Number', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                TextField(controller: _whatsappCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'WhatsApp Desk Number', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                TextField(controller: _hoursCtrl, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Support Hours', border: OutlineInputBorder(), isDense: true)),
-                const SizedBox(height: 10),
-                TextField(controller: _addrCtrl, maxLines: 2, onChanged: (_) => setState(_syncCtrlsToDraft), decoration: const InputDecoration(labelText: 'Head Office Address', border: OutlineInputBorder(), isDense: true)),
-                const Divider(height: 22),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Auto-Acknowledgement Email', style: TextStyle(fontSize: 13)),
-                  value: _draft['auto_ack_enabled'] != false,
-                  onChanged: (v) => setState(() => _draft['auto_ack_enabled'] = v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Enable Live Chat Link', style: TextStyle(fontSize: 13)),
-                  value: _draft['live_chat_enabled'] != false,
-                  onChanged: (v) => setState(() => _draft['live_chat_enabled'] = v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Require OTP on Public Track', style: TextStyle(fontSize: 13)),
-                  value: _draft['tracking_otp_required'] != false,
-                  onChanged: (v) => setState(() => _draft['tracking_otp_required'] = v),
-                ),
-                const Divider(height: 18),
-                Text('Form Fields Visibility & Mandatory Flags', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                ...['mobile_number', 'category', 'department', 'campus', 'attachments', 'consent'].map((k) {
-                  final f = Map<String, dynamic>.from((fields[k] as Map?) ?? {'visible': true, 'required': false, 'label': k});
-                  return Row(
-                    children: [
-                      Expanded(child: Text(f['label']?.toString() ?? k, style: const TextStyle(fontSize: 12))),
-                      Checkbox(
-                        value: f['visible'] != false,
-                        onChanged: (v) {
-                          setState(() {
-                            f['visible'] = v ?? true;
-                            fields[k] = f;
-                            _draft['fields'] = fields;
-                          });
-                        },
-                      ),
-                      const Text('Vis', style: TextStyle(fontSize: 10.5)),
-                      Checkbox(
-                        value: f['required'] == true,
-                        onChanged: (v) {
-                          setState(() {
-                            f['required'] = v ?? false;
-                            fields[k] = f;
-                            _draft['fields'] = fields;
-                          });
-                        },
-                      ),
-                      const Text('Req', style: TextStyle(fontSize: 10.5)),
-                    ],
-                  );
-                }),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(child: OutlinedButton(onPressed: _saving ? null : _revert, child: const Text('Revert'))),
-                    const SizedBox(width: 8),
-                    Expanded(child: OutlinedButton(onPressed: _saving ? null : _saveDraft, child: const Text('Save Draft'))),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ElevatedButton.icon(
-                  onPressed: _saving ? null : _publish,
-                  icon: const Icon(Icons.publish, size: 16),
-                  label: Text(_saving ? 'Publishing...' : 'Publish Live Changes'),
-                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
-                ),
-              ],
-            ),
+                );
+              }),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: OutlinedButton(onPressed: _saving ? null : _revert, child: const Text('Revert'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton(onPressed: _saving ? null : _saveDraft, child: const Text('Save Draft'))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: _saving ? null : _publish,
+                icon: const Icon(Icons.publish, size: 16),
+                label: Text(_saving ? 'Publishing...' : 'Publish Live Changes'),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(width: 16),
-        // Right Live Viewport Preview
-        Expanded(
-          child: buildContactPanel(
-            context,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Live Public Contact Page Preview', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Row(
-                      children: [
-                        SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(value: 'DESKTOP', icon: Icon(Icons.desktop_windows_outlined, size: 15), label: Text('Desktop', style: TextStyle(fontSize: 11))),
-                            ButtonSegment(value: 'TABLET', icon: Icon(Icons.tablet_mac_outlined, size: 15), label: Text('Tablet', style: TextStyle(fontSize: 11))),
-                            ButtonSegment(value: 'MOBILE', icon: Icon(Icons.phone_iphone_outlined, size: 15), label: Text('Mobile', style: TextStyle(fontSize: 11))),
-                          ],
-                          selected: {_viewport},
-                          onSelectionChanged: (s) => setState(() => _viewport = s.first),
-                        ),
-                        const SizedBox(width: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => context.go('/contact'),
-                          icon: const Icon(Icons.open_in_new, size: 15),
-                          label: const Text('Open /contact'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: Container(
-                    width: previewWidth,
-                    height: 680,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.indigo.withValues(alpha: 0.3), width: 2),
-                    ),
-                    child: SingleChildScrollView(
-                      child: SharedContactUsScreen(
-                        previewMode: true,
-                        overrideConfig: Map<String, dynamic>.from(_draft),
+        );
+
+        final previewPanel = buildContactPanel(
+          context,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  Text('Live Public Contact Page Preview', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'DESKTOP', icon: Icon(Icons.desktop_windows_outlined, size: 15), label: Text('Desktop', style: TextStyle(fontSize: 11))),
+                          ButtonSegment(value: 'TABLET', icon: Icon(Icons.tablet_mac_outlined, size: 15), label: Text('Tablet', style: TextStyle(fontSize: 11))),
+                          ButtonSegment(value: 'MOBILE', icon: Icon(Icons.phone_iphone_outlined, size: 15), label: Text('Mobile', style: TextStyle(fontSize: 11))),
+                        ],
+                        selected: {_viewport},
+                        onSelectionChanged: (s) => setState(() => _viewport = s.first),
                       ),
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/contact'),
+                        icon: const Icon(Icons.open_in_new, size: 15),
+                        label: const Text('Open /contact'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Container(
+                  width: previewWidth,
+                  height: 680,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.indigo.withValues(alpha: 0.3), width: 2),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SharedContactUsScreen(
+                      previewMode: true,
+                      overrideConfig: Map<String, dynamic>.from(_draft),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ),
-      ],
+        );
+
+        if (!wide) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [configPanel, const SizedBox(height: 16), previewPanel],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 400, child: configPanel),
+            const SizedBox(width: 16),
+            Expanded(child: previewPanel),
+          ],
+        );
+      },
     );
   }
 }
@@ -1056,9 +1073,10 @@ class _ContactSettingsSubtabState extends State<ContactSettingsSubtab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           title: Text(sla == null ? 'Create SLA Policy' : 'Edit SLA Policy'),
           content: SizedBox(
-            width: 440,
+            width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

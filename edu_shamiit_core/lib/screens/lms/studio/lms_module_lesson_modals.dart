@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/screens/exams/screens/exam_paper_builder_screen.dart';
@@ -578,11 +579,12 @@ Future<bool?> showStudioLessonModal(
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (c, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text('Insert Structured Table', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 460,
+            width: math.min(460.0, MediaQuery.sizeOf(c).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -660,11 +662,12 @@ Future<bool?> showStudioLessonModal(
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (c, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text('Insert Code Block', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 520,
+            width: math.min(520.0, MediaQuery.sizeOf(c).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -726,11 +729,12 @@ Future<bool?> showStudioLessonModal(
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (c, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text('Insert Mathematical / Scientific Formula', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 520,
+            width: math.min(520.0, MediaQuery.sizeOf(c).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -797,11 +801,12 @@ Future<bool?> showStudioLessonModal(
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (c, setD) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text('Insert Image / Diagram', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 480,
+            width: math.min(480.0, MediaQuery.sizeOf(c).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -884,11 +889,12 @@ Future<bool?> showStudioLessonModal(
     final ok = await showDialog<bool>(
       context: context,
       builder: (dCtx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: p.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(isLink ? 'Insert Reference Link' : 'Insert Highlight Callout', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 440,
+          width: math.min(440.0, MediaQuery.sizeOf(dCtx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2572,11 +2578,12 @@ Future<bool?> showStudioLessonModal(
               await showDialog(
                 context: ctx,
                 builder: (pCtx) => AlertDialog(
+                  insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
                   backgroundColor: p.surface,
                   title: Text('Student Lesson Preview (${activeType.toUpperCase()})', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
                   content: SizedBox(
-                    width: 680,
-                    height: 440,
+                    width: math.min(680.0, MediaQuery.sizeOf(pCtx).width - 80),
+                    height: math.min(440.0, MediaQuery.sizeOf(pCtx).height * 0.68),
                     child: SingleChildScrollView(
                       child: activeType == 'text'
                           ? LmsTextLessonPlayer(
@@ -2772,11 +2779,12 @@ Future<bool?> showImportExistingLessonsDialog(
           });
         }
         return AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Add Existing Lessons from Content Library', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 620,
-            height: 400,
+            width: math.min(620.0, MediaQuery.sizeOf(c).width - 80),
+            height: math.min(400.0, MediaQuery.sizeOf(c).height * 0.65),
             child: Column(
               children: [
                 TextField(
@@ -2858,11 +2866,12 @@ Future<bool?> showImportCourseCurriculumDialog(
           });
         }
         return AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Import Curriculum from Another Course', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 520,
-            height: 320,
+            width: math.min(520.0, MediaQuery.sizeOf(c).width - 80),
+            height: math.min(320.0, MediaQuery.sizeOf(c).height * 0.62),
             child: loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView.builder(

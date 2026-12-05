@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -217,11 +218,13 @@ class _AddEquipmentDialogState extends ConsumerState<AddEquipmentDialog> {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            isEditing
-                ? 'Edit Facility (${widget.roomNumber})'
-                : 'Add Facility / Equipment (${widget.roomNumber})',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          Expanded(
+            child: Text(
+              isEditing
+                  ? 'Edit Facility (${widget.roomNumber})'
+                  : 'Add Facility / Equipment (${widget.roomNumber})',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
           ),
           if (_isLoadingLookups)
             const SizedBox(
@@ -231,9 +234,10 @@ class _AddEquipmentDialogState extends ConsumerState<AddEquipmentDialog> {
             ),
         ],
       ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: SizedBox(
-        width: 460,
+        width: math.min(460.0, MediaQuery.sizeOf(context).width - 80),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

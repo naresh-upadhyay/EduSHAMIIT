@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -801,18 +802,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   const Icon(Icons.copy_rounded,
                       color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 10),
-                  Text(
-                    'Create Copy of ${item.workType}',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: Text(
+                      'Create Copy of ${item.workType}',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 420,
+                width: math.min(420, MediaQuery.sizeOf(ctx).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -972,19 +975,22 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   const Icon(Icons.upload_file_rounded,
                       color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 10),
-                  Text(
-                    'Attach Document',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: Text(
+                      'Attach Document',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 440,
-                child: Column(
+                width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+                child: SingleChildScrollView(
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1153,6 +1159,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                       ),
                     ],
                   ],
+                  ),
                 ),
               ),
               actions: [
@@ -1317,18 +1324,20 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                   const Icon(Icons.add_link_rounded,
                       color: Color(0xFF2563EB), size: 22),
                   const SizedBox(width: 8),
-                  Text(
-                    'Link Related Work Item',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: Text(
+                      'Link Related Work Item',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1660,7 +1669,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(480, MediaQuery.sizeOf(ctx).width - 80),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -2027,7 +2036,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                 ],
               ),
               content: SizedBox(
-                width: 420,
+                width: math.min(420, MediaQuery.sizeOf(ctx).width - 80),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2759,30 +2768,41 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  CircleAvatar(
-                                    radius: 9,
-                                    backgroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.2),
-                                    backgroundImage: (a.avatarUrl != null &&
-                                            a.avatarUrl!.isNotEmpty)
-                                        ? NetworkImage(a.avatarUrl!)
-                                        : null,
-                                    child: (a.avatarUrl == null ||
-                                            a.avatarUrl!.isEmpty)
-                                        ? Text(
-                                            a.fullName.isNotEmpty
-                                                ? a.fullName[0].toUpperCase()
-                                                : 'U',
-                                            style: TextStyle(
-                                                fontSize: 8.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary),
-                                          )
-                                        : null,
+                                  Builder(
+                                    builder: (context) {
+                                      final resolvedAvatar = a.avatarUrl != null
+                                          ? AppConfig.resolveUrl(a.avatarUrl!)
+                                          : '';
+                                      return CircleAvatar(
+                                        radius: 9,
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.2),
+                                        backgroundImage:
+                                            resolvedAvatar.isNotEmpty
+                                                ? NetworkImage(resolvedAvatar)
+                                                : null,
+                                        onBackgroundImageError:
+                                            resolvedAvatar.isNotEmpty
+                                                ? (_, __) {}
+                                                : null,
+                                        child: resolvedAvatar.isEmpty
+                                            ? Text(
+                                                a.fullName.isNotEmpty
+                                                    ? a.fullName[0]
+                                                        .toUpperCase()
+                                                    : 'U',
+                                                style: TextStyle(
+                                                    fontSize: 8.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .primary),
+                                              )
+                                            : null,
+                                      );
+                                    },
                                   ),
                                   const SizedBox(width: 5),
                                   ConstrainedBox(
@@ -3819,6 +3839,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           ? rawTime.substring(0, 16)
                           : rawTime;
 
+                      final resolvedAvatar = AppConfig.resolveUrl(avatar);
+
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -3828,9 +3850,13 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                 .colorScheme
                                 .primary
                                 .withValues(alpha: 0.2),
-                            backgroundImage:
-                                avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                            child: avatar.isEmpty
+                            backgroundImage: resolvedAvatar.isNotEmpty
+                                ? NetworkImage(resolvedAvatar)
+                                : null,
+                            onBackgroundImageError: resolvedAvatar.isNotEmpty
+                                ? (_, __) {}
+                                : null,
+                            child: resolvedAvatar.isEmpty
                                 ? Text(author.isNotEmpty ? author[0] : 'U',
                                     style: const TextStyle(
                                         fontSize: 10,

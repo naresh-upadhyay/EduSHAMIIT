@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,10 +96,13 @@ class _AddEditBuildingDialogState extends ConsumerState<AddEditBuildingDialog> {
         : genderOptions.first.code;
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(isEditing ? 'Edit Hostel Building' : 'Add Hostel Building'),
+          Expanded(
+            child: Text(isEditing ? 'Edit Hostel Building' : 'Add Hostel Building'),
+          ),
           if (_isLoadingLookups)
             const SizedBox(
               width: 14,
@@ -109,7 +113,7 @@ class _AddEditBuildingDialogState extends ConsumerState<AddEditBuildingDialog> {
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       content: SizedBox(
-        width: 440,
+        width: math.min(440.0, MediaQuery.sizeOf(context).width - 80),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

@@ -740,11 +740,19 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Header Actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   TextButton.icon(
                     onPressed: () => context.go('/'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     icon: Icon(Icons.arrow_back,
                         size: 14,
                         color: isMobile ? Colors.white70 : const Color(0xFF475569)),
@@ -758,6 +766,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     ),
                   ),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -977,8 +986,11 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                             },
                           ),
                           const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 6,
                             children: [
                               InkWell(
                                 onTap: () async {
@@ -999,6 +1011,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       SizedBox(
                                         width: 24,
@@ -1233,14 +1246,19 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         Row(
           children: [
             const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                'Choose Login Method',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF64748B),
+            Flexible(
+              flex: 3,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  'Choose Login Method',
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF64748B),
+                  ),
                 ),
               ),
             ),

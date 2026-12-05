@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../models/inventory_models.dart';
 import 'package:intl/intl.dart';
 import '../../services/inventory_api_service.dart';
@@ -64,9 +65,10 @@ class _CreateSalesOrderDialogState extends ConsumerState<CreateSalesOrderDialog>
     final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: 820,
+        width: math.min(820.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
         padding: const EdgeInsets.all(24),
         child: Column(

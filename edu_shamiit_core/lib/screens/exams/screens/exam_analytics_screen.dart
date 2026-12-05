@@ -595,6 +595,8 @@ class _ExamAnalyticsScreenState
             ),
             const SizedBox(height: 10),
             const TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               labelColor: _primary,
               unselectedLabelColor: Colors.grey,
               indicatorColor: _primary,

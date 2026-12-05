@@ -268,16 +268,19 @@ class _InstituteOnboardingWizardDialogState
 
             // Stepper Strip
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              child: Row(
-                children: [
-                  _stepChip(0, '1. Institute & Admin', textPrimary),
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.chevron_right, size: 16)),
-                  _stepChip(1, '2. Bulk Data Setup', textPrimary),
-                  const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.chevron_right, size: 16)),
-                  _stepChip(2, '3. Ready to Launch', textPrimary),
-                ],
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _stepChip(0, '1. Institute & Admin', textPrimary),
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.chevron_right, size: 16)),
+                    _stepChip(1, '2. Bulk Data Setup', textPrimary),
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.chevron_right, size: 16)),
+                    _stepChip(2, '3. Ready to Launch', textPrimary),
+                  ],
+                ),
               ),
             ),
 
@@ -372,69 +375,84 @@ class _InstituteOnboardingWizardDialogState
   }
 
   Widget _buildStep0(bool isDark, Color border, Color textPrimary, Color textMuted) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.existingSchools.isNotEmpty) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                    isExpanded: true,
-                    initialValue: widget.existingSchools.any((s) => s['id']?.toString() == _existingChoiceId)
-                        ? _existingChoiceId
-                        : widget.existingSchools.first['id']?.toString(),
-                    decoration: const InputDecoration(
-                      labelText: 'Or Jump to Existing Institute for Bulk Setup',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    items: widget.existingSchools
-                        .map((s) => DropdownMenuItem<String>(
-                              value: s['id'].toString(),
-                              child: Text(s['name'].toString()),
-                            ))
-                        .toList(),
-                    onChanged: (v) => setState(() => _existingChoiceId = v),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                OutlinedButton(
-                  onPressed: _useExistingInstitute,
-                  child: const Text('Use Existing →'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('New School / Institute / College Details', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
-              const SizedBox(height: 10),
-              Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack = constraints.maxWidth < 500;
+        Widget pair(Widget a, Widget b, {int flexA = 1, int flexB = 1}) => stack
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [a, const SizedBox(height: 12), b],
+              )
+            : Row(
                 children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
+                  Expanded(flex: flexA, child: a),
+                  const SizedBox(width: 12),
+                  Expanded(flex: flexB, child: b),
+                ],
+              );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.existingSchools.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: border),
+                ),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: 200,
+                        maxWidth: stack ? double.infinity : constraints.maxWidth - 180,
+                      ),
+                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                        isExpanded: true,
+                        initialValue: widget.existingSchools.any((s) => s['id']?.toString() == _existingChoiceId)
+                            ? _existingChoiceId
+                            : widget.existingSchools.first['id']?.toString(),
+                        decoration: const InputDecoration(
+                          labelText: 'Or Jump to Existing Institute for Bulk Setup',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: widget.existingSchools
+                            .map((s) => DropdownMenuItem<String>(
+                                  value: s['id'].toString(),
+                                  child: Text(s['name'].toString()),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setState(() => _existingChoiceId = v),
+                      ),
+                    ),
+                    OutlinedButton(
+                      onPressed: _useExistingInstitute,
+                      child: const Text('Use Existing →'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('New School / Institute / College Details', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
+                  const SizedBox(height: 10),
+                  pair(
+                    TextFormField(
                       controller: _nameCtrl,
                       decoration: const InputDecoration(labelText: 'Institute Name *', border: OutlineInputBorder()),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Institute name is required' : null,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
+                    DropdownButtonFormField<String>(
                       initialValue: _instituteType,
                       decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
                       items: const ['School', 'Institute', 'College', 'University']
@@ -442,84 +460,65 @@ class _InstituteOnboardingWizardDialogState
                           .toList(),
                       onChanged: (v) => setState(() => _instituteType = v ?? 'School'),
                     ),
+                    flexA: 2,
+                    flexB: 1,
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
+                  const SizedBox(height: 12),
+                  pair(
+                    TextFormField(
                       controller: _boardCtrl,
                       decoration: const InputDecoration(labelText: 'Board / Affiliation (e.g. CBSE, UGC)', border: OutlineInputBorder()),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
+                    TextFormField(
                       controller: _phoneCtrl,
                       decoration: const InputDecoration(labelText: 'Institute Phone', border: OutlineInputBorder()),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _addressCtrl,
-                decoration: const InputDecoration(labelText: 'Campus Address', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 18),
-              Text('Primary Institute Admin Account', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _addressCtrl,
+                    decoration: const InputDecoration(labelText: 'Campus Address', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Primary Institute Admin Account', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
+                  const SizedBox(height: 10),
+                  pair(
+                    TextFormField(
                       controller: _adminNameCtrl,
                       decoration: const InputDecoration(labelText: 'Admin Full Name *', border: OutlineInputBorder()),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
+                    TextFormField(
                       controller: _adminPhoneCtrl,
                       decoration: const InputDecoration(labelText: 'Admin Phone', border: OutlineInputBorder()),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
+                  const SizedBox(height: 12),
+                  pair(
+                    TextFormField(
                       controller: _adminEmailCtrl,
                       decoration: const InputDecoration(labelText: 'Admin Login Email *', border: OutlineInputBorder()),
                       validator: (v) => (v == null || !v.contains('@')) ? 'Valid email required' : null,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
+                    TextFormField(
                       controller: _adminPassCtrl,
                       decoration: const InputDecoration(labelText: 'Initial Password (min 8 chars) *', border: OutlineInputBorder()),
                       validator: (v) => (v == null || v.length < 8) ? 'Min 8 chars' : null,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enable Institutional Mail Server Subscription', style: TextStyle(fontSize: 13)),
+                    value: _enableMailServer,
+                    onChanged: (v) => setState(() => _enableMailServer = v),
+                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Enable Institutional Mail Server Subscription', style: TextStyle(fontSize: 13)),
-                value: _enableMailServer,
-                onChanged: (v) => setState(() => _enableMailServer = v),
-              ),
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -734,21 +733,23 @@ class _InstituteOnboardingWizardDialogState
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: 235,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
-          color: color.withValues(alpha: 0.06),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 10),
-            Expanded(child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color))),
-            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: color),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 200, maxWidth: 245),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+            color: color.withValues(alpha: 0.06),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color))),
+              Icon(Icons.arrow_forward_ios_rounded, size: 13, color: color),
+            ],
+          ),
         ),
       ),
     );

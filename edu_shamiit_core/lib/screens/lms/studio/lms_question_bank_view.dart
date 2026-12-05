@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/screens/exams/screens/question_bank_screen.dart';
@@ -289,12 +290,13 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: p.surface,
         title: Text('Assessment Usage History',
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 580,
-          height: 360,
+          width: math.min(580.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(360.0, MediaQuery.sizeOf(ctx).height * 0.62),
           child: usages.isEmpty
               ? Center(
                   child: Text(
@@ -341,12 +343,13 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         backgroundColor: p.surface,
         title: Text('Question Version History (v${q['version_number'] ?? 1})',
             style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
-          width: 560,
-          height: 340,
+          width: math.min(560.0, MediaQuery.sizeOf(ctx).width - 80),
+          height: math.min(340.0, MediaQuery.sizeOf(ctx).height * 0.62),
           child: versions.isEmpty
               ? Center(
                   child: Text('Currently on initial v1.',
@@ -392,12 +395,13 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           backgroundColor: p.surface,
           title: Text('Import Questions (Excel / CSV)',
               style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
-            width: 620,
-            height: 430,
+            width: math.min(620.0, MediaQuery.sizeOf(c).width - 80),
+            height: math.min(430.0, MediaQuery.sizeOf(c).height * 0.68),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1901,11 +1905,11 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog>
 
     return Dialog(
       backgroundColor: p.surface,
-      insetPadding: const EdgeInsets.all(20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: SizedBox(
-        width: 860,
-        height: 620,
+        width: math.min(860.0, MediaQuery.sizeOf(context).width - 32),
+        height: math.min(620.0, MediaQuery.sizeOf(context).height * 0.88),
         child: Column(
           children: [
             Padding(
@@ -1931,6 +1935,8 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog>
             ),
             TabBar(
               controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               labelColor: p.primary,
               unselectedLabelColor: p.textMuted,
               tabs: const [

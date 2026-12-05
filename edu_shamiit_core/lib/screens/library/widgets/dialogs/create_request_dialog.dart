@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,6 +154,7 @@ class _CreateRequestDialogState extends ConsumerState<CreateRequestDialog> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: isDark ? const Color(0xFF131B2E) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -162,8 +164,10 @@ class _CreateRequestDialogState extends ConsumerState<CreateRequestDialog> {
       ),
       elevation: 16,
       child: Container(
-        width: 650,
-        constraints: const BoxConstraints(maxHeight: 760),
+        width: math.min(650.0, MediaQuery.sizeOf(context).width - 32),
+        constraints: BoxConstraints(
+          maxHeight: math.min(760.0, MediaQuery.sizeOf(context).height * 0.88),
+        ),
         child: Column(
           children: [
             // Header

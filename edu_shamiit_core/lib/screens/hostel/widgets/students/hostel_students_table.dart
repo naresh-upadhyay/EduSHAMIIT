@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -329,13 +330,15 @@ class HostelStudentsTable extends ConsumerWidget {
     ];
     final color = colors[student.studentName.hashCode.abs() % colors.length];
 
+    final resolvedPhoto = AppConfig.resolveUrl(student.photoUrl);
     return CircleAvatar(
       radius: 16,
       backgroundColor: color.withValues(alpha: 0.15),
-      backgroundImage: student.photoUrl != null && student.photoUrl!.startsWith('http')
-          ? NetworkImage(student.photoUrl!)
+      backgroundImage: resolvedPhoto.isNotEmpty
+          ? NetworkImage(resolvedPhoto)
           : null,
-      child: student.photoUrl == null || !student.photoUrl!.startsWith('http')
+      onBackgroundImageError: resolvedPhoto.isNotEmpty ? (_, __) {} : null,
+      child: resolvedPhoto.isEmpty
           ? Text(
               initials,
               style: TextStyle(

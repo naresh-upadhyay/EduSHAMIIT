@@ -147,6 +147,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: cardBg,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: cardBorder),
@@ -168,7 +169,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           ],
         ),
         content: SizedBox(
-          width: 440,
+          width: math.min(440.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

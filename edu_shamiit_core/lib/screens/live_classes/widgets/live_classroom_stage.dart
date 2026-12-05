@@ -493,22 +493,25 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E222D),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             Icon(Icons.network_check_rounded, color: statusColor, size: 22),
             const SizedBox(width: 8),
-            const Text(
-              'Network & Stream Health',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold),
+            const Expanded(
+              child: Text(
+                'Network & Stream Health',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
         content: SizedBox(
-          width: 420,
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -588,6 +591,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
           backgroundColor: const Color(0xFF1E222D),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Row(
@@ -595,17 +599,19 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
               Icon(Icons.fiber_manual_record_rounded,
                   color: Colors.redAccent, size: 22),
               SizedBox(width: 8),
-              Text(
-                'Live Class Recording Controls',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'Live Class Recording Controls',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
           content: SizedBox(
-            width: 400,
+            width: math.min(400.0, MediaQuery.sizeOf(context).width - 80),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -749,23 +755,26 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
           backgroundColor: const Color(0xFF1E222D),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Row(
             children: [
               Icon(Icons.tune_rounded, color: Color(0xFF60A5FA), size: 22),
               SizedBox(width: 8),
-              Text(
-                'Classroom Audio & Video Settings',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'Classroom Audio & Video Settings',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
           content: SizedBox(
-            width: 480,
+            width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1039,22 +1048,24 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
             return AlertDialog(
               backgroundColor: const Color(0xFF1E222D),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
                   const Icon(Icons.poll_rounded, color: Color(0xFF60A5FA)),
                   const SizedBox(width: 8),
-                  Text(
-                    isCreatingNew
-                        ? 'Create New Live Poll'
-                        : (activePoll?.title ?? 'Live Class Concept Poll'),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: Text(
+                      isCreatingNew
+                          ? 'Create New Live Poll'
+                          : (activePoll?.title ?? 'Live Class Concept Poll'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold),
+                    ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: Icon(
                         isCreatingNew
@@ -1070,7 +1081,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: math.min(480.0, MediaQuery.sizeOf(context).width - 80),
                 child: isCreatingNew
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
@@ -1578,22 +1589,25 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E222D),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
             Icon(Icons.call_end_rounded, color: Colors.redAccent, size: 24),
             SizedBox(width: 8),
-            Text(
-              'Leave or End Live Class?',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16),
+            Expanded(
+              child: Text(
+                'Leave or End Live Class?',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16),
+              ),
             ),
           ],
         ),
         content: SizedBox(
-          width: 460,
+          width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1677,20 +1691,23 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF1E222D),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
             Icon(Icons.logout_rounded, color: Color(0xFFF59E0B), size: 22),
             SizedBox(width: 8),
-            Text('Leave Live Class?',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16)),
+            Expanded(
+              child: Text('Leave Live Class?',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16)),
+            ),
           ],
         ),
-        content: const SizedBox(
-          width: 420,
+        content: SizedBox(
+          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

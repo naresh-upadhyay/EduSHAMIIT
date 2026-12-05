@@ -1,3 +1,4 @@
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1727,13 +1728,17 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                                                         .primary
                                                         .withValues(
                                                             alpha: 0.15),
-                                                backgroundImage: (t.avatarUrl !=
-                                                            null &&
-                                                        t.avatarUrl!.isNotEmpty)
-                                                    ? NetworkImage(t.avatarUrl!)
+                                                backgroundImage: AppConfig
+                                                            .resolveUrl(
+                                                                t.avatarUrl)
+                                                        .isNotEmpty
+                                                    ? NetworkImage(
+                                                        AppConfig.resolveUrl(
+                                                            t.avatarUrl))
                                                     : null,
-                                                child: (t.avatarUrl == null ||
-                                                        t.avatarUrl!.isEmpty)
+                                                child: AppConfig.resolveUrl(
+                                                            t.avatarUrl)
+                                                        .isEmpty
                                                     ? Text(
                                                         t.fullName.isNotEmpty
                                                             ? t.fullName
@@ -1795,24 +1800,19 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                                                           .primary
                                                           .withValues(
                                                               alpha: 0.2),
-                                                  backgroundImage: (teachers
-                                                                  .first
-                                                                  .avatarUrl !=
-                                                              null &&
-                                                          teachers
-                                                              .first
-                                                              .avatarUrl!
-                                                              .isNotEmpty)
-                                                      ? NetworkImage(teachers
-                                                          .first.avatarUrl!)
+                                                  backgroundImage: AppConfig
+                                                          .resolveUrl(teachers
+                                                              .first.avatarUrl)
+                                                          .isNotEmpty
+                                                      ? NetworkImage(
+                                                          AppConfig.resolveUrl(
+                                                              teachers.first
+                                                                  .avatarUrl))
                                                       : null,
-                                                  child: (teachers.first
-                                                                  .avatarUrl ==
-                                                              null ||
+                                                  child: AppConfig.resolveUrl(
                                                           teachers
-                                                              .first
-                                                              .avatarUrl!
-                                                              .isEmpty)
+                                                              .first.avatarUrl)
+                                                      .isEmpty
                                                       ? Text(
                                                           teachers
                                                                   .first
@@ -1845,21 +1845,21 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                                                             .withValues(
                                                                 alpha: 0.2),
                                                     backgroundImage:
-                                                        (teachers[1].avatarUrl !=
-                                                                    null &&
-                                                                teachers[1]
-                                                                    .avatarUrl!
-                                                                    .isNotEmpty)
+                                                        AppConfig.resolveUrl(
+                                                                    teachers[1]
+                                                                        .avatarUrl)
+                                                                .isNotEmpty
                                                             ? NetworkImage(
-                                                                teachers[1]
-                                                                    .avatarUrl!)
+                                                                AppConfig
+                                                                    .resolveUrl(
+                                                                        teachers[
+                                                                                1]
+                                                                            .avatarUrl))
                                                             : null,
-                                                    child: (teachers[1]
-                                                                    .avatarUrl ==
-                                                                null ||
-                                                            teachers[1]
-                                                                .avatarUrl!
-                                                                .isEmpty)
+                                                    child: AppConfig.resolveUrl(
+                                                                teachers[1]
+                                                                    .avatarUrl)
+                                                            .isEmpty
                                                         ? Text(
                                                             teachers[1]
                                                                     .fullName

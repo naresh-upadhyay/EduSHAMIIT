@@ -7424,15 +7424,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         ? (initials.length > 2 ? initials.substring(0, 2) : initials)
         : "?";
 
-    final hasUrl = url != null &&
-        url.trim().isNotEmpty &&
-        url.trim() != "null" &&
-        url.trim() != "—";
+    final resolvedUrl = AppConfig.resolveUrl(url);
+    final hasUrl = resolvedUrl.isNotEmpty &&
+        url?.trim() != "null" &&
+        url?.trim() != "—";
 
     if (hasUrl) {
       return CircleAvatar(
         radius: radius,
-        backgroundImage: NetworkImage(url.trim()),
+        backgroundImage: NetworkImage(resolvedUrl),
       );
     }
 

@@ -61,7 +61,7 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
     }
   }
 
-  String get _baseUrl => AppConfig.resolveUrl('http://localhost:8082');
+  String get _baseUrl => AppConfig.baseUrl;
 
   String get _cleanPublicUrl => '${Uri.base.origin}/careers/jobs/${widget.slug}';
 

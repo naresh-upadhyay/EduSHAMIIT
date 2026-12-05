@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,10 +164,11 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
     final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Container(
-        width: 860,
+        width: math.min(860.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
         padding: const EdgeInsets.all(24),
         child: Column(

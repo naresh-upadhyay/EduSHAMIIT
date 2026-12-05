@@ -267,18 +267,8 @@ class InAppLiveRoomService extends ChangeNotifier {
           '/livekit/token?room=$liveClassId&identity=$currentUserId&name=$currentUserName');
       final String token = tokenResponse['token'];
       _isRecording = tokenResponse['is_recording'] ?? false;
-      // Map internal Docker hostname (livekit:7880) → localhost:7880 so the browser can reach it.
-      // The backend returns LIVEKIT_URL which is an internal Docker network address.
-      String sfuUrl = tokenResponse['livekit_url'] ?? 'ws://localhost:7880';
-      if (sfuUrl.contains('//livekit:')) {
-        sfuUrl = sfuUrl.replaceAll('//livekit:', '//localhost:');
-      }
-      // LiveKit SDK expects ws:// or wss:// scheme for WebSocket connections
-      if (sfuUrl.startsWith('http://')) {
-        sfuUrl = sfuUrl.replaceFirst('http://', 'ws://');
-      } else if (sfuUrl.startsWith('https://')) {
-        sfuUrl = sfuUrl.replaceFirst('https://', 'wss://');
-      }
+      final String sfuUrl =
+          AppConfig.resolveSfuUrl(tokenResponse['livekit_url']?.toString());
       debugPrint('[LiveKitService] Connecting to SFU: $sfuUrl');
 
       // Connect to LiveKit Room with optimized HD quality settings

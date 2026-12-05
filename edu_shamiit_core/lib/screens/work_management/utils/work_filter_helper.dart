@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../../services/lookup_event_bus.dart';
@@ -746,8 +748,9 @@ class WorkFilterHelper {
                 ],
               ),
               content: SizedBox(
-                width: 440,
-                child: Column(
+                width: math.min(440, MediaQuery.sizeOf(ctx).width - 80),
+                child: SingleChildScrollView(
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -839,6 +842,7 @@ class WorkFilterHelper {
                       ],
                     ),
                   ],
+                  ),
                 ),
               ),
               actions: [
@@ -1061,22 +1065,32 @@ class WorkFilterHelper {
                                     style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                  secondary: CircleAvatar(
-                                    radius: 14,
-                                    backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.15),
-                                    backgroundImage: (u.avatarUrl != null && u.avatarUrl!.isNotEmpty)
-                                        ? NetworkImage(u.avatarUrl!)
-                                        : null,
-                                    child: (u.avatarUrl == null || u.avatarUrl!.isEmpty)
-                                        ? Text(
-                                            u.fullName.isNotEmpty ? u.fullName[0].toUpperCase() : 'U',
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF2563EB),
-                                            ),
-                                          )
-                                        : null,
+                                  secondary: Builder(
+                                    builder: (context) {
+                                      final resolvedAvatar = u.avatarUrl != null
+                                          ? AppConfig.resolveUrl(u.avatarUrl!)
+                                          : '';
+                                      return CircleAvatar(
+                                        radius: 14,
+                                        backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                                        backgroundImage: resolvedAvatar.isNotEmpty
+                                            ? NetworkImage(resolvedAvatar)
+                                            : null,
+                                        onBackgroundImageError: resolvedAvatar.isNotEmpty
+                                            ? (_, __) {}
+                                            : null,
+                                        child: resolvedAvatar.isEmpty
+                                            ? Text(
+                                                u.fullName.isNotEmpty ? u.fullName[0].toUpperCase() : 'U',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF2563EB),
+                                                ),
+                                              )
+                                            : null,
+                                      );
+                                    },
                                   ),
                                   onChanged: (val) {
                                     setDlgState(() {

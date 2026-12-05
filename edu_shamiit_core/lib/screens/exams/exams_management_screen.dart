@@ -3868,6 +3868,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           }
 
           return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: _cardBg,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
@@ -3875,9 +3877,12 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               side: BorderSide(color: _cardBorder),
             ),
             child: Container(
-              width: 720,
-              constraints: const BoxConstraints(maxHeight: 780),
-              padding: const EdgeInsets.all(24),
+              width: math.min(720.0, MediaQuery.sizeOf(ctx).width - 32),
+              constraints: BoxConstraints(
+                maxHeight: math.min(780.0, MediaQuery.sizeOf(ctx).height * 0.9),
+              ),
+              padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(ctx).width < 600 ? 16 : 24),
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3887,32 +3892,38 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(Icons.school_rounded,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    size: 20),
                               ),
-                              child: Icon(Icons.school_rounded,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  size: 20),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              isEdit
-                                  ? 'Edit Examination'
-                                  : 'Create Examination',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textPrimary),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  isEdit
+                                      ? 'Edit Examination'
+                                      : 'Create Examination',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: _textPrimary),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         IconButton(
                           icon: Icon(Icons.close_rounded,
@@ -5170,6 +5181,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               int.tryParse('${exam['xp_reward'] ?? 50}') ?? 50;
 
           return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             backgroundColor: _cardBg,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
@@ -5177,9 +5190,12 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               side: BorderSide(color: _cardBorder),
             ),
             child: Container(
-              width: 680,
-              constraints: const BoxConstraints(maxHeight: 580),
-              padding: const EdgeInsets.all(24),
+              width: math.min(680.0, MediaQuery.sizeOf(ctx).width - 32),
+              constraints: BoxConstraints(
+                maxHeight: math.min(580.0, MediaQuery.sizeOf(ctx).height * 0.88),
+              ),
+              padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(ctx).width < 600 ? 16 : 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

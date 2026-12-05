@@ -21,6 +21,8 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
   final Map<int, String?> _answers = {};
   final Map<int, bool> _reviewMarked = {};
   List<Map<String, dynamic>> _questions = [];
+  String _examTitle = 'Online Exam';
+  int _totalMarks = 0;
   bool _isLoadingQuestions = true;
 
   @override
@@ -41,6 +43,7 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
       final data = res['data'] as Map<String, dynamic>? ?? {};
       final sections = (data['sections'] as List?) ?? [];
       final loaded = <Map<String, dynamic>>[];
+      int computedMarks = 0;
       for (final sec in sections) {
         final secName = (sec as Map)['name']?.toString() ?? 'General';
         final qs = (sec['questions'] as List?) ?? [];
@@ -48,13 +51,22 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
           final qMap = Map<String, dynamic>.from(q as Map);
           qMap['section'] ??= secName;
           qMap['question'] ??= qMap['question_text'] ?? '';
+          computedMarks += (qMap['marks'] as num?)?.toInt() ?? 1;
           loaded.add(qMap);
         }
       }
-      final durationMins = (data['exam']?['duration_minutes'] as int?) ?? 90;
+      final examMeta = data['exam'] as Map?;
+      final durationMins = (examMeta?['duration_minutes'] as int?) ?? 90;
+      final title = examMeta?['title']?.toString() ??
+          examMeta?['name']?.toString() ??
+          'Online Exam';
+      final totalMarks =
+          (examMeta?['total_marks'] as num?)?.toInt() ?? computedMarks;
       if (mounted) {
         setState(() {
           _questions = loaded;
+          _examTitle = title;
+          _totalMarks = totalMarks;
           _timeRemaining = Duration(minutes: durationMins > 0 ? durationMins : 90);
           _isLoadingQuestions = false;
         });
@@ -146,6 +158,7 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
       );
     }
     final currentQ = _questions[_currentQuestion];
+    final showSidebar = MediaQuery.sizeOf(context).width >= 680;
 
     return PopScope(
       canPop: false,
@@ -154,47 +167,51 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
-        body: Column(
-          children: [
-            // Top Bar
-            _buildTopBar(),
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Top Bar
+              _buildTopBar(showSidebar: showSidebar),
 
-            // Main Content
-            Expanded(
-              child: Row(
-                children: [
-                  // Question Area
-                  Expanded(
-                    flex: 3,
-                    child: _buildQuestionArea(currentQ),
-                  ),
-
-                  // Question Navigator (Sidebar)
-                  Container(
-                    width: 120,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border(left: BorderSide(color: Colors.grey.shade200)),
+              // Main Content
+              Expanded(
+                child: Row(
+                  children: [
+                    // Question Area
+                    Expanded(
+                      flex: 3,
+                      child: _buildQuestionArea(currentQ),
                     ),
-                    child: _buildQuestionNavigator(),
-                  ),
-                ],
-              ),
-            ),
 
-            // Bottom Bar
-            _buildBottomBar(),
-          ],
+                    // Question Navigator (Desktop/Tablet Sidebar)
+                    if (showSidebar)
+                      Container(
+                        width: 220,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border:
+                              Border(left: BorderSide(color: Colors.grey.shade200)),
+                        ),
+                        child: _buildQuestionNavigator(),
+                      ),
+                  ],
+                ),
+              ),
+
+              // Bottom Bar
+              _buildBottomBar(showNavigatorBtn: !showSidebar),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTopBar() {
+  Widget _buildTopBar({required bool showSidebar}) {
     final isWarning = _timeRemaining.inMinutes < 10;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: const BoxDecoration(
         color: Color(0xFF0F172A),
       ),
@@ -212,16 +229,18 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
               child: const Icon(Icons.arrow_back, color: Colors.white, size: 18),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
 
           // Exam Info
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Mathematics - Final Exam',
-                  style: TextStyle(
+                  _examTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
                     fontFamily: AppFonts.heading,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -229,19 +248,24 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
                   ),
                 ),
                 Text(
-                  'Total: 8 Questions • 30 Marks',
-                  style: TextStyle(
-                    fontSize: 10,
+                  _totalMarks > 0
+                      ? 'Total: ${_questions.length} Questions • $_totalMarks Marks'
+                      : 'Total: ${_questions.length} Questions',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
                     color: Colors.white60,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
 
           // Timer
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: isWarning
                   ? Colors.red.withValues(alpha: 0.2)
@@ -257,14 +281,14 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
                 Icon(
                   Icons.timer_outlined,
                   color: isWarning ? Colors.red : Colors.white,
-                  size: 16,
+                  size: 15,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Text(
                   _formatTimer(),
                   style: TextStyle(
                     fontFamily: AppFonts.heading,
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: isWarning ? Colors.red : Colors.white,
                   ),
@@ -272,7 +296,6 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 16),
         ],
       ),
     );
@@ -511,7 +534,22 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
     );
   }
 
-  Widget _buildQuestionNavigator() {
+  void _showNavigatorSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.sizeOf(ctx).height * 0.65,
+        child: _buildQuestionNavigator(onPickQuestion: () => Navigator.pop(ctx)),
+      ),
+    );
+  }
+
+  Widget _buildQuestionNavigator({VoidCallback? onPickQuestion}) {
     return Column(
       children: [
         // Header
@@ -577,6 +615,7 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
                   setState(() {
                     _currentQuestion = index;
                   });
+                  onPickQuestion?.call();
                 },
                 child: Container(
                   decoration: BoxDecoration(
@@ -637,9 +676,9 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
     );
   }
 
-  Widget _buildBottomBar() {
+  Widget _buildBottomBar({bool showNavigatorBtn = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Colors.grey.shade200)),
@@ -655,7 +694,7 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
         children: [
           // Previous Button
           _buildNavButton(
-            '← Previous',
+            '← Prev',
             _currentQuestion > 0,
             () {
               setState(() {
@@ -663,6 +702,19 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
               });
             },
           ),
+          if (showNavigatorBtn) ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              onPressed: _showNavigatorSheet,
+              icon: const Icon(Icons.grid_view_rounded, size: 16),
+              label: Text('${_currentQuestion + 1}/${_questions.length}'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
 
           const Spacer(),
 
@@ -681,7 +733,7 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
           else
             // Submit Button
             _buildNavButton(
-              '✓ Submit Exam',
+              '✓ Submit',
               true,
               _showSubmitDialog,
               isPrimary: true,
