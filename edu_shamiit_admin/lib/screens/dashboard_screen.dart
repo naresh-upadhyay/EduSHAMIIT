@@ -813,6 +813,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               width: _isSidebarCollapsed ? 76 : 260,
               decoration: BoxDecoration(
                 color: theme.cardColor,
+                boxShadow: [
+                  BoxShadow(
+                    color: isDark ? Colors.black12 : Colors.black.withOpacity(0.02),
+                    blurRadius: 10,
+                    offset: const Offset(2, 0),
+                  ),
+                ],
                 border: Border(
                   right: BorderSide(
                     color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
@@ -846,7 +853,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         ),
         floatingActionButton: AiFab(
           gradient: LinearGradient(
-              colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary]),
+            colors: [
+              Theme.of(context).colorScheme.primary,
+              Theme.of(context).colorScheme.primary.withOpacity(0.8),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           onPressed: () => _showAiAssistantDialog(context),
         ),
       );
@@ -918,7 +931,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         ),
         floatingActionButton: AiFab(
           gradient: LinearGradient(
-              colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary]),
+            colors: [
+              Theme.of(context).colorScheme.primary,
+              Theme.of(context).colorScheme.primary.withOpacity(0.8),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           onPressed: () => _showAiAssistantDialog(context),
         ),
       );
@@ -958,6 +977,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       ),
       decoration: BoxDecoration(
         color: theme.cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black26 : Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
         border: Border(
           bottom: BorderSide(
             color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
