@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -7,13 +8,31 @@ void main() {
   });
 
   group('AppConfig URL & Environment Resolution', () {
-    test('defaults safely to live cloud API before initialize() on native', () {
-      AppConfig.resetForTesting();
-      expect(AppConfig.isUsingLiveApi, isTrue);
-      expect(AppConfig.baseUrl, 'https://eduapi.shamiit.com');
-      expect(AppConfig.apiBaseUrl, 'https://eduapi.shamiit.com/api');
-      expect(AppConfig.supabaseUrl, 'https://eduapi.shamiit.com');
-    });
+    test(
+      'defaults safely to live cloud API before initialize() on native',
+      () {
+        AppConfig.resetForTesting();
+        expect(AppConfig.isUsingLiveApi, isTrue);
+        expect(AppConfig.baseUrl, 'https://eduapi.shamiit.com');
+        expect(AppConfig.apiBaseUrl, 'https://eduapi.shamiit.com/api');
+        expect(AppConfig.supabaseUrl, 'https://eduapi.shamiit.com');
+      },
+      skip: kIsWeb ? 'Native-only pre-init default' : false,
+    );
+
+    test(
+      'web initialize() on localhost resolves to local gateway and local supabase',
+      () async {
+        AppConfig.resetForTesting();
+        await AppConfig.initialize(forceRefresh: true);
+        expect(AppConfig.isUsingLiveApi, isFalse);
+        expect(AppConfig.baseUrl, anyOf('http://localhost:8082', 'http://127.0.0.1:8082'));
+        expect(AppConfig.apiBaseUrl, '${AppConfig.baseUrl}/api');
+        expect(AppConfig.supabaseUrl, startsWith('http://'));
+        expect(AppConfig.supabaseUrl, isNot(contains('eduapi.shamiit.com')));
+      },
+      skip: !kIsWeb ? 'Web-only test' : false,
+    );
 
     test('physical Android phone uses live cloud API instead of 127.0.0.1', () {
       AppConfig.configureForTesting(
@@ -100,6 +119,23 @@ void main() {
         AppConfig.resolveSfuUrl('ws://livekit:7880'),
         'ws://127.0.0.1:8082',
       );
+    });
+
+    test('isWebLocalHost distinguishes localhost/LAN from live server hosts', () {
+      expect(AppConfig.isWebLocalHost('localhost'), isTrue);
+      expect(AppConfig.isWebLocalHost('127.0.0.1'), isTrue);
+      expect(AppConfig.isWebLocalHost('::1'), isTrue);
+      expect(AppConfig.isWebLocalHost('[::1]'), isTrue);
+      expect(AppConfig.isWebLocalHost('192.168.1.42'), isTrue);
+      expect(AppConfig.isWebLocalHost('10.0.0.15'), isTrue);
+      expect(AppConfig.isWebLocalHost('172.16.0.5'), isTrue);
+      expect(AppConfig.isWebLocalHost('172.31.255.1'), isTrue);
+      expect(AppConfig.isWebLocalHost('mybox.local'), isTrue);
+
+      expect(AppConfig.isWebLocalHost('edu.shamiit.com'), isFalse);
+      expect(AppConfig.isWebLocalHost('admin.shamiit.com'), isFalse);
+      expect(AppConfig.isWebLocalHost('eduapi.shamiit.com'), isFalse);
+      expect(AppConfig.isWebLocalHost('172.32.0.1'), isFalse);
     });
   });
 }

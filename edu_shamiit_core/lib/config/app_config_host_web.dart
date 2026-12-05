@@ -3,8 +3,11 @@ import 'package:http/http.dart' as http;
 /// Returns the browser's hostname (e.g. "192.168.1.10" or "localhost").
 /// Uses Uri.base (works without dart:html imports).
 String getWebHostname() {
-  final host = Uri.base.host;
-  return host.isNotEmpty ? host : '127.0.0.1';
+  final host = Uri.base.host.trim();
+  if (host.isEmpty || host == '::1' || host == '[::1]') {
+    return '127.0.0.1';
+  }
+  return host;
 }
 
 bool get isAndroidNative => false;

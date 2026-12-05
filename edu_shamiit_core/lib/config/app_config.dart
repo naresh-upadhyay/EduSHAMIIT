@@ -70,13 +70,13 @@ class AppConfig {
   static bool get isEmulator => _isEmulator;
   static bool get isUsingLiveApi => _isProduction;
 
-  /// Resolves the best reachable backend URL automatically at app startup:
+  /// Resolves the backend URL dynamically at app startup:
   /// - Explicit `--dart-define=API_BASE_URL` / `USE_LIVE_API` / `USE_LOCAL_API` always win.
-  /// - Release builds on native target the live cloud API (`https://eduapi.shamiit.com`).
-  /// - Physical Android phones in debug mode target the live cloud API (matching payment bridge).
-  /// - Android emulators, desktop apps, and local web builds probe local (`10.0.2.2:8082` /
-  ///   `127.0.0.1:8082` / LAN host) and automatically fall back to live cloud API if local
-  ///   Docker/Nginx is not running.
+  /// - Web on a live domain (`!isWebLocalHost(host)`) uses the live cloud API (`https://eduapi.shamiit.com`).
+  /// - Web on localhost / LAN (`localhost`, `127.0.0.1`, private IPs, `*.local`) uses the local gateway (`http://<host>:8082`).
+  /// - Physical Android phones always use the live cloud API (`https://eduapi.shamiit.com`), matching `edu_shamiit_payment_bridge`.
+  /// - Android emulators and local desktop dev builds always use the local gateway (`http://10.0.2.2:8082` / `http://127.0.0.1:8082`).
+  /// - Native release builds (`kReleaseMode`) use the live cloud API unless `USE_LOCAL_API=true` is passed.
   static Future<void> initialize({bool forceRefresh = false}) async {
     if (_initialized && !forceRefresh) return;
 
@@ -88,17 +88,11 @@ class AppConfig {
     }
 
     if (!kIsWeb) {
-      if (kReleaseMode && !_forceLocalApi) {
-        _useLiveRuntime = true;
-        _initialized = true;
-        return;
-      }
-
       _isEmulator = await isAndroidEmulatorPlatform();
 
       if (_forceLocalApi) {
         _useLiveRuntime = false;
-        _runtimeLocalSupabaseUrl = 'http://$_host:8000';
+        await _resolveLocalSupabaseUrl();
         _initialized = true;
         debugPrint('[AppConfig] Forced local API: $baseUrl (emulator=$_isEmulator)');
         return;
@@ -113,57 +107,57 @@ class AppConfig {
         return;
       }
 
-      // Android emulator / iOS / desktop debug: use local backend if running, else live.
-      final localGateway = 'http://$_host:8082';
-      final localReachable = await probeLocalServer(localGateway);
-      if (localReachable) {
-        _useLiveRuntime = false;
-        final kongReachable = await probeLocalServer(
-          'http://$_host:8000',
-          timeout: const Duration(milliseconds: 350),
-        );
-        _runtimeLocalSupabaseUrl =
-            kongReachable ? 'http://$_host:8000' : localGateway;
-      } else {
+      if (kReleaseMode) {
         _useLiveRuntime = true;
+        _initialized = true;
+        debugPrint('[AppConfig] Release build detected -> using live API: $baseUrl');
+        return;
       }
+
+      // Android emulator and local desktop dev builds always target local backend.
+      _useLiveRuntime = false;
+      await _resolveLocalSupabaseUrl();
       _initialized = true;
       debugPrint(
-        '[AppConfig] Native initialized (emulator=$_isEmulator, live=$_useLiveRuntime) -> $baseUrl',
+        '[AppConfig] Native initialized (emulator=$_isEmulator, live=$_useLiveRuntime) -> $baseUrl (supabase=$supabaseUrl)',
       );
       return;
     }
 
-    // Flutter Web
+    // Flutter Web: route by browser host dynamically.
     final host = getWebHostname();
-    if (!_isWebLocalHost(host)) {
+    if (!isWebLocalHost(host)) {
       _useLiveRuntime = true;
       _initialized = true;
+      debugPrint('[AppConfig] Live web host detected (host=$host) -> $baseUrl');
       return;
     }
 
-    if (_forceLocalApi) {
-      _useLiveRuntime = false;
-      _runtimeLocalSupabaseUrl = 'http://$host:8000';
-      _initialized = true;
-      return;
-    }
-
-    final localGateway = 'http://$host:8082';
-    final localReachable = await probeLocalServer(localGateway);
-    if (localReachable) {
-      _useLiveRuntime = false;
-      final kongReachable = await probeLocalServer(
-        'http://$host:8000',
-        timeout: const Duration(milliseconds: 350),
-      );
-      _runtimeLocalSupabaseUrl =
-          kongReachable ? 'http://$host:8000' : localGateway;
-    } else {
-      _useLiveRuntime = true;
-    }
+    _useLiveRuntime = false;
+    await _resolveLocalSupabaseUrl(hostOverride: host);
     _initialized = true;
-    debugPrint('[AppConfig] Web initialized (host=$host, live=$_useLiveRuntime) -> $baseUrl');
+    debugPrint(
+      '[AppConfig] Local web initialized (host=$host, live=$_useLiveRuntime) -> $baseUrl (supabase=$supabaseUrl)',
+    );
+  }
+
+  static Future<void> _resolveLocalSupabaseUrl({String? hostOverride}) async {
+    final targetHost = hostOverride ?? _host;
+    final kongUrl = 'http://$targetHost:8000';
+    final gatewayUrl = 'http://$targetHost:8082';
+    final results = await Future.wait([
+      probeLocalServer(kongUrl, timeout: const Duration(milliseconds: 1200)),
+      probeLocalServer(gatewayUrl, timeout: const Duration(milliseconds: 1200)),
+    ]);
+    final kongReachable = results[0];
+    final gatewayReachable = results[1];
+    if (kongReachable) {
+      _runtimeLocalSupabaseUrl = kongUrl;
+    } else if (gatewayReachable) {
+      _runtimeLocalSupabaseUrl = gatewayUrl;
+    } else {
+      _runtimeLocalSupabaseUrl = kongUrl;
+    }
   }
 
   @visibleForTesting
@@ -186,12 +180,29 @@ class AppConfig {
     _runtimeLocalSupabaseUrl = null;
   }
 
-  static bool _isWebLocalHost(String host) {
-    return host == 'localhost' ||
-        host == '127.0.0.1' ||
-        host.startsWith('192.168.') ||
-        host.startsWith('10.') ||
-        host.endsWith('.local');
+  @visibleForTesting
+  static bool isWebLocalHost(String host) {
+    final h = host.trim().toLowerCase();
+    if (h == 'localhost' ||
+        h == '127.0.0.1' ||
+        h == '0.0.0.0' ||
+        h == '::1' ||
+        h == '[::1]' ||
+        h.startsWith('192.168.') ||
+        h.startsWith('10.') ||
+        h.endsWith('.local')) {
+      return true;
+    }
+    if (h.startsWith('172.')) {
+      final parts = h.split('.');
+      if (parts.length == 4) {
+        final secondOctet = int.tryParse(parts[1]);
+        if (secondOctet != null && secondOctet >= 16 && secondOctet <= 31) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   // ─── Dynamic host detection ───────────────────────────────────────────────
@@ -211,7 +222,7 @@ class AppConfig {
     if (_forceLocalApi) return false;
     if (_initialized) return _useLiveRuntime;
     if (!kIsWeb) return true;
-    return !_isWebLocalHost(_host);
+    return !isWebLocalHost(_host);
   }
 
   // ─── API Configuration ───────────────────────────────────────────────────
