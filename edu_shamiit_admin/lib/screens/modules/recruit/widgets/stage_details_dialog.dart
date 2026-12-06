@@ -1,4 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
@@ -52,7 +54,6 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
   String _selectedSource = 'All';
 
   final Set<String> _selectedCandidateIds = {};
-  bool _selectAll = false;
 
   final TextEditingController _searchController = TextEditingController();
 
@@ -219,7 +220,6 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
               res['pagination'] as Map<String, dynamic>? ?? _pagination;
           _isLoading = false;
           _selectedCandidateIds.clear();
-          _selectAll = false;
         });
       } else {
         setState(() {
@@ -290,23 +290,26 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Reject Application'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-                'Are you sure you want to reject this candidate application?'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'Rejection Reason',
-                hintText: 'e.g. Qualification mismatch, Failed assessment...',
-                border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                  'Are you sure you want to reject this candidate application?'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'Rejection Reason',
+                  hintText: 'e.g. Qualification mismatch, Failed assessment...',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -481,14 +484,16 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
     }
 
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final availHeight =
+        screenHeight - MediaQuery.viewInsetsOf(context).bottom - 24;
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-          horizontal: screenWidth < 600 ? 12 : 40, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       child: Container(
         width: screenWidth < 600 ? screenWidth - 24 : screenWidth * 0.88,
-        height: MediaQuery.sizeOf(context).height * 0.88,
+        height: availHeight.clamp(180.0, screenHeight * 0.88),
         padding: EdgeInsets.all(screenWidth < 600 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1165,6 +1170,7 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                               scrollDirection: Axis.horizontal,
                               child: SingleChildScrollView(
                                 child: DataTable(
+                                  showCheckboxColumn: false,
                                   headingRowColor: WidgetStateProperty.all(
                                     isDark
                                         ? const Color(0xFF0B0E1B)
@@ -1176,18 +1182,42 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                   columns: [
                                     DataColumn(
                                       label: Checkbox(
-                                        value: _selectAll,
-                                        onChanged: (val) {
+                                        tristate: true,
+                                        value: _candidates.isNotEmpty &&
+                                                _candidates.every((c) =>
+                                                    _selectedCandidateIds
+                                                        .contains(
+                                                            c['candidate_id']
+                                                                .toString()))
+                                            ? true
+                                            : (_candidates.any((c) =>
+                                                    _selectedCandidateIds
+                                                        .contains(
+                                                            c['candidate_id']
+                                                                .toString()))
+                                                ? null
+                                                : false),
+                                        onChanged: (_) {
+                                          final allSel = _candidates
+                                                  .isNotEmpty &&
+                                              _candidates.every((c) =>
+                                                  _selectedCandidateIds
+                                                      .contains(
+                                                          c['candidate_id']
+                                                              .toString()));
                                           setState(() {
-                                            _selectAll = val ?? false;
-                                            if (_selectAll) {
-                                              _selectedCandidateIds.addAll(
+                                            if (allSel) {
+                                              _selectedCandidateIds.removeAll(
                                                 _candidates.map((c) =>
                                                     c['candidate_id']
                                                         .toString()),
                                               );
                                             } else {
-                                              _selectedCandidateIds.clear();
+                                              _selectedCandidateIds.addAll(
+                                                _candidates.map((c) =>
+                                                    c['candidate_id']
+                                                        .toString()),
+                                              );
                                             }
                                           });
                                         },
@@ -1253,10 +1283,6 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                   _selectedCandidateIds
                                                       .remove(candId);
                                                 }
-                                                _selectAll =
-                                                    _selectedCandidateIds
-                                                            .length ==
-                                                        _candidates.length;
                                               });
                                             },
                                           ),
@@ -1754,140 +1780,22 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
             // Pagination Controls
             const SizedBox(height: 12),
             const Divider(height: 1),
-            const SizedBox(height: 12),
-            Builder(
-              builder: (context) {
-                final startRecord = _candidates.isNotEmpty
-                    ? ((currentPage - 1) * _pageSize) + 1
-                    : 0;
-                final endRecord = _candidates.isNotEmpty
-                    ? ((currentPage - 1) * _pageSize) + _candidates.length
-                    : 0;
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _candidates.isEmpty
-                            ? 'Showing 0 to 0 of $totalRecords candidates'
-                            : 'Showing $startRecord to $endRecord of $totalRecords candidates',
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
-                            fontWeight: FontWeight.w500),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Records Per Page Dropdown
-                        Container(
-                          height: 32,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF0B0E1B)
-                                : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                                color: isDark
-                                    ? const Color(0xFF1E293B)
-                                    : const Color(0xFFCBD5E1)),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: AppSearchableDropdown<int>.fromMenuItems(
-                              value: _pageSize,
-                              isDense: true,
-                              dropdownColor: isDark
-                                  ? const Color(0xFF13182C)
-                                  : Colors.white,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF1E293B),
-                                  fontWeight: FontWeight.w600),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 5, child: Text('5 per page')),
-                                DropdownMenuItem(
-                                    value: 10, child: Text('10 per page')),
-                                DropdownMenuItem(
-                                    value: 20, child: Text('20 per page')),
-                                DropdownMenuItem(
-                                    value: 50, child: Text('50 per page')),
-                                DropdownMenuItem(
-                                    value: 100, child: Text('100 per page')),
-                              ],
-                              onChanged: (newSize) {
-                                if (newSize != null && newSize != _pageSize) {
-                                  setState(() {
-                                    _pageSize = newSize;
-                                  });
-                                  _fetchStageData(page: 1);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-
-                        // Navigation Controls
-                        IconButton(
-                          icon: const Icon(Icons.first_page_rounded, size: 18),
-                          tooltip: 'First Page',
-                          onPressed: currentPage > 1
-                              ? () => _fetchStageData(page: 1)
-                              : null,
-                        ),
-                        IconButton(
-                          icon:
-                              const Icon(Icons.chevron_left_rounded, size: 20),
-                          tooltip: 'Previous Page',
-                          onPressed: currentPage > 1
-                              ? () => _fetchStageData(page: currentPage - 1)
-                              : null,
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '$currentPage of $totalPages',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                                color: Theme.of(context).colorScheme.primary),
-                          ),
-                        ),
-                        IconButton(
-                          icon:
-                              const Icon(Icons.chevron_right_rounded, size: 20),
-                          tooltip: 'Next Page',
-                          onPressed: currentPage < totalPages
-                              ? () => _fetchStageData(page: currentPage + 1)
-                              : null,
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.last_page_rounded, size: 18),
-                          tooltip: 'Last Page',
-                          onPressed: currentPage < totalPages
-                              ? () => _fetchStageData(page: totalPages)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ],
-                );
+            const SizedBox(height: 8),
+            AppPaginationBar(
+              currentPage: currentPage,
+              totalItems: totalRecords,
+              pageSize: _pageSize,
+              currentItemCount: _candidates.length,
+              pageSizes: const [5, 10, 20, 50, 100],
+              itemLabel: 'candidates',
+              showContainer: false,
+              padding: EdgeInsets.zero,
+              onPageChanged: (page) => _fetchStageData(page: page),
+              onPageSizeChanged: (newSize) {
+                if (newSize != _pageSize) {
+                  setState(() => _pageSize = newSize);
+                  _fetchStageData(page: 1);
+                }
               },
             ),
           ],

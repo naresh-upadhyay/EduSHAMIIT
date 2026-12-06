@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class JobPreviewDialog extends StatelessWidget {
   final Map<String, dynamic> job;
@@ -86,9 +87,15 @@ class JobPreviewDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 860),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820, maxHeight: 850),
+        constraints: BoxConstraints(
+          maxWidth: 820,
+          maxHeight: (MediaQuery.sizeOf(context).height -
+                  MediaQuery.viewInsetsOf(context).bottom -
+                  24)
+              .clamp(280.0, 850.0),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

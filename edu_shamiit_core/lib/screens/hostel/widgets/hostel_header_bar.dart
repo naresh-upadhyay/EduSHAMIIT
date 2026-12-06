@@ -39,7 +39,7 @@ class HostelHeaderBar extends ConsumerWidget {
       }
     }
     if (availableYears.isEmpty) {
-      availableYears.add('2026 - 2027');
+      availableYears.add('2026-27');
     }
     final selectedYear = availableYears.contains(state.selectedAcademicYear.trim())
         ? state.selectedAcademicYear.trim()

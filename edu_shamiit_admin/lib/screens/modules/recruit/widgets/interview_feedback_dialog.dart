@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class InterviewFeedbackDialog extends StatefulWidget {
   final String interviewId;
@@ -136,7 +137,7 @@ class _InterviewFeedbackDialogState extends State<InterviewFeedbackDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 600),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: math.min(560.0, MediaQuery.sizeOf(context).width - 32),

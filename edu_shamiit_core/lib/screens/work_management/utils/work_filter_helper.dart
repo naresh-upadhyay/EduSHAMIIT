@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../../services/lookup_event_bus.dart';
@@ -145,29 +146,30 @@ class WorkFilterHelper {
   /// Dynamic lookup-driven Work Types, Priorities, Statuses, Categories (sorted with 'All' first).
   static List<String> get workTypeOptions {
     final raw = _cachedLookups?['WORK_ITEM_TYPE'];
-    if (raw != null && raw.isNotEmpty) {
-      final codes = raw
-          .map((e) => (e['code'] ?? e['name'] ?? '').trim().toUpperCase())
-          .where((e) => e.isNotEmpty && e != 'ALL')
-          .toSet()
-          .toList()
-        ..sort();
-      return ['All', ...codes];
+    final list = (raw != null && raw.isNotEmpty)
+        ? (raw
+            .map((e) => (e['code'] ?? e['name'] ?? '').trim().toUpperCase())
+            .where((e) => e.isNotEmpty && e != 'ALL')
+            .toSet()
+            .toList()
+          ..sort())
+        : [
+            'ASSIGNMENT',
+            'BUG',
+            'EPIC',
+            'HOMEWORK',
+            'IMPROVEMENT',
+            'ISSUE',
+            'MILESTONE',
+            'REQUEST',
+            'STORY',
+            'SUBTASK',
+            'TASK',
+          ];
+    if (ApiService.isPlatformMode) {
+      list.removeWhere((t) => t == 'HOMEWORK' || t == 'ASSIGNMENT');
     }
-    return const [
-      'All',
-      'ASSIGNMENT',
-      'BUG',
-      'EPIC',
-      'HOMEWORK',
-      'IMPROVEMENT',
-      'ISSUE',
-      'MILESTONE',
-      'REQUEST',
-      'STORY',
-      'SUBTASK',
-      'TASK',
-    ];
+    return ['All', ...list];
   }
 
   static List<String> get priorityOptions {

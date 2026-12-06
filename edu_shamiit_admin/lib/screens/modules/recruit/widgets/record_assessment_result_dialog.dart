@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class RecordAssessmentResultDialog extends StatefulWidget {
   final String assessmentId;
@@ -125,7 +126,7 @@ class _RecordAssessmentResultDialogState extends State<RecordAssessmentResultDia
     }
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 600),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: math.min(560.0, MediaQuery.sizeOf(context).width - 32),

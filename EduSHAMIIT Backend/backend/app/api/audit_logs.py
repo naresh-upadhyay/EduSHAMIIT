@@ -9,7 +9,7 @@ import time
 import os
 import hashlib
 
-from app.middleware.auth import get_current_user, require_permission
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
@@ -109,6 +109,11 @@ async def list_audit_logs(
     page_size: int = Query(10, ge=1, le=100),
     user=Depends(require_super_admin_or_director)
 ):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        caller_school = resolve_school_id(user, None if (not school_id or school_id == "All Institutions") else school_id)
+        school_id = str(caller_school)
+
     sb = get_supabase()
 
     q = sb.table("audit_logs").select("*").count("exact")
@@ -183,9 +188,14 @@ async def list_audit_logs(
             prev_users = int(sp_metrics.get("prev_users", 0))
             prev_changes = int(sp_metrics.get("prev_changes", 0))
         else:
-            recent_res = await sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", seven_days_ago).aexecute()
+            q_rec = sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", seven_days_ago)
+            q_prv = sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", fourteen_days_ago).lt("created_at", seven_days_ago)
+            if target_sid:
+                q_rec = q_rec.eq("school_id", target_sid)
+                q_prv = q_prv.eq("school_id", target_sid)
+            recent_res = await q_rec.aexecute()
             recent_data = recent_res.data or []
-            prev_res = await sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", fourteen_days_ago).lt("created_at", seven_days_ago).aexecute()
+            prev_res = await q_prv.aexecute()
             prev_data = prev_res.data or []
             curr_total = len(recent_data)
             curr_failed = sum(1 for x in recent_data if x.get("status") == "Failed" or x.get("event_type") == "Login Failed")
@@ -205,18 +215,20 @@ async def list_audit_logs(
         changes_change, changes_inc = calc_change(curr_changes, prev_changes)
     except Exception as e:
         print(f"[Audit Stats] Error: {e}", flush=True)
-        # Fallbacks
-        curr_total, total_change, total_inc = 24589, 18.6, True
-        curr_critical, critical_change, critical_inc = 128, 8.3, True
-        curr_users, users_change, users_inc = 342, 12.4, True
-        curr_failed, failed_change, failed_inc = 89, -4.7, False
-        curr_changes, changes_change, changes_inc = 5672, 20.1, True
+        curr_total, total_change, total_inc = total, 0.0, True
+        curr_critical, critical_change, critical_inc = 0, 0.0, True
+        curr_users, users_change, users_inc = 0, 0.0, True
+        curr_failed, failed_change, failed_inc = 0, 0.0, True
+        curr_changes, changes_change, changes_inc = 0, 0.0, True
 
     try:
-        grand_total_res = await sb.table("audit_logs").select("id").count("exact").limit(1).aexecute()
-        grand_total = grand_total_res.count or curr_total
+        q_gt = sb.table("audit_logs").select("id").count("exact").limit(1)
+        if school_id and school_id != "All Institutions":
+            q_gt = q_gt.eq("school_id", school_id)
+        grand_total_res = await q_gt.aexecute()
+        grand_total = grand_total_res.count if getattr(grand_total_res, "count", None) is not None else total
     except Exception:
-        grand_total = 24589
+        grand_total = total
 
     return {
         "success": True,
@@ -247,6 +259,11 @@ async def export_audit_logs(
     format: str = Query("csv"),
     user=Depends(require_super_admin_or_director)
 ):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        caller_school = resolve_school_id(user, None if (not school_id or school_id == "All Institutions") else school_id)
+        school_id = str(caller_school)
+
     sb = get_supabase()
     q = sb.table("audit_logs").select("*")
 
@@ -347,14 +364,20 @@ async def export_audit_logs(
 @router.get("/audit-logs/institutions")
 async def list_audit_log_institutions(user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    res = await sb.table("schools").select("id, name").order("name").aexecute()
+    q = sb.table("schools").select("id, name").order("name")
+    if not is_cross_institution_caller(user):
+        q = q.eq("id", resolve_school_id(user))
+    res = await q.aexecute()
     return {"success": True, "data": res.data or []}
 
 
 @router.get("/audit-logs/users")
 async def list_audit_log_users(user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    res = await sb.table("audit_logs").select("user_name, user_email").order("user_name").aexecute()
+    q = sb.table("audit_logs").select("user_name, user_email").order("user_name")
+    if not is_cross_institution_caller(user):
+        q = q.eq("school_id", resolve_school_id(user))
+    res = await q.aexecute()
     seen = set()
     unique_users = []
     for u in (res.data or []):

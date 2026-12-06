@@ -282,13 +282,14 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
             }
 
             return Dialog(
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               child: Container(
                 width: MediaQuery.of(context).size.width > 560
                     ? 520
-                    : MediaQuery.of(context).size.width * 0.9,
+                    : MediaQuery.of(context).size.width * 0.94,
                 padding: const EdgeInsets.all(28),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
@@ -854,14 +855,18 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return Dialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
               backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
               child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 480, maxHeight: 560),
+                constraints: BoxConstraints(
+                  maxWidth: 480,
+                  maxHeight: (MediaQuery.sizeOf(context).height -
+                          MediaQuery.viewInsetsOf(context).bottom -
+                          64)
+                      .clamp(240.0, 560.0),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -949,15 +954,19 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                                   context: context,
                                                   builder: (context) =>
                                                       AlertDialog(
+                                                    insetPadding:
+                                                        const ResponsiveInsetPadding(),
                                                     title: Text(
                                                         'Decrypted Value (v${ver['version']})'),
-                                                    content: SelectableText(
-                                                        res['value']
-                                                                ?.toString() ??
-                                                            '',
-                                                        style: const TextStyle(
-                                                            fontFamily:
-                                                                'monospace')),
+                                                    content: SingleChildScrollView(
+                                                      child: SelectableText(
+                                                          res['value']
+                                                                  ?.toString() ??
+                                                              '',
+                                                          style: const TextStyle(
+                                                              fontFamily:
+                                                                  'monospace')),
+                                                    ),
                                                     actions: [
                                                       TextButton(
                                                         child: const Text('Copy'),
@@ -1234,15 +1243,19 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
         children: [
           Row(
             children: [
-              Text(
-                'Vault Secrets',
-                style: GoogleFonts.outfit(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: textPrimary,
+              Expanded(
+                child: Text(
+                  'Vault Secrets',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: () => _showCreateOrEditDialog(),
                 icon: const Icon(Icons.add, size: 14, color: Colors.white),
@@ -1275,28 +1288,30 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
 
     return Row(
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Vault Secrets',
-              style: GoogleFonts.outfit(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
-                color: textPrimary,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Vault Secrets',
+                style: GoogleFonts.outfit(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Securely store and manage sensitive information like API keys, passwords, tokens and certificates.',
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                color: textSecondary,
+              const SizedBox(height: 4),
+              Text(
+                'Securely store and manage sensitive information like API keys, passwords, tokens and certificates.',
+                style: GoogleFonts.dmSans(
+                  fontSize: 13,
+                  color: textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const Spacer(),
+        const SizedBox(width: 16),
         ElevatedButton.icon(
           onPressed: () => _showCreateOrEditDialog(),
           icon: const Icon(Icons.add, size: 16, color: Colors.white),
@@ -1464,7 +1479,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
       String value,
       String subtitle) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
@@ -2169,84 +2184,22 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
 
           // Pagination Footer
           const Divider(height: 1, color: Colors.white10),
-          Padding(
+          AppPaginationBar(
+            currentPage: displayPage,
+            totalItems: totalCount,
+            pageSize: _pageSize,
+            currentItemCount: paginated.length,
+            pageSizes: const [5, 10, 20, 50],
+            itemLabel: 'secrets',
+            showContainer: false,
+            surfaceColor: cardBg,
+            accentColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Row(
-              children: [
-                Text(
-                  'Showing ${totalCount == 0 ? 0 : start + 1} to $end of $totalCount secrets',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.chevron_left, size: 16),
-                  color: displayPage > 1 ? textPrimary : textMuted,
-                  onPressed: displayPage > 1
-                      ? () => setState(() => _currentPage = displayPage - 1)
-                      : null,
-                ),
-                ...List.generate(maxPage, (index) {
-                  final pageNum = index + 1;
-                  return InkWell(
-                    onTap: () => setState(() => _currentPage = pageNum),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: pageNum == displayPage
-                            ? accentColor
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '$pageNum',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: pageNum == displayPage
-                              ? Colors.white
-                              : textSecondary,
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right, size: 16),
-                  color: displayPage < maxPage ? textPrimary : textMuted,
-                  onPressed: displayPage < maxPage
-                      ? () => setState(() => _currentPage = displayPage + 1)
-                      : null,
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white10),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: _pageSize,
-                      dropdownColor: cardBg,
-                      style: GoogleFonts.dmSans(
-                          fontSize: 11, color: textSecondary),
-                      onChanged: (val) {
-                        setState(() {
-                          _pageSize = val!;
-                          _currentPage = 1;
-                        });
-                      },
-                      items: [5, 10, 20, 50].map((s) {
-                        return DropdownMenuItem<int>(
-                            value: s, child: Text('$s / page'));
-                      }).toList(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            onPageChanged: (page) => setState(() => _currentPage = page),
+            onPageSizeChanged: (val) => setState(() {
+              _pageSize = val;
+              _currentPage = 1;
+            }),
           ),
         ],
       ),
@@ -2697,6 +2650,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Confirm Deletion'),
         content: Text(
             'Are you sure you want to permanently delete secret "$name" from the hardware vault?'),

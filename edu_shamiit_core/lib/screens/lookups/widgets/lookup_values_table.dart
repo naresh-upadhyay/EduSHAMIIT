@@ -72,36 +72,50 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
           // Table Header Bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  'Values',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${state.valuesTotalRecords}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF475569),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Values',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${state.valuesTotalRecords}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color:
+                              isDark ? Colors.white : const Color(0xFF475569),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const Spacer(),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                 if (_isReorderMode) ...[
                   // Reorder Controls
                   OutlinedButton(
@@ -300,6 +314,8 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                     ],
                   ),
                 ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -1092,8 +1108,11 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                     // Actions
                     SizedBox(
                       width: 80,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 2,
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (widget.isOwner) ...[
                             // Edit Button
@@ -1101,8 +1120,12 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                               icon: const Icon(Icons.edit_outlined, size: 16),
                               color: Theme.of(context).colorScheme.primary,
                               tooltip: 'Edit Value',
-                              padding: const EdgeInsets.all(4),
-                              constraints: const BoxConstraints(),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 28, height: 28),
+                              style: IconButton.styleFrom(
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap),
                               onPressed: () {
                                 showDialog(
                                   context: context,
@@ -1111,15 +1134,18 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                                 );
                               },
                             ),
-                            const SizedBox(width: 6),
                             // Delete Button
                             IconButton(
                               icon: const Icon(Icons.delete_outline_rounded,
                                   size: 16),
                               color: Colors.red,
                               tooltip: 'Delete Value',
-                              padding: const EdgeInsets.all(4),
-                              constraints: const BoxConstraints(),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 28, height: 28),
+                              style: IconButton.styleFrom(
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap),
                               onPressed: () {
                                 showDialog(
                                   context: context,

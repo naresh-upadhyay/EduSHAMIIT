@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 /// Central Domain Model for Recruitment Pipeline Stages
 class RecruitmentPipelineStage {
@@ -724,13 +725,16 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
     final isAdvance = (selectedInfo?.step ?? 0) > (currentInfo?.step ?? 0);
     final isRollback = (selectedInfo?.step ?? 0) < (currentInfo?.step ?? 0);
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 720),
       child: Container(
-        width: math.min(680.0, MediaQuery.sizeOf(context).width - 32),
+        width: math.min(680.0, mqSize.width - 24),
         constraints: BoxConstraints(
-            maxHeight: math.min(760.0, MediaQuery.sizeOf(context).height * 0.88)),
+            maxHeight: math.min(760.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88))),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),

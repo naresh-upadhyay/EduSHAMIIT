@@ -8,6 +8,7 @@ import '../../providers/permission_provider.dart';
 import '../../services/api_service.dart';
 import '../../utils/nav_helper.dart';
 import '../../widgets/dropdowns/dropdowns.dart';
+import '../../widgets/pagination/app_pagination_bar.dart';
 
 class AlertsNotificationsScreen extends ConsumerStatefulWidget {
   final bool isAcademicPortal;
@@ -500,9 +501,9 @@ class _AlertsNotificationsScreenState
         final width = constraints.maxWidth;
         final int cols;
         const double spacing = 12.0;
-        if (width >= 1100) {
+        if (width >= 660) {
           cols = 4;
-        } else if (width >= 600) {
+        } else if (width >= 380) {
           cols = 2;
         } else {
           cols = 1;
@@ -606,7 +607,7 @@ class _AlertsNotificationsScreenState
         hoverColor: color.withValues(alpha: 0.04),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
                 ? color.withValues(alpha: _isDark ? 0.12 : 0.06)
@@ -629,14 +630,14 @@ class _AlertsNotificationsScreenState
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: isSelected ? 0.20 : 0.10),
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: color, size: 24),
+                child: Icon(icon, color: color, size: 18),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1218,16 +1219,27 @@ class _AlertsNotificationsScreenState
             width: 48,
             child: Center(
               child: Checkbox(
-                value:
-                    _alerts.isNotEmpty && _selectedIds.length == _alerts.length,
+                tristate: true,
+                value: _alerts.isNotEmpty &&
+                        _alerts
+                            .every((a) => _selectedIds.contains(a['id'].toString()))
+                    ? true
+                    : (_alerts
+                            .any((a) => _selectedIds.contains(a['id'].toString()))
+                        ? null
+                        : false),
                 activeColor: Theme.of(context).colorScheme.primary,
-                onChanged: (val) {
+                onChanged: (_) {
+                  final allSel = _alerts.isNotEmpty &&
+                      _alerts
+                          .every((a) => _selectedIds.contains(a['id'].toString()));
                   setState(() {
-                    if (val == true) {
+                    if (allSel) {
+                      _selectedIds
+                          .removeAll(_alerts.map((a) => a['id'].toString()));
+                    } else {
                       _selectedIds
                           .addAll(_alerts.map((a) => a['id'].toString()));
-                    } else {
-                      _selectedIds.clear();
                     }
                   });
                 },
@@ -1837,181 +1849,27 @@ class _AlertsNotificationsScreenState
   }
 
   Widget _buildTableFooter() {
-    final int totalPages = (_totalAlerts / _pageSize).ceil();
-    final int startItem =
-        _totalAlerts == 0 ? 0 : ((_currentPage - 1) * _pageSize) + 1;
-    final int endItem = _currentPage * _pageSize > _totalAlerts
-        ? _totalAlerts
-        : _currentPage * _pageSize;
-
-    final List<int> visiblePages = [];
-    final effectiveTotalPages = totalPages == 0 ? 1 : totalPages;
-    if (effectiveTotalPages <= 5) {
-      visiblePages.addAll(List.generate(effectiveTotalPages, (i) => i + 1));
-    } else {
-      int start = (_currentPage - 2).clamp(1, effectiveTotalPages - 4);
-      visiblePages.addAll(List.generate(5, (i) => start + i));
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 620;
-        final infoRow = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Showing $startItem to $endItem of $_totalAlerts alerts',
-              style: const TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                border: Border.all(color: _borderColor),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: _pageSize,
-                  style: TextStyle(
-                      fontSize: 10,
-                      color: _isDark ? Colors.white : Colors.black87),
-                  dropdownColor: _cardBg,
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _pageSize = val;
-                        _currentPage = 1;
-                      });
-                      _fetchAlertsData();
-                    }
-                  },
-                  items: [5, 10, 20, 50, 100].map((size) {
-                    return DropdownMenuItem<int>(
-                      value: size,
-                      child: Text('$size / page'),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-          ],
-        );
-
-        final paginationControls = SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.chevron_left, size: 16),
-                onPressed: _currentPage > 1
-                    ? () {
-                        setState(() => _currentPage--);
-                        _fetchAlertsData();
-                      }
-                    : null,
-              ),
-              ...visiblePages.map((pageNum) {
-                final isCurrent = _currentPage == pageNum;
-                return InkWell(
-                  onTap: () {
-                    setState(() => _currentPage = pageNum);
-                    _fetchAlertsData();
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: isCurrent
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '$pageNum',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isCurrent
-                            ? Colors.white
-                            : (_isDark ? Colors.white60 : Colors.black87),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-              if (effectiveTotalPages > 5 &&
-                  !visiblePages.contains(effectiveTotalPages)) ...[
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 2),
-                  child: Text('...',
-                      style: TextStyle(color: Colors.grey, fontSize: 11)),
-                ),
-                InkWell(
-                  onTap: () {
-                    setState(() => _currentPage = effectiveTotalPages);
-                    _fetchAlertsData();
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: _currentPage == effectiveTotalPages
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '$effectiveTotalPages',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: _currentPage == effectiveTotalPages
-                            ? Colors.white
-                            : (_isDark ? Colors.white60 : Colors.black87),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.chevron_right, size: 16),
-                onPressed: _currentPage < effectiveTotalPages
-                    ? () {
-                        setState(() => _currentPage++);
-                        _fetchAlertsData();
-                      }
-                    : null,
-              ),
-            ],
-          ),
-        );
-
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: isNarrow
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    infoRow,
-                    const SizedBox(height: 8),
-                    Center(child: paginationControls),
-                  ],
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    infoRow,
-                    paginationControls,
-                  ],
-                ),
-        );
+    return AppPaginationBar(
+      currentPage: _currentPage,
+      totalItems: _totalAlerts,
+      pageSize: _pageSize,
+      currentItemCount: _alerts.length,
+      pageSizes: const [5, 10, 20, 50, 100],
+      itemLabel: 'alerts',
+      showContainer: false,
+      surfaceColor: _cardBg,
+      borderColor: _borderColor,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      onPageChanged: (page) {
+        setState(() => _currentPage = page);
+        _fetchAlertsData();
+      },
+      onPageSizeChanged: (val) {
+        setState(() {
+          _pageSize = val;
+          _currentPage = 1;
+        });
+        _fetchAlertsData();
       },
     );
   }
@@ -2230,7 +2088,15 @@ class _AlertsNotificationsScreenState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11)),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11),
+            ),
+          ),
+          const SizedBox(width: 8),
           Switch(
             value: isEnabled,
             activeThumbColor: const Color(0xFF10B981),

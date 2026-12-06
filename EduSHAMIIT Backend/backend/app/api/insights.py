@@ -1,10 +1,11 @@
 import os
 import httpx
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from typing import Optional, List
-from app.middleware.auth import get_current_user, require_permission
-from app.services.rbac_service import has_permission
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
+from app.services.db_pool import exec_sql
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
@@ -13,88 +14,232 @@ require_super_admin_or_director = require_permission("ai_insights.screen.main.vi
 class ChatPayload(BaseModel):
     message: str
 
+
+def _format_inr(amount: float) -> str:
+    val = int(round(amount or 0))
+    s = str(abs(val))
+    if len(s) > 3:
+        last3 = s[-3:]
+        rest = s[:-3]
+        parts = []
+        while len(rest) > 2:
+            parts.append(rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            parts.append(rest)
+        formatted = ",".join(reversed(parts)) + "," + last3
+    else:
+        formatted = s
+    return f"₹ {'-' if val < 0 else ''}{formatted}"
+
+
 @router.get("")
-async def get_insights(school_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):
+async def get_insights(
+    school_id: Optional[str] = Query(None),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    period: Optional[str] = Query("daily"),
+    user=Depends(require_super_admin_or_director),
+):
     sb = get_supabase()
-    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
-        caller_school_id = user.get("effective_school_id") or user.get("school_id")
-        if not caller_school_id:
-            raise HTTPException(status_code=403, detail="Institute context required")
-        school_id = str(caller_school_id)
+        school_id = resolve_school_id(user, None if school_id in (None, "", "All Institutions") else school_id)
+    target_sid = None if (not school_id or school_id == "All Institutions") else str(school_id)
+
     try:
-        # 1. Fetch insights
+        end_dt = datetime.strptime(end_date[:10], "%Y-%m-%d") if end_date else datetime.utcnow()
+    except Exception:
+        end_dt = datetime.utcnow()
+    try:
+        start_dt = datetime.strptime(start_date[:10], "%Y-%m-%d") if start_date else (end_dt - timedelta(days=6))
+    except Exception:
+        start_dt = end_dt - timedelta(days=6)
+    start_str = start_dt.strftime("%Y-%m-%d")
+    end_str = end_dt.strftime("%Y-%m-%d")
+
+    try:
+        # 1. Fetch insights / recommendations / predictions strictly scoped to institute
         q_insights = sb.table("ai_insights").select("*")
-        if school_id and school_id != "All Institutions":
-            q_insights = q_insights.or_(f"school_id.eq.{school_id},school_id.is.null")
+        q_recs = sb.table("ai_recommendations").select("*")
+        q_preds = sb.table("ai_predictions").select("*")
+        if target_sid:
+            q_insights = q_insights.eq("school_id", target_sid)
+            q_recs = q_recs.eq("school_id", target_sid)
+            q_preds = q_preds.eq("school_id", target_sid)
         else:
             q_insights = q_insights.is_("school_id", "null")
-        res_insights = await q_insights.order("created_at", ascending=False).aexecute()
-        
-        # 2. Fetch recommendations
-        q_recs = sb.table("ai_recommendations").select("*")
-        if school_id and school_id != "All Institutions":
-            q_recs = q_recs.or_(f"school_id.eq.{school_id},school_id.is.null")
-        else:
             q_recs = q_recs.is_("school_id", "null")
-        res_recs = await q_recs.order("created_at", ascending=False).aexecute()
-        
-        # 3. Fetch predictions
-        q_preds = sb.table("ai_predictions").select("*")
-        if school_id and school_id != "All Institutions":
-            q_preds = q_preds.or_(f"school_id.eq.{school_id},school_id.is.null")
-        else:
             q_preds = q_preds.is_("school_id", "null")
-        res_preds = await q_preds.order("created_at", ascending=False).aexecute()
 
-        # Real DB counts instead of hardcoded figures
-        is_filtered = bool(school_id and school_id != "All Institutions")
-        q_users = sb.table("profiles").select("id", count="exact")
-        q_tickets = sb.table("it_support_tickets").select("id", count="exact")
-        if is_filtered:
-            q_users = q_users.eq("school_id", school_id)
-            q_tickets = q_tickets.eq("school_id", school_id)
-        users_res = await q_users.aexecute()
-        tickets_res = await q_tickets.aexecute()
-        active_users_count = users_res.count if getattr(users_res, "count", None) is not None else len(users_res.data or [])
-        tickets_count = tickets_res.count if getattr(tickets_res, "count", None) is not None else len(tickets_res.data or [])
+        res_insights = await q_insights.order("created_at", ascending=False).aexecute()
+        res_recs = await q_recs.order("created_at", ascending=False).aexecute()
+        res_preds = await q_preds.order("created_at", ascending=False).aexecute()
 
         insights_list = res_insights.data or []
         recs_list = res_recs.data or []
         preds_list = res_preds.data or []
 
+        # 2. Real institute KPIs from database
+        kpi_rows = await exec_sql(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM public.profiles p
+                 WHERE (%s::uuid IS NULL OR p.school_id = %s::uuid)
+                   AND COALESCE(p.status, 'Active') <> 'Inactive') AS active_users,
+                (SELECT COUNT(*) FROM public.profiles p
+                 WHERE (%s::uuid IS NULL OR p.school_id = %s::uuid)
+                   AND p.role = 'student'
+                   AND p.created_at::date BETWEEN %s::date AND %s::date) AS new_admissions,
+                (SELECT COUNT(*) FROM public.notifications n
+                 WHERE (%s::uuid IS NULL OR n.school_id = %s::uuid)
+                   AND LOWER(COALESCE(n.category, '')) = 'system_alert'
+                   AND LOWER(COALESCE(n.status, 'New')) <> 'resolved') AS system_alerts,
+                (SELECT COUNT(*) FROM public.notifications n
+                 WHERE (%s::uuid IS NULL OR n.school_id = %s::uuid)
+                   AND LOWER(COALESCE(n.category, '')) = 'system_alert'
+                   AND LOWER(COALESCE(n.priority, '')) = 'critical'
+                   AND LOWER(COALESCE(n.status, 'New')) <> 'resolved') AS critical_alerts,
+                (SELECT COUNT(*) FROM public.notifications n
+                 WHERE (%s::uuid IS NULL OR n.school_id = %s::uuid)
+                   AND LOWER(COALESCE(n.category, '')) = 'system_alert'
+                   AND LOWER(COALESCE(n.priority, '')) IN ('warning', 'high')
+                   AND LOWER(COALESCE(n.status, 'New')) <> 'resolved') AS warning_alerts,
+                (SELECT COUNT(*) FROM public.it_support_tickets t
+                 WHERE (%s::uuid IS NULL OR t.school_id = %s::uuid)
+                   AND COALESCE(t.status, 'Open') NOT IN ('Closed', 'Resolved')) AS open_tickets,
+                (SELECT COALESCE(SUM(pay.amount_paid), 0) FROM public.student_fee_payments pay
+                 WHERE (%s::uuid IS NULL OR pay.school_id = %s::uuid)
+                   AND UPPER(COALESCE(pay.status, 'SUCCESS')) IN ('SUCCESS', 'COMPLETED', 'VERIFIED_SUCCESS')) AS fees_collected,
+                (SELECT COALESCE(ROUND(AVG(CASE WHEN adr.status = 'present' THEN 100.0 ELSE 0.0 END), 1), 0)
+                 FROM public.attendance_daily_records adr
+                 WHERE (%s::uuid IS NULL OR adr.school_id = %s::uuid)) AS attendance_avg
+            """,
+            (
+                target_sid, target_sid,
+                target_sid, target_sid, start_str, end_str,
+                target_sid, target_sid,
+                target_sid, target_sid,
+                target_sid, target_sid,
+                target_sid, target_sid,
+                target_sid, target_sid,
+                target_sid, target_sid,
+            ),
+        )
+        kr = kpi_rows[0] if kpi_rows else {}
+        active_users_count = int(kr.get("active_users") or 0)
+        new_admissions = int(kr.get("new_admissions") or 0)
+        system_alerts_count = int(kr.get("system_alerts") or 0)
+        critical_alerts = int(kr.get("critical_alerts") or 0)
+        warning_alerts = int(kr.get("warning_alerts") or 0)
+        tickets_count = int(kr.get("open_tickets") or 0)
+        fees_collected_val = float(kr.get("fees_collected") or 0)
+        attendance_avg_val = float(kr.get("attendance_avg") or 0)
+
+        # 3. User Activity Trend from audit_logs
+        if (period or "daily").lower() == "weekly":
+            trend_rows = await exec_sql(
+                """
+                WITH buckets AS (
+                    SELECT generate_series(0, 5) AS idx
+                )
+                SELECT
+                    'Wk ' || (6 - b.idx)::text AS label,
+                    COUNT(a.id)::int AS events_count,
+                    COUNT(DISTINCT a.user_email)::int AS active_users_count
+                FROM buckets b
+                LEFT JOIN public.audit_logs a
+                  ON (%s::uuid IS NULL OR a.school_id = %s::uuid)
+                 AND a.created_at >= DATE_TRUNC('week', %s::date::timestamp) - (b.idx * INTERVAL '1 week')
+                 AND a.created_at < DATE_TRUNC('week', %s::date::timestamp) - ((b.idx - 1) * INTERVAL '1 week')
+                GROUP BY b.idx
+                ORDER BY b.idx DESC;
+                """,
+                (target_sid, target_sid, end_str, end_str),
+            )
+        else:
+            trend_rows = await exec_sql(
+                """
+                WITH days AS (
+                    SELECT generate_series(%s::date, %s::date, INTERVAL '1 day')::date AS d
+                )
+                SELECT
+                    TO_CHAR(days.d, 'DD Mon') AS label,
+                    COUNT(a.id)::int AS events_count,
+                    COUNT(DISTINCT a.user_email)::int AS active_users_count
+                FROM days
+                LEFT JOIN public.audit_logs a
+                  ON (%s::uuid IS NULL OR a.school_id = %s::uuid)
+                 AND a.created_at::date = days.d
+                GROUP BY days.d
+                ORDER BY days.d ASC;
+                """,
+                (start_str, end_str, target_sid, target_sid),
+            )
+
+        # 4. Top Modules by Usage from audit_logs
+        mod_rows = await exec_sql(
+            """
+            WITH mods AS (
+                SELECT COALESCE(NULLIF(TRIM(module), ''), 'General') AS module_name, COUNT(*)::int AS cnt
+                FROM public.audit_logs
+                WHERE (%s::uuid IS NULL OR school_id = %s::uuid)
+                GROUP BY 1
+                ORDER BY 2 DESC
+                LIMIT 5
+            ),
+            tot AS (
+                SELECT GREATEST(COALESCE(SUM(cnt), 0), 1) AS total_cnt FROM mods
+            )
+            SELECT m.module_name AS module, m.cnt AS count,
+                   ROUND((m.cnt::numeric / t.total_cnt) * 100, 1)::float AS percentage
+            FROM mods m, tot t
+            ORDER BY m.cnt DESC;
+            """,
+            (target_sid, target_sid),
+        )
+
+        # Health score derived dynamically from open critical alerts and unresolved tickets
+        health_score = max(0, min(100, 100 - (critical_alerts * 5) - min(20, warning_alerts * 2) - min(15, tickets_count))) if active_users_count > 0 else 0
+        health_status = "Healthy" if health_score >= 85 else ("Attention" if health_score >= 60 else ("No Data" if active_users_count == 0 else "Critical"))
+
         metrics = {
-            "overall_health_score": 100 if active_users_count > 0 else 0,
-            "overall_health_status": "Healthy" if active_users_count > 0 else "No Data",
+            "overall_health_score": health_score,
+            "overall_health_status": health_status,
             "active_users": active_users_count,
-            "active_users_change": "0%",
-            "notifications": len(insights_list),
-            "critical_alerts": sum(1 for i in insights_list if str(i.get("severity", "")).lower() == "critical"),
-            "warning_alerts": sum(1 for i in insights_list if str(i.get("severity", "")).lower() == "warning"),
+            "active_users_change": f"{new_admissions} new" if new_admissions else "Active",
+            "system_alerts": system_alerts_count,
+            "notifications": system_alerts_count,
+            "critical_alerts": critical_alerts,
+            "warning_alerts": warning_alerts,
             "predicted_issues": len(preds_list),
-            "automation_savings": 0,
-            "new_admissions": 0,
-            "new_admissions_change": "0%",
-            "fees_collected": "₹ 0",
-            "fees_collected_change": "0%",
-            "attendance_avg": 0,
-            "attendance_avg_change": "0%",
+            "automation_savings": len(recs_list) * 2,
+            "new_admissions": new_admissions,
+            "new_admissions_change": "This Period",
+            "fees_collected": _format_inr(fees_collected_val),
+            "fees_collected_raw": fees_collected_val,
+            "fees_collected_change": "Verified",
+            "attendance_avg": attendance_avg_val,
+            "attendance_avg_change": "Recorded Avg",
             "support_tickets": tickets_count,
-            "support_tickets_change": "0%",
-            "system_uptime": 100.0,
-            "system_uptime_change": "0%",
+            "support_tickets_change": "Open",
+            "system_uptime": 100.0 if active_users_count > 0 else 0.0,
+            "system_uptime_change": "Online",
             "automation_executions": len(recs_list),
-            "automation_executions_change": "0%",
+            "automation_executions_change": "Active Rules",
         }
-        
+
         return {
             "success": True,
             "data": {
                 "insights": insights_list,
                 "recommendations": recs_list,
                 "predictions": preds_list,
-                "metrics": metrics
-            }
+                "metrics": metrics,
+                "user_activity_trend": trend_rows or [],
+                "top_modules": mod_rows or [],
+                "date_range": {"start_date": start_str, "end_date": end_str},
+            },
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch insights data: {e}")

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_school_id, is_cross_institution_caller
 from app.services.results_assessment_service import (
     check_ra_permission,
     generate_excel_workbook,
@@ -26,8 +26,7 @@ router = APIRouter()
 
 
 def _resolve_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> str:
-    from app.services.rbac_service import has_permission
-    is_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    is_cross = is_cross_institution_caller(user)
     if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", ""):
         if is_cross or requested_school_id == header_school_id:
             return requested_school_id

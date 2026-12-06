@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -144,13 +145,18 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final maxH = (MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom -
+            48)
+        .clamp(280.0, 720.0);
     return Dialog(
+      insetPadding: const ResponsiveInsetPadding(),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 580),
-        padding: const EdgeInsets.all(22),
+        constraints: BoxConstraints(maxWidth: 580, maxHeight: maxH),
+        padding: const EdgeInsets.all(20),
         child: SingleChildScrollView(
-          child: Column(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -472,26 +478,23 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
               const SizedBox(height: 12),
 
               // Approval Toggle & Expiry
-              Row(
-                children: [
-                  Expanded(
-                    child: SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Require Approval',
-                          style: TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: const Text(
-                          'Route to administrator review before publishing',
-                          style: TextStyle(
-                              fontSize: 10.5, color: Color(0xFF64748B))),
-                      value: _approvalRequired,
-                      activeThumbColor: Theme.of(context).colorScheme.primary,
-                      onChanged: (val) =>
-                          setState(() => _approvalRequired = val),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
+              LayoutBuilder(
+                builder: (context, box) {
+                  final toggle = SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Require Approval',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    subtitle: const Text(
+                        'Route to administrator review before publishing',
+                        style: TextStyle(
+                            fontSize: 10.5, color: Color(0xFF64748B))),
+                    value: _approvalRequired,
+                    activeThumbColor: Theme.of(context).colorScheme.primary,
+                    onChanged: (val) =>
+                        setState(() => _approvalRequired = val),
+                  );
+                  final expiryBtn = OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12),
@@ -511,21 +514,39 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                       );
                       if (picked != null) setState(() => _expiryDate = picked);
                     },
-                  ),
-                ],
+                  );
+                  if (box.maxWidth < 460) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        toggle,
+                        const SizedBox(height: 6),
+                        expiryBtn,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: toggle),
+                      const SizedBox(width: 8),
+                      expiryBtn,
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 20),
 
               // Actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
                 children: [
                   OutlinedButton(
                     onPressed:
                         _isUploading ? null : () => Navigator.of(context).pop(),
                     child: const Text('Cancel'),
                   ),
-                  const SizedBox(width: 12),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
@@ -644,157 +665,168 @@ class _CreateFolderDialogState extends State<CreateFolderDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final maxH = (MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom -
+            48)
+        .clamp(240.0, 560.0);
     return Dialog(
+      insetPadding: const ResponsiveInsetPadding(),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 480),
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        constraints: BoxConstraints(maxWidth: 480, maxHeight: maxH),
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(Icons.create_new_folder_rounded,
-                        color: Theme.of(context).colorScheme.primary, size: 22),
+                    Row(
+                      children: [
+                        Icon(Icons.create_new_folder_rounded,
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 22),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Create New Folder',
+                          style: TextStyle(
+                            fontFamily: AppFonts.heading,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => Navigator.of(context).pop()),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                if (_error != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFFEE2E2),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: Text(_error!,
+                        style: const TextStyle(
+                            color: Color(0xFFDC2626), fontSize: 12)),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                TextField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Folder Name *',
+                    hintText: 'e.g. Science Lab Manuals',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                AppSearchableDropdownFormField<String?>.fromMenuItems(
+                  isExpanded: true,
+                  initialValue: _parentId,
+                  decoration: const InputDecoration(
+                      labelText: 'Parent Folder', border: OutlineInputBorder()),
+                  items: [
+                    const DropdownMenuItem(
+                        value: null,
+                        child: Text('📁 My Drive (Root)',
+                            overflow: TextOverflow.ellipsis)),
+                    ...widget.folders
+                        .where((f) => f.canUpload)
+                        .map((f) => DropdownMenuItem(
+                              value: f.id,
+                              child: Text(
+                                '📁 ${f.name}${f.isSharedWithMe ? " (Shared)" : ""}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )),
+                  ],
+                  onChanged: (val) => setState(() => _parentId = val),
+                ),
+                const SizedBox(height: 12),
+
+                // Color Palette Selector
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('Color Accent: ',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
+                    ...[
+                      '#2563EB',
+                      '#059669',
+                      '#7C3AED',
+                      '#EA580C',
+                      '#D97706',
+                      '#64748B'
+                    ].map((cHex) {
+                      final hex = cHex.replaceAll('#', '');
+                      final col = Color(int.parse('FF$hex', radix: 16));
+                      final isSelected = _color == cHex;
+                      return GestureDetector(
+                        onTap: () => setState(() => _color = cHex),
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: col,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: isSelected
+                                    ? Colors.black
+                                    : Colors.transparent,
+                                width: 2),
+                          ),
+                          child: isSelected
+                              ? const Icon(Icons.check,
+                                  size: 14, color: Colors.white)
+                              : null,
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Cancel')),
                     const SizedBox(width: 10),
-                    const Text(
-                      'Create New Folder',
-                      style: TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                      ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          foregroundColor: Colors.white),
+                      onPressed: _isCreating ? null : _submit,
+                      child: _isCreating
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2))
+                          : const Text('Create Folder'),
                     ),
                   ],
                 ),
-                IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () => Navigator.of(context).pop()),
               ],
             ),
-            const SizedBox(height: 16),
-
-            if (_error != null) ...[
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
-                    borderRadius: BorderRadius.circular(8)),
-                child: Text(_error!,
-                    style: const TextStyle(
-                        color: Color(0xFFDC2626), fontSize: 12)),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Folder Name *',
-                hintText: 'e.g. Science Lab Manuals',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            AppSearchableDropdownFormField<String?>.fromMenuItems(
-              isExpanded: true,
-              initialValue: _parentId,
-              decoration: const InputDecoration(
-                  labelText: 'Parent Folder', border: OutlineInputBorder()),
-              items: [
-                const DropdownMenuItem(
-                    value: null,
-                    child: Text('📁 My Drive (Root)',
-                        overflow: TextOverflow.ellipsis)),
-                ...widget.folders
-                    .where((f) => f.canUpload)
-                    .map((f) => DropdownMenuItem(
-                          value: f.id,
-                          child: Text(
-                            '📁 ${f.name}${f.isSharedWithMe ? " (Shared)" : ""}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )),
-              ],
-              onChanged: (val) => setState(() => _parentId = val),
-            ),
-            const SizedBox(height: 12),
-
-            // Color Palette Selector
-            Row(
-              children: [
-                const Text('Color Accent: ',
-                    style:
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                const SizedBox(width: 8),
-                ...[
-                  '#2563EB',
-                  '#059669',
-                  '#7C3AED',
-                  '#EA580C',
-                  '#D97706',
-                  '#64748B'
-                ].map((cHex) {
-                  final hex = cHex.replaceAll('#', '');
-                  final col = Color(int.parse('FF$hex', radix: 16));
-                  final isSelected = _color == cHex;
-                  return GestureDetector(
-                    onTap: () => setState(() => _color = cHex),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: col,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color:
-                                isSelected ? Colors.black : Colors.transparent,
-                            width: 2),
-                      ),
-                      child: isSelected
-                          ? const Icon(Icons.check,
-                              size: 14, color: Colors.white)
-                          : null,
-                    ),
-                  );
-                }),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel')),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white),
-                  onPressed: _isCreating ? null : _submit,
-                  child: _isCreating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2))
-                      : const Text('Create Folder'),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -1036,18 +1068,21 @@ class _ShareDocumentDialogState extends State<ShareDocumentDialog> {
     final textMuted =
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final maxH =
+        (MediaQuery.sizeOf(context).height - kbBottom - 40).clamp(260.0, 720.0);
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       backgroundColor: cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: math.min(540.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
-          maxHeight: math.min(720.0, MediaQuery.sizeOf(context).height * 0.88),
+          maxHeight: maxH,
         ),
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(20),
         child: SingleChildScrollView(
-          child: Column(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1771,17 +1806,20 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final maxH =
+        (MediaQuery.sizeOf(context).height - kbBottom - 40).clamp(260.0, 640.0);
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: math.min(480.0, MediaQuery.sizeOf(context).width - 32),
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+          maxHeight: maxH,
         ),
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(20),
         child: SingleChildScrollView(
-          child: Column(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2335,40 +2373,43 @@ class _DocumentRequestsManagerDialogState
             const SizedBox(height: 12),
 
             // Filter Tabs
-            Row(
-              children: [
-                'All',
-                'Pending',
-                'In Progress',
-                'Fulfilled',
-                'Rejected'
-              ].map((status) {
-                final isSelected = _selectedStatusFilter == status;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(status,
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w500)),
-                    selected: isSelected,
-                    selectedColor: Theme.of(context).colorScheme.primary,
-                    labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : textPrimary),
-                    backgroundColor: widget.isDark
-                        ? const Color(0xFF0F172A)
-                        : const Color(0xFFF1F5F9),
-                    onSelected: (val) {
-                      if (val) {
-                        setState(() => _selectedStatusFilter = status);
-                        _refresh();
-                      }
-                    },
-                  ),
-                );
-              }).toList(),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  'All',
+                  'Pending',
+                  'In Progress',
+                  'Fulfilled',
+                  'Rejected'
+                ].map((status) {
+                  final isSelected = _selectedStatusFilter == status;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(status,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500)),
+                      selected: isSelected,
+                      selectedColor: Theme.of(context).colorScheme.primary,
+                      labelStyle: TextStyle(
+                          color: isSelected ? Colors.white : textPrimary),
+                      backgroundColor: widget.isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF1F5F9),
+                      onSelected: (val) {
+                        if (val) {
+                          setState(() => _selectedStatusFilter = status);
+                          _refresh();
+                        }
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
             const SizedBox(height: 12),
 

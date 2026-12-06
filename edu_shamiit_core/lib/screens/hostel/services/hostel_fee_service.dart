@@ -4,7 +4,7 @@ import '../models/hostel_fee_models.dart';
 class HostelFeeService {
   final ApiService _api = ApiService();
 
-  Future<Map<String, dynamic>> getFeeSummary({String academicYear = '2026 - 2027'}) async {
+  Future<Map<String, dynamic>> getFeeSummary({String academicYear = '2026-27'}) async {
     try {
       final res = await _api.get(
         '/hostel/fees/summary',
@@ -40,7 +40,7 @@ class HostelFeeService {
   }
 
   Future<Map<String, dynamic>> getStudentFees({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String search = '',
     String? hostelId,
     String? className,
@@ -160,13 +160,13 @@ class HostelFeeService {
     return [];
   }
 
-  Future<List<HostelFeePlanModel>> getFeeStructures({String academicYear = '2026 - 2027'}) async {
+  Future<List<HostelFeePlanModel>> getFeeStructures({String academicYear = '2026-27'}) async {
     final res = await getFeeStructuresPaged(academicYear: academicYear, pageSize: 100);
     return res['plans'] as List<HostelFeePlanModel>;
   }
 
   Future<Map<String, dynamic>> getFeeStructuresPaged({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     int page = 1,
     int pageSize = 10,
     String? sortBy,
@@ -206,7 +206,7 @@ class HostelFeeService {
     return await _api.post('/hostel/fees/structures', payload);
   }
 
-  Future<Map<String, dynamic>> assignFeePlan(String studentId, String feePlanId, {String academicYear = '2026 - 2027'}) async {
+  Future<Map<String, dynamic>> assignFeePlan(String studentId, String feePlanId, {String academicYear = '2026-27'}) async {
     return await _api.post('/hostel/fees/assign', {
       'student_id': studentId,
       'fee_plan_id': feePlanId,
@@ -217,7 +217,7 @@ class HostelFeeService {
   Future<Map<String, dynamic>> getInvoices({
     String? studentId,
     String? status,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     int page = 1,
     int pageSize = 10,
     String? sortBy,
@@ -360,7 +360,7 @@ class HostelFeeService {
     return await _api.patch('/hostel/fees/refunds/$refundId/approve', payload);
   }
 
-  Future<Map<String, dynamic>> getReport(String reportType, {String academicYear = '2026 - 2027'}) async {
+  Future<Map<String, dynamic>> getReport(String reportType, {String academicYear = '2026-27'}) async {
     try {
       final res = await _api.get(
         '/hostel/fees/reports/$reportType',

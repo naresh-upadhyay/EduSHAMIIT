@@ -559,14 +559,15 @@ class CalendarHeaderWidget extends ConsumerWidget {
               ),
             ],
           ),
-          content: Consumer(
-            builder: (context, ref, _) {
-              return SizedBox(
-                width: 320,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          content: SingleChildScrollView(
+            child: Consumer(
+              builder: (context, ref, _) {
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                     Text(
                       'Schedule Category',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF0F172A)),
@@ -722,8 +723,9 @@ class CalendarHeaderWidget extends ConsumerWidget {
                     ),
                   ],
                 ),
-              );
-            },
+                );
+              },
+            ),
           ),
           actions: [
             TextButton(

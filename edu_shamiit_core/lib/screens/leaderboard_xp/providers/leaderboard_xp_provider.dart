@@ -84,7 +84,8 @@ class LeaderboardXpState {
       period != 'CURRENT_TERM';
 
   String get defaultFinancialYear {
-    final years = options.lookup('FINANCIAL_YEAR');
+    final academic = options.lookup('ACADEMIC_YEAR');
+    final years = academic.isNotEmpty ? academic : options.lookup('FINANCIAL_YEAR');
     return years.isNotEmpty ? years.first.label : '2026-27';
   }
 
@@ -237,7 +238,7 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
     );
     try {
       final opts = await _api.getFilterOptions(forceRefresh: true);
-      final fys = opts.lookup('FINANCIAL_YEAR');
+      final fys = opts.lookup('ACADEMIC_YEAR');
       final defPeriod = opts.settings['default_ranking_period']?.toString();
       state = state.copyWith(
         options: opts,

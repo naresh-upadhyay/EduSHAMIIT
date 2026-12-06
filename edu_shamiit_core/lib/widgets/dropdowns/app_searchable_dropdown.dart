@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'anchored_dropdown_overlay.dart';
 import 'dropdown_models.dart';
 
 /// Enterprise-grade searchable dropdown for toolbars, filters, table headers,
@@ -258,17 +259,19 @@ class AppSearchableDropdown<T> extends StatefulWidget {
 
 class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
   final LayerLink _layerLink = LayerLink();
+  final AnchoredDropdownController _overlayCtrl = AnchoredDropdownController();
+
+  @override
+  void dispose() {
+    _overlayCtrl.dismiss(notify: false);
+    super.dispose();
+  }
 
   void _showDropdownMenu() {
     if (widget.onChanged == null || widget.items.isEmpty) return;
 
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
-
-    final targetOffset = renderBox.localToGlobal(Offset.zero);
-    final targetSize = renderBox.size;
-    final mediaQuery = MediaQuery.of(context);
-    final screenSize = mediaQuery.size;
 
     final sortedItems = widget.pinAllOption
         ? DropdownHelper.sortOptions<T>(
@@ -278,88 +281,52 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
           )
         : widget.items;
 
-    final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 380.0);
     final rawWidth = widget.dropdownWidth ??
-        (widget.width != null ? widget.width!.clamp(240.0, 380.0) : 260.0);
-    final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
-
-    final estimatedNeededHeight =
-        (96.0 + sortedItems.length * 38.0).clamp(120.0, widget.maxDropdownHeight);
-
-    // Calculate vertical position (flip up if not enough space below)
-    final spaceBelow = screenSize.height - (targetOffset.dy + targetSize.height);
-    final spaceAbove = targetOffset.dy;
-    final openUpwards =
-        spaceBelow < estimatedNeededHeight + 16 && spaceAbove > spaceBelow;
-
-    // Calculate horizontal position (stay within screen bounds)
-    double left = targetOffset.dx;
-    if (left + menuWidth > screenSize.width - 12) {
-      left = screenSize.width - menuWidth - 12;
-    }
-    if (left < 12) left = 12;
-
-    double? top;
-    double? bottom;
-    double maxHeight;
-    if (openUpwards) {
-      maxHeight = (spaceAbove - 16).clamp(120.0, widget.maxDropdownHeight);
-      bottom = (screenSize.height - targetOffset.dy) + 4;
-    } else {
-      maxHeight = (spaceBelow - 16).clamp(120.0, widget.maxDropdownHeight);
-      top = targetOffset.dy + targetSize.height + 4;
-    }
+        (widget.width != null
+            ? widget.width!.clamp(220.0, 380.0)
+            : (renderBox.size.width >= 200.0
+                ? renderBox.size.width.clamp(200.0, 420.0)
+                : 250.0));
 
     final theme = Theme.of(context);
     final popupColor = widget.dropdownColor ??
-        (theme.brightness == Brightness.dark ? const Color(0xFF0F172A) : Colors.white);
-    final popupIsDark = ThemeData.estimateBrightnessForColor(popupColor) == Brightness.dark;
+        (theme.brightness == Brightness.dark
+            ? const Color(0xFF0F172A)
+            : Colors.white);
+    final popupIsDark =
+        ThemeData.estimateBrightnessForColor(popupColor) == Brightness.dark;
 
-    showDialog<_DropdownMenuResult<T>>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (dialogCtx) {
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () => Navigator.of(dialogCtx).pop(),
-              ),
-            ),
-            Positioned(
-              left: left,
-              top: top,
-              bottom: bottom,
-              width: menuWidth,
-              child: _DropdownMenuPopover<T>(
-                label: widget.label ?? 'Option',
-                currentValue: widget.value,
-                items: sortedItems,
-                maxHeight: maxHeight,
-                itemLabel: widget.itemLabel,
-                itemSubtitle: widget.itemSubtitle,
-                itemIcon: widget.itemIcon,
-                itemIconColor: widget.itemIconColor,
-                itemIcons: widget.itemIcons,
-                itemColors: widget.itemColors,
-                allowClear: widget.allowClear,
-                isDark: popupIsDark,
-                surfaceColor: popupColor,
-                accentColor: theme.colorScheme.primary,
-                onSelected: (val) {
-                  Navigator.of(dialogCtx).pop(_DropdownMenuResult<T>(val));
-                },
-              ),
-            ),
-          ],
+    _overlayCtrl.show(
+      anchorContext: context,
+      layerLink: _layerLink,
+      desiredWidth: rawWidth,
+      desiredMaxHeight: widget.maxDropdownHeight,
+      itemCount: sortedItems.length,
+      builder: (overlayCtx, dynamicMaxHeight) {
+        return _DropdownMenuPopover<T>(
+          label: widget.label ?? 'Option',
+          currentValue: widget.value,
+          items: sortedItems,
+          maxHeight: dynamicMaxHeight,
+          itemLabel: widget.itemLabel,
+          itemSubtitle: widget.itemSubtitle,
+          itemIcon: widget.itemIcon,
+          itemIconColor: widget.itemIconColor,
+          itemIcons: widget.itemIcons,
+          itemColors: widget.itemColors,
+          allowClear: widget.allowClear,
+          isDark: popupIsDark,
+          surfaceColor: popupColor,
+          accentColor: theme.colorScheme.primary,
+          onSelected: (val) {
+            _overlayCtrl.dismiss(notify: false);
+            if (val != widget.value) {
+              widget.onChanged?.call(val);
+            }
+          },
         );
       },
-    ).then((result) {
-      if (result != null && result.value != widget.value) {
-        widget.onChanged?.call(result.value);
-      }
-    });
+    );
   }
 
   @override
@@ -394,7 +361,7 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
         ? Colors.transparent
         : (isNonDefault
             ? accent
-            : (isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)));
+            : (isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8)));
 
     final bgColor = isBorderless
         ? Colors.transparent
@@ -882,9 +849,4 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
       ),
     );
   }
-}
-
-class _DropdownMenuResult<T> {
-  final T? value;
-  const _DropdownMenuResult(this.value);
 }

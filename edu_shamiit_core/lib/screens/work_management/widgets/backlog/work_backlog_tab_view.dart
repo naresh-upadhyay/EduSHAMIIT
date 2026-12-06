@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -2601,175 +2602,27 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     required String epicNumber,
     required bool isDark,
   }) {
-    final totalPages = (totalStories / _pageSize).ceil().clamp(1, 9999);
-    final currentPage = _currentPage.clamp(1, totalPages);
-    final startIdx =
-        totalStories == 0 ? 0 : ((currentPage - 1) * _pageSize) + 1;
-    final endIdx = (currentPage * _pageSize).clamp(0, totalStories);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 780;
-          final infoWidget = Text(
-            totalStories == 0
-                ? 'Showing 0 work items'
-                : 'Showing $startIdx - $endIdx of $effectiveTotal work items (under $epicNumber)',
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-            ),
-            overflow: TextOverflow.ellipsis,
-          );
-
-          final controlsWidget = SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Rows per page: ',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-                DropdownButtonHideUnderline(
-                  child: AppSearchableDropdown<int>.fromMenuItems(
-                    value: _pageSize,
-                    isDense: true,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                    dropdownColor:
-                        isDark ? const Color(0xFF13182C) : Colors.white,
-                    items: const [
-                      DropdownMenuItem(value: 5, child: Text('5')),
-                      DropdownMenuItem(value: 10, child: Text('10')),
-                      DropdownMenuItem(value: 20, child: Text('20')),
-                      DropdownMenuItem(value: 50, child: Text('50')),
-                      DropdownMenuItem(value: 100, child: Text('100')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _pageSize = val;
-                          _currentPage = 1;
-                        });
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 14),
-                IconButton(
-                  icon: const Icon(Icons.first_page_rounded, size: 18),
-                  color: currentPage > 1
-                      ? Theme.of(context).colorScheme.primary
-                      : const Color(0xFFCBD5E1),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: currentPage > 1
-                      ? () => setState(() => _currentPage = 1)
-                      : null,
-                ),
-                const SizedBox(width: 6),
-                IconButton(
-                  icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                  color: currentPage > 1
-                      ? Theme.of(context).colorScheme.primary
-                      : const Color(0xFFCBD5E1),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: currentPage > 1
-                      ? () => setState(() => _currentPage = currentPage - 1)
-                      : null,
-                ),
-                const SizedBox(width: 6),
-                ...List.generate(totalPages.clamp(1, 5), (idx) {
-                  final p = idx + 1;
-                  final isCurrent = p == currentPage;
-                  return InkWell(
-                    onTap: () => setState(() => _currentPage = p),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isCurrent
-                            ? Theme.of(context).colorScheme.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '$p',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isCurrent
-                              ? Colors.white
-                              : (isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569)),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(width: 6),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                  color: currentPage < totalPages
-                      ? Theme.of(context).colorScheme.primary
-                      : const Color(0xFFCBD5E1),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: currentPage < totalPages
-                      ? () => setState(() => _currentPage = currentPage + 1)
-                      : null,
-                ),
-                const SizedBox(width: 6),
-                IconButton(
-                  icon: const Icon(Icons.last_page_rounded, size: 18),
-                  color: currentPage < totalPages
-                      ? Theme.of(context).colorScheme.primary
-                      : const Color(0xFFCBD5E1),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: currentPage < totalPages
-                      ? () => setState(() => _currentPage = totalPages)
-                      : null,
-                ),
-              ],
-            ),
-          );
-
-          if (isNarrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                infoWidget,
-                const SizedBox(height: 8),
-                controlsWidget,
-              ],
-            );
-          } else {
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(child: infoWidget),
-                const SizedBox(width: 12),
-                Flexible(child: controlsWidget),
-              ],
-            );
-          }
-        },
-      ),
+    final currentPage = _currentPage.clamp(
+      1,
+      (totalStories / _pageSize).ceil().clamp(1, 9999),
+    );
+    final currentCount = totalStories == 0
+        ? 0
+        : (currentPage * _pageSize).clamp(0, totalStories) -
+            ((currentPage - 1) * _pageSize);
+    return AppPaginationBar(
+      currentPage: currentPage,
+      totalItems: totalStories,
+      pageSize: _pageSize,
+      currentItemCount: currentCount,
+      pageSizes: const [5, 10, 20, 50, 100],
+      itemLabel: 'stories ($effectiveTotal items under $epicNumber)',
+      showContainer: false,
+      onPageChanged: (p) => setState(() => _currentPage = p),
+      onPageSizeChanged: (val) => setState(() {
+        _pageSize = val;
+        _currentPage = 1;
+      }),
     );
   }
 

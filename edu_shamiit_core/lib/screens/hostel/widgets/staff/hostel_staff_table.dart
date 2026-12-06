@@ -398,11 +398,15 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                     label: SizedBox(
                       width: 24,
                       child: Checkbox(
-                        value: allSelected,
-                        tristate: state.selectedStaffAssignmentIds.isNotEmpty &&
-                            !allSelected,
-                        onChanged: (val) {
-                          notifier.selectAllStaff(val == true);
+                        value: allSelected
+                            ? true
+                            : (roster.any((s) => state.selectedStaffAssignmentIds
+                                    .contains(s.assignmentId))
+                                ? null
+                                : false),
+                        tristate: true,
+                        onChanged: (_) {
+                          notifier.selectAllStaff(!allSelected);
                         },
                       ),
                     ),

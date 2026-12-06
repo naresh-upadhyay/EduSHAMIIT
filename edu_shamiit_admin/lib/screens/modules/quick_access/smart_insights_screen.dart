@@ -23,7 +23,14 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
   List<dynamic> _recommendations = [];
   List<dynamic> _predictions = [];
   Map<String, dynamic> _metrics = {};
+  List<dynamic> _activityTrend = [];
+  List<dynamic> _topModules = [];
   List<dynamic> _chatHistory = [];
+  String _selectedPeriod = "Daily";
+  DateTimeRange _dateRange = DateTimeRange(
+    start: DateTime.now().subtract(const Duration(days: 6)),
+    end: DateTime.now(),
+  );
 
   final TextEditingController _chatController = TextEditingController();
   final ScrollController _chatScrollController = ScrollController();
@@ -31,7 +38,9 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchSchools();
+    if (ApiService.isPlatformMode) {
+      _fetchSchools();
+    }
     _fetchData();
     _fetchChatHistory();
   }
@@ -61,17 +70,31 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       _isLoading = true;
     });
     try {
-      final queryParam = _selectedSchoolId == "All Institutions"
-          ? ""
-          : "?school_id=$_selectedSchoolId";
-      final res =
-          await ApiService().get('/admin/insights$queryParam', useCache: false);
+      final startStr = DateFormat('yyyy-MM-dd').format(_dateRange.start);
+      final endStr = DateFormat('yyyy-MM-dd').format(_dateRange.end);
+      final params = <String>[
+        'start_date=$startStr',
+        'end_date=$endStr',
+        'period=${_selectedPeriod.toLowerCase()}',
+        if (ApiService.isPlatformMode && _selectedSchoolId != "All Institutions")
+          'school_id=$_selectedSchoolId',
+      ];
+      final res = await ApiService().get(
+        '/admin/insights?${params.join('&')}',
+        useCache: false,
+      );
       if (mounted && res['success'] == true && res['data'] != null) {
         setState(() {
           _insights = res['data']['insights'] ?? [];
           _recommendations = res['data']['recommendations'] ?? [];
           _predictions = res['data']['predictions'] ?? [];
           _metrics = res['data']['metrics'] ?? {};
+          _activityTrend = res['data']['user_activity_trend'] ?? [];
+          _topModules = res['data']['top_modules'] ?? [];
+          _isLoading = false;
+        });
+      } else if (mounted) {
+        setState(() {
           _isLoading = false;
         });
       }
@@ -206,8 +229,10 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           ],
         ),
         actions: [
-          _buildInstitutionFilter(isDark),
-          const SizedBox(width: 12),
+          if (ApiService.isPlatformMode) ...[
+            _buildInstitutionFilter(isDark),
+            const SizedBox(width: 12),
+          ],
           _buildDateRangeButton(isDark),
           const SizedBox(width: 12),
           ElevatedButton.icon(
@@ -372,8 +397,21 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
   }
 
   Widget _buildDateRangeButton(bool isDark) {
+    final startLabel = DateFormat('MMM d').format(_dateRange.start);
+    final endLabel = DateFormat('MMM d, yyyy').format(_dateRange.end);
     return InkWell(
-      onTap: () {},
+      onTap: () async {
+        final picked = await showDateRangePicker(
+          context: context,
+          firstDate: DateTime(2023),
+          lastDate: DateTime.now().add(const Duration(days: 30)),
+          initialDateRange: _dateRange,
+        );
+        if (picked != null && mounted) {
+          setState(() => _dateRange = picked);
+          _fetchData();
+        }
+      },
       borderRadius: BorderRadius.circular(8),
       child: Container(
         height: 36,
@@ -390,7 +428,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 size: 14, color: isDark ? Colors.grey : Colors.black54),
             const SizedBox(width: 8),
             Text(
-              "May 18 – May 24, 2025",
+              "$startLabel – $endLabel",
               style: TextStyle(
                 color: isDark ? Colors.white70 : Colors.black87,
                 fontSize: 12,
@@ -404,67 +442,48 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
   }
 
   Widget _buildKPIMetricsRow(bool isDark, bool isWide) {
+    final healthScore = (_metrics['overall_health_score'] as num?)?.toDouble() ?? 0;
+    final activeUsers = (_metrics['active_users'] as num?)?.toInt() ?? 0;
+    final systemAlerts = (_metrics['system_alerts'] as num?)?.toInt() ?? 0;
+    final criticalAlerts = (_metrics['critical_alerts'] as num?)?.toInt() ?? 0;
+    final warningAlerts = (_metrics['warning_alerts'] as num?)?.toInt() ?? 0;
+    final predictedIssues = (_metrics['predicted_issues'] as num?)?.toInt() ?? 0;
+    final autoSavings = (_metrics['automation_savings'] as num?)?.toDouble() ?? 0;
+
     final list = [
       _buildKPICard(
         title: "Overall Health Score",
-        value: "${_metrics['overall_health_score'] ?? 92}/100",
-        subtitle: _metrics['overall_health_status'] ?? "Excellent",
+        value: "${healthScore.toInt()}/100",
+        subtitle: _metrics['overall_health_status']?.toString() ?? "No Data",
         icon: Icons.favorite_rounded,
         iconColor: const Color(0xFF10B981),
-        chart: SizedBox(
-          width: 50,
-          height: 20,
-          child: LineChart(
-            LineChartData(
-              gridData: const FlGridData(show: false),
-              titlesData: const FlTitlesData(show: false),
-              borderData: FlBorderData(show: false),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: const [
-                    FlSpot(0, 70),
-                    FlSpot(1, 75),
-                    FlSpot(2, 72),
-                    FlSpot(3, 85),
-                    FlSpot(4, 92)
-                  ],
-                  isCurved: true,
-                  color: const Color(0xFF10B981),
-                  barWidth: 1.5,
-                  dotData: const FlDotData(show: false),
-                )
-              ],
-            ),
-          ),
-        ),
       ),
       _buildKPICard(
-        title:
-            "Active Users (${_selectedSchoolId == 'All Institutions' ? 'All' : 'School'})",
-        value: NumberFormat('#,###').format(_metrics['active_users'] ?? 12478),
-        subtitle:
-            "${_metrics['active_users_change'] ?? '↑ 8.6%'} from last 7 days",
+        title: ApiService.isPlatformMode && _selectedSchoolId == 'All Institutions'
+            ? "Active Users (All)"
+            : "Active Users (Institute)",
+        value: NumberFormat('#,##0').format(activeUsers),
+        subtitle: "${_metrics['active_users_change'] ?? 'Active'}",
         icon: Icons.people_outline_rounded,
         iconColor: Theme.of(context).colorScheme.primary,
       ),
       _buildKPICard(
         title: "System Alerts",
-        value: "${_metrics['system_alerts'] ?? 7}",
-        subtitle:
-            "${_metrics['critical_alerts'] ?? 3} Critical • ${_metrics['warning_alerts'] ?? 4} Warning",
+        value: "$systemAlerts",
+        subtitle: "$criticalAlerts Critical • $warningAlerts Warning",
         icon: Icons.shield_outlined,
         iconColor: const Color(0xFFEF4444),
       ),
       _buildKPICard(
         title: "Predicted Issues",
-        value: "${_metrics['predicted_issues'] ?? 5}",
+        value: "$predictedIssues",
         subtitle: "View predictions →",
         icon: Icons.warning_amber_rounded,
         iconColor: const Color(0xFFF59E0B),
       ),
       _buildKPICard(
         title: "Automation Savings",
-        value: "${_metrics['automation_savings'] ?? 32.5} hrs",
+        value: "${autoSavings.toStringAsFixed(1)} hrs",
         subtitle: "This week",
         icon: Icons.smart_toy_outlined,
         iconColor: const Color(0xFF06B6D4),
@@ -797,7 +816,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
-                    value: "Daily",
+                    value: _selectedPeriod,
                     dropdownColor:
                         isDark ? const Color(0xFF1E293B) : Colors.white,
                     style: TextStyle(
@@ -805,7 +824,12 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
-                    onChanged: (_) {},
+                    onChanged: (val) {
+                      if (val != null && val != _selectedPeriod) {
+                        setState(() => _selectedPeriod = val);
+                        _fetchData();
+                      }
+                    },
                     items: const [
                       DropdownMenuItem(value: "Daily", child: Text("Daily")),
                       DropdownMenuItem(value: "Weekly", child: Text("Weekly")),
@@ -824,43 +848,42 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           const SizedBox(height: 8),
           SizedBox(
             height: 140,
-            child: LineChart(
-              LineChartData(
-                gridData: const FlGridData(show: false),
-                titlesData: const FlTitlesData(show: false),
-                borderData: FlBorderData(show: false),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: const [
-                      FlSpot(0, 5),
-                      FlSpot(1, 9.8),
-                      FlSpot(2, 8),
-                      FlSpot(3, 11),
-                      FlSpot(4, 9.5),
-                      FlSpot(5, 12)
-                    ],
-                    isCurved: true,
-                    color: const Color(0xFF3B82F6),
-                    barWidth: 2,
-                    dotData: const FlDotData(show: false),
+            child: _activityTrend.isEmpty
+                ? const Center(
+                    child: Text(
+                      "No recorded activity in this date range",
+                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  )
+                : LineChart(
+                    LineChartData(
+                      gridData: const FlGridData(show: false),
+                      titlesData: const FlTitlesData(show: false),
+                      borderData: FlBorderData(show: false),
+                      lineBarsData: [
+                        LineChartBarData(
+                          spots: List.generate(_activityTrend.length, (i) {
+                            final v = (_activityTrend[i]['events_count'] as num?)?.toDouble() ?? 0.0;
+                            return FlSpot(i.toDouble(), v);
+                          }),
+                          isCurved: true,
+                          color: const Color(0xFF3B82F6),
+                          barWidth: 2,
+                          dotData: const FlDotData(show: false),
+                        ),
+                        LineChartBarData(
+                          spots: List.generate(_activityTrend.length, (i) {
+                            final v = (_activityTrend[i]['active_users_count'] as num?)?.toDouble() ?? 0.0;
+                            return FlSpot(i.toDouble(), v);
+                          }),
+                          isCurved: true,
+                          color: const Color(0xFF10B981),
+                          barWidth: 2,
+                          dotData: const FlDotData(show: false),
+                        ),
+                      ],
+                    ),
                   ),
-                  LineChartBarData(
-                    spots: const [
-                      FlSpot(0, 3),
-                      FlSpot(1, 5.5),
-                      FlSpot(2, 4.2),
-                      FlSpot(3, 7.8),
-                      FlSpot(4, 6.2),
-                      FlSpot(5, 8.5)
-                    ],
-                    isCurved: true,
-                    color: const Color(0xFF10B981),
-                    barWidth: 2,
-                    dotData: const FlDotData(show: false),
-                  ),
-                ],
-              ),
-            ),
           ),
           const SizedBox(height: 14),
           const Text("Top Modules by Usage",
@@ -869,74 +892,68 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                   fontWeight: FontWeight.bold,
                   color: Colors.grey)),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                flex: 40,
-                child: SizedBox(
-                  height: 100,
-                  child: PieChart(
-                    PieChartData(
-                      sectionsSpace: 2,
-                      centerSpaceRadius: 30,
-                      sections: [
-                        PieChartSectionData(
-                            value: 28.5,
-                            color: Theme.of(context).colorScheme.primary,
-                            radius: 12,
-                            showTitle: false),
-                        PieChartSectionData(
-                            value: 23.1,
-                            color: const Color(0xFF10B981),
-                            radius: 12,
-                            showTitle: false),
-                        PieChartSectionData(
-                            value: 18.7,
-                            color: const Color(0xFFF59E0B),
-                            radius: 12,
-                            showTitle: false),
-                        PieChartSectionData(
-                            value: 16.4,
-                            color: const Color(0xFF06B6D4),
-                            radius: 12,
-                            showTitle: false),
-                        PieChartSectionData(
-                            value: 13.3,
-                            color: const Color(0xFFEF4444),
-                            radius: 12,
-                            showTitle: false),
-                      ],
+          if (_topModules.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                "No module usage events recorded yet for this institute.",
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+            )
+          else
+            Builder(builder: (context) {
+              final palette = [
+                Theme.of(context).colorScheme.primary,
+                const Color(0xFF10B981),
+                const Color(0xFFF59E0B),
+                const Color(0xFF06B6D4),
+                const Color(0xFFEF4444),
+              ];
+              return Row(
+                children: [
+                  Expanded(
+                    flex: 40,
+                    child: SizedBox(
+                      height: 100,
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 2,
+                          centerSpaceRadius: 30,
+                          sections: List.generate(_topModules.length, (i) {
+                            final pct = (_topModules[i]['percentage'] as num?)?.toDouble() ?? 0.0;
+                            return PieChartSectionData(
+                              value: pct > 0 ? pct : 1.0,
+                              color: palette[i % palette.length],
+                              radius: 12,
+                              showTitle: false,
+                            );
+                          }),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 60,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _LegendRow(
-                        label: "Attendance (28.5%)",
-                        color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(height: 4),
-                    const _LegendRow(
-                        label: "Examinations (23.1%)",
-                        color: Color(0xFF10B981)),
-                    const SizedBox(height: 4),
-                    const _LegendRow(
-                        label: "Fees (18.7%)", color: Color(0xFFF59E0B)),
-                    const SizedBox(height: 4),
-                    const _LegendRow(
-                        label: "Academics (16.4%)", color: Color(0xFF06B6D4)),
-                    const SizedBox(height: 4),
-                    const _LegendRow(
-                        label: "Others (13.3%)", color: Color(0xFFEF4444)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    flex: 60,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: List.generate(_topModules.length, (i) {
+                        final m = _topModules[i];
+                        final name = m['module']?.toString() ?? 'General';
+                        final pct = (m['percentage'] as num?)?.toDouble() ?? 0.0;
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: i == _topModules.length - 1 ? 0 : 4),
+                          child: _LegendRow(
+                            label: "$name (${pct.toStringAsFixed(1)}%)",
+                            color: palette[i % palette.length],
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              );
+            }),
         ],
       ),
     );
@@ -1234,21 +1251,21 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             children: [
               _buildGlanceMetric(
                 label: "New Admissions",
-                value: "${_metrics['new_admissions'] ?? 342}",
-                change: _metrics['new_admissions_change'] ?? "+12.5%",
+                value: "${_metrics['new_admissions'] ?? 0}",
+                change: _metrics['new_admissions_change'] ?? "This Period",
                 isPositive: true,
               ),
               _buildGlanceMetric(
                 label: "Fees Collected",
-                value: "${_metrics['fees_collected'] ?? '₹ 48.7 L'}",
-                change: _metrics['fees_collected_change'] ?? "-5.3%",
-                isPositive: false,
+                value: "${_metrics['fees_collected'] ?? '₹ 0'}",
+                change: _metrics['fees_collected_change'] ?? "Verified",
+                isPositive: true,
               ),
               _buildGlanceMetric(
                 label: "Attendance Avg.",
-                value: "${_metrics['attendance_avg'] ?? 78}%",
-                change: _metrics['attendance_avg_change'] ?? "-4.0%",
-                isPositive: false,
+                value: "${_metrics['attendance_avg'] ?? 0}%",
+                change: _metrics['attendance_avg_change'] ?? "Recorded Avg",
+                isPositive: true,
               ),
             ],
           ),
@@ -1257,20 +1274,20 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             children: [
               _buildGlanceMetric(
                 label: "Support Tickets",
-                value: "${_metrics['support_tickets'] ?? 128}",
-                change: _metrics['support_tickets_change'] ?? "+8.1%",
+                value: "${_metrics['support_tickets'] ?? 0}",
+                change: _metrics['support_tickets_change'] ?? "Open",
                 isPositive: true,
               ),
               _buildGlanceMetric(
                 label: "System Uptime",
-                value: "${_metrics['system_uptime'] ?? 99.9}%",
-                change: _metrics['system_uptime_change'] ?? "+0.1%",
+                value: "${_metrics['system_uptime'] ?? 0}%",
+                change: _metrics['system_uptime_change'] ?? "Online",
                 isPositive: true,
               ),
               _buildGlanceMetric(
                 label: "Automation Exec.",
-                value: "${_metrics['automation_executions'] ?? 1234}",
-                change: _metrics['automation_executions_change'] ?? "+15.6%",
+                value: "${_metrics['automation_executions'] ?? 0}",
+                change: _metrics['automation_executions_change'] ?? "Active Rules",
                 isPositive: true,
               ),
             ],

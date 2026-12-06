@@ -28,7 +28,7 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
 
   Future<void> _loadAcademicYears() async {
     final list =
-        await AcademicLookupHelper.instance.getActiveLookup('FINANCIAL_YEAR');
+        await AcademicLookupHelper.instance.getActiveLookup('ACADEMIC_YEAR');
     if (mounted) {
       setState(() {
         _academicYears = list;

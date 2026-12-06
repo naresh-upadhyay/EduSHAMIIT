@@ -144,7 +144,7 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
         ? dateFormat.format(member.createdAt!)
         : (member.membershipStartDate != null
             ? dateFormat.format(member.membershipStartDate!)
-            : '12 Apr 2025');
+            : '-');
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

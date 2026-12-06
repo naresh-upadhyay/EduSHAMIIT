@@ -212,7 +212,7 @@ class HostelIdCardDialog extends StatelessWidget {
                           Text('ID: HST-${student.rollNo}',
                               style: const TextStyle(
                                   fontSize: 11, color: Colors.white70)),
-                          const Text('VALID: 2024 - 2025',
+                          const Text('VALID: 2024-25',
                               style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
@@ -273,7 +273,7 @@ class HostelIdCardDialog extends StatelessWidget {
     buffer.writeln('Blood Group    : ${student.bloodGroup}');
     buffer.writeln('Emergency No   : ${student.emergencyContact}');
     buffer.writeln('Warden Contact : ${student.wardenContact}');
-    buffer.writeln('Academic Year  : 2024 - 2025');
+    buffer.writeln('Academic Year  : 2024-25');
     buffer.writeln('Status         : ACTIVE RESIDENT');
     buffer.writeln('==================================================');
     buffer.writeln('Issued by: Chief Warden Office, EduSHAMIIT');

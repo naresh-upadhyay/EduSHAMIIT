@@ -1,4 +1,4 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
@@ -15,6 +15,7 @@ import 'dialogs/raise_book_issue_request_dialog.dart';
 import 'dialogs/bulk_operations_dialog.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 
 class BookTable extends ConsumerStatefulWidget {
   const BookTable({super.key});
@@ -768,9 +769,8 @@ class _BookTableState extends ConsumerState<BookTable> {
                     ],
                   ),
                 ),
-              Scrollbar(
+              DesktopHorizontalScrollbar(
                 controller: _horizontalScrollCtrl,
-                thumbVisibility: true,
                 child: SingleChildScrollView(
                   controller: _horizontalScrollCtrl,
                   scrollDirection: Axis.horizontal,
@@ -1438,235 +1438,19 @@ class _BookTableState extends ConsumerState<BookTable> {
 
   Widget _buildPaginationFooter(
       BookState state, BookNotifier notifier, bool isDark, bool isDesktop) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: isDesktop
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Left: Records count & Page Size Selector
-                Row(
-                  children: [
-                    Text(
-                      'Showing ${state.books.length} of ${state.totalRecords} records',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    const SizedBox(width: 20),
-                    Text(
-                      'Records per page:',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFCBD5E1),
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: AppSearchableDropdown<int>.fromMenuItems(
-                          value: state.pageSize,
-                          isDense: true,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color:
-                                isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
-                          dropdownColor:
-                              isDark ? const Color(0xFF1E293B) : Colors.white,
-                          icon: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
-                          ),
-                          items: const [10, 25, 50, 100].map((size) {
-                            return DropdownMenuItem<int>(
-                              value: size,
-                              child: Text('$size'),
-                            );
-                          }).toList(),
-                          onChanged: (newSize) {
-                            if (newSize != null) {
-                              notifier.setPageSize(newSize);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                // Right: Navigation Buttons
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.first_page_rounded, size: 20),
-                      tooltip: 'First Page',
-                      onPressed: state.currentPage > 1
-                          ? () => notifier.setPage(1)
-                          : null,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                      tooltip: 'Previous Page',
-                      onPressed: state.currentPage > 1
-                          ? () => notifier.setPage(state.currentPage - 1)
-                          : null,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'Page ${state.currentPage} of ${state.totalPages > 0 ? state.totalPages : 1}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color:
-                              isDark ? Colors.white : const Color(0xFF1E293B),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                      tooltip: 'Next Page',
-                      onPressed: state.currentPage < state.totalPages
-                          ? () => notifier.setPage(state.currentPage + 1)
-                          : null,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.last_page_rounded, size: 20),
-                      tooltip: 'Last Page',
-                      onPressed: state.currentPage < state.totalPages
-                          ? () => notifier.setPage(state.totalPages)
-                          : null,
-                    ),
-                  ],
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${state.books.length} / ${state.totalRecords} records',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          'Per page: ',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
-                          ),
-                        ),
-                        Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: AppSearchableDropdown<int>.fromMenuItems(
-                              value: state.pageSize,
-                              isDense: true,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
-                              ),
-                              dropdownColor: isDark
-                                  ? const Color(0xFF1E293B)
-                                  : Colors.white,
-                              items: const [10, 25, 50, 100].map((size) {
-                                return DropdownMenuItem<int>(
-                                  value: size,
-                                  child: Text('$size'),
-                                );
-                              }).toList(),
-                              onChanged: (newSize) {
-                                if (newSize != null) {
-                                  notifier.setPageSize(newSize);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                      onPressed: state.currentPage > 1
-                          ? () => notifier.setPage(state.currentPage - 1)
-                          : null,
-                    ),
-                    Text(
-                      'Page ${state.currentPage} of ${state.totalPages > 0 ? state.totalPages : 1}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF1E293B),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                      onPressed: state.currentPage < state.totalPages
-                          ? () => notifier.setPage(state.currentPage + 1)
-                          : null,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+    return AppPaginationBar(
+      currentPage: state.currentPage,
+      totalItems: state.totalRecords,
+      pageSize: state.pageSize,
+      currentItemCount: state.books.length,
+      itemLabel: 'books',
+      showContainer: false,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 20 : 12,
+        vertical: 12,
+      ),
+      onPageChanged: notifier.setPage,
+      onPageSizeChanged: notifier.setPageSize,
     );
   }
 }

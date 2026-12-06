@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
+import '../../../services/screen_share_service.dart';
 import '../../../utils/js_helper.dart';
 
 /// Class representing a chat message in the live meeting room
@@ -955,6 +956,13 @@ class InAppLiveRoomService extends ChangeNotifier {
     final enable = !_isScreenSharing;
     try {
       if (enable) {
+        final ready = await ScreenShareService.prepareForScreenShare();
+        if (!ready) {
+          _isScreenSharing = false;
+          notifyListeners();
+          _roomUpdateController.add(null);
+          return false;
+        }
         // Starting screen sharing -> access real display stream
         bool sfuStarted = false;
         if (_room != null && _room!.connectionState == ConnectionState.connected) {
@@ -980,6 +988,7 @@ class InAppLiveRoomService extends ChangeNotifier {
           _localScreenShareTrack?.stop();
           _localScreenShareTrack?.dispose();
           _localScreenShareTrack = null;
+          ScreenShareService.stopService();
           notifyListeners();
           _roomUpdateController.add(null);
         };
@@ -999,6 +1008,7 @@ class InAppLiveRoomService extends ChangeNotifier {
           } catch (_) {}
           _localScreenShareTrack = null;
         }
+        await ScreenShareService.stopService();
         _isScreenSharing = false;
       }
       notifyListeners();
@@ -1006,6 +1016,7 @@ class InAppLiveRoomService extends ChangeNotifier {
       return _isScreenSharing;
     } catch (e) {
       debugPrint('[LiveKitService] toggleScreenShare error: $e');
+      await ScreenShareService.stopService();
       _isScreenSharing = false;
       if (_localScreenShareTrack != null) {
         try {
@@ -1350,6 +1361,7 @@ class InAppLiveRoomService extends ChangeNotifier {
       await _room!.disconnect();
       _room = null;
     }
+    await ScreenShareService.stopService();
     _safeNotify();
     _safeRoomUpdate();
   }
@@ -1357,6 +1369,7 @@ class InAppLiveRoomService extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    ScreenShareService.stopService();
     _heartbeatTimer?.cancel();
     if (_localAudioTrack != null) {
       try {

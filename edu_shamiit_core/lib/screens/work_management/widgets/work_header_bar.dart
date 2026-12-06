@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../../utils/nav_helper.dart';
 
 class WorkHeaderBar extends StatelessWidget {
@@ -159,17 +160,19 @@ class WorkHeaderBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(
-                    value: 'HOMEWORK',
-                    child: Row(
-                      children: [
-                        Icon(Icons.school_outlined, size: 18, color: Color(0xFF10B981)),
-                        SizedBox(width: 10),
-                        Text('New Homework', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      ],
+                  if (!ApiService.isPlatformMode) ...[
+                    const PopupMenuDivider(),
+                    const PopupMenuItem(
+                      value: 'HOMEWORK',
+                      child: Row(
+                        children: [
+                          Icon(Icons.school_outlined, size: 18, color: Color(0xFF10B981)),
+                          SizedBox(width: 10),
+                          Text('New Homework', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
                 child: Container(
                   height: 38,

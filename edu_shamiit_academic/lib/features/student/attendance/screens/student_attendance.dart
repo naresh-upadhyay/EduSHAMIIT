@@ -3,7 +3,9 @@ import 'package:edu_shamiit_academic/core/providers/student_providers.dart';
 import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1861,7 +1863,6 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
     final pagination = state.pagination;
     final totalCount = (pagination['total_count'] as num? ?? state.records.length).toInt();
     final page = (pagination['page'] as num? ?? state.page).toInt();
-    final totalPages = (pagination['total_pages'] as num? ?? 1).toInt();
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -2053,30 +2054,19 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
             ),
 
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Showing ${state.records.length} of $totalCount records (Page $page of $totalPages)',
-                style: TextStyle(fontSize: 12.5, color: _txtSecondary(isDark)),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded),
-                    onPressed: page > 1
-                        ? () => ref.read(attendanceProvider.notifier).fetchAttendance(page: page - 1)
-                        : null,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right_rounded),
-                    onPressed: page < totalPages
-                        ? () => ref.read(attendanceProvider.notifier).fetchAttendance(page: page + 1)
-                        : null,
-                  ),
-                ],
-              ),
-            ],
+          AppPaginationBar(
+            currentPage: page,
+            totalItems: totalCount,
+            pageSize: state.pageSize,
+            currentItemCount: state.records.length,
+            pageSizes: const [10, 15, 25, 50],
+            itemLabel: 'records',
+            showContainer: false,
+            onPageChanged: (p) =>
+                ref.read(attendanceProvider.notifier).fetchAttendance(page: p),
+            onPageSizeChanged: (s) => ref
+                .read(attendanceProvider.notifier)
+                .fetchAttendance(page: 1, pageSize: s),
           ),
         ],
       ),
@@ -2543,7 +2533,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
           builder: (ctx, setDlgState) {
             return AlertDialog(
               backgroundColor: _cardBg(isDark),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [

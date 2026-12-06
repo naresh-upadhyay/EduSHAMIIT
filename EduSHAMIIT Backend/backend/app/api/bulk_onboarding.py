@@ -201,16 +201,16 @@ async def download_student_fees_template(
     if entity == "invoices":
         headers = FEE_INVOICE_HEADERS
         rows = [
-            ["aarav@shamiit.com", "", "", "Term 1 Tuition Fee", "Tuition", "Quarterly", "2026 - 2027", 12500, "2026-07-10", "Q1 tuition installment"],
-            ["", "ADM-2026-101", "", "Annual Lab & Library Fee", "Lab", "Annual", "2026 - 2027", 3500, "2026-08-15", "Science lab charges"],
+            ["aarav@shamiit.com", "", "", "Term 1 Tuition Fee", "Tuition", "Quarterly", "2026-27", 12500, "2026-07-10", "Q1 tuition installment"],
+            ["", "ADM-2026-101", "", "Annual Lab & Library Fee", "Lab", "Annual", "2026-27", 3500, "2026-08-15", "Science lab charges"],
         ]
         fname, sheet = f"student_fee_invoices_template.{format}", "Fee_Invoices_Template"
     else:
         headers = FEE_STRUCTURE_HEADERS
         rows = [
-            ["Tuition Fee - Class 10", "Tuition", "10", "All Sections", "Monthly", "Monthly", 4500, 10, 5, 100, "FLAT", "2026 - 2027", "true", "false", "Standard monthly tuition"],
-            ["Admission & Registration", "Admission", "All Classes", "All Sections", "One-Time", "One-Time", 15000, 15, 0, 0, "FLAT", "2026 - 2027", "true", "false", "One-time admission charge"],
-            ["Computer Lab Fee", "Lab", "10", "A", "Quarterly", "Quarterly", 2000, 10, 5, 50, "FLAT", "2026 - 2027", "true", "false", "Quarterly IT lab access"],
+            ["Tuition Fee - Class 10", "Tuition", "10", "All Sections", "Monthly", "Monthly", 4500, 10, 5, 100, "FLAT", "2026-27", "true", "false", "Standard monthly tuition"],
+            ["Admission & Registration", "Admission", "All Classes", "All Sections", "One-Time", "One-Time", 15000, 15, 0, 0, "FLAT", "2026-27", "true", "false", "One-time admission charge"],
+            ["Computer Lab Fee", "Lab", "10", "A", "Quarterly", "Quarterly", 2000, 10, 5, 50, "FLAT", "2026-27", "true", "false", "Quarterly IT lab access"],
         ]
         fname, sheet = f"student_fee_structures_template.{format}", "Fee_Structures_Template"
 
@@ -223,7 +223,7 @@ async def download_student_fees_template(
 async def export_student_fees_full(
     entity: str = Query("roster", pattern="^(roster|structures|invoices)$"),
     format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     user: dict = Depends(require_bulk_admin),
 ):
     school_id = resolve_school_id(user)
@@ -295,7 +295,7 @@ async def _process_student_fees_bulk(
             title = get_field(raw, "title", "invoice_title") or "Fee Invoice"
             fee_type = get_field(raw, "fee_type", "type") or "Tuition"
             fee_plan = get_field(raw, "fee_plan", "billing_cycle") or "Monthly"
-            acad_year = get_field(raw, "academic_year") or "2026 - 2027"
+            acad_year = get_field(raw, "academic_year") or "2026-27"
             due_date = safe_date_str(get_field(raw, "due_date"))
             notes = get_field(raw, "notes") or "Bulk imported invoice"
 
@@ -349,7 +349,7 @@ async def _process_student_fees_bulk(
             freq = get_field(raw, "frequency_type", "frequency") or "Monthly"
             cycle = get_field(raw, "billing_cycle", "cycle") or freq
             late_type = (get_field(raw, "late_fine_type") or "FLAT").upper()
-            acad_year = get_field(raw, "academic_year") or "2026 - 2027"
+            acad_year = get_field(raw, "academic_year") or "2026-27"
             mandatory = safe_bool(get_field(raw, "mandatory", "is_mandatory"), True)
             refundable = safe_bool(get_field(raw, "refundable", "is_refundable"), False)
             description = get_field(raw, "description") or ""
@@ -2237,7 +2237,7 @@ async def download_master_onboarding_workbook(user: dict = Depends(require_bulk_
         {"name": "Academic_Classes", "headers": ACADEMIC_CLASS_HEADERS, "rows": [["Class 10", "C10", "Secondary", "2026-27", 10, "ACTIVE"]]},
         {"name": "Academic_Sections", "headers": ACADEMIC_SECTION_HEADERS, "rows": [["Class 10", "Section A", "10A", 40, "G001", "2026-27", "ACTIVE"]]},
         {"name": "Academic_Subjects", "headers": ACADEMIC_SUBJECT_HEADERS, "rows": [["Mathematics", "MATH10", "Core", 6, "false", "ACTIVE"]]},
-        {"name": "Fee_Structures", "headers": FEE_STRUCTURE_HEADERS, "rows": [["Tuition Fee", "Tuition", "10", "All Sections", "Monthly", "Monthly", 4500, 10, 5, 100, "FLAT", "2026 - 2027", "true", "false", "Monthly tuition"]]},
+        {"name": "Fee_Structures", "headers": FEE_STRUCTURE_HEADERS, "rows": [["Tuition Fee", "Tuition", "10", "All Sections", "Monthly", "Monthly", 4500, 10, 5, 100, "FLAT", "2026-27", "true", "false", "Monthly tuition"]]},
         {"name": "Salary_Structures", "headers": SALARY_STRUCTURE_HEADERS, "rows": [["priya.new@institute.edu", "EMP-001", 40000, 16000, 4000, 2000, 3000, 1500, 3200, 1500, 200, 500, "HDFC Bank", "501001122334", "HDFC0001234", "ABCDE1234F", "Direct Bank Transfer (NEFT/RTGS)"]]},
         {"name": "Library_Books", "headers": LIBRARY_BOOK_HEADERS, "rows": [["Concepts of Physics", "", "H.C. Verma", "Bharati Bhawan", "Science", "978-8177091878", "", 2021, 462, 5, "Rack A", "Shelf 1", 450.0, "Academic Books"]]},
         {"name": "Inventory_Items", "headers": INVENTORY_ITEM_HEADERS, "rows": [["SKU-001", "", "Whiteboard Marker Pack", "Stationery", "Box", 120.0, 150.0, 10, 200, 20, 50, "", "Pack of 10 markers", "Active"]]},

@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/hostel_provider.dart';
@@ -33,7 +34,11 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
     final complaints = state.complaintsList;
     final pagination = state.complaintsPagination;
     final selectedIds = state.selectedComplaintIds;
-    final allSelected = complaints.isNotEmpty && selectedIds.length == complaints.length;
+    final allSelected = complaints.isNotEmpty &&
+        complaints.every((c) => selectedIds.contains(c.id));
+    final someSelected = complaints.isNotEmpty &&
+        complaints.any((c) => selectedIds.contains(c.id)) &&
+        !allSelected;
 
     return Container(
       decoration: BoxDecoration(
@@ -161,15 +166,15 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
           else if (complaints.isEmpty)
             _buildEmptyState(isDark)
           else
-            Scrollbar(
+            DesktopHorizontalScrollbar(
               controller: _horizontalScrollController,
-              thumbVisibility: true,
               child: SingleChildScrollView(
                 controller: _horizontalScrollController,
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 980),
                 child: DataTable(
+                  showCheckboxColumn: false,
                   sortColumnIndex: _getComplaintsSortColumnIndex(state.complaintsSortBy),
                   sortAscending: state.complaintsSortOrder == 'ASC',
                   horizontalMargin: 16,
@@ -183,8 +188,9 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
                   columns: [
                     DataColumn(
                       label: Checkbox(
-                        value: allSelected,
-                        onChanged: (val) => notifier.selectAllComplaints(val ?? false),
+                        tristate: true,
+                        value: allSelected ? true : (someSelected ? null : false),
+                        onChanged: (_) => notifier.selectAllComplaints(!allSelected),
                       ),
                     ),
                     const DataColumn(label: Text('#', style: _headerStyle)),

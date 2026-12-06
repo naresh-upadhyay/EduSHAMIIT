@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/role_provider.dart';
 import '../../utils/js_helper.dart';
@@ -54,6 +56,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     if (path == '/work' || path.startsWith('/work/')) {
       return '/work';
     }
+    if (path == '/platform/work' || path.startsWith('/platform/work/')) {
+      return '/platform/work';
+    }
     return '/admin/work';
   }
 
@@ -91,6 +96,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
       _activeBoardDrawerItem = null;
     });
     updateTabUrl(_resolveBasePath(), 3);
+    if (ApiService.isPlatformMode) {
+      GoRouter.maybeOf(context)?.go('/platform/work/sprints');
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _sprintsKey.currentState
           ?.switchToCapacity(team: teamName, sprintId: sprintId);
@@ -112,6 +120,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
       _activeBoardDrawerItem = null;
     });
     updateTabUrl(_resolveBasePath(), 0);
+    if (ApiService.isPlatformMode) {
+      GoRouter.maybeOf(context)?.go('/platform/work/board');
+    }
 
     WorkApiService.instance.invalidateCache();
     _boardKey.currentState?.selectSprint(sprintLabel, sprintId);
@@ -449,7 +460,18 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                     _loadedTabs.add(clampedIdx);
                     _activeBoardDrawerItem = null;
                   });
-                  updateTabUrl(_resolveBasePath(), clampedIdx);
+                  if (ApiService.isPlatformMode) {
+                    const platformRoutes = [
+                      '/platform/work/board',
+                      '/platform/work/list',
+                      '/platform/work/backlog',
+                      '/platform/work/sprints',
+                      '/platform/work/team',
+                    ];
+                    GoRouter.maybeOf(context)?.go(platformRoutes[clampedIdx]);
+                  } else {
+                    updateTabUrl(_resolveBasePath(), clampedIdx);
+                  }
                   _refreshTabOnSwitch(clampedIdx);
                 },
               ),

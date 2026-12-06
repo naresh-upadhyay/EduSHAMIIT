@@ -93,16 +93,20 @@ class DocumentKpiCards extends StatelessWidget {
         ];
 
         if (isMobile) {
-          return Column(
-            children: [
-              cards[0],
-              const SizedBox(height: 10),
-              cards[1],
-              const SizedBox(height: 10),
-              cards[2],
-              const SizedBox(height: 10),
-              cards[3],
-            ],
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                SizedBox(width: 210, child: cards[0]),
+                const SizedBox(width: 10),
+                SizedBox(width: 200, child: cards[1]),
+                const SizedBox(width: 10),
+                SizedBox(width: 240, child: cards[2]),
+                const SizedBox(width: 10),
+                SizedBox(width: 200, child: cards[3]),
+              ],
+            ),
           );
         }
 

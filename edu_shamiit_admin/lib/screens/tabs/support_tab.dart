@@ -91,12 +91,26 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   }
 
   Future<void> _fetchInitialData() async {
-    await Future.wait([
-      _fetchSchools(),
-      _fetchUsers(),
-    ]);
-    if (_schools.isNotEmpty) {
-      _createSchoolId = _schools.first['id'].toString();
+    final user = ref.read(authProvider).userData;
+    final sid = user?['school_id']?.toString();
+    if (!ApiService.isPlatformMode && sid != null && sid.isNotEmpty) {
+      _selectedInstitution = sid;
+      _createSchoolId = sid;
+      _schools = [
+        {
+          'id': sid,
+          'name': user?['school_name']?.toString() ?? 'My Institute',
+        }
+      ];
+      await _fetchUsers();
+    } else {
+      await Future.wait([
+        _fetchSchools(),
+        _fetchUsers(),
+      ]);
+      if (_schools.isNotEmpty) {
+        _createSchoolId = _schools.first['id'].toString();
+      }
     }
     if (_users.isNotEmpty) {
       _createRequestedById = _users.first['id'].toString();
@@ -734,24 +748,26 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                   _fetchTickets();
                 }, theme, isDark),
                 const SizedBox(width: 8),
-                _buildDropdownFilter(
-                  _selectedInstitution,
-                  ["All Institutions", ..._schools.map((s) => s['id'].toString())],
-                  (val) {
-                    setState(() {
-                      _selectedInstitution = val!;
-                      _currentPage = 0;
-                    });
-                    _fetchTickets();
-                  },
-                  theme,
-                  isDark,
-                  displayMapper: (val) {
-                    if (val == "All Institutions") return val;
-                    final sch = _schools.firstWhere((s) => s['id'] == val, orElse: () => null);
-                    return sch != null ? sch['name'].toString() : val;
-                  },
-                ),
+                if (ApiService.isPlatformMode) ...[
+                  _buildDropdownFilter(
+                    _selectedInstitution,
+                    ["All Institutions", ..._schools.map((s) => s['id'].toString())],
+                    (val) {
+                      setState(() {
+                        _selectedInstitution = val!;
+                        _currentPage = 0;
+                      });
+                      _fetchTickets();
+                    },
+                    theme,
+                    isDark,
+                    displayMapper: (val) {
+                      if (val == "All Institutions") return val;
+                      final sch = _schools.firstWhere((s) => s['id'] == val, orElse: () => null);
+                      return sch != null ? sch['name'].toString() : val;
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -824,9 +840,8 @@ class _SupportTabState extends ConsumerState<SupportTab> {
         builder: (context, constraints) {
           return SizedBox(
             width: constraints.maxWidth,
-            child: Scrollbar(
+            child: DesktopHorizontalScrollbar(
               controller: _horizontalScrollController,
-              thumbVisibility: true,
               trackVisibility: true,
               child: SingleChildScrollView(
                 controller: _horizontalScrollController,
@@ -1062,151 +1077,26 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   }
 
   Widget _buildPaginationFooter(ThemeData theme, bool isDark) {
-    final totalPages = max(1, (_totalRecords / _pageSize).ceil());
-    final startIndex = _currentPage * _pageSize;
-    final endIndex = min(startIndex + _pageSize, _totalRecords);
-
-    final showingText = Text(
-      "Showing ${startIndex + 1} to $endIndex of $_totalRecords tickets",
-      style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+    return AppPaginationBar(
+      currentPage: _currentPage + 1,
+      totalItems: _totalRecords,
+      pageSize: _pageSize,
+      pageSizes: const [5, 10, 20, 50],
+      itemLabel: 'tickets',
+      showContainer: false,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      onPageChanged: (page1Based) {
+        setState(() => _currentPage = page1Based - 1);
+        _fetchTickets();
+      },
+      onPageSizeChanged: (val) {
+        setState(() {
+          _pageSize = val;
+          _currentPage = 0;
+        });
+        _fetchTickets();
+      },
     );
-
-    final pageSizeSelector = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text("Show", style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B), fontSize: 11)),
-        const SizedBox(width: 6),
-        Container(
-          height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: AppSearchableDropdown<int>.fromMenuItems(
-              value: _pageSize,
-              dropdownColor: theme.cardColor,
-              icon: const Icon(Icons.arrow_drop_down, size: 14),
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Outfit',
-              ),
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() {
-                    _pageSize = val;
-                    _currentPage = 0;
-                  });
-                  _fetchTickets();
-                }
-              },
-              items: [5, 10, 20, 50].map((int val) {
-                return DropdownMenuItem<int>(
-                  value: val,
-                  child: Text(val.toString()),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text("entries", style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B), fontSize: 11)),
-      ],
-    );
-
-    final navigationControls = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: _currentPage > 0
-              ? () {
-                  setState(() {
-                    _currentPage--;
-                  });
-                  _fetchTickets();
-                }
-              : null,
-          icon: const Icon(Icons.arrow_back_ios, size: 12),
-          color: isDark ? Colors.white : const Color(0xFF0F172A),
-          disabledColor: isDark ? Colors.white24 : Colors.black26,
-        ),
-        ...List.generate(totalPages, (index) {
-          final isCurrent = index == _currentPage;
-          return InkWell(
-            onTap: () {
-              setState(() {
-                _currentPage = index;
-              });
-              _fetchTickets();
-            },
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                (index + 1).toString(),
-                style: TextStyle(
-                  color: isCurrent ? Colors.white : (isDark ? Colors.white54 : const Color(0xFF64748B)),
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          );
-        }),
-        IconButton(
-          onPressed: _currentPage < (totalPages - 1)
-              ? () {
-                  setState(() {
-                    _currentPage++;
-                  });
-                  _fetchTickets();
-                }
-              : null,
-          icon: const Icon(Icons.arrow_forward_ios, size: 12),
-          color: isDark ? Colors.white : const Color(0xFF0F172A),
-          disabledColor: isDark ? Colors.white24 : Colors.black26,
-        ),
-      ],
-    );
-
-    final width = MediaQuery.of(context).size.width;
-    final isMobilePagination = width < 600;
-
-    return isMobilePagination
-        ? Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  showingText,
-                  pageSizeSelector,
-                ],
-              ),
-              const SizedBox(height: 10),
-              navigationControls,
-            ],
-          )
-        : Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  showingText,
-                  const SizedBox(width: 16),
-                  pageSizeSelector,
-                ],
-              ),
-              navigationControls,
-            ],
-          );
   }
 
   Widget _buildDetailsPanel(ThemeData theme, bool isDark) {
@@ -2001,6 +1891,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
         final isDark = theme.brightness == Brightness.dark;
 
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: theme.cardColor,
           title: Text('Delete Ticket', style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A))),
           content: Text('Are you sure you want to delete this support ticket permanently?', style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF64748B))),

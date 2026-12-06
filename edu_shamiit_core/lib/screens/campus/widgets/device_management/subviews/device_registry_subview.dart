@@ -1328,6 +1328,9 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
   Widget _buildTableHeader(bool isDark, bool isAllSelected) {
     final headerBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
+    final isSomeSelected = _devices.any((d) => _selectedDeviceIds.contains(d.id)) &&
+        !isAllSelected;
+
     return Container(
       height: 42,
       color: headerBg,
@@ -1338,7 +1341,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
           SizedBox(
             width: 28,
             child: Checkbox(
-              value: isAllSelected,
+              value: isAllSelected ? true : (isSomeSelected ? null : false),
               tristate: true,
               onChanged: (_) => _toggleSelectAllOnPage(),
               activeColor: Theme.of(context).colorScheme.primary,

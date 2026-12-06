@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/device_management_models.dart';
 
 class DeviceOverviewCard extends StatelessWidget {
@@ -72,9 +74,9 @@ class DeviceOverviewCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 6)],
                             ),
-                            child: const Text(
-                              'Greenwood High School - Central Campus',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
+                            child: Text(
+                              '${ProviderScope.containerOf(context, listen: false).read(authProvider).userData?['school_name']?.toString() ?? 'My Institute'} - Main Campus',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
                             ),
                           ),
                         ),
@@ -324,9 +326,13 @@ class DeviceOverviewCard extends StatelessWidget {
                               BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 4),
                             ],
                           ),
-                          child: const Text(
-                            'Greenwood High School',
-                            style: TextStyle(
+                          child: Text(
+                            ProviderScope.containerOf(context, listen: false)
+                                    .read(authProvider)
+                                    .userData?['school_name']
+                                    ?.toString() ??
+                                'My Institute',
+                            style: const TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF1E293B),

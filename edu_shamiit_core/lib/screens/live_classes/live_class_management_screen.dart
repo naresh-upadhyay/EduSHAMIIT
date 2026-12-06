@@ -120,14 +120,20 @@ class _LiveClassManagementScreenState extends ConsumerState<LiveClassManagementS
                 // 3. White Board (Offline Classroom Mode)
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildPrimaryTab('Join & Conduct', 0, currentTab, isDark),
-                      const SizedBox(width: 24),
-                      _buildPrimaryTab('Recordings', 1, currentTab, isDark),
-                      const SizedBox(width: 24),
-                      _buildPrimaryTab('White Board', 2, currentTab, isDark),
-                    ],
+                  child: Builder(
+                    builder: (context) {
+                      final tabGap =
+                          MediaQuery.sizeOf(context).width < 600 ? 14.0 : 24.0;
+                      return Row(
+                        children: [
+                          _buildPrimaryTab('Join & Conduct', 0, currentTab, isDark),
+                          SizedBox(width: tabGap),
+                          _buildPrimaryTab('Recordings', 1, currentTab, isDark),
+                          SizedBox(width: tabGap),
+                          _buildPrimaryTab('White Board', 2, currentTab, isDark),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ],

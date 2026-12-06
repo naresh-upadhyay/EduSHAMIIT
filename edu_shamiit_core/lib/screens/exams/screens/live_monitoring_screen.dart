@@ -3000,6 +3000,7 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: isMobile ? 640 : 720),
               child: DataTable(
+                showCheckboxColumn: false,
                 headingRowColor: WidgetStateProperty.all(palette.subtleBg),
                 horizontalMargin: 10,
                 columnSpacing: 16,
@@ -3028,18 +3029,30 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 columns: [
                   DataColumn(
                     label: Checkbox(
+                      tristate: true,
                       value: _candidates.isNotEmpty &&
-                          _candidates.every((c) => _selectedCandidateIds
-                              .contains(c['candidate_id']?.toString())),
-                      onChanged: (v) {
+                              _candidates.every((c) => _selectedCandidateIds
+                                  .contains(c['candidate_id']?.toString()))
+                          ? true
+                          : (_candidates.any((c) => _selectedCandidateIds
+                                  .contains(c['candidate_id']?.toString()))
+                              ? null
+                              : false),
+                      onChanged: (_) {
+                        final allSel = _candidates.isNotEmpty &&
+                            _candidates.every((c) => _selectedCandidateIds
+                                .contains(c['candidate_id']?.toString()));
                         setState(() {
-                          if (v == true) {
+                          if (allSel) {
+                            for (final c in _candidates) {
+                              final id = c['candidate_id']?.toString();
+                              if (id != null) _selectedCandidateIds.remove(id);
+                            }
+                          } else {
                             for (final c in _candidates) {
                               final id = c['candidate_id']?.toString();
                               if (id != null) _selectedCandidateIds.add(id);
                             }
-                          } else {
-                            _selectedCandidateIds.clear();
                           }
                         });
                       },

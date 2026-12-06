@@ -102,15 +102,18 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     super.dispose();
   }
 
-  // Fetch institutions and users to populate dropdowns
+  // Fetch institutions (only in platform mode) and users to populate dropdowns
   Future<void> _fetchFilterData() async {
     try {
-      final instRes = await ApiService().get('/admin/audit-logs/institutions', useCache: false);
       final usersRes = await ApiService().get('/admin/audit-logs/users', useCache: false);
+      Map<String, dynamic>? instRes;
+      if (!ApiService.isPlatformMode) {
+        instRes = await ApiService().get('/admin/audit-logs/institutions', useCache: false);
+      }
 
       if (!mounted) return;
       setState(() {
-        if (instRes['success'] == true) {
+        if (instRes != null && instRes['success'] == true) {
           _institutions = instRes['data'] ?? [];
         }
         if (usersRes['success'] == true) {
@@ -234,7 +237,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       };
 
       final queryString = Uri(queryParameters: queryParams).query;
-      final exportUrl = '${AppConfig.apiBaseUrl}/admin/audit-logs/export?$queryString';
+      final exportPath = ApiService.rewriteEndpoint('/admin/audit-logs/export');
+      final exportUrl = '${AppConfig.apiBaseUrl}$exportPath?$queryString';
       final uri = Uri.parse(exportUrl);
 
       if (await canLaunchUrl(uri)) {
@@ -389,21 +393,22 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     final filterActions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Institution filter
-        _buildDropdownButton(
-          value: _selectedInstitution,
-          icon: Icons.school_outlined,
-          items: ['All Institutions', ..._institutions.map((i) => i['name'] as String)],
-          onChanged: (val) {
-            setState(() {
-              _selectedInstitution = val!;
-              _currentPage = 1;
-            });
-            _fetchLogs();
-          },
-          width: isMobile ? 150.0 : 200.0,
-        ),
-        const SizedBox(width: 8),
+        if (!ApiService.isPlatformMode) ...[
+          _buildDropdownButton(
+            value: _selectedInstitution,
+            icon: Icons.school_outlined,
+            items: ['All Institutions', ..._institutions.map((i) => i['name'] as String)],
+            onChanged: (val) {
+              setState(() {
+                _selectedInstitution = val!;
+                _currentPage = 1;
+              });
+              _fetchLogs();
+            },
+            width: isMobile ? 150.0 : 200.0,
+          ),
+          const SizedBox(width: 8),
+        ],
         // Date picker button
         ElevatedButton.icon(
           onPressed: _showDatePicker,
@@ -529,11 +534,11 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       final width = constraints.maxWidth;
       final int cols;
       const double spacing = 12.0;
-      if (width >= 1200) {
+      if (width >= 820) {
         cols = 5;
-      } else if (width >= 800) {
+      } else if (width >= 540) {
         cols = 3;
-      } else if (width >= 480) {
+      } else if (width >= 360) {
         cols = 2;
       } else {
         cols = 1;
@@ -561,7 +566,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     final trendColor = isIncrease ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border.all(color: _borderColor),
@@ -737,50 +742,50 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       width: isMobile ? 120.0 : 150.0,
     );
 
-    if (isMobile) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (isMobile || constraints.maxWidth < 1060) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: searchField),
-              const SizedBox(width: 8),
-              exportButton,
+              Row(
+                children: [
+                  Expanded(child: searchField),
+                  const SizedBox(width: 8),
+                  exportButton,
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  eventTypeDropdown,
+                  userDropdown,
+                  moduleDropdown,
+                  statusDropdown,
+                ],
+              ),
             ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                eventTypeDropdown,
-                const SizedBox(width: 8),
-                userDropdown,
-                const SizedBox(width: 8),
-                moduleDropdown,
-                const SizedBox(width: 8),
-                statusDropdown,
-              ],
-            ),
-          ),
-        ],
-      );
-    }
+          );
+        }
 
-    return Row(
-      children: [
-        Expanded(flex: 2, child: searchField),
-        const SizedBox(width: 12),
-        eventTypeDropdown,
-        const SizedBox(width: 12),
-        userDropdown,
-        const SizedBox(width: 12),
-        moduleDropdown,
-        const SizedBox(width: 12),
-        statusDropdown,
-        const SizedBox(width: 12),
-        exportButton,
-      ],
+        return Row(
+          children: [
+            Expanded(flex: 2, child: searchField),
+            const SizedBox(width: 12),
+            eventTypeDropdown,
+            const SizedBox(width: 12),
+            userDropdown,
+            const SizedBox(width: 12),
+            moduleDropdown,
+            const SizedBox(width: 12),
+            statusDropdown,
+            const SizedBox(width: 12),
+            exportButton,
+          ],
+        );
+      },
     );
   }
 
@@ -825,9 +830,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           );
 
           if (useScroll) {
-            return Scrollbar(
+            return DesktopHorizontalScrollbar(
               controller: _horizScrollController,
-              thumbVisibility: true,
               child: SingleChildScrollView(
                 controller: _horizScrollController,
                 scrollDirection: Axis.horizontal,
@@ -1119,107 +1123,30 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   Widget _buildTableFooter() {
-    final startIdx = (_currentPage - 1) * _pageSize + 1;
-    final endIdx = startIdx + _logs.length - 1;
-    final totalPages = (_totalEvents / _pageSize).ceil();
     final isMobile = Responsive.isMobile(context);
-
-    final infoRow = Row(
-      mainAxisAlignment: isMobile ? MainAxisAlignment.center : MainAxisAlignment.start,
-      mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        Text(
-          _totalEvents > 0 ? 'Showing $startIdx to $endIdx of $_totalEvents events' : 'Showing 0 events',
-          style: TextStyle(color: _textFaded, fontSize: 11, fontFamily: 'Outfit'),
-        ),
-        const SizedBox(width: 12),
-        Text('|', style: TextStyle(color: _borderColor, fontSize: 11)),
-        const SizedBox(width: 12),
-        Text('Rows per page: ', style: TextStyle(color: _textFaded, fontSize: 11, fontFamily: 'Outfit')),
-        DropdownButtonHideUnderline(
-          child: AppSearchableDropdown<int>.fromMenuItems(
-            value: _pageSize,
-            dropdownColor: _cardBg,
-            style: TextStyle(color: _textPrimary, fontSize: 11, fontFamily: 'Outfit'),
-            icon: Icon(Icons.keyboard_arrow_down, color: _textFaded, size: 14),
-            items: [10, 25, 50, 100].map((int val) {
-              return DropdownMenuItem<int>(
-                value: val,
-                child: Text('$val', style: const TextStyle(fontSize: 11)),
-              );
-            }).toList(),
-            onChanged: (int? newValue) {
-              if (newValue != null) {
-                setState(() {
-                  _pageSize = newValue;
-                  _currentPage = 1;
-                });
-                _fetchLogs();
-              }
-            },
-          ),
-        ),
-      ],
-    );
-
-    final navRow = Row(
-      mainAxisAlignment: isMobile ? MainAxisAlignment.center : MainAxisAlignment.end,
-      mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        // Prev Button
-        IconButton(
-          icon: Icon(Icons.chevron_left_rounded, color: _textPrimary, size: 18),
-          onPressed: _currentPage > 1
-              ? () {
-                  setState(() {
-                    _currentPage--;
-                  });
-                  _fetchLogs();
-                }
-              : null,
-        ),
-        // Current Page Indicator
-        Text(
-          'Page $_currentPage of ${totalPages > 0 ? totalPages : 1}',
-          style: TextStyle(color: _textPrimary, fontSize: 11, fontFamily: 'Outfit'),
-        ),
-        // Next Button
-        IconButton(
-          icon: Icon(Icons.chevron_right_rounded, color: _textPrimary, size: 18),
-          onPressed: _currentPage < totalPages
-              ? () {
-                  setState(() {
-                    _currentPage++;
-                  });
-                  _fetchLogs();
-                }
-              : null,
-        ),
-      ],
-    );
-
-    if (isMobile) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          children: [
-            infoRow,
-            const SizedBox(height: 8),
-            navRow,
-          ],
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          infoRow,
-          navRow,
-        ],
+    return AppPaginationBar(
+      currentPage: _currentPage,
+      totalItems: _totalEvents,
+      pageSize: _pageSize,
+      currentItemCount: _logs.length,
+      pageSizes: const [10, 25, 50, 100],
+      itemLabel: 'events',
+      showContainer: false,
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 16 : 20,
+        vertical: 12,
       ),
+      onPageChanged: (page) {
+        setState(() => _currentPage = page);
+        _fetchLogs();
+      },
+      onPageSizeChanged: (val) {
+        setState(() {
+          _pageSize = val;
+          _currentPage = 1;
+        });
+        _fetchLogs();
+      },
     );
   }
 
@@ -1423,22 +1350,15 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.8,
-          maxChildSize: 0.95,
-          minChildSize: 0.5,
-          expand: false,
-          builder: (context, scrollController) {
-            return Padding(
-              padding: const EdgeInsets.all(20),
-              child: _buildEventDetailsPanel(),
-            );
-          },
+        return AppModalSheetWrapper(
+          backgroundColor: _cardBg,
+          maxHeightFactor: 0.92,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: _buildEventDetailsPanel(),
+          ),
         );
       },
     );

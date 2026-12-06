@@ -25,7 +25,8 @@ class _SuperAdminDashboardScreenState
 
   // Campus & AY Filter state
   String _selectedSchoolId = 'all';
-  String _selectedAcademicYear = '2026-2027';
+  String _selectedAcademicYear = '2026-27';
+  List<String> _academicYears = const ['2026-27', '2025-26', '2024-25', '2027-28'];
 
   // Date Range state
   String _selectedRange = 'last_7_days';
@@ -54,14 +55,12 @@ class _SuperAdminDashboardScreenState
     super.initState();
     final user = ref.read(authProvider).userData;
     final perm = ref.read(permissionProvider);
-    final role = (user?['role'] ?? '').toString().toLowerCase();
     final sid = user?['school_id']?.toString();
-    final hasCrossInst = perm.isLoaded
-        ? perm.hasCrossInstitutionAccess
-        : (role == 'super_admin' || role == 'superadmin');
+    final hasCrossInst = ApiService.isPlatformMode && perm.hasCrossInstitutionAccess;
     if (!hasCrossInst && sid != null && sid.isNotEmpty) {
       _selectedSchoolId = sid;
     }
+    _fetchAcademicYears();
     if (widget.initialData != null) {
       _data = Map<String, dynamic>.from(widget.initialData!);
       _isLoading = false;
@@ -71,6 +70,28 @@ class _SuperAdminDashboardScreenState
     _fetchUnreadNotifications();
     // Prevent browser from intercepting Ctrl+K (Chrome address bar focus)
     _ctrlKSubscription = interceptAdminCtrlK();
+  }
+
+  Future<void> _fetchAcademicYears() async {
+    try {
+      final res = await ApiService().get('/lookups/code/ACADEMIC_YEAR', useCache: true);
+      final raw = res['data'] ?? res['values'] ?? res;
+      if (raw is List) {
+        final years = raw
+            .map((e) => (e is Map ? (e['value_name'] ?? e['label'] ?? '') : e).toString().trim())
+            .where((y) => y.isNotEmpty)
+            .toSet()
+            .toList();
+        if (years.isNotEmpty && mounted) {
+          setState(() {
+            _academicYears = years;
+            if (!years.contains(_selectedAcademicYear)) {
+              _selectedAcademicYear = years.first;
+            }
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   @override
@@ -178,8 +199,7 @@ class _SuperAdminDashboardScreenState
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
@@ -298,8 +318,7 @@ class _SuperAdminDashboardScreenState
           builder: (context, setDialogState) {
             return Dialog(
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               child: ConstrainedBox(
@@ -726,7 +745,9 @@ class _SuperAdminDashboardScreenState
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
-          value: _selectedAcademicYear,
+          value: _academicYears.contains(_selectedAcademicYear)
+              ? _selectedAcademicYear
+              : _academicYears.first,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           icon: Icon(Icons.keyboard_arrow_down_rounded,
               size: 16,
@@ -736,10 +757,9 @@ class _SuperAdminDashboardScreenState
             fontWeight: FontWeight.w600,
             color: isDark ? Colors.white : const Color(0xFF0F172A),
           ),
-          items: const [
-            DropdownMenuItem(value: '2026-2027', child: Text('AY 2026-27')),
-            DropdownMenuItem(value: '2025-2026', child: Text('AY 2025-26')),
-          ],
+          items: _academicYears
+              .map((y) => DropdownMenuItem(value: y, child: Text('AY $y')))
+              .toList(),
           onChanged: (val) {
             if (val != null && val != _selectedAcademicYear) {
               setState(() {
@@ -1955,8 +1975,7 @@ class _SuperAdminDashboardScreenState
       builder: (context) {
         return Dialog(
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: ConstrainedBox(
@@ -2307,21 +2326,25 @@ class _SuperAdminDashboardScreenState
   Widget _buildInstitutionalVitals(BuildContext context, bool isDark,
       [double? outerWidth]) {
     final vitals = _data['vitals'] as Map<String, dynamic>? ?? {};
-    final int totalStud = (_data['total_students'] as num?)?.toInt() ?? 2456;
-    final int totalStaff = (_data['total_staff'] as num?)?.toInt() ?? 145;
+    final int totalStud = (_data['total_students'] as num?)?.toInt() ?? 0;
+    final int totalStaff = (_data['total_staff'] as num?)?.toInt() ?? 0;
     final double totalRev =
-        ((_data['total_revenue'] ?? 4875250) as num).toDouble();
+        ((_data['total_revenue'] ?? 0) as num).toDouble();
     final double totalOverdue =
-        ((vitals['total_fee_overdue'] ?? 1324750) as num).toDouble();
+        ((vitals['total_fee_overdue'] ?? 0) as num).toDouble();
+    final int totalFleet = (vitals['total_vehicles'] as num?)?.toInt() ?? 0;
+    final int activeFleet = (vitals['vehicles_active'] as num?)?.toInt() ?? 0;
+    final int totalRoutes = (vitals['total_routes'] as num?)?.toInt() ?? 0;
+    final double totalDistKm = ((vitals['total_distance_km'] ?? 0) as num).toDouble();
 
     final List<Map<String, dynamic>> vitalsCards = [
       {
         'title': 'Student Attendance',
-        'value': '${vitals['student_attendance_pct'] ?? 94.2}%',
+        'value': '${vitals['student_attendance_pct'] ?? 0}%',
         'badge':
-            '${formatNumber((vitals['students_present'] as num?)?.toInt() ?? totalStud)} Present',
+            '${formatNumber((vitals['students_present'] as num?)?.toInt() ?? 0)} Present',
         'sub':
-            '${formatNumber((vitals['students_absent'] as num?)?.toInt() ?? 142)} absent today',
+            '${formatNumber((vitals['students_absent'] as num?)?.toInt() ?? 0)} absent today',
         'icon': Icons.school_rounded,
         'color': Theme.of(context).colorScheme.primary,
         'bg': const Color(0xFFEEF2FF),
@@ -2329,10 +2352,10 @@ class _SuperAdminDashboardScreenState
       },
       {
         'title': 'Faculty On Duty',
-        'value': '${vitals['faculty_present'] ?? 142} / $totalStaff',
-        'badge': '${vitals['faculty_attendance_pct'] ?? 97.9}% Active',
+        'value': '${vitals['faculty_present'] ?? 0} / $totalStaff',
+        'badge': '${vitals['faculty_attendance_pct'] ?? 0}% Active',
         'sub':
-            'Ratio ${vitals['student_teacher_ratio'] ?? "17:1"} • 0 shortages',
+            'Ratio ${vitals['student_teacher_ratio'] ?? "0:1"} • ${totalStaff > 0 ? 0 : 0} shortages',
         'icon': Icons.badge_rounded,
         'color': const Color(0xFF10B981),
         'bg': const Color(0xFFECFDF5),
@@ -2340,7 +2363,7 @@ class _SuperAdminDashboardScreenState
       },
       {
         'title': 'Fee Realization',
-        'value': '${vitals['fee_realization_pct'] ?? 78.5}%',
+        'value': '${vitals['fee_realization_pct'] ?? 0}%',
         'badge': formatCurrency(totalRev),
         'sub': '₹${formatNumber(totalOverdue.toInt())} overdue',
         'icon': Icons.account_balance_wallet_rounded,
@@ -2350,10 +2373,11 @@ class _SuperAdminDashboardScreenState
       },
       {
         'title': 'Active Transport Fleet',
-        'value':
-            '${vitals['vehicles_active'] ?? 10} / ${vitals['total_vehicles'] ?? 10}',
-        'badge': '100% On-Route',
-        'sub': '29 corridors • 1,254.8 km',
+        'value': '$activeFleet / $totalFleet',
+        'badge': totalFleet > 0
+            ? '${((activeFleet / totalFleet) * 100).toStringAsFixed(0)}% On-Route'
+            : '0% On-Route',
+        'sub': '$totalRoutes corridors • ${totalDistKm.toStringAsFixed(1)} km',
         'icon': Icons.directions_bus_rounded,
         'color': Theme.of(context).colorScheme.primary,
         'bg': const Color(0xFFEEF2FF),
@@ -2362,10 +2386,10 @@ class _SuperAdminDashboardScreenState
       {
         'title': 'Hostel Bed Occupancy',
         'value':
-            '${vitals['hostel_occupied_beds'] ?? 15} / ${vitals['hostel_total_beds'] ?? 36}',
-        'badge': '${vitals['hostel_occupancy_pct'] ?? 41.7}% Filled',
+            '${vitals['hostel_occupied_beds'] ?? 0} / ${vitals['hostel_total_beds'] ?? 0}',
+        'badge': '${vitals['hostel_occupancy_pct'] ?? 0}% Filled',
         'sub':
-            '${vitals['hostel_students_out'] ?? 16} out • ${vitals['hostel_overdue_curfew'] ?? 3} overdue',
+            '${vitals['hostel_students_out'] ?? 0} out • ${vitals['hostel_overdue_curfew'] ?? 0} overdue',
         'icon': Icons.hotel_rounded,
         'color': const Color(0xFFF59E0B),
         'bg': const Color(0xFFFFFBEB),
@@ -2373,9 +2397,9 @@ class _SuperAdminDashboardScreenState
       },
       {
         'title': 'Campus Security & Gate',
-        'value': '${vitals['visitors_on_campus'] ?? 8} On Campus',
-        'badge': '${vitals['visitors_today'] ?? 24} Today',
-        'sub': '0 flagged • Perimeter safe',
+        'value': '${vitals['visitors_on_campus'] ?? 0} On Campus',
+        'badge': '${vitals['visitors_today'] ?? 0} Today',
+        'sub': totalStud >= 0 ? '${vitals['visitors_flagged'] ?? 0} flagged' : '',
         'icon': Icons.security_rounded,
         'color': const Color(0xFF8B5CF6),
         'bg': const Color(0xFFF5F3FF),
@@ -2646,18 +2670,9 @@ class _SuperAdminDashboardScreenState
   // -------------------------------------------------------------------------
   Widget _buildAttendanceCard(BuildContext context, bool isDark) {
     final gAtt = _data['graph_attendance'] as Map<String, dynamic>? ?? {};
-    final double studentPct = (gAtt['student_pct'] as num?)?.toDouble() ?? 94.2;
-    final double facultyPct = (gAtt['faculty_pct'] as num?)?.toDouble() ?? 97.9;
-    final trend = (gAtt['trend'] as List<dynamic>?) ??
-        [
-          {'day': 'Mon', 'rate': 93.8},
-          {'day': 'Tue', 'rate': 95.1},
-          {'day': 'Wed', 'rate': 94.6},
-          {'day': 'Thu', 'rate': 96.2},
-          {'day': 'Fri', 'rate': 93.4},
-          {'day': 'Sat', 'rate': 91.2},
-          {'day': 'Today', 'rate': studentPct},
-        ];
+    final double studentPct = (gAtt['student_pct'] as num?)?.toDouble() ?? 0.0;
+    final double facultyPct = (gAtt['faculty_pct'] as num?)?.toDouble() ?? 0.0;
+    final trend = (gAtt['trend'] as List<dynamic>?) ?? const [];
 
     return _buildChartContainer(
       isDark: isDark,
@@ -2936,13 +2951,13 @@ class _SuperAdminDashboardScreenState
   // -------------------------------------------------------------------------
   Widget _buildFleetCard(BuildContext context, bool isDark) {
     final gFleet = _data['graph_fleet'] as Map<String, dynamic>? ?? {};
-    final int totalV = (gFleet['total_vehicles'] as num?)?.toInt() ?? 10;
-    final int activeV = (gFleet['active_vehicles'] as num?)?.toInt() ?? 10;
+    final int totalV = (gFleet['total_vehicles'] as num?)?.toInt() ?? 0;
+    final int activeV = (gFleet['active_vehicles'] as num?)?.toInt() ?? 0;
     final double punctuality =
-        ((gFleet['punctuality_pct'] ?? 98.4) as num).toDouble();
-    final int routes = (gFleet['total_routes'] as num?)?.toInt() ?? 29;
+        ((gFleet['punctuality_pct'] ?? 0.0) as num).toDouble();
+    final int routes = (gFleet['total_routes'] as num?)?.toInt() ?? 0;
     final double km =
-        ((gFleet['total_distance_km'] ?? 1254.8) as num).toDouble();
+        ((gFleet['total_distance_km'] ?? 0.0) as num).toDouble();
 
     return _buildChartContainer(
       isDark: isDark,
@@ -3190,11 +3205,18 @@ class _SuperAdminDashboardScreenState
   // -------------------------------------------------------------------------
   Widget _buildWorkforceCard(BuildContext context, bool isDark) {
     final gHr = _data['graph_hr'] as Map<String, dynamic>? ?? {};
-    final ratio = gHr['student_teacher_ratio']?.toString() ?? '17:1';
-    final int faculty = (gHr['total_faculty'] as num?)?.toInt() ?? 99;
-    final int openings = (gHr['active_openings'] as num?)?.toInt() ?? 4;
-    final int candidates = (gHr['pipeline_candidates'] as num?)?.toInt() ?? 18;
-    final int interviews = (gHr['interviews_scheduled'] as num?)?.toInt() ?? 4;
+    final gAtt = _data['graph_attendance'] as Map<String, dynamic>? ?? {};
+    final ratio = gHr['student_teacher_ratio']?.toString() ?? '0:1';
+    final int faculty = (gHr['total_faculty'] as num?)?.toInt() ?? 0;
+    final int openings = (gHr['active_openings'] as num?)?.toInt() ?? 0;
+    final int candidates = (gHr['pipeline_candidates'] as num?)?.toInt() ?? 0;
+    final int interviews = (gHr['interviews_scheduled'] as num?)?.toInt() ?? 0;
+    final funnel = (gHr['funnel'] as List<dynamic>?) ?? const [];
+    final int joiners = funnel.length > 3
+        ? ((funnel[3]['count'] as num?)?.toInt() ?? 0)
+        : ((gHr['joiners'] as num?)?.toInt() ?? 0);
+    final double onDutyPct =
+        ((gHr['on_duty_pct'] ?? gAtt['faculty_pct'] ?? 0.0) as num).toDouble();
 
     return _buildChartContainer(
       isDark: isDark,
@@ -3275,7 +3297,7 @@ class _SuperAdminDashboardScreenState
                   'Interview', '$interviews', const Color(0xFFF59E0B), isDark),
               _buildFunnelArrow(isDark),
               _buildFunnelStage(
-                  'Joiners', '3', const Color(0xFF10B981), isDark),
+                  'Joiners', '$joiners', const Color(0xFF10B981), isDark),
             ],
           ),
           const SizedBox(height: 12),
@@ -3286,7 +3308,8 @@ class _SuperAdminDashboardScreenState
           Row(
             children: [
               Expanded(
-                  child: _buildMiniIndicator('On Duty Today', '97.9%',
+                  child: _buildMiniIndicator('On Duty Today',
+                      '${onDutyPct.toStringAsFixed(1)}%',
                       const Color(0xFF10B981), isDark)),
               const SizedBox(width: 6),
               Expanded(
@@ -3294,7 +3317,7 @@ class _SuperAdminDashboardScreenState
                       Theme.of(context).colorScheme.primary, isDark)),
               const SizedBox(width: 6),
               Expanded(
-                  child: _buildMiniIndicator('Onboarding', '3 Joining',
+                  child: _buildMiniIndicator('Onboarding', '$joiners Joining',
                       const Color(0xFFF59E0B), isDark)),
             ],
           ),
@@ -3308,18 +3331,10 @@ class _SuperAdminDashboardScreenState
   // -------------------------------------------------------------------------
   Widget _buildSecurityCard(BuildContext context, bool isDark) {
     final gSec = _data['graph_security'] as Map<String, dynamic>? ?? {};
-    final int today = (gSec['visitors_today'] as num?)?.toInt() ?? 24;
-    final int inside = (gSec['currently_inside'] as num?)?.toInt() ?? 8;
-    final int checkout = (gSec['checked_out'] as num?)?.toInt() ?? 16;
-    final hourly = (gSec['hourly_inflow'] as List<dynamic>?) ??
-        [
-          {'hour': '08:00', 'count': 4},
-          {'hour': '10:00', 'count': 12},
-          {'hour': '12:00', 'count': 18},
-          {'hour': '14:00', 'count': 15},
-          {'hour': '16:00', 'count': 9},
-          {'hour': '18:00', 'count': 3},
-        ];
+    final int today = (gSec['visitors_today'] as num?)?.toInt() ?? 0;
+    final int inside = (gSec['currently_inside'] as num?)?.toInt() ?? 0;
+    final int checkout = (gSec['checked_out'] as num?)?.toInt() ?? 0;
+    final hourly = (gSec['hourly_inflow'] as List<dynamic>?) ?? const [];
 
     return _buildChartContainer(
       isDark: isDark,
@@ -3681,49 +3696,7 @@ class _SuperAdminDashboardScreenState
   // =========================================================================
   Widget _buildActionTriageHub(
       BuildContext context, bool isDark, double width) {
-    final triageItems = (_data['action_triage'] as List<dynamic>?) ??
-        [
-          {
-            'id': 'triage_curfew',
-            'category': 'Hostel Life',
-            'severity': 'critical',
-            'title': '3 Hostellers Overdue Past Curfew (8:00 PM)',
-            'description':
-                'Residents exited on gate pass and missed evening reporting deadline.',
-            'action_label': 'Review Gate Passes',
-            'route': '/admin/hostel',
-          },
-          {
-            'id': 'triage_fees',
-            'category': 'Finance & Revenue',
-            'severity': 'warning',
-            'title': '₹13.25L Outstanding Dues Realization',
-            'description':
-                'Uncollected semester tuition fees requiring notification broadcast.',
-            'action_label': 'Fee Console',
-            'route': '/admin/finance',
-          },
-          {
-            'id': 'triage_fleet',
-            'category': 'Transport Safety',
-            'severity': 'info',
-            'title': '10 Fleet Vehicles Active • Live GPS Nominal',
-            'description':
-                'All 29 corridors actively tracking with 98.4% route punctuality.',
-            'action_label': 'Live GPS Tracker',
-            'route': '/admin/vehicle-dashboard',
-          },
-          {
-            'id': 'triage_facility',
-            'category': 'Campus Facilities',
-            'severity': 'warning',
-            'title': '2 Urgent Campus Maintenance Work Orders Pending',
-            'description':
-                'Hostel electrical & HVAC tickets flagged with urgent resolution priority.',
-            'action_label': 'Inspect Tickets',
-            'route': '/admin/hostel',
-          },
-        ];
+    final triageItems = (_data['action_triage'] as List<dynamic>?) ?? const [];
 
     final isCompact = width < 680;
     final triageBadge = Container(
@@ -4996,7 +4969,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: widget.isDark ? const Color(0xFF1E293B) : Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
@@ -5252,14 +5225,20 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
     return Dialog(
       backgroundColor: widget.isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       alignment: Alignment.topCenter,
-      insetPadding: const EdgeInsets.fromLTRB(16, 64, 16, 24),
+      insetPadding: EdgeInsets.fromLTRB(
+        16,
+        kbBottom > 0 ? 16 : 64,
+        16,
+        kbBottom > 0 ? 8 : 24,
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 550),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
           mainAxisSize: MainAxisSize.min,

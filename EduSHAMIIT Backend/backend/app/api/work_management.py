@@ -4317,7 +4317,7 @@ async def get_academic_options(
                    lv.sort_order
             FROM public.lookup_keys lk
             JOIN public.lookup_values lv ON lv.lookup_key_id = lk.id
-            WHERE lk.school_id = %s::UUID AND lk.key_code = 'FINANCIAL_YEAR'
+            WHERE lk.school_id = %s::UUID AND lk.key_code = 'ACADEMIC_YEAR'
               AND lk.deleted_at IS NULL AND lv.deleted_at IS NULL AND lv.status = 'ACTIVE'
             ORDER BY lv.value_name DESC, lv.sort_order ASC;
             """,

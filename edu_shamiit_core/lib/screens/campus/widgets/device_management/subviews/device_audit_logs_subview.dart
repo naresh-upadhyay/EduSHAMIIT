@@ -2427,6 +2427,16 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
+              showCheckboxColumn: true,
+              onSelectAll: (val) {
+                setState(() {
+                  if (val == true) {
+                    _selectedEntryIds.addAll(_auditLogs.map((e) => e.id));
+                  } else {
+                    _selectedEntryIds.removeAll(_auditLogs.map((e) => e.id));
+                  }
+                });
+              },
               headingRowHeight: 40,
               dataRowMinHeight: 46,
               dataRowMaxHeight: 52,
@@ -2478,7 +2488,16 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                 final isSelected = _inspectedEntry?.id == entry.id;
 
                 return DataRow(
-                  selected: _selectedEntryIds.contains(entry.id) || isSelected,
+                  selected: _selectedEntryIds.contains(entry.id),
+                  color: WidgetStateProperty.resolveWith<Color?>((states) {
+                    if (isSelected) {
+                      return Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.08);
+                    }
+                    return null;
+                  }),
                   onSelectChanged: (val) {
                     setState(() {
                       if (val == true) {
@@ -2486,7 +2505,6 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                       } else {
                         _selectedEntryIds.remove(entry.id);
                       }
-                      _inspectedEntry = entry;
                     });
                   },
                   cells: [

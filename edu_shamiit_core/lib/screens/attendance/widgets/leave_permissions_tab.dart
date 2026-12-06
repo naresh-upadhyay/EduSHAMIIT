@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1109,9 +1110,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   PointerDeviceKind.trackpad,
                 },
               ),
-              child: Scrollbar(
+              child: DesktopHorizontalScrollbar(
                 controller: _requestsScrollCtrl,
-                thumbVisibility: true,
                 trackVisibility: true,
                 child: SingleChildScrollView(
                   controller: _requestsScrollCtrl,
@@ -1120,6 +1120,17 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
                     child: DataTable(
                       showCheckboxColumn: true,
+                      onSelectAll: (val) {
+                        setState(() {
+                          if (val == true) {
+                            _selectedRequestIds
+                                .addAll(requests.map((req) => req.id));
+                          } else {
+                            _selectedRequestIds
+                                .removeAll(requests.map((req) => req.id));
+                          }
+                        });
+                      },
                       horizontalMargin: 12,
                       columnSpacing: 12,
                       headingRowHeight: 44,
@@ -1981,9 +1992,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               PointerDeviceKind.trackpad,
             },
           ),
-          child: Scrollbar(
+          child: DesktopHorizontalScrollbar(
             controller: _balancesScrollCtrl,
-            thumbVisibility: true,
             trackVisibility: true,
             child: SingleChildScrollView(
               controller: _balancesScrollCtrl,
@@ -2531,9 +2541,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       PointerDeviceKind.trackpad,
                     },
                   ),
-                  child: Scrollbar(
+                  child: DesktopHorizontalScrollbar(
                     controller: _permsScrollCtrl,
-                    thumbVisibility: true,
                     trackVisibility: true,
                     child: SingleChildScrollView(
                       controller: _permsScrollCtrl,
@@ -2542,6 +2551,17 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                         width: tableWidth,
                         child: DataTable(
                           showCheckboxColumn: true,
+                          onSelectAll: (val) {
+                            setState(() {
+                              if (val == true) {
+                                _selectedPermissionIds
+                                    .addAll(pagePerms.map((p) => p.id));
+                              } else {
+                                _selectedPermissionIds
+                                    .removeAll(pagePerms.map((p) => p.id));
+                              }
+                            });
+                          },
                           horizontalMargin: 16,
                           columnSpacing: 18,
                           headingRowHeight: 46,

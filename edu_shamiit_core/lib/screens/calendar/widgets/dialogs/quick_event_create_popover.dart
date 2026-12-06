@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -6,8 +8,8 @@ import '../../../classes/services/academic_lookup_helper.dart';
 class QuickEventCreatePopover extends StatefulWidget {
   final DateTime selectedDate;
   final int hour;
-  final Function(String title, String type, DateTime start, DateTime end)
-      onSave;
+  final FutureOr<dynamic> Function(
+      String title, String type, DateTime start, DateTime end) onSave;
   final VoidCallback onMoreOptions;
 
   const QuickEventCreatePopover({
@@ -27,6 +29,8 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
   final _titleController = TextEditingController();
   String _selectedType = 'Meeting';
   List<Map<String, dynamic>> _categories = [];
+  bool _isSaving = false;
+  String? _errorText;
 
   @override
   void initState() {
@@ -71,7 +75,7 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
         side: BorderSide(
             color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       child: Container(
         constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(context).width < 600
@@ -283,16 +287,41 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                   );
                 },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              if (_errorText != null) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    _errorText!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFEF4444),
+                    ),
+                  ),
+                ),
+              ],
 
               // Actions
               Row(
                 children: [
                   TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      widget.onMoreOptions();
-                    },
+                    onPressed: _isSaving
+                        ? null
+                        : () {
+                            Navigator.pop(context);
+                            widget.onMoreOptions();
+                          },
                     child: Text(
                       'More Options',
                       style: TextStyle(
@@ -301,21 +330,60 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                   ),
                   const Spacer(),
                   ElevatedButton(
-                    onPressed: () {
-                      final title = _titleController.text.trim();
-                      if (title.isNotEmpty) {
-                        widget.onSave(title, _selectedType, start, end);
-                        Navigator.pop(context);
-                      }
-                    },
+                    onPressed: _isSaving
+                        ? null
+                        : () async {
+                            final title = _titleController.text.trim();
+                            if (title.isEmpty) {
+                              setState(() =>
+                                  _errorText = 'Please enter a schedule title');
+                              return;
+                            }
+                            setState(() {
+                              _isSaving = true;
+                              _errorText = null;
+                            });
+                            try {
+                              final result = await widget.onSave(
+                                  title, _selectedType, start, end);
+                              if (!mounted) return;
+                              if (result is Map && result['success'] == false) {
+                                setState(() {
+                                  _isSaving = false;
+                                  _errorText = (result['error'] ??
+                                          'Failed to save schedule')
+                                      .toString();
+                                });
+                                return;
+                              }
+                              Navigator.pop(context);
+                            } catch (e) {
+                              if (!mounted) return;
+                              setState(() {
+                                _isSaving = false;
+                                _errorText = e
+                                    .toString()
+                                    .replaceFirst('Exception: ', '');
+                              });
+                            }
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                     ),
-                    child: const Text('Save',
-                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Save',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),

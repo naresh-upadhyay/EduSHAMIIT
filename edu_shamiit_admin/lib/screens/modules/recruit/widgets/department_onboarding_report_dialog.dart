@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import '../../../../core/file_download_helper.dart';
 import 'onboarding_pipeline_dialog.dart';
 
@@ -121,15 +122,16 @@ class _DepartmentOnboardingReportDialogState
             .toStringAsFixed(1)
         : '100.0';
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final screenWidth = mqSize.width;
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-          horizontal: screenWidth < 600 ? 12 : 40, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 1120),
       child: Container(
         width: screenWidth < 600 ? screenWidth - 24 : screenWidth * 0.85,
-        height: MediaQuery.sizeOf(context).height * 0.85,
+        height: (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.85),
         padding: EdgeInsets.all(screenWidth < 600 ? 16 : 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

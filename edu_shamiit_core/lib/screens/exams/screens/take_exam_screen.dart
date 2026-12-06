@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exam_prestart_handoff.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
+import 'package:edu_shamiit_core/services/screen_share_service.dart';
 import 'package:edu_shamiit_core/utils/web_proctor_helper.dart';
 
 /// Universal Responsive Take Exam Interface
@@ -188,6 +189,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
       await _livekitRoom?.dispose();
     } catch (_) {}
     ExamPrestartHandoff.stopAndReleaseAll();
+    ScreenShareService.stopService();
     _cameraTrack = null;
     _micTrack = null;
     _screenTrack = null;
@@ -694,10 +696,15 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
     try {
       await _screenTrack?.stop();
       await _screenTrack?.dispose();
+      final ready = await ScreenShareService.prepareForScreenShare();
+      if (!ready) {
+        throw Exception('Screen share permission denied');
+      }
       final screenTrack = await lk.LocalVideoTrack.createScreenShareTrack(
         const lk.ScreenShareCaptureOptions(useiOSBroadcastExtension: true),
       );
       screenTrack.mediaStreamTrack.onEnded = () {
+        ScreenShareService.stopService();
         if (!mounted) return;
         setState(() {
           _screenShareActive = false;
@@ -716,6 +723,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen>
       }
       _sendWsTelemetry(_currentTelemetryMap());
     } catch (_) {
+      await ScreenShareService.stopService();
       if (mounted) {
         setState(() {
           _screenShareActive = false;

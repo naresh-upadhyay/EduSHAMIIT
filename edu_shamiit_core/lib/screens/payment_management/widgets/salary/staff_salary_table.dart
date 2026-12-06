@@ -31,8 +31,11 @@ class StaffSalaryTable extends ConsumerWidget {
     }
 
     final staff = state.staffRoster;
-    final allSelected =
-        staff.isNotEmpty && state.selectedStaffIds.length == staff.length;
+    final allSelected = staff.isNotEmpty &&
+        staff.every((s) => state.selectedStaffIds.contains(s.staffId));
+    final someSelected = staff.isNotEmpty &&
+        staff.any((s) => state.selectedStaffIds.contains(s.staffId)) &&
+        !allSelected;
 
     return Container(
       decoration: BoxDecoration(
@@ -94,6 +97,7 @@ class StaffSalaryTable extends ConsumerWidget {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 1080),
                             child: DataTable(
+                              showCheckboxColumn: false,
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,
                               dataRowMaxHeight: 58,
@@ -107,9 +111,12 @@ class StaffSalaryTable extends ConsumerWidget {
                               columns: [
                                 DataColumn(
                                   label: Checkbox(
-                                    value: allSelected,
-                                    onChanged: (v) =>
-                                        notifier.toggleSelectAll(v ?? false),
+                                    tristate: true,
+                                    value: allSelected
+                                        ? true
+                                        : (someSelected ? null : false),
+                                    onChanged: (_) =>
+                                        notifier.toggleSelectAll(!allSelected),
                                   ),
                                 ),
                                 DataColumn(

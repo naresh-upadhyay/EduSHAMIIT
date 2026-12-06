@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class ScheduleInterviewDialog extends StatefulWidget {
@@ -325,14 +326,16 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 660),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 620,
-          maxHeight: MediaQuery.of(context).size.height * 0.90,
+          maxHeight: (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.90),
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

@@ -64,23 +64,37 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
                 recurrenceScope: recurrenceScope,
                 targetInstanceDate: targetInstanceDate,
               );
-              if (!mounted) return;
+              if (!mounted) return res;
               if (res['success'] == true) {
                 messenger.showSnackBar(
                   const SnackBar(content: Text('Schedule updated successfully')),
                 );
-              } else if (res['error'] != null) {
-                _handleConflictError(res['error']);
+                return res;
+              } else {
+                final err = res['error'] ?? 'Failed to update schedule';
+                _handleConflictError(err);
+                return {
+                  'success': false,
+                  'error': err,
+                  'silent': err is Map && err['code'] == 'SCHEDULE_CONFLICT',
+                };
               }
             } else {
               final res = await notifier.createSchedule(payload);
-              if (!mounted) return;
+              if (!mounted) return res;
               if (res['success'] == true) {
                 messenger.showSnackBar(
                   const SnackBar(content: Text('Schedule created successfully')),
                 );
-              } else if (res['error'] != null) {
-                _handleConflictError(res['error']);
+                return res;
+              } else {
+                final err = res['error'] ?? 'Failed to create schedule';
+                _handleConflictError(err);
+                return {
+                  'success': false,
+                  'error': err,
+                  'silent': err is Map && err['code'] == 'SCHEDULE_CONFLICT',
+                };
               }
             }
           },
@@ -119,8 +133,15 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
         },
       );
     } else {
+      final msg = errorData is Map
+          ? (errorData['message'] ?? errorData['detail'] ?? errorData.toString())
+              .toString()
+          : errorData.toString().replaceFirst('Exception: ', '');
       messenger.showSnackBar(
-        SnackBar(content: Text(errorData.toString())),
+        SnackBar(
+          backgroundColor: const Color(0xFFEF4444),
+          content: Text(msg.isNotEmpty ? msg : 'Unable to save schedule.'),
+        ),
       );
     }
   }
@@ -277,12 +298,21 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
               'color': primaryHex,
             };
             final res = await notifier.createSchedule(payload);
-            if (!mounted) return;
+            if (!mounted) return res;
             if (res['success'] == true) {
               messenger.showSnackBar(
                 const SnackBar(content: Text('Schedule created.')),
               );
+              return res;
             }
+            final err = res['error'] ?? 'Could not create schedule';
+            _handleConflictError(err);
+            return {
+              'success': false,
+              'error': err is Map
+                  ? (err['message'] ?? 'Schedule conflict detected').toString()
+                  : err.toString().replaceFirst('Exception: ', ''),
+            };
           },
           onMoreOptions: () {
             _openCreateScheduleModal(dateTime: dateTime, hour: hour);

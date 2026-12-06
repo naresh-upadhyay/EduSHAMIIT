@@ -14,7 +14,9 @@ import '../../utils/download_helper.dart';
 import '../../constants/app_fonts.dart';
 import '../../providers/messaging_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api_service.dart';
 import '../../services/call_service.dart';
+import '../../theme/responsive_dialog_padding.dart';
 import '../call/call_screen.dart';
 
 // ============================================================================
@@ -40,6 +42,7 @@ class MessagingScreen extends ConsumerStatefulWidget {
 }
 
 class _MessagingScreenState extends ConsumerState<MessagingScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   // 0=All Chats, 1=Students, 2=Parents, 3=Staff, 4=Groups
   int _selectedCategory = 0;
   final TextEditingController _searchController = TextEditingController();
@@ -53,6 +56,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   void initState() {
     super.initState();
     Future.microtask(() async {
+      if (!mounted) return;
       await ref.read(messagingProvider.notifier).fetchMessages();
       if (!mounted) return;
       final conversations = ref.read(messagingProvider).conversations;
@@ -77,25 +81,27 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
 
   void _setupRealtimeSubscription() {
     if (_realtimeChannel != null) return;
-    final currentUserId = ref.read(authProvider).userData?['id'] as String?;
+    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.read(authProvider).userData)?['id'] as String?;
     if (currentUserId == null) return;
 
-    final channelName = 'messages_list_sub_$currentUserId';
-    _realtimeChannel = Supabase.instance.client.channel(channelName);
+    try {
+      final channelName = 'messages_list_sub_$currentUserId';
+      _realtimeChannel = Supabase.instance.client.channel(channelName);
 
-    _realtimeChannel!
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'messages',
-          callback: (payload) {
-            if (!mounted) return;
-            debugPrint(
-                '[Realtime List] Updating conversations on message change');
-            ref.read(messagingProvider.notifier).fetchMessages(useCache: false);
-          },
-        )
-        .subscribe();
+      _realtimeChannel!
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'messages',
+            callback: (payload) {
+              if (!mounted) return;
+              debugPrint(
+                  '[Realtime List] Updating conversations on message change');
+              ref.read(messagingProvider.notifier).fetchMessages(useCache: false);
+            },
+          )
+          .subscribe();
+    } catch (_) {}
   }
 
   @override
@@ -208,11 +214,16 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
       } else if (_selectedCategory == 2) {
         if (c.type != 'direct' || c.role != 'parent') return false;
       } else if (_selectedCategory == 3) {
+        final r = c.role ?? '';
         if (c.type != 'direct' ||
-            (c.role != 'staff' &&
-                c.role != 'teacher' &&
-                c.role != 'admin' &&
-                c.role != 'support')) {
+            (r != 'staff' &&
+                r != 'teacher' &&
+                r != 'admin' &&
+                r != 'support' &&
+                !r.startsWith('platform_') &&
+                r != 'technical_admin' &&
+                r != 'billing_manager' &&
+                r != 'auditor')) {
           return false;
         }
       } else if (_selectedCategory == 4) {
@@ -260,14 +271,22 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
         .where((c) => c.type == 'direct' && c.role == 'parent')
         .length;
     final countStaff = allConversations
-        .where((c) =>
-            c.type == 'direct' &&
-            (c.role == 'staff' ||
-                c.role == 'teacher' ||
-                c.role == 'admin' ||
-                c.role == 'support'))
+        .where((c) {
+          final r = c.role ?? '';
+          return c.type == 'direct' &&
+              (r == 'staff' ||
+                  r == 'teacher' ||
+                  r == 'admin' ||
+                  r == 'support' ||
+                  r.startsWith('platform_') ||
+                  r == 'technical_admin' ||
+                  r == 'billing_manager' ||
+                  r == 'auditor');
+        })
         .length;
     final countGroups = allConversations.where((c) => c.type == 'group').length;
+    final bool isPlatformChat =
+        ApiService.isPlatformMode || widget.role == 'platform_owner';
 
     // Responsive breakpoints
     return LayoutBuilder(
@@ -275,6 +294,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
         final isDesktop = constraints.maxWidth >= 1080;
         final isTablet = constraints.maxWidth >= 720 && !isDesktop;
         final isMobile = constraints.maxWidth < 720;
+        final bool isCompactHeader = isMobile && activeConversation != null;
 
         // Colors
         final bgPage =
@@ -289,178 +309,288 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
         final primaryBlue =
             widget.primaryColor ?? Theme.of(context).colorScheme.primary;
 
-        return Scaffold(
-          backgroundColor: bgPage,
-          body: SafeArea(
-            child: Column(
-              children: [
-                // 1. TOP HEADER BAR
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    border: Border(bottom: BorderSide(color: borderColor)),
+        Widget buildCategoryTabsRow({bool compact = false}) {
+          final spacing = compact ? 16.0 : 24.0;
+          return Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: cardBg,
+              border: Border(bottom: BorderSide(color: borderColor)),
+            ),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 24),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildCategoryTab(
+                    label: 'All Chats ($countAll)',
+                    index: 0,
+                    isActive: _selectedCategory == 0,
+                    primaryColor: primaryBlue,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
                   ),
-                  child: Row(
-                    children: [
-                      // Circular Icon Badge
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: primaryBlue,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: primaryBlue.withValues(alpha: 0.25),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.chat_bubble_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      // Title & Subtitle
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Messaging',
-                              style: TextStyle(
-                                fontFamily: AppFonts.heading,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: textPrimary,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Send and receive messages with students, parents, staff and groups',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: textSecondary,
-                                fontWeight: FontWeight.w400,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      // Toggle Sidebar Button
-                      IconButton(
-                        icon: Icon(
-                          _showSidebar
-                              ? Icons.view_sidebar_rounded
-                              : Icons.view_sidebar_outlined,
-                          color: textSecondary,
-                          size: 22,
-                        ),
-                        tooltip: _showSidebar
-                            ? 'Hide conversation list'
-                            : 'Show conversation list',
-                        onPressed: () =>
-                            setState(() => _showSidebar = !_showSidebar),
-                      ),
-                      const SizedBox(width: 6),
-                      // "+ New Message" Button
-                      ElevatedButton.icon(
-                        onPressed: () => _showNewMessageDialog(context),
-                        icon: const Icon(Icons.add_rounded,
-                            size: 18, color: Colors.white),
-                        label: const Text(
-                          'New Message',
-                          style: TextStyle(
-                            fontFamily: AppFonts.heading,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryBlue,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                    ],
+                  if (!isPlatformChat) ...[
+                    SizedBox(width: spacing),
+                    _buildCategoryTab(
+                      label: 'Students ($countStudents)',
+                      index: 1,
+                      isActive: _selectedCategory == 1,
+                      primaryColor: primaryBlue,
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                    ),
+                    SizedBox(width: spacing),
+                    _buildCategoryTab(
+                      label: 'Parents ($countParents)',
+                      index: 2,
+                      isActive: _selectedCategory == 2,
+                      primaryColor: primaryBlue,
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                    ),
+                  ],
+                  SizedBox(width: spacing),
+                  _buildCategoryTab(
+                    label: 'Staff ($countStaff)',
+                    index: 3,
+                    isActive: _selectedCategory == 3,
+                    primaryColor: primaryBlue,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
                   ),
-                ),
+                  SizedBox(width: spacing),
+                  _buildCategoryTab(
+                    label: 'Groups ($countGroups)',
+                    index: 4,
+                    isActive: _selectedCategory == 4,
+                    primaryColor: primaryBlue,
+                    textPrimary: textPrimary,
+                    textSecondary: textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
 
-                // 2. HORIZONTAL CATEGORY TABS BAR
-                Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    border: Border(bottom: BorderSide(color: borderColor)),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+        return Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: bgPage,
+          resizeToAvoidBottomInset: true,
+          drawer: isMobile
+              ? Drawer(
+                  width: math.min(340.0, constraints.maxWidth * 0.86),
+                  backgroundColor: cardBg,
+                  child: SafeArea(
+                    child: Column(
                       children: [
-                        _buildCategoryTab(
-                          label: 'All Chats ($countAll)',
-                          index: 0,
-                          isActive: _selectedCategory == 0,
-                          primaryColor: primaryBlue,
-                          textPrimary: textPrimary,
-                          textSecondary: textSecondary,
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: borderColor)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: primaryBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.chat_bubble_rounded,
+                                    color: Colors.white, size: 17),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Chats',
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.heading,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  _showNewMessageDialog(context);
+                                },
+                                icon: const Icon(Icons.add_rounded,
+                                    size: 16, color: Colors.white),
+                                label: const Text(
+                                  'New',
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.heading,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primaryBlue,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
+                                  minimumSize: const Size(0, 32),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                icon: Icon(Icons.close_rounded,
+                                    size: 20, color: textSecondary),
+                                onPressed: () => Navigator.of(context).pop(),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 24),
-                        _buildCategoryTab(
-                          label: 'Students ($countStudents)',
-                          index: 1,
-                          isActive: _selectedCategory == 1,
-                          primaryColor: primaryBlue,
-                          textPrimary: textPrimary,
-                          textSecondary: textSecondary,
-                        ),
-                        const SizedBox(width: 24),
-                        _buildCategoryTab(
-                          label: 'Parents ($countParents)',
-                          index: 2,
-                          isActive: _selectedCategory == 2,
-                          primaryColor: primaryBlue,
-                          textPrimary: textPrimary,
-                          textSecondary: textSecondary,
-                        ),
-                        const SizedBox(width: 24),
-                        _buildCategoryTab(
-                          label: 'Staff ($countStaff)',
-                          index: 3,
-                          isActive: _selectedCategory == 3,
-                          primaryColor: primaryBlue,
-                          textPrimary: textPrimary,
-                          textSecondary: textSecondary,
-                        ),
-                        const SizedBox(width: 24),
-                        _buildCategoryTab(
-                          label: 'Groups ($countGroups)',
-                          index: 4,
-                          isActive: _selectedCategory == 4,
-                          primaryColor: primaryBlue,
-                          textPrimary: textPrimary,
-                          textSecondary: textSecondary,
+                        buildCategoryTabsRow(compact: true),
+                        Expanded(
+                          child: _buildConversationListColumn(
+                            filteredConversations,
+                            cardBg,
+                            borderColor,
+                            textPrimary,
+                            textSecondary,
+                            primaryBlue,
+                            isDark,
+                            closeDrawerOnSelect: true,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                )
+              : null,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: Column(
+              children: [
+                // 1. TOP HEADER BAR (hidden on mobile when actively chatting like WhatsApp)
+                if (!isCompactHeader)
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isMobile ? 14 : 24,
+                      vertical: isMobile ? 10 : 16,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      border: Border(bottom: BorderSide(color: borderColor)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: isMobile ? 36 : 44,
+                          height: isMobile ? 36 : 44,
+                          decoration: BoxDecoration(
+                            color: primaryBlue,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: primaryBlue.withValues(alpha: 0.25),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.chat_bubble_rounded,
+                            color: Colors.white,
+                            size: isMobile ? 18 : 22,
+                          ),
+                        ),
+                        SizedBox(width: isMobile ? 10 : 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Messaging',
+                                style: TextStyle(
+                                  fontFamily: AppFonts.heading,
+                                  fontSize: isMobile ? 18 : 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: textPrimary,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              if (!isMobile) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  isPlatformChat
+                                      ? 'Send and receive messages with platform administrators, support staff and teams'
+                                      : 'Send and receive messages with students, parents, staff and groups',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: textSecondary,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (!isMobile) ...[
+                          IconButton(
+                            icon: Icon(
+                              _showSidebar
+                                  ? Icons.view_sidebar_rounded
+                                  : Icons.view_sidebar_outlined,
+                              color: textSecondary,
+                              size: 22,
+                            ),
+                            tooltip: _showSidebar
+                                ? 'Hide conversation list'
+                                : 'Show conversation list',
+                            onPressed: () =>
+                                setState(() => _showSidebar = !_showSidebar),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        ElevatedButton.icon(
+                          onPressed: () => _showNewMessageDialog(context),
+                          icon: Icon(Icons.add_rounded,
+                              size: isMobile ? 17 : 18, color: Colors.white),
+                          label: Text(
+                            isMobile ? 'New' : 'New Message',
+                            style: TextStyle(
+                              fontFamily: AppFonts.heading,
+                              fontSize: isMobile ? 12.5 : 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isMobile ? 12 : 16,
+                              vertical: isMobile ? 9 : 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // 2. HORIZONTAL CATEGORY TABS BAR (hidden on mobile full-screen chat)
+                if (!isCompactHeader) buildCategoryTabsRow(compact: isMobile),
 
                 // 3. RESPONSIVE MULTI-COLUMN CONTENT AREA
                 Expanded(
@@ -482,8 +612,10 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                               isEmbedded: false,
                               onBack: () =>
                                   setState(() => _selectedConversation = null),
-                              onToggleDetails: () => setState(
-                                  () => _showDetailsPanel = !_showDetailsPanel),
+                              onOpenDrawer: () =>
+                                  _scaffoldKey.currentState?.openDrawer(),
+                              onToggleDetails: () =>
+                                  _scaffoldKey.currentState?.openEndDrawer(),
                             ))
                       : Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -540,9 +672,15 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                                       isSidebarVisible: _showSidebar,
                                       onToggleSidebar: () => setState(
                                           () => _showSidebar = !_showSidebar),
-                                      onToggleDetails: () => setState(() =>
-                                          _showDetailsPanel =
-                                              !_showDetailsPanel),
+                                      onToggleDetails: () {
+                                        if (isTablet) {
+                                          _scaffoldKey.currentState
+                                              ?.openEndDrawer();
+                                        } else {
+                                          setState(() => _showDetailsPanel =
+                                              !_showDetailsPanel);
+                                        }
+                                      },
                                     ),
                             ),
 
@@ -577,21 +715,23 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
               ],
             ),
           ),
-          // Drawer for tablet mode details panel
-          endDrawer: (isTablet && activeConversation != null)
+          // End drawer for mobile & tablet contact/group details sidebar
+          endDrawer: ((isTablet || isMobile) && activeConversation != null)
               ? Drawer(
-                  width: 320,
+                  width: math.min(320.0, constraints.maxWidth * 0.86),
                   backgroundColor: cardBg,
-                  child: _ContactDetailsPane(
-                    conversation: activeConversation,
-                    primaryColor: primaryBlue,
-                    isDark: isDark,
-                    onClose: () => Navigator.pop(context),
-                    onLeftGroup: () =>
-                        setState(() => _selectedConversation = null),
-                    onConversationUpdated: (updated) {
-                      setState(() => _selectedConversation = updated);
-                    },
+                  child: SafeArea(
+                    child: _ContactDetailsPane(
+                      conversation: activeConversation,
+                      primaryColor: primaryBlue,
+                      isDark: isDark,
+                      onClose: () => Navigator.pop(context),
+                      onLeftGroup: () =>
+                          setState(() => _selectedConversation = null),
+                      onConversationUpdated: (updated) {
+                        setState(() => _selectedConversation = updated);
+                      },
+                    ),
                   ),
                 )
               : null,
@@ -644,8 +784,9 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
     Color textPrimary,
     Color textSecondary,
     Color primaryBlue,
-    bool isDark,
-  ) {
+    bool isDark, {
+    bool closeDrawerOnSelect = false,
+  }) {
     return Container(
       color: cardBg,
       child: Column(
@@ -728,25 +869,36 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
           // Conversation List
           Expanded(
             child: conversations.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.chat_bubble_outline_rounded,
-                              size: 48,
-                              color: textSecondary.withValues(alpha: 0.5)),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No conversations found',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: textSecondary,
+                ? LayoutBuilder(
+                    builder: (context, emptyBox) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minHeight: emptyBox.maxHeight),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 12),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.chat_bubble_outline_rounded,
+                                    size: emptyBox.maxHeight < 120 ? 28 : 48,
+                                    color:
+                                        textSecondary.withValues(alpha: 0.5)),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'No conversations found',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   )
@@ -768,6 +920,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                         textSecondary,
                         primaryBlue,
                         isDark,
+                        closeDrawerOnSelect: closeDrawerOnSelect,
                       );
                     },
                   ),
@@ -786,8 +939,9 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
     Color textPrimary,
     Color textSecondary,
     Color primaryBlue,
-    bool isDark,
-  ) {
+    bool isDark, {
+    bool closeDrawerOnSelect = false,
+  }) {
     final isGroup = item.type == 'group';
     final initial = item.name.isNotEmpty ? item.name[0].toUpperCase() : 'C';
 
@@ -799,6 +953,9 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
       onTap: () {
         setState(() => _selectedConversation = item);
         ref.read(messagingProvider.notifier).fetchChatHistory(item.id);
+        if (closeDrawerOnSelect && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -1216,7 +1373,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
   }
 
   void _showCreateGroupModal() {
-    final effectiveRole = widget.role ?? ref.read(authProvider).role;
+    final effectiveRole = ApiService.isPlatformMode ? 'super_admin' : (widget.role ?? ref.read(authProvider).role);
     final isTeacher = effectiveRole == 'teacher' ||
         effectiveRole == 'admin' ||
         effectiveRole == 'super_admin';
@@ -1236,7 +1393,9 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                     id: newGroupId,
                     name: 'New Group',
                     type: 'group',
-                    lastMessage: '📢 Group squad formed',
+                    lastMessage: ApiService.isPlatformMode
+                        ? '📢 Platform group created'
+                        : '📢 Group squad formed',
                     lastMessageTime: DateTime.now(),
                     unreadCount: 0,
                   ),
@@ -1260,6 +1419,7 @@ class _ChatCenterPane extends ConsumerStatefulWidget {
   final bool isEmbedded;
   final bool isSidebarVisible;
   final VoidCallback? onBack;
+  final VoidCallback? onOpenDrawer;
   final VoidCallback? onToggleSidebar;
   final VoidCallback? onToggleDetails;
 
@@ -1270,6 +1430,7 @@ class _ChatCenterPane extends ConsumerStatefulWidget {
     this.isEmbedded = true,
     this.isSidebarVisible = true,
     this.onBack,
+    this.onOpenDrawer,
     this.onToggleSidebar,
     this.onToggleDetails,
   });
@@ -1334,7 +1495,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   }
 
   void _setupRealtime() {
-    final currentUserId = ref.read(authProvider).userData?['id'] as String?;
+    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.read(authProvider).userData)?['id'] as String?;
     if (currentUserId == null) return;
 
     final channelName = 'chat_room_${widget.conversation.id}_$currentUserId';
@@ -1641,7 +1802,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
               Builder(
                 builder: (clearCtx) {
                   final isGroup = widget.conversation.type == 'group';
-                  final currentUserData = ref.watch(authProvider).userData;
+                  final currentUserData = ApiService.isPlatformMode ? ApiService.platformUser : ref.watch(authProvider).userData;
                   final roleStr =
                       currentUserData?['role']?.toString().toLowerCase() ?? '';
                   final isAppAdmin = roleStr == 'admin' ||
@@ -1760,7 +1921,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   Widget build(BuildContext context) {
     final messagingState = ref.watch(messagingProvider);
     final history = messagingState.chatHistory;
-    final currentUserId = ref.watch(authProvider).userData?['id'] as String?;
+    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.watch(authProvider).userData)?['id'] as String?;
 
     final cardBg = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
     final centerBg =
@@ -1795,7 +1956,10 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
         children: [
           // 1. CENTER CHAT HEADER
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.isEmbedded ? 20 : 8,
+              vertical: widget.isEmbedded ? 12 : 8,
+            ),
             decoration: BoxDecoration(
               color: cardBg,
               border: Border(bottom: BorderSide(color: borderColor)),
@@ -1804,9 +1968,24 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
               children: [
                 if (!widget.isEmbedded) ...[
                   IconButton(
-                    icon: Icon(Icons.arrow_back, color: textPrimary),
+                    icon: Icon(Icons.arrow_back_rounded,
+                        color: textPrimary, size: 21),
+                    tooltip: 'Back to chats',
+                    padding: const EdgeInsets.all(6),
+                    constraints:
+                        const BoxConstraints(minWidth: 34, minHeight: 34),
                     onPressed: widget.onBack,
                   ),
+                  if (widget.onOpenDrawer != null)
+                    IconButton(
+                      icon: Icon(Icons.menu_rounded,
+                          color: textSecondary, size: 21),
+                      tooltip: 'Switch Conversation',
+                      padding: const EdgeInsets.all(6),
+                      constraints:
+                          const BoxConstraints(minWidth: 34, minHeight: 34),
+                      onPressed: widget.onOpenDrawer,
+                    ),
                 ] else if (widget.onToggleSidebar != null) ...[
                   IconButton(
                     icon: Icon(
@@ -1823,127 +2002,162 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                   ),
                   const SizedBox(width: 4),
                 ],
-                // Avatar with Online dot
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: AppConfig.resolveUrl(widget.conversation.avatarUrl)
-                              .isNotEmpty
-                          ? ClipOval(
-                              child: Image.network(
-                                AppConfig.resolveUrl(
-                                    widget.conversation.avatarUrl),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Center(
-                                  child: Text(
-                                    initial,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: widget.onToggleDetails,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          // Avatar with Online dot
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: widget.isEmbedded ? 42 : 36,
+                                height: widget.isEmbedded ? 42 : 36,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: AppConfig.resolveUrl(
+                                            widget.conversation.avatarUrl)
+                                        .isNotEmpty
+                                    ? ClipOval(
+                                        child: Image.network(
+                                          AppConfig.resolveUrl(
+                                              widget.conversation.avatarUrl),
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Center(
+                                            child: Text(
+                                              initial,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : Center(
+                                        child: Text(
+                                          initial,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981),
+                                    shape: BoxShape.circle,
+                                    border:
+                                        Border.all(color: cardBg, width: 2),
                                   ),
                                 ),
                               ),
-                            )
-                          : Center(
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ),
-                    ),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        width: 11,
-                        height: 11,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: cardBg, width: 2),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 12),
-
-                // Name & Subtitle
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              widget.conversation.name,
-                              style: TextStyle(
-                                fontFamily: AppFonts.heading,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: textPrimary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF10B981),
-                              shape: BoxShape.circle,
+                          const SizedBox(width: 10),
+
+                          // Name & Subtitle
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        widget.conversation.name,
+                                        style: TextStyle(
+                                          fontFamily: AppFonts.heading,
+                                          fontSize:
+                                              widget.isEmbedded ? 15 : 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: textPrimary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Container(
+                                      width: 7,
+                                      height: 7,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF10B981),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  subtitleText,
+                                  style: TextStyle(
+                                    fontSize: widget.isEmbedded ? 12 : 11,
+                                    color: textSecondary,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitleText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: textSecondary,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
 
-                // Action Buttons: Call, Video, More
+                // Action Buttons: Call, Video, Info, More
                 IconButton(
                   icon: Icon(Icons.phone_outlined,
-                      size: 20, color: textSecondary),
+                      size: 19, color: textSecondary),
                   tooltip: 'Voice Call',
+                  padding: const EdgeInsets.all(6),
+                  constraints:
+                      const BoxConstraints(minWidth: 34, minHeight: 34),
                   onPressed: () => _startCall(isVideo: false),
                 ),
                 IconButton(
                   icon: Icon(Icons.videocam_outlined,
-                      size: 21, color: textSecondary),
+                      size: 20, color: textSecondary),
                   tooltip: 'Video Call',
+                  padding: const EdgeInsets.all(6),
+                  constraints:
+                      const BoxConstraints(minWidth: 34, minHeight: 34),
                   onPressed: () => _startCall(isVideo: true),
                 ),
+                if (widget.onToggleDetails != null)
+                  IconButton(
+                    icon: Icon(Icons.info_outline_rounded,
+                        size: 19, color: textSecondary),
+                    tooltip: 'Contact / Group Info',
+                    padding: const EdgeInsets.all(6),
+                    constraints:
+                        const BoxConstraints(minWidth: 34, minHeight: 34),
+                    onPressed: widget.onToggleDetails,
+                  ),
                 IconButton(
                   icon: Icon(Icons.more_horiz_rounded,
-                      size: 20, color: textSecondary),
+                      size: 19, color: textSecondary),
                   tooltip: 'Options',
+                  padding: const EdgeInsets.all(6),
+                  constraints:
+                      const BoxConstraints(minWidth: 34, minHeight: 34),
                   onPressed: () => _showMoreMenu(context),
                 ),
               ],
@@ -1972,13 +2186,24 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                         border: Border.all(
                             color: borderColor.withValues(alpha: 0.6)),
                       ),
-                      child: Text(
-                        'Today, 28 Oct 2025',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: textSecondary,
-                        ),
+                      child: Builder(
+                        builder: (context) {
+                          final now = DateTime.now();
+                          const months = [
+                            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+                          ];
+                          final label =
+                              'Today, ${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
+                          return Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: textSecondary,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -2043,6 +2268,11 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
 
           // 4. BOTTOM COMPOSER BAR & ATTACHMENT TRAY
           Container(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom > 0
+                  ? 0.0
+                  : MediaQuery.paddingOf(context).bottom,
+            ),
             decoration: BoxDecoration(
               color: cardBg,
               border: Border(top: BorderSide(color: borderColor)),
@@ -2168,7 +2398,12 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                 else ...[
                   // Input Row: Professional Unified Capsule & Floating Send Button
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    padding: EdgeInsets.fromLTRB(
+                      widget.isEmbedded ? 16 : 10,
+                      8,
+                      widget.isEmbedded ? 16 : 10,
+                      8,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -2444,7 +2679,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     final currentSet = emojiSets[_emojiTab.clamp(0, emojiSets.length - 1)];
 
     return Container(
-      height: 200,
+      height: math.min(200.0, MediaQuery.sizeOf(context).height * 0.28),
       decoration: BoxDecoration(
         color: cardBg,
         border: Border(top: BorderSide(color: borderColor)),
@@ -2846,7 +3081,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
       String replyToId, bool isDark, Color borderColor) {
     final history = ref.watch(messagingProvider).chatHistory;
     final original = history.where((m) => m.id == replyToId).firstOrNull;
-    final currentUserId = ref.read(authProvider).userData?['id'] as String?;
+    final currentUserId = (ApiService.isPlatformMode ? ApiService.platformUser : ref.read(authProvider).userData)?['id'] as String?;
     final senderTitle = original?.senderName ??
         (original?.senderId == currentUserId
             ? 'You'
@@ -3556,7 +3791,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
     final studentName = conversation.studentName;
     final studentClass = conversation.studentClass;
 
-    final currentUserData = ref.watch(authProvider).userData;
+    final currentUserData = ApiService.isPlatformMode ? ApiService.platformUser : ref.watch(authProvider).userData;
     final currentUserId = currentUserData?['id']?.toString() ?? '';
     final currentUserProfileId = currentUserData?['profile_id']?.toString();
     final currentUserEmail =
@@ -5739,7 +5974,12 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
             if (selectedRole == 'staff' &&
                 role != 'staff' &&
                 role != 'support' &&
-                role != 'admin') return false;
+                role != 'admin' &&
+                role != 'super_admin' &&
+                !role.startsWith('platform_') &&
+                role != 'technical_admin' &&
+                role != 'billing_manager' &&
+                role != 'auditor') return false;
 
             if (query.isNotEmpty) {
               final name = (u['full_name'] as String? ?? '').toLowerCase();
@@ -5845,36 +6085,38 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                             isDark,
                             textPrimary,
                             textSecondary),
+                        if (!ApiService.isPlatformMode) ...[
+                          const SizedBox(width: 6),
+                          _buildFilterChip(
+                              'Students',
+                              'student',
+                              selectedRole,
+                              (r) => setDialogState(() => selectedRole = r),
+                              isDark,
+                              textPrimary,
+                              textSecondary),
+                          const SizedBox(width: 6),
+                          _buildFilterChip(
+                              'Teachers',
+                              'teacher',
+                              selectedRole,
+                              (r) => setDialogState(() => selectedRole = r),
+                              isDark,
+                              textPrimary,
+                              textSecondary),
+                          const SizedBox(width: 6),
+                          _buildFilterChip(
+                              'Parents',
+                              'parent',
+                              selectedRole,
+                              (r) => setDialogState(() => selectedRole = r),
+                              isDark,
+                              textPrimary,
+                              textSecondary),
+                        ],
                         const SizedBox(width: 6),
                         _buildFilterChip(
-                            'Students',
-                            'student',
-                            selectedRole,
-                            (r) => setDialogState(() => selectedRole = r),
-                            isDark,
-                            textPrimary,
-                            textSecondary),
-                        const SizedBox(width: 6),
-                        _buildFilterChip(
-                            'Teachers',
-                            'teacher',
-                            selectedRole,
-                            (r) => setDialogState(() => selectedRole = r),
-                            isDark,
-                            textPrimary,
-                            textSecondary),
-                        const SizedBox(width: 6),
-                        _buildFilterChip(
-                            'Parents',
-                            'parent',
-                            selectedRole,
-                            (r) => setDialogState(() => selectedRole = r),
-                            isDark,
-                            textPrimary,
-                            textSecondary),
-                        const SizedBox(width: 6),
-                        _buildFilterChip(
-                            'Staff',
+                            ApiService.isPlatformMode ? 'Platform Staff' : 'Staff',
                             'staff',
                             selectedRole,
                             (r) => setDialogState(() => selectedRole = r),
@@ -6376,7 +6618,12 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
       if (_roleFilter == 'staff' &&
           role != 'staff' &&
           role != 'support' &&
-          role != 'admin') return false;
+          role != 'admin' &&
+          role != 'super_admin' &&
+          !role.startsWith('platform_') &&
+          role != 'technical_admin' &&
+          role != 'billing_manager' &&
+          role != 'auditor') return false;
 
       if (query.isNotEmpty) {
         final name = (u['full_name'] as String? ?? '').toLowerCase();
@@ -6386,7 +6633,7 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
     }).toList();
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       backgroundColor: cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
@@ -6444,10 +6691,14 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
               child: Row(
                 children: [
                   _buildRoleChip('All', 'all'),
-                  _buildRoleChip('Students', 'student'),
-                  _buildRoleChip('Parents', 'parent'),
-                  _buildRoleChip('Teachers', 'teacher'),
-                  _buildRoleChip('Staff', 'staff'),
+                  if (!ApiService.isPlatformMode) ...[
+                    _buildRoleChip('Students', 'student'),
+                    _buildRoleChip('Parents', 'parent'),
+                    _buildRoleChip('Teachers', 'teacher'),
+                  ],
+                  _buildRoleChip(
+                      ApiService.isPlatformMode ? 'Platform Staff' : 'Staff',
+                      'staff'),
                 ],
               ),
             ),
@@ -6480,7 +6731,9 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Create a New Group Squad',
+                        ApiService.isPlatformMode
+                            ? 'Create a New Platform Channel'
+                            : 'Create a New Group Squad',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w700,
@@ -6501,11 +6754,19 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : filtered.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No contacts found',
-                            style:
-                                TextStyle(color: textSecondary, fontSize: 13),
+                      ? LayoutBuilder(
+                          builder: (context, emptyBox) => SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints:
+                                  BoxConstraints(minHeight: emptyBox.maxHeight),
+                              child: Center(
+                                child: Text(
+                                  'No contacts found',
+                                  style: TextStyle(
+                                      color: textSecondary, fontSize: 13),
+                                ),
+                              ),
+                            ),
                           ),
                         )
                       : ListView.builder(
@@ -6701,7 +6962,11 @@ class _CreateGroupBottomSheetState
           role != 'staff' &&
           role != 'support' &&
           role != 'admin' &&
-          role != 'super_admin') return false;
+          role != 'super_admin' &&
+          !role.startsWith('platform_') &&
+          role != 'technical_admin' &&
+          role != 'billing_manager' &&
+          role != 'auditor') return false;
 
       if (query.isNotEmpty) {
         final name = (u['full_name'] as String? ?? '').toLowerCase();
@@ -6728,16 +6993,12 @@ class _CreateGroupBottomSheetState
     final allSelected = filtered.isNotEmpty &&
         filtered.every((u) => _selectedUserIds.contains(u['id']));
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.9,
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
+    return AppModalSheetWrapper(
+      maxWidth: 640,
+      maxHeightFactor: 0.9,
+      backgroundColor: cardBg,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: Column(
             children: [
               // Header
               Container(
@@ -6760,9 +7021,11 @@ class _CreateGroupBottomSheetState
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      widget.isTeacher
-                          ? 'Create Class / Academic Group'
-                          : 'Create Study Squad Group',
+                      ApiService.isPlatformMode
+                          ? 'Create Platform Group'
+                          : (widget.isTeacher
+                              ? 'Create Class / Academic Group'
+                              : 'Create Study Squad Group'),
                       style: const TextStyle(
                         fontFamily: AppFonts.heading,
                         fontSize: 16.5,
@@ -6857,10 +7120,14 @@ class _CreateGroupBottomSheetState
                       controller: _nameController,
                       style: TextStyle(fontSize: 13.5, color: textPrimary),
                       decoration: InputDecoration(
-                        labelText: 'Group Squad Name',
+                        labelText: ApiService.isPlatformMode
+                            ? 'Group Name'
+                            : 'Group Squad Name',
                         labelStyle:
                             TextStyle(color: textSecondary, fontSize: 13),
-                        hintText: 'e.g. Class 10-A Science Revision',
+                        hintText: ApiService.isPlatformMode
+                            ? 'e.g. Platform Ops & SRE Team'
+                            : 'e.g. Class 10-A Science Revision',
                         hintStyle: TextStyle(
                             color: textSecondary.withValues(alpha: 0.7),
                             fontSize: 13),
@@ -6927,7 +7194,9 @@ class _CreateGroupBottomSheetState
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  'Class Group (Private)',
+                                  ApiService.isPlatformMode
+                                      ? 'Private Group'
+                                      : 'Class Group (Private)',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: _groupLevel == 'class'
@@ -6957,7 +7226,9 @@ class _CreateGroupBottomSheetState
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  'School Squad (Public)',
+                                  ApiService.isPlatformMode
+                                      ? 'Platform Channel (Open)'
+                                      : 'School Squad (Public)',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: _groupLevel == 'school'
@@ -7043,14 +7314,21 @@ class _CreateGroupBottomSheetState
                         children: [
                           _buildRoleFilterChip(
                               'All', 0, textPrimary, textSecondary),
+                          if (!ApiService.isPlatformMode) ...[
+                            _buildRoleFilterChip(
+                                'Students', 1, textPrimary, textSecondary),
+                            _buildRoleFilterChip(
+                                'Teachers', 2, textPrimary, textSecondary),
+                            _buildRoleFilterChip(
+                                'Parents', 3, textPrimary, textSecondary),
+                          ],
                           _buildRoleFilterChip(
-                              'Students', 1, textPrimary, textSecondary),
-                          _buildRoleFilterChip(
-                              'Teachers', 2, textPrimary, textSecondary),
-                          _buildRoleFilterChip(
-                              'Parents', 3, textPrimary, textSecondary),
-                          _buildRoleFilterChip(
-                              'Staff', 4, textPrimary, textSecondary),
+                              ApiService.isPlatformMode
+                                  ? 'Platform Staff'
+                                  : 'Staff',
+                              4,
+                              textPrimary,
+                              textSecondary),
                         ],
                       ),
                     ),
@@ -7209,7 +7487,9 @@ class _CreateGroupBottomSheetState
                       }
                     },
                     child: Text(
-                      'Create Group Squad (${_selectedUserIds.length} Members)',
+                      ApiService.isPlatformMode
+                          ? 'Create Group (${_selectedUserIds.length} Members)'
+                          : 'Create Group Squad (${_selectedUserIds.length} Members)',
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 14),
                     ),
@@ -7217,8 +7497,6 @@ class _CreateGroupBottomSheetState
                 ),
               ),
             ],
-          ),
-        ),
       ),
     );
   }

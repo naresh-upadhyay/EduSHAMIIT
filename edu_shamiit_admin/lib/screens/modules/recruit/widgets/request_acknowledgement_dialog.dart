@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class RequestAcknowledgementDialog extends StatefulWidget {
@@ -291,11 +292,13 @@ class _RequestAcknowledgementDialogState
             _audienceType == 'Selected Users' ||
             _audienceType == 'Individual';
 
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
     final dialogWidth = math.min(720.0, size.width * 0.95);
-    final dialogHeight = math.min(800.0, size.height * 0.92);
+    final dialogHeight = math.min(800.0, (size.height - kbBottom - 24).clamp(260.0, size.height * 0.92));
 
     return Dialog(
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 740),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: dialogWidth,

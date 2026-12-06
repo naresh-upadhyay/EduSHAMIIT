@@ -100,6 +100,61 @@ async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()) -> Any:
     return rows[0]["res"] if rows else None
 
 
+def call_sp_tx_sync(
+    fn_name: str,
+    arg_casts: str = "",
+    params: tuple = (),
+    school_id: Optional[str] = None,
+    actor_id: Optional[str] = None,
+    support_session_id: Optional[str] = None,
+) -> Any:
+    """Invoke a PostgreSQL function inside a transaction with transaction-local tenant context."""
+    p, conn = _borrow_conn()
+    broken = False
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                "SELECT public.fn_set_tenant_context(%s::UUID, %s::UUID, %s::UUID);",
+                (school_id, actor_id, support_session_id),
+            )
+            cur.execute(f"SELECT public.{fn_name}({arg_casts}) AS res;", params)
+            rows = cur.fetchall()
+            conn.commit()
+            return rows[0]["res"] if rows else None
+    except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
+        broken = True
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise e
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise e
+    finally:
+        try:
+            p.putconn(conn, close=broken or bool(conn.closed))
+        except Exception:
+            pass
+
+
+async def call_sp_tx(
+    fn_name: str,
+    arg_casts: str = "",
+    params: tuple = (),
+    school_id: Optional[str] = None,
+    actor_id: Optional[str] = None,
+    support_session_id: Optional[str] = None,
+) -> Any:
+    """Async wrapper for transaction-scoped tenant SP invocation."""
+    return await asyncio.to_thread(
+        call_sp_tx_sync, fn_name, arg_casts, params, school_id, actor_id, support_session_id
+    )
+
+
 def try_acquire_worker_leader(lock_name: str = "edushamiit_bg_worker") -> bool:
     """
     Acquire an exclusive process-level OS file lock so only ONE Gunicorn worker

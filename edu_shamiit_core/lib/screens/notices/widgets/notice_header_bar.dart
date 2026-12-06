@@ -103,7 +103,9 @@ class NoticeHeaderBar extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Create, manage and publish notices, circulars and outbound communications to the right audience.',
+                dynamicCanCreate
+                    ? 'Create, manage and publish notices, circulars and outbound communications to the right audience.'
+                    : 'Stay updated with important announcements, circulars and school communications.',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/visitor_models.dart';
 import '../common/scannable_qr_widget.dart';
 import '../../../../utils/js_helper.dart';
@@ -25,7 +27,7 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visitor = widget.visitor;
-    final passNumber = visitor.passReference ?? 'GP-2024-001';
+    final passNumber = visitor.passReference ?? 'GP-${DateTime.now().year}-001';
 
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
@@ -239,7 +241,11 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
                               Text(
                                 _isThermal
                                     ? 'POS Thermal Gate Pass (80mm)'
-                                    : 'Greenwood High International School',
+                                    : (ProviderScope.containerOf(context, listen: false)
+                                            .read(authProvider)
+                                            .userData?['school_name']
+                                            ?.toString() ??
+                                        'EduSHAMIIT Institute'),
                                 style: TextStyle(
                                     fontSize: 10.5,
                                     color: isDark

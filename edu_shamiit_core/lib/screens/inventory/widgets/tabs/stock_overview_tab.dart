@@ -1264,15 +1264,26 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               columns: [
                 DataColumn(
                   label: Checkbox(
-                    value: _selectedItemIds.length == state.items.length &&
-                        state.items.isNotEmpty,
-                    onChanged: (val) {
+                    tristate: true,
+                    value: state.items.isNotEmpty &&
+                            state.items
+                                .every((e) => _selectedItemIds.contains(e.itemId))
+                        ? true
+                        : (state.items.any(
+                                (e) => _selectedItemIds.contains(e.itemId))
+                            ? null
+                            : false),
+                    onChanged: (_) {
+                      final allSel = state.items.isNotEmpty &&
+                          state.items
+                              .every((e) => _selectedItemIds.contains(e.itemId));
                       setState(() {
-                        if (val == true) {
+                        if (allSel) {
+                          _selectedItemIds
+                              .removeAll(state.items.map((e) => e.itemId));
+                        } else {
                           _selectedItemIds
                               .addAll(state.items.map((e) => e.itemId));
-                        } else {
-                          _selectedItemIds.clear();
                         }
                       });
                     },

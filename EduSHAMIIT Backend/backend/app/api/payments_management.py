@@ -78,6 +78,10 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
+def _current_month_str() -> str:
+    return datetime.utcnow().strftime('%Y-%m')
+
+
 def _get_school_id(current_user: Any) -> str:
     return resolve_school_id(current_user)
 
@@ -121,7 +125,7 @@ class GenerateStudentInvoicePayload(BaseModel):
     title: str
     fee_type: str = "Tuition Fee"
     fee_plan: str = "Monthly"
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
     due_date: str
     subtotal: float
     concession_amount: float = 0.0
@@ -147,7 +151,7 @@ class CreateFeeScheduleRulePayload(BaseModel):
     schedule_day_of_month: int = Field(25, ge=1, le=31)
     due_days_offset: int = Field(10, ge=1, le=90)
     billing_period_target: str = "NEXT_MONTH"
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
     is_active: bool = True
     auto_deduct_advance_credit: bool = True
     send_parent_email: bool = True
@@ -190,7 +194,7 @@ class EnhancedBulkInvoicePayload(BaseModel):
     due_days_offset: Optional[int] = 10
     title: str = "Monthly Tuition & Campus Fees"
     notes: Optional[str] = None
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
     skip_duplicates: bool = True
     auto_deduct_advance_credit: bool = True
     send_parent_email: bool = True
@@ -203,7 +207,7 @@ class BulkStudentInvoicePayload(BaseModel):
     title: str
     fee_type: str = "Tuition Fee"
     fee_plan: str = "Monthly"
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
     amount: float
     due_date: str
 
@@ -258,7 +262,7 @@ class StudentFeeStructurePayload(BaseModel):
     is_mandatory: bool = True
     is_refundable: bool = False
     description: Optional[str] = None
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
 
 
 class CloneFeeStructurePayload(BaseModel):
@@ -321,7 +325,7 @@ class AutoPayrollRunPayload(BaseModel):
 
 class UpdatePayoutStatusPayload(BaseModel):
     staff_id: str
-    month_str: Optional[str] = "2026-10"
+    month_str: Optional[str] = None
     payout_id: Optional[str] = None
     status: str
     approver_name: Optional[str] = "Finance Admin"
@@ -493,7 +497,7 @@ async def get_student_fee_metadata(
     return {
         "success": True,
         "classes": ["Class 9", "Class 10", "Class 11", "Class 12"],
-        "academic_years": ["2026 - 2027", "2025 - 2026"],
+        "academic_years": ["2026-27", "2025-26"],
         "fee_types": ["Tuition Fee", "Lab Fee", "Library Fee", "Exam Fee", "Transport Fee"],
         "payment_modes": ["UPI", "Direct Bank Transfer (NEFT/RTGS)", "Cash Counter", "Cheque / DD", "POS Terminal / Debit Card"]
     }
@@ -514,7 +518,7 @@ async def get_staff_salary_metadata(
         "roles": ["Teacher", "Accountant", "Admin", "Librarian", "Hostel Warden", "Driver", "Staff"],
         "payment_modes": ["Direct Bank Transfer (NEFT/RTGS)", "IMPS Instant Transfer", "UPI Auto-Payout", "Company Cheque", "Cash Disbursal"],
         "advance_purposes": ["Medical Emergency", "Family Event / Wedding", "Home Renovation / Repair", "Education & Higher Learning", "Travel & Urgent Relocation"],
-        "available_months": ["2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05"]
+        "available_months": [(datetime.utcnow().replace(day=1) - timedelta(days=30*i)).strftime("%Y-%m") for i in range(6)]
     }
 
 
@@ -524,13 +528,13 @@ async def get_staff_salary_metadata(
 
 @router.get("/student-fees/summary")
 async def get_student_fee_summary(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     class_name: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Returns high-level KPI cards for Student Fee Management via Stored Procedure."""
     school_id = _get_school_id(current_user)
-    academic_year = _clean_str(academic_year, "2026 - 2027")
+    academic_year = _clean_str(academic_year, "2026-27")
     clean_class = class_name.strip() if class_name and class_name.strip() not in ("All Classes", "All", "") else None
 
     rows = await exec_sql(
@@ -565,7 +569,7 @@ async def get_student_fee_summary(
 
 @router.get("/student-fees/students")
 async def get_student_fee_roster(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: Optional[str] = Query(""),
     class_name: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -583,7 +587,7 @@ async def get_student_fee_roster(
     school_id = _get_school_id(current_user)
     page = _clean_int(page, 1)
     page_size = _clean_int(page_size, 10)
-    academic_year = _clean_str(academic_year, "2026 - 2027")
+    academic_year = _clean_str(academic_year, "2026-27")
     search = _clean_str(search)
     class_name = _clean_str(class_name)
     status = _clean_str(status)
@@ -965,7 +969,7 @@ def generate_fee_invoice_email_html(
                             <!-- INVOICE PARTICULARS TITLE -->
                             <div style="margin-bottom: 12px;">
                                 <div style="font-size: 15px; font-weight: 800; color: #0F172A;">{title}</div>
-                                <div style="font-size: 12px; color: #64748B;">Fee Type: {fee_type} &bull; Academic Year: 2026 - 2027</div>
+                                <div style="font-size: 12px; color: #64748B;">Fee Type: {fee_type} &bull; Academic Year: 2026-27</div>
                             </div>
 
                             <!-- ITEMIZED STATEMENT TABLE -->
@@ -2203,7 +2207,7 @@ async def execute_student_fee_bulk_action(
 
 @router.get("/student-fees/export/csv")
 async def export_student_fees_csv(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Exports the student fees roster directly as an attachment CSV."""
@@ -2257,7 +2261,7 @@ async def get_staff_salary_summary(
     current_user: dict = Depends(get_current_user)
 ):
     """KPI metrics for Staff Salary Management via Stored Procedure."""
-    target_month = _clean_str(month_str) or _clean_str(month) or "2026-10"
+    target_month = _clean_str(month_str) or _clean_str(month) or _current_month_str()
     school_id = _get_school_id(current_user)
 
     rows = await exec_sql(
@@ -2301,7 +2305,7 @@ async def get_staff_salary_roster(
     List staff with role != 'student', salary structures, and payout status via Stored Procedure.
     Supports database-level sorting, pagination, search, and filtering.
     """
-    target_month = _clean_str(month_str) or _clean_str(month) or "2026-10"
+    target_month = _clean_str(month_str) or _clean_str(month) or _current_month_str()
     school_id = _get_school_id(current_user)
     page = _clean_int(page, 1)
     page_size = _clean_int(page_size, 10)
@@ -2351,7 +2355,7 @@ async def get_staff_salary_roster(
 @router.get("/staff-salary/staff/{staff_id}")
 async def get_staff_salary_detail_360(
     staff_id: str,
-    month_str: Optional[str] = Query("2026-10"),
+    month_str: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Comprehensive 360-degree Drawer for Staff Salary & Payslips via Stored Procedure."""
@@ -2362,7 +2366,7 @@ async def get_staff_salary_detail_360(
 
     rows = await exec_sql(
         "SELECT public.fn_staff_salary_account_details(%s::UUID, %s::UUID, %s) AS result;",
-        (school_id, sid, month_str or "2026-10")
+        (school_id, sid, month_str or _current_month_str())
     )
     if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Staff profile not found")
@@ -2388,13 +2392,13 @@ async def get_staff_salary_detail_360(
 @router.get("/staff-salary/search-all")
 async def search_all_staff_for_payroll(
     search: Optional[str] = Query(""),
-    month_str: Optional[str] = Query("2026-10"),
+    month_str: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Global search across all staff in the institution database for payroll disbursal with period status."""
     school_id = _get_school_id(current_user)
     clean_search = (search or "").strip()
-    clean_month_str = (month_str or "2026-10").strip()
+    clean_month_str = (month_str or _current_month_str()).strip()
 
     rows = await exec_sql(
         """
@@ -2827,7 +2831,7 @@ async def list_staff_salary_structures(
 
 @router.get("/staff-salary/payslips")
 async def list_staff_payslips(
-    month_str: Optional[str] = Query("2026-10"),
+    month_str: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
     search: Optional[str] = Query(""),
     sort_by: Optional[str] = Query("payslip_number"),
@@ -2846,7 +2850,7 @@ async def list_staff_payslips(
         """,
         (
             school_id,
-            month_str or "2026-10",
+            month_str or _current_month_str(),
             department if department not in ("All Departments", "All", "") else None,
             search or None,
             sort_by or "payslip_number",
@@ -2994,7 +2998,7 @@ async def update_staff_payout_status(
         ) AS result;
         """,
         (
-            school_id, sid, payload.month_str or "2026-10", payload.status,
+            school_id, sid, payload.month_str or _current_month_str(), payload.status,
             payload.payment_mode, payload.transaction_reference, payload.comments, payload.approver_name
         )
     )
@@ -3021,7 +3025,7 @@ async def execute_staff_salary_bulk_action(
     """Executes bulk operations (mass disbursal, hold) via Stored Procedure."""
     school_id = _get_school_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
-    target_month = payload.month_str or "2026-10"
+    target_month = payload.month_str or _current_month_str()
 
     if not payload.ids:
         return {"success": True, "count": 0, "message": "No staff selected"}
@@ -3083,7 +3087,7 @@ async def execute_staff_salary_bulk_action(
 
 @router.get("/staff-salary/export/bank-file")
 async def export_bank_disbursal_file(
-    month_str: Optional[str] = Query("2026-10"),
+    month_str: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -3091,7 +3095,7 @@ async def export_bank_disbursal_file(
     school_id = _get_school_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_export_bank_disbursal_file(%s::UUID, %s, %s) AS result;",
-        (school_id, month_str or "2026-10", department if department not in ("All Departments", "All", "") else None)
+        (school_id, month_str or _current_month_str(), department if department not in ("All Departments", "All", "") else None)
     )
     result = rows[0]["result"] if rows and rows[0].get("result") else {}
     records = result.get("records", [])
@@ -3118,7 +3122,7 @@ async def export_bank_disbursal_file(
         ])
 
     output.seek(0)
-    filename = f"Bank_NEFT_Disbursal_{month_str or '2026-10'}.csv"
+    filename = f"Bank_NEFT_Disbursal_{month_str or _current_month_str()}.csv"
     return StreamingResponse(
         io.BytesIO(output.getvalue().encode('utf-8')),
         media_type="text/csv",
@@ -3128,12 +3132,12 @@ async def export_bank_disbursal_file(
 
 @router.get("/staff-salary/export/csv")
 async def export_staff_salary_csv(
-    month_str: Optional[str] = Query("2026-10"),
+    month_str: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Exports the staff salary roster directly as an attachment CSV."""
     school_id = _get_school_id(current_user)
-    target_month = month_str or "2026-10"
+    target_month = month_str or _current_month_str()
 
     sql = """
     SELECT 
@@ -3996,7 +4000,7 @@ async def test_device_active_status(
 async def get_cohort_matching_fee_structures(
     class_grade: str = Query("All Classes"),
     section_name: str = Query("All Sections"),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -4067,7 +4071,7 @@ async def get_cohort_matching_fee_structures(
 async def get_cohort_due_fee_heads(
     class_grade: str = Query("All Classes"),
     section_name: str = Query("All Sections"),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     reference_date: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -4102,7 +4106,7 @@ async def get_cohort_due_fee_heads(
 class BulkGenerateDueHeadsPayload(BaseModel):
     target_class: str = "Class 10"
     target_section: str = "All Sections"
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
     selected_head_ids: Optional[List[str]] = None
     auto_deduct_advance_credit: bool = True
     send_parent_email: bool = True

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:intl/intl.dart';
@@ -26,7 +27,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   Color get _cardBg => _isDark ? const Color(0xFF0E1326) : Colors.white;
   Color get _dialogBg => _isDark ? const Color(0xFF11172E) : Colors.white;
   Color get _borderColor =>
-      _isDark ? const Color(0xFF1E2846) : Colors.black.withValues(alpha: 0.08);
+      _isDark ? const Color(0xFF334155) : const Color(0xFF94A3B8);
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
   Color get _textSecondary =>
       _isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
@@ -64,14 +65,20 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
       setState(() {
         _activeTab = _tabNames[index];
       });
-      _syncTabUrl(index);
+      if (ApiService.isPlatformMode) {
+        context.go('/platform/roles?tab=$index');
+      } else {
+        _syncTabUrl(index);
+      }
     }
   }
 
   void _syncTabUrl(int index) {
     if (kIsWeb) {
       Future.microtask(() {
-        syncAdminTabUrl('/admin/roles', index);
+        syncAdminTabUrl(
+            ApiService.isPlatformMode ? '/platform/roles' : '/admin/roles',
+            index);
       });
     }
   }
@@ -111,6 +118,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   }
 
   Future<void> _fetchSchools() async {
+    if (ApiService.isPlatformMode) return;
     try {
       final res = await ApiService().get('/admin/schools', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
@@ -296,30 +304,46 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             ? Center(
                 child: CircularProgressIndicator(
                     color: Theme.of(context).colorScheme.primary))
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Top Header matching the SaaS screenshot layout
-                  _buildHeader(screenWidth, isMobile),
-
-                  // Dynamic Tabs Bar: Roles | Role Hierarchy | Assign Permissions | Drafted Permissions
-                  _buildTabsRow(),
-
-                  // Metrics summary row (for Roles tab)
-                  if (_activeTab == "Roles") ...[
-                    _buildMetricsRow(screenWidth),
-                  ],
-
-                  // Main View Content Container
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20.0, vertical: 12.0),
-                      child: _buildActiveTabContent(isMobile),
+            : isMobile && _activeTab == "Roles"
+                ? SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildHeader(screenWidth, isMobile),
+                        _buildTabsRow(),
+                        _buildMetricsRow(screenWidth),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16.0, vertical: 12.0),
+                          child: _buildRolesTabContent(true, nestedScroll: false),
+                        ),
+                      ],
                     ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Top Header matching the SaaS screenshot layout
+                      _buildHeader(screenWidth, isMobile),
+
+                      // Dynamic Tabs Bar: Roles | Role Hierarchy | Assign Permissions | Drafted Permissions
+                      _buildTabsRow(),
+
+                      // Metrics summary row (for Roles tab)
+                      if (_activeTab == "Roles") ...[
+                        _buildMetricsRow(screenWidth),
+                      ],
+
+                      // Main View Content Container
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20.0, vertical: 12.0),
+                          child: _buildActiveTabContent(isMobile),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
       ),
     );
   }
@@ -334,14 +358,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
       children: [
         Row(
           children: [
-            Text(
-              'Roles Management',
-              style: TextStyle(
-                color: _textPrimary,
-                fontSize: isMobile ? 18 : 22,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Outfit',
-                letterSpacing: -0.3,
+            Flexible(
+              child: Text(
+                'Roles Management',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: isMobile ? 18 : 22,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Outfit',
+                  letterSpacing: -0.3,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -397,7 +425,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
       runSpacing: 8,
       children: [
         // Real Institution Picker Dropdown
-        if (perm.hasCrossInstitutionAccess)
+        if (!ApiService.isPlatformMode && perm.hasCrossInstitutionAccess)
           SizedBox(
             width: isMobile ? 160 : 210,
             height: 36,
@@ -662,7 +690,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             );
           }
 
-          final int cols = width >= 1100 ? 5 : (width >= 750 ? 3 : 2);
+          final int cols = width >= 820 ? 5 : (width >= 540 ? 3 : 2);
           final double totalSpacing = (cols - 1) * spacing;
           final double cardWidth =
               ((width - totalSpacing) / cols).floorToDouble();
@@ -684,7 +712,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
       IconData icon, Color accentColor, double width) {
     return Container(
       width: width,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: _cardBg,
         borderRadius: BorderRadius.circular(12),
@@ -744,6 +772,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   // DYNAMIC TABS BAR (Roles | Role Hierarchy | Assign Permissions | Drafted Permissions)
   // =========================================================================
   Widget _buildTabsRow() {
+    final isMobile = MediaQuery.of(context).size.width < 700;
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       height: 48,
@@ -777,29 +806,34 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             if (_activeTab == "Role Hierarchy") ...[
               VerticalDivider(
                   width: 1, indent: 8, endIndent: 8, color: _borderColor),
-              InkWell(
-                onTap: _showHowHierarchyWorksDialog,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.help_outline_rounded,
-                          size: 15, color: _textSecondary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'How Role Hierarchy Works?',
-                        style: GoogleFonts.inter(
-                          color: _textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
+              Builder(builder: (ctx) {
+                final narrow = MediaQuery.sizeOf(ctx).width < 650;
+                return InkWell(
+                  onTap: _showHowHierarchyWorksDialog,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: narrow ? 8 : 14, vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.help_outline_rounded,
+                            size: 15, color: _textSecondary),
+                        if (!narrow) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            'How Role Hierarchy Works?',
+                            style: GoogleFonts.inter(
+                              color: _textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              }),
             ],
           ],
         ),
@@ -921,37 +955,33 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   // =========================================================================
   // TAB 1: ROLES MANAGEMENT VIEW (Table + Sidebar)
   // =========================================================================
-  Widget _buildRolesTabContent(bool isMobile) {
+  Widget _buildRolesTabContent(bool isMobile, {bool nestedScroll = true}) {
     if (isMobile) {
-      return SingleChildScrollView(
-        child: Column(
-          children: [
-            SizedBox(
-              height: 440,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _borderColor),
-                ),
-                child: Column(
-                  children: [
-                    _buildFilterSection(),
-                    Expanded(child: _buildRolesTable()),
-                  ],
-                ),
+      final col = Column(
+        children: [
+          SizedBox(
+            height: 440,
+            child: Container(
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Column(
+                children: [
+                  _buildFilterSection(),
+                  Expanded(child: _buildRolesTable()),
+                ],
               ),
             ),
-            if (_selectedRole != null) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 390,
-                child: _buildRolesRightSidebarSection(),
-              ),
-            ],
+          ),
+          if (_selectedRole != null) ...[
+            const SizedBox(height: 12),
+            _buildRolesRightSidebarSection(isMobile: true),
           ],
-        ),
+        ],
       );
+      return nestedScroll ? SingleChildScrollView(child: col) : col;
     }
 
     return Row(
@@ -966,11 +996,29 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: _borderColor),
             ),
-            child: Column(
-              children: [
-                _buildFilterSection(),
-                Expanded(child: _buildRolesTable()),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxHeight < 300) {
+                  return SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildFilterSection(),
+                        SizedBox(
+                          height: 240,
+                          child: _buildRolesTable(),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    _buildFilterSection(),
+                    Expanded(child: _buildRolesTable()),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -1601,17 +1649,25 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         ),
                 ],
               );
-              if (constraints.maxWidth < 720) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: 720,
-                    height: constraints.maxHeight,
-                    child: tableContent,
-                  ),
-                );
+              final effectiveHeight =
+                  constraints.maxHeight < 220 ? 220.0 : constraints.maxHeight;
+              final Widget view = constraints.maxWidth < 720
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: SizedBox(
+                        width: 720,
+                        height: effectiveHeight,
+                        child: tableContent,
+                      ),
+                    )
+                  : SizedBox(
+                      height: effectiveHeight,
+                      child: tableContent,
+                    );
+              if (constraints.maxHeight < 220) {
+                return SingleChildScrollView(child: view);
               }
-              return tableContent;
+              return view;
             },
           ),
         ),
@@ -1641,160 +1697,23 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     required ValueChanged<int> onPageChanged,
     required ValueChanged<int> onPageSizeChanged,
   }) {
-    final totalPages = (totalCount / pageSize).ceil().clamp(1, 9999);
-    final startIndex = totalCount == 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    final endIndex = (currentPage * pageSize).clamp(0, totalCount);
-
-    return Container(
-      width: double.infinity,
+    return AppPaginationBar(
+      currentPage: currentPage,
+      totalItems: totalCount,
+      pageSize: pageSize,
+      pageSizes: const [5, 10, 25, 50, 100],
+      itemLabel: 'roles',
+      showContainer: true,
+      surfaceColor: _cardBg,
+      borderColor: _borderColor,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: _cardBg,
-        border: Border(top: BorderSide(color: _borderColor)),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            totalCount == 0
-                ? 'No roles found'
-                : 'Showing $startIndex to $endIndex of $totalCount roles',
-            style: TextStyle(color: _textMuted, fontSize: 11.5),
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Previous Page Button
-                  IconButton(
-                    icon: Icon(
-                      Icons.chevron_left_rounded,
-                      size: 18,
-                      color: currentPage > 1
-                          ? _textPrimary
-                          : _textMuted.withValues(alpha: 0.3),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    onPressed: currentPage > 1
-                        ? () => onPageChanged(currentPage - 1)
-                        : null,
-                  ),
-                  const SizedBox(width: 2),
-
-                  // Numbered Page Pills (e.g. [1], [2], [3])
-                  ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
-                    final pageNum = i + 1;
-                    final isCurrent = pageNum == currentPage;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: InkWell(
-                        onTap: () => onPageChanged(pageNum),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isCurrent
-                                ? Theme.of(context).colorScheme.primary
-                                : _borderColor.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '$pageNum',
-                            style: TextStyle(
-                              color: isCurrent ? Colors.white : _textSecondary,
-                              fontSize: 11,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-
-                  const SizedBox(width: 2),
-                  // Next Page Button
-                  IconButton(
-                    icon: Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: currentPage < totalPages
-                          ? _textPrimary
-                          : _textMuted.withValues(alpha: 0.3),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    onPressed: currentPage < totalPages
-                        ? () => onPageChanged(currentPage + 1)
-                        : null,
-                  ),
-                ],
-              ),
-
-              // Rows per page dropdown selector
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Rows per page:',
-                    style: TextStyle(color: _textMuted, fontSize: 11),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    height: 28,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: _scaffoldBg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: _borderColor),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<int>.fromMenuItems(
-                        value: pageSize,
-                        dropdownColor: _dialogBg,
-                        icon: Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 14, color: _textSecondary),
-                        style: TextStyle(
-                            color: _textPrimary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold),
-                        items: [5, 10, 25, 50, 100].map((v) {
-                          return DropdownMenuItem<int>(
-                            value: v,
-                            child: Text('$v'),
-                          );
-                        }).toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            onPageSizeChanged(v);
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
+      onPageChanged: onPageChanged,
+      onPageSizeChanged: onPageSizeChanged,
     );
   }
 
   // Right sidebar details for Roles Tab
-  Widget _buildRolesRightSidebarSection() {
+  Widget _buildRolesRightSidebarSection({bool isMobile = false}) {
     if (_selectedRole == null) {
       return Container(
         padding: const EdgeInsets.all(24),
@@ -1827,9 +1746,11 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Row(
             children: [
               Container(
@@ -1907,7 +1828,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               ),
             ),
           ],
-          const Spacer(),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -2014,6 +1935,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -2204,9 +2126,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-            child: Scrollbar(
+            child: DesktopHorizontalScrollbar(
               controller: _hierarchyScrollController,
-              thumbVisibility: true,
               child: SingleChildScrollView(
                 controller: _hierarchyScrollController,
                 scrollDirection: Axis.horizontal,
@@ -2605,6 +2526,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     final startIndex = (_hierarchyCurrentPage - 1) * _hierarchyPageSize;
     final endIndex =
         (startIndex + _hierarchyPageSize).clamp(0, totalRolesCount);
+    final isMobile = MediaQuery.of(context).size.width < 700;
     final pageRoles = startIndex < totalRolesCount
         ? filteredRoles.sublist(startIndex, endIndex)
         : [];
@@ -2620,8 +2542,11 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Roles Hierarchy List',
@@ -2633,7 +2558,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   ),
                 ),
                 SizedBox(
-                  width: 200,
+                  width: MediaQuery.sizeOf(context).width < 650 ? 180 : 200,
                   height: 30,
                   child: TextField(
                     textAlignVertical: TextAlignVertical.center,
@@ -2677,9 +2602,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           Divider(height: 1, color: _borderColor),
 
           // Horizontal Scrollbar Container for Grid Content
-          Scrollbar(
+          DesktopHorizontalScrollbar(
             controller: _tableHorizController,
-            thumbVisibility: true,
             child: SingleChildScrollView(
               controller: _tableHorizController,
               scrollDirection: Axis.horizontal,
@@ -3180,6 +3104,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                       children: [
                         Text(
                           name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: _textPrimary,
                             fontSize: 15,
@@ -3187,11 +3113,15 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                             fontFamily: 'Outfit',
                           ),
                         ),
-                        Text(code,
-                            style: TextStyle(
-                                color: _textSecondary,
-                                fontSize: 11,
-                                fontFamily: 'monospace')),
+                        Text(
+                          code,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: _textSecondary,
+                              fontSize: 11,
+                              fontFamily: 'monospace'),
+                        ),
                       ],
                     ),
                   ),
@@ -3215,13 +3145,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => _openRoleFormModal(role: role),
                       icon: const Icon(Icons.edit_outlined, size: 14),
-                      label: const Text('Edit Role',
-                          style: TextStyle(
-                              fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        'Edit Role',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _textPrimary,
                         side: BorderSide(color: _borderColor),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 10),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                       ),
@@ -3232,13 +3167,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     child: ElevatedButton.icon(
                       onPressed: () => _showUsersAssignedModal(role),
                       icon: const Icon(Icons.people_outline_rounded, size: 14),
-                      label: Text('View Users ($userCount)',
-                          style: const TextStyle(
-                              fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      label: Text(
+                        'View Users ($userCount)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 10),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                       ),
@@ -3348,13 +3288,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => _openRoleFormModal(parentRole: role),
                       icon: const Icon(Icons.add_rounded, size: 14),
-                      label: const Text('Add Sub Role',
-                          style: TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        'Add Sub Role',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _textPrimary,
                         side: BorderSide(color: _borderColor),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 10),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                       ),
@@ -3369,13 +3314,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                         });
                       },
                       icon: const Icon(Icons.settings_outlined, size: 14),
-                      label: const Text('Manage Permissions',
-                          style: TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.bold)),
+                      label: const Text(
+                        'Manage Permissions',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _textPrimary,
                         side: BorderSide(color: _borderColor),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 10),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                       ),
@@ -3415,12 +3365,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(key, style: TextStyle(color: _textSecondary, fontSize: 11.5)),
-          Text(
-            value,
-            style: TextStyle(
-                color: _textPrimary,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -3479,10 +3435,12 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     String status = role?['status'] ?? 'Active';
     String roleType = role?['role_type'] ?? 'CUSTOM';
     String portalAccess = (role?['portal_access'] ?? 'ADMIN').toString();
-    String defaultScope = (role?['default_scope'] ?? 'INSTITUTE').toString();
+    String defaultScope = (role?['default_scope'] ?? (ApiService.isPlatformMode ? 'PLATFORM' : 'INSTITUTE')).toString();
     bool inheritPermissions = role?['inherit_permissions'] ?? true;
     String? selectedParentId =
         role?['parent_role_id']?.toString() ?? parentRole?['id']?.toString();
+    int selectedLevel = (role?['level'] as num?)?.toInt() ??
+        (parentRole != null ? (((parentRole['level'] as num?)?.toInt() ?? 1) + 1) : 1);
 
     showDialog(
       context: context,
@@ -3491,17 +3449,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           builder: (context, setModalState) {
             final isBuiltIn =
                 isEdit && !(role['is_custom'] ?? true) && (role['level'] == 1);
-
-            int calculatedLevel = 1;
-            if (selectedParentId != null && selectedParentId!.isNotEmpty) {
-              final parent = _roles.firstWhere(
-                (r) => r['id'].toString() == selectedParentId,
-                orElse: () => null,
-              );
-              if (parent != null) {
-                calculatedLevel = (parent['level'] ?? 1) + 1;
-              }
-            }
+            final calculatedLevel = isBuiltIn ? 1 : selectedLevel.clamp(1, 10);
 
             final eligibleParents = _roles.where((r) {
               if ((r['status'] ?? 'Active').toString().toLowerCase() !=
@@ -3515,11 +3463,15 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               backgroundColor: _dialogBg,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 680),
               child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 650, maxHeight: 740),
+                constraints: BoxConstraints(
+                  maxWidth: 650,
+                  maxHeight: (MediaQuery.sizeOf(context).height -
+                          MediaQuery.viewInsetsOf(context).bottom -
+                          24)
+                      .clamp(280.0, 740.0),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -3752,7 +3704,55 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                                           : (val) {
                                               setModalState(() {
                                                 selectedParentId = val;
+                                                if (val != null && val.isNotEmpty) {
+                                                  final parent = _roles.firstWhere(
+                                                    (r) => r['id'].toString() == val,
+                                                    orElse: () => null,
+                                                  );
+                                                  if (parent != null) {
+                                                    selectedLevel = (((parent['level'] as num?)?.toInt() ?? 1) + 1).clamp(1, 10);
+                                                  }
+                                                } else {
+                                                  selectedLevel = 1;
+                                                }
                                               });
+                                            },
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text('Hierarchy Level',
+                                    style: TextStyle(
+                                        color: _textSecondary,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold)),
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: _scaffoldBg,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: _borderColor),
+                                  ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: AppSearchableDropdown<int>.fromMenuItems(
+                                      value: calculatedLevel,
+                                      isExpanded: true,
+                                      dropdownColor: _dialogBg,
+                                      style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                      items: [
+                                        for (var lvl = 1; lvl <= 6; lvl++)
+                                          DropdownMenuItem<int>(
+                                            value: lvl,
+                                            child: Text('Level $lvl (L$lvl)'),
+                                          ),
+                                      ],
+                                      onChanged: isBuiltIn
+                                          ? null
+                                          : (val) {
+                                              if (val != null) {
+                                                setModalState(() => selectedLevel = val);
+                                              }
                                             },
                                     ),
                                   ),
@@ -3901,12 +3901,15 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                                         child: DropdownButtonHideUnderline(
                                           child: AppSearchableDropdown<
                                               String>.fromMenuItems(
-                                            value: [
-                                              'ADMIN',
-                                              'ACADEMIC',
-                                              'DRIVER',
-                                              'ALL'
-                                            ].contains(portalAccess)
+                                            value: (ApiService.isPlatformMode
+                                                    ? const ['ADMIN', 'ALL']
+                                                    : const [
+                                                        'ADMIN',
+                                                        'ACADEMIC',
+                                                        'DRIVER',
+                                                        'ALL'
+                                                      ])
+                                                .contains(portalAccess)
                                                 ? portalAccess
                                                 : 'ADMIN',
                                             isExpanded: true,
@@ -3914,21 +3917,29 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                                             style: TextStyle(
                                                 color: _textPrimary,
                                                 fontSize: 12),
-                                            items: const [
-                                              DropdownMenuItem(
-                                                  value: 'ADMIN',
-                                                  child: Text('Admin Suite')),
-                                              DropdownMenuItem(
-                                                  value: 'ACADEMIC',
-                                                  child:
-                                                      Text('Academic Portal')),
-                                              DropdownMenuItem(
-                                                  value: 'DRIVER',
-                                                  child: Text('Driver Portal')),
-                                              DropdownMenuItem(
-                                                  value: 'ALL',
-                                                  child: Text('All Portals')),
-                                            ],
+                                            items: ApiService.isPlatformMode
+                                                ? const [
+                                                    DropdownMenuItem(
+                                                        value: 'ADMIN',
+                                                        child: Text('Platform Admin')),
+                                                    DropdownMenuItem(
+                                                        value: 'ALL',
+                                                        child: Text('All Platform Areas')),
+                                                  ]
+                                                : const [
+                                                    DropdownMenuItem(
+                                                        value: 'ADMIN',
+                                                        child: Text('Admin Suite')),
+                                                    DropdownMenuItem(
+                                                        value: 'ACADEMIC',
+                                                        child: Text('Academic Portal')),
+                                                    DropdownMenuItem(
+                                                        value: 'DRIVER',
+                                                        child: Text('Driver Portal')),
+                                                    DropdownMenuItem(
+                                                        value: 'ALL',
+                                                        child: Text('All Portals')),
+                                                  ],
                                             onChanged: (val) {
                                               if (val != null)
                                                 setModalState(
@@ -3965,42 +3976,55 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                                         child: DropdownButtonHideUnderline(
                                           child: AppSearchableDropdown<
                                               String>.fromMenuItems(
-                                            value: [
-                                              'ALL_INSTITUTES',
-                                              'INSTITUTE',
-                                              'DEPARTMENT',
-                                              'ASSIGNED',
-                                              'SELF'
-                                            ].contains(defaultScope)
+                                            value: (ApiService.isPlatformMode
+                                                    ? const ['PLATFORM', 'OWN']
+                                                    : const [
+                                                        'ALL_INSTITUTES',
+                                                        'INSTITUTE',
+                                                        'DEPARTMENT',
+                                                        'ASSIGNED',
+                                                        'SELF'
+                                                      ])
+                                                .contains(defaultScope)
                                                 ? defaultScope
-                                                : 'INSTITUTE',
+                                                : (ApiService.isPlatformMode ? 'PLATFORM' : 'INSTITUTE'),
                                             isExpanded: true,
                                             dropdownColor: _dialogBg,
                                             style: TextStyle(
                                                 color: _textPrimary,
                                                 fontSize: 12),
-                                            items: const [
-                                              DropdownMenuItem(
-                                                  value: 'INSTITUTE',
-                                                  child:
-                                                      Text('Institute Wide')),
-                                              DropdownMenuItem(
-                                                  value: 'DEPARTMENT',
-                                                  child:
-                                                      Text('Department Only')),
-                                              DropdownMenuItem(
-                                                  value: 'ASSIGNED',
-                                                  child: Text(
-                                                      'Assigned Classes/Depts')),
-                                              DropdownMenuItem(
-                                                  value: 'SELF',
-                                                  child: Text(
-                                                      'Self Records Only')),
-                                              DropdownMenuItem(
-                                                  value: 'ALL_INSTITUTES',
-                                                  child:
-                                                      Text('All Institutions')),
-                                            ],
+                                            items: ApiService.isPlatformMode
+                                                ? const [
+                                                    DropdownMenuItem(
+                                                        value: 'PLATFORM',
+                                                        child: Text('Platform Wide')),
+                                                    DropdownMenuItem(
+                                                        value: 'OWN',
+                                                        child: Text('Own Assigned Records')),
+                                                  ]
+                                                : [
+                                                    const DropdownMenuItem(
+                                                        value: 'INSTITUTE',
+                                                        child:
+                                                            Text('Institute Wide')),
+                                                    const DropdownMenuItem(
+                                                        value: 'DEPARTMENT',
+                                                        child:
+                                                            Text('Department Only')),
+                                                    const DropdownMenuItem(
+                                                        value: 'ASSIGNED',
+                                                        child: Text(
+                                                            'Assigned Classes/Depts')),
+                                                    const DropdownMenuItem(
+                                                        value: 'SELF',
+                                                        child: Text(
+                                                            'Self Records Only')),
+                                                    if (ref.read(permissionProvider).hasCrossInstitutionAccess)
+                                                      const DropdownMenuItem(
+                                                          value: 'ALL_INSTITUTES',
+                                                          child: Text(
+                                                              'All Institutions')),
+                                                  ],
                                             onChanged: (val) {
                                               if (val != null)
                                                 setModalState(
@@ -4183,11 +4207,15 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               backgroundColor: _dialogBg,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 640),
               child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 600, maxHeight: 540),
+                constraints: BoxConstraints(
+                  maxWidth: 600,
+                  maxHeight: (MediaQuery.sizeOf(context).height -
+                          MediaQuery.viewInsetsOf(context).bottom -
+                          24)
+                      .clamp(260.0, 540.0),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -4450,10 +4478,15 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           backgroundColor: _dialogBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 640),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600, maxHeight: 520),
+            constraints: BoxConstraints(
+              maxWidth: 600,
+              maxHeight: (MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom -
+                      24)
+                  .clamp(260.0, 520.0),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -4622,8 +4655,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
           backgroundColor: _dialogBg,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 620),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 580),
             child: SingleChildScrollView(
@@ -4782,6 +4814,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
+            insetPadding: const ResponsiveInsetPadding(),
             backgroundColor: _dialogBg,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -4805,6 +4838,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
+            insetPadding: const ResponsiveInsetPadding(),
             backgroundColor: _dialogBg,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -4853,9 +4887,12 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     try {
       _showSuccessSnackBar('Generating official Role Hierarchy PDF report...');
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
+      final token = ApiService.isPlatformMode
+          ? (prefs.getString('platform_auth_token') ??
+              prefs.getString('auth_token'))
+          : prefs.getString('auth_token');
       final uri = Uri.parse(
-          '${AppConfig.apiBaseUrl}/admin/schools/roles/hierarchy/pdf');
+          '${AppConfig.apiBaseUrl}${ApiService.rewriteEndpoint('/admin/schools/roles/hierarchy/pdf')}');
 
       final res = await http.get(
         uri,

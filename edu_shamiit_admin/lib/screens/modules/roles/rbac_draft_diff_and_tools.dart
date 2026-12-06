@@ -941,7 +941,7 @@ Future<void> showCloneRoleDialog({
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setModalState) => AlertDialog(
         backgroundColor: dialogBg,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text('Clone Role: $srcName',
             style: TextStyle(
@@ -1086,11 +1086,17 @@ Future<void> showSimulateRoleDialog({
 
         return Dialog(
           backgroundColor: dialogBg,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 720),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680, maxHeight: 560),
+            constraints: BoxConstraints(
+              maxWidth: 680,
+              maxHeight: (MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom -
+                      24)
+                  .clamp(280.0, 560.0),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -1268,11 +1274,17 @@ Future<void> showRoleVersionsDialog({
 
         return Dialog(
           backgroundColor: dialogBg,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 620),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580, maxHeight: 500),
+            constraints: BoxConstraints(
+              maxWidth: 580,
+              maxHeight: (MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom -
+                      24)
+                  .clamp(260.0, 500.0),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(

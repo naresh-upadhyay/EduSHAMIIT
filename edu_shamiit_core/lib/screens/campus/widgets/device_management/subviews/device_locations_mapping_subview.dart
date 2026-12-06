@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../../providers/auth_provider.dart';
 import '../../../models/device_management_models.dart';
 import '../../../providers/device_management_provider.dart';
 import '../dialogs/map_device_location_dialog.dart';
@@ -1432,7 +1433,9 @@ class _DeviceLocationsMappingSubviewState
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  tree?.name ?? 'Greenwood High School',
+                  tree?.name ??
+                      (ref.watch(authProvider).userData?['school_name']?.toString() ??
+                          'My Institute'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -1909,18 +1912,27 @@ class _DeviceLocationsMappingSubviewState
                             padding: const EdgeInsets.all(8),
                             child: Checkbox(
                               value: devices.isNotEmpty &&
-                                  _selectedDeviceIds.length == devices.length,
-                              tristate: _selectedDeviceIds.isNotEmpty &&
-                                  _selectedDeviceIds.length < devices.length,
+                                      devices.every((d) =>
+                                          _selectedDeviceIds.contains(d.id))
+                                  ? true
+                                  : (devices.any((d) =>
+                                          _selectedDeviceIds.contains(d.id))
+                                      ? null
+                                      : false),
+                              tristate: true,
                               activeColor:
                                   Theme.of(context).colorScheme.primary,
-                              onChanged: (val) {
+                              onChanged: (_) {
+                                final allSel = devices.isNotEmpty &&
+                                    devices.every((d) =>
+                                        _selectedDeviceIds.contains(d.id));
                                 setState(() {
-                                  if (val == true) {
+                                  if (allSel) {
+                                    _selectedDeviceIds
+                                        .removeAll(devices.map((d) => d.id));
+                                  } else {
                                     _selectedDeviceIds
                                         .addAll(devices.map((d) => d.id));
-                                  } else {
-                                    _selectedDeviceIds.clear();
                                   }
                                 });
                               },

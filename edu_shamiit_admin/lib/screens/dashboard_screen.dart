@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:edu_shamiit_admin/widgets/admin_bottom_nav.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
@@ -286,11 +285,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
     // 7. SYSTEM ADMINISTRATION & DEV
     _NavItem(
-        icon: Icons.school_outlined,
-        label: 'Schools Directory',
-        route: '/admin/schools',
-        section: NavSection.systemDeveloper),
-    _NavItem(
         icon: Icons.settings_outlined,
         label: 'System Config',
         route: '/admin/config',
@@ -301,11 +295,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/modules',
         section: NavSection.systemDeveloper),
     _NavItem(
-        icon: Icons.analytics_outlined,
-        label: 'Infra Monitor',
-        route: '/admin/infra',
-        section: NavSection.systemDeveloper),
-    _NavItem(
         icon: Icons.tune_rounded,
         label: 'Lookup Management',
         route: '/admin/lookups',
@@ -314,11 +303,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         icon: Icons.lightbulb_outline,
         label: 'AI Smart Insights',
         route: '/admin/insights',
-        section: NavSection.systemDeveloper),
-    _NavItem(
-        icon: Icons.power_outlined,
-        label: 'API Gateway',
-        route: '/admin/apis',
         section: NavSection.systemDeveloper),
     _NavItem(
         icon: Icons.vpn_key_outlined,
@@ -747,7 +731,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     }
 
     final perm = ref.watch(permissionProvider);
+    final supportSess = ref.watch(supportSessionProvider);
+    const platformOnlyRoutes = {
+      '/admin/schools',
+      '/admin/modules',
+      '/admin/infra',
+      '/admin/apis',
+      '/admin/vault',
+    };
     final filteredItems = _sidebarItems.where((item) {
+      // Strictly hide platform-only items from School Admin navigation
+      if (platformOnlyRoutes.contains(item.route) && !perm.isSystemRoot) {
+        return false;
+      }
+      if (supportSess.isActive && platformOnlyRoutes.contains(item.route)) {
+        return false;
+      }
+
       for (final m in _modules) {
         final screens = m['screens'] as List<dynamic>? ?? [];
         if (screens.contains(item.route)) {
@@ -773,6 +773,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         if (!matchesLabel && !matchesSection && !matchesSubtopic) {
           return false;
         }
+      }
+
+      if (supportSess.isActive) {
+        return item.route == '/admin/dashboard' ||
+            item.route == '/admin/classes' ||
+            item.route == '/admin/attendance' ||
+            item.route == '/admin/student-fees' ||
+            item.route == '/admin/exams' ||
+            item.route == '/admin/results-assessment' ||
+            item.route == '/admin/config' ||
+            item.route == '/admin/roles' ||
+            item.route == '/admin/lookups' ||
+            item.route == '/admin/users';
       }
 
       if (perm.isLoaded) {
@@ -803,55 +816,67 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         locPath.contains('/messaging') ||
         locPath.contains('/live-chat') ||
         locPath.contains('/live-classes/room') ||
-        locPath.contains('/meet/');
+        locPath.contains('/meet/') ||
+        MediaQuery.viewInsetsOf(context).bottom > 0;
 
     if (isDesktop) {
       return Scaffold(
         key: _scaffoldKey,
         backgroundColor: theme.scaffoldBackgroundColor,
-        body: Row(
+        body: Column(
           children: [
-            // Permanent Sidebar (Desktop)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutQuad,
-              width: _isSidebarCollapsed ? 76 : 260,
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: isDark ? Colors.black12 : Colors.black.withOpacity(0.02),
-                    blurRadius: 10,
-                    offset: const Offset(2, 0),
+            SupportSessionBanner(
+              onEnded: () {
+                if (context.mounted) context.go('/platform/support-sessions');
+              },
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  // Permanent Sidebar (Desktop)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutQuad,
+                    width: _isSidebarCollapsed ? 76 : 260,
+                    decoration: BoxDecoration(
+                      color: theme.cardColor,
+                      boxShadow: [
+                        BoxShadow(
+                          color: isDark ? Colors.black12 : Colors.black.withOpacity(0.02),
+                          blurRadius: 10,
+                          offset: const Offset(2, 0),
+                        ),
+                      ],
+                      border: Border(
+                        right: BorderSide(
+                          color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: _buildSidebarContent(
+                      isDark: isDark,
+                      showLabels: !_isSidebarCollapsed,
+                      selected: selected,
+                      filteredItems: filteredItems,
+                      user: user,
+                      userName: userName,
+                      role: role,
+                      location: location,
+                      isDrawer: false,
+                    ),
+                  ),
+
+                  // Main Content Area
+                  Expanded(
+                    child: AppShellNavigationScope(
+                      hasLeftDrawer: true,
+                      isTopLevelDrawerRoute: isAdminTopLevelRoute,
+                      showShellTopBar: false,
+                      child: widget.child,
+                    ),
                   ),
                 ],
-                border: Border(
-                  right: BorderSide(
-                    color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-                    width: 1,
-                  ),
-                ),
-              ),
-              child: _buildSidebarContent(
-                isDark: isDark,
-                showLabels: !_isSidebarCollapsed,
-                selected: selected,
-                filteredItems: filteredItems,
-                user: user,
-                userName: userName,
-                role: role,
-                location: location,
-                isDrawer: false,
-              ),
-            ),
-
-            // Main Content Area
-            Expanded(
-              child: AppShellNavigationScope(
-                hasLeftDrawer: true,
-                isTopLevelDrawerRoute: isAdminTopLevelRoute,
-                showShellTopBar: false,
-                child: widget.child,
               ),
             ),
           ],
@@ -907,6 +932,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         ),
         body: Column(
           children: [
+            SupportSessionBanner(
+              onEnded: () {
+                if (context.mounted) context.go('/platform/support-sessions');
+              },
+            ),
             _buildMobileTopBar(
               context: context,
               isDark: isDark,
@@ -918,23 +948,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               showAlerts: !perm.isLoaded || perm.canAccessRoute('/admin/alerts-notifications'),
             ),
             Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: AppShellNavigationScope(
-                  hasLeftDrawer: true,
-                  isTopLevelDrawerRoute: isAdminTopLevelRoute,
-                  showShellTopBar: true,
-                  activeScreenLabel: currentLabel,
-                  child: widget.child,
+              child: SafeArea(
+                top: false,
+                bottom: true,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: AppShellNavigationScope(
+                    hasLeftDrawer: true,
+                    isTopLevelDrawerRoute: isAdminTopLevelRoute,
+                    showShellTopBar: true,
+                    activeScreenLabel: currentLabel,
+                    child: widget.child,
+                  ),
                 ),
               ),
             ),
           ],
-        ),
-        bottomNavigationBar: AdminBottomNav(
-          currentLocation: location,
-          onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
         floatingActionButton: hideAiFab
             ? null
@@ -2145,43 +2175,55 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       builder: (context) {
         final textController = TextEditingController();
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: const Color(0xFF13182C),
           title: Row(
             children: [
               Icon(Icons.assistant, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
-              const Text('Shami — AI Admin Assistant',
+              const Expanded(
+                child: Text(
+                  'Shami — AI Admin Assistant',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 16)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'How can I help you customize or control school operations today?',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: textController,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: InputDecoration(
-                  hintText: 'e.g., Send notice to 10A, check collections...',
-                  hintStyle:
-                      const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-                  filled: true,
-                  fillColor: const Color(0xFF0B0D19),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
+                      fontSize: 16),
                 ),
               ),
             ],
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'How can I help you customize or control school operations today?',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: textController,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'e.g., Send notice to 10A, check collections...',
+                      hintStyle:
+                          const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                      filled: true,
+                      fillColor: const Color(0xFF0B0D19),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           actions: [
             TextButton(

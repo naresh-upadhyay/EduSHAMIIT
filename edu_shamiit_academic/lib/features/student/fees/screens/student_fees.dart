@@ -6,9 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/widgets/upi_qr_code_view.dart';
 import 'package:edu_shamiit_academic/core/providers/student_fees_provider.dart';
 import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
@@ -1255,10 +1258,16 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                   columns: [
                     DataColumn(
                       label: Checkbox(
-                        value: allOpenChecked,
+                        tristate: true,
+                        value: allOpenChecked
+                            ? true
+                            : (openVisible.any((inv) =>
+                                    state.selectedInvoiceIds.contains(inv.id))
+                                ? null
+                                : false),
                         onChanged: openVisible.isEmpty
                             ? null
-                            : (v) => notifier.selectAllVisibleOpen(v ?? false),
+                            : (_) => notifier.selectAllVisibleOpen(!allOpenChecked),
                       ),
                     ),
                     DataColumn(label: _sortHeader('INVOICE & FEE HEAD', 'invoiceNumber', state, notifier)),
@@ -1900,45 +1909,18 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
   }
 
   Widget _buildPaginationFooter(int total, int curPage, int totalPages) {
-    final from = total == 0 ? 0 : ((curPage - 1) * _pageSize + 1);
-    final to = (curPage * _pageSize).clamp(0, total);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text('Showing $from–$to of $total invoices', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Rows:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-              const SizedBox(width: 6),
-              DropdownButton<int>(
-                value: _pageSize,
-                underline: const SizedBox.shrink(),
-                items: const [10, 20, 50]
-                    .map((v) => DropdownMenuItem(value: v, child: Text('$v', style: const TextStyle(fontSize: 12))))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() { _pageSize = v; _page = 1; });
-                },
-              ),
-              IconButton(
-                onPressed: curPage > 1 ? () => setState(() => _page = curPage - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Text('Page $curPage of $totalPages', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              IconButton(
-                onPressed: curPage < totalPages ? () => setState(() => _page = curPage + 1) : null,
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return AppPaginationBar(
+      currentPage: curPage,
+      totalItems: total,
+      pageSize: _pageSize,
+      pageSizes: const [10, 20, 50],
+      itemLabel: 'invoices',
+      showContainer: false,
+      onPageChanged: (p) => setState(() => _page = p),
+      onPageSizeChanged: (v) => setState(() {
+        _pageSize = v;
+        _page = 1;
+      }),
     );
   }
 
@@ -2175,6 +2157,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
     Timer? countdownTimer;
     Timer? pollTimer;
     int qrSeconds = 300;
+    int graceSeconds = 120;
     String liveStatusText = 'Waiting for UPI confirmation via EduSHAMIIT Payment Bridge...';
     String livePhase = 'QR_ACTIVE'; // QR_ACTIVE, VERIFYING, GRACE_WINDOW, EXPIRED, UNDER_REVIEW
     String? errMsg;
@@ -2188,6 +2171,52 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
           void cleanupTimers() {
             countdownTimer?.cancel();
             pollTimer?.cancel();
+          }
+
+          Future<void> launchUpiApp(String schemePrefix, String appName) async {
+            final rawUri = (intentData?['upi_uri'] ?? '').toString().trim();
+            if (rawUri.isEmpty) return;
+
+            final queryIdx = rawUri.indexOf('?');
+            final queryPart = queryIdx >= 0 ? rawUri.substring(queryIdx) : '';
+            final targetUriStr = schemePrefix == 'upi://pay'
+                ? rawUri
+                : '$schemePrefix$queryPart';
+
+            bool launched = false;
+            try {
+              final uri = Uri.parse(targetUriStr);
+              launched = await launchUrl(
+                uri,
+                mode: LaunchMode.externalApplication,
+              );
+              if (!launched && schemePrefix != 'upi://pay') {
+                launched = await launchUrl(
+                  Uri.parse(rawUri),
+                  mode: LaunchMode.externalApplication,
+                );
+              }
+            } catch (_) {
+              if (schemePrefix != 'upi://pay') {
+                try {
+                  launched = await launchUrl(
+                    Uri.parse(rawUri),
+                    mode: LaunchMode.externalApplication,
+                  );
+                } catch (_) {}
+              }
+            }
+
+            if (!launched && ctx.mounted) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Unable to open $appName. Please install a UPI app or scan the QR / copy the UPI ID above.',
+                  ),
+                  backgroundColor: const Color(0xFFB45309),
+                ),
+              );
+            }
           }
 
           Future<void> startQrIntent() async {
@@ -2214,8 +2243,9 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
             if (!ctx.mounted) return;
             if (res['success'] == true) {
               qrSeconds = (res['qr_timer_seconds'] as num?)?.toInt() ?? 300;
+              graceSeconds = (res['grace_timer_seconds'] as num?)?.toInt() ?? 120;
               livePhase = 'QR_ACTIVE';
-              liveStatusText = 'Scan QR with any UPI app. Auto-confirmation active via Payment Bridge...';
+              liveStatusText = 'Scan QR or tap any UPI app below. Auto-confirmation active via Payment Bridge...';
               setM(() {
                 busy = false;
                 intentData = res;
@@ -2226,10 +2256,27 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                   t.cancel();
                   return;
                 }
-                if (qrSeconds <= 1) {
-                  t.cancel();
-                } else {
-                  setM(() => qrSeconds--);
+                if (livePhase == 'QR_ACTIVE') {
+                  if (qrSeconds > 1) {
+                    setM(() => qrSeconds--);
+                  } else {
+                    setM(() {
+                      qrSeconds = 0;
+                      livePhase = 'GRACE_WINDOW';
+                      liveStatusText = 'QR expired — grace confirmation window active. Waiting for Payment Bridge...';
+                    });
+                  }
+                } else if (livePhase == 'GRACE_WINDOW') {
+                  if (graceSeconds > 1) {
+                    setM(() => graceSeconds--);
+                  } else {
+                    t.cancel();
+                    setM(() {
+                      graceSeconds = 0;
+                      livePhase = 'EXPIRED';
+                      liveStatusText = 'QR & grace window ended. If you already paid, submit your 12-digit UTR below.';
+                    });
+                  }
                 }
               });
               final iid = res['intent_id']?.toString() ?? '';
@@ -2264,8 +2311,14 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                       liveStatusText = st['message']?.toString() ?? 'Payment detected by Payment Bridge! Finalizing receipt...';
                     });
                   } else if (statusUpper == 'GRACE_PERIOD' || phaseUpper == 'GRACE_WINDOW') {
+                    final srvGrace = (st['grace_remaining_seconds'] as num?)?.toInt();
                     setM(() {
                       livePhase = 'GRACE_WINDOW';
+                      if (srvGrace != null && srvGrace > 0) {
+                        graceSeconds = srvGrace;
+                      } else if (graceSeconds <= 0) {
+                        graceSeconds = 120;
+                      }
                       liveStatusText = st['message']?.toString() ?? 'Checking Payment Bridge confirmation queue...';
                     });
                   } else if (statusUpper == 'PENDING_MANUAL_VERIFICATION') {
@@ -2303,7 +2356,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
           return Dialog(
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            insetPadding: const ResponsiveInsetPadding(),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -2539,11 +2592,118 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                                   ),
                                   child: Column(
                                     children: [
-                                      if (livePhase != 'EXPIRED') ...[
+                                      if (livePhase == 'QR_ACTIVE') ...[
                                         Center(
                                           child: UpiQrCodeView(
                                             data: intentData!['upi_uri']?.toString() ?? '',
                                             size: 180,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        const Text(
+                                          'OR PAY DIRECTLY USING INSTALLED UPI APP',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.6,
+                                            color: Color(0xFF047857),
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          alignment: WrapAlignment.center,
+                                          children: [
+                                            ElevatedButton.icon(
+                                              onPressed: () => launchUpiApp('upi://pay', 'UPI App'),
+                                              icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                                              label: const Text('Any UPI App', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: const Color(0xFF059669),
+                                                foregroundColor: Colors.white,
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                minimumSize: const Size(0, 34),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                            ),
+                                            OutlinedButton.icon(
+                                              onPressed: () => launchUpiApp('tez://upi/pay', 'Google Pay'),
+                                              icon: const Icon(Icons.account_balance_wallet_outlined, size: 15, color: Color(0xFF1A73E8)),
+                                              label: const Text('GPay', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF1A73E8))),
+                                              style: OutlinedButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                side: const BorderSide(color: Color(0xFFBFDBFE)),
+                                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                                                minimumSize: const Size(0, 34),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                            ),
+                                            OutlinedButton.icon(
+                                              onPressed: () => launchUpiApp('phonepe://pay', 'PhonePe'),
+                                              icon: const Icon(Icons.phonelink_ring_rounded, size: 15, color: Color(0xFF5F259F)),
+                                              label: const Text('PhonePe', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF5F259F))),
+                                              style: OutlinedButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                side: const BorderSide(color: Color(0xFFDDD6FE)),
+                                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                                                minimumSize: const Size(0, 34),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                            ),
+                                            OutlinedButton.icon(
+                                              onPressed: () => launchUpiApp('paytmmp://pay', 'Paytm'),
+                                              icon: const Icon(Icons.payments_outlined, size: 15, color: Color(0xFF00BAF2)),
+                                              label: const Text('Paytm', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF0284C7))),
+                                              style: OutlinedButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                side: const BorderSide(color: Color(0xFFBAE6FD)),
+                                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                                                minimumSize: const Size(0, 34),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                            ),
+                                            OutlinedButton.icon(
+                                              onPressed: () => launchUpiApp('bhim://upi/pay', 'BHIM'),
+                                              icon: const Icon(Icons.qr_code_scanner_rounded, size: 15, color: Color(0xFFEA580C)),
+                                              label: const Text('BHIM', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEA580C))),
+                                              style: OutlinedButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                side: const BorderSide(color: Color(0xFFFED7AA)),
+                                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                                                minimumSize: const Size(0, 34),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                      ] else if (livePhase == 'GRACE_WINDOW') ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFEF3C7),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: const Color(0xFFFCD34D)),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              const Icon(Icons.hourglass_top_rounded, size: 18, color: Color(0xFFB45309)),
+                                              const SizedBox(width: 8),
+                                              Flexible(
+                                                child: Text(
+                                                  'Grace Period: ${(graceSeconds ~/ 60).toString().padLeft(2, '0')}:${(graceSeconds % 60).toString().padLeft(2, '0')} remaining for delayed UPI confirmation',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF92400E),
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                         const SizedBox(height: 12),
@@ -2593,20 +2753,30 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
                                             Icon(
-                                              livePhase == 'EXPIRED' ? Icons.timer_off_rounded : Icons.sync_rounded,
+                                              livePhase == 'EXPIRED'
+                                                  ? Icons.timer_off_rounded
+                                                  : (livePhase == 'GRACE_WINDOW'
+                                                      ? Icons.hourglass_bottom_rounded
+                                                      : Icons.sync_rounded),
                                               size: 15,
-                                              color: livePhase == 'EXPIRED' ? const Color(0xFFB45309) : const Color(0xFF059669),
+                                              color: livePhase == 'EXPIRED' || livePhase == 'GRACE_WINDOW'
+                                                  ? const Color(0xFFB45309)
+                                                  : const Color(0xFF059669),
                                             ),
                                             const SizedBox(width: 6),
                                             Flexible(
                                               child: Text(
                                                 livePhase == 'QR_ACTIVE'
                                                     ? 'QR valid ${(qrSeconds ~/ 60).toString().padLeft(2, '0')}:${(qrSeconds % 60).toString().padLeft(2, '0')} • $liveStatusText'
-                                                    : liveStatusText,
+                                                    : (livePhase == 'GRACE_WINDOW'
+                                                        ? 'Grace ${(graceSeconds ~/ 60).toString().padLeft(2, '0')}:${(graceSeconds % 60).toString().padLeft(2, '0')} • $liveStatusText'
+                                                        : liveStatusText),
                                                 style: TextStyle(
                                                   fontSize: 11.5,
                                                   fontWeight: FontWeight.w700,
-                                                  color: livePhase == 'EXPIRED' ? const Color(0xFF92400E) : const Color(0xFF047857),
+                                                  color: livePhase == 'EXPIRED' || livePhase == 'GRACE_WINDOW'
+                                                      ? const Color(0xFF92400E)
+                                                      : const Color(0xFF047857),
                                                 ),
                                                 textAlign: TextAlign.center,
                                               ),

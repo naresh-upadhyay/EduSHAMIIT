@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,7 +20,7 @@ class CreateEditScheduleDialog extends StatefulWidget {
   final bool isLiveClass;
   final String? customTitle;
   final String? customSubtitle;
-  final Function(
+  final FutureOr<dynamic> Function(
     Map<String, dynamic> payload, {
     String recurrenceScope,
     String? targetInstanceDate,
@@ -74,6 +75,8 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
   final List<Map<String, dynamic>> _manualIndividualUsers = [];
   bool _isLoadingRoles = false;
   bool _isLoadingClasses = false;
+  bool _isSaving = false;
+  String? _submitError;
 
   List<CalendarModel> get _effectiveCalendars =>
       _dynamicCalendars.isNotEmpty ? _dynamicCalendars : widget.calendars;
@@ -633,8 +636,46 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     });
   }
 
+  Future<void> _executeSave(
+    Map<String, dynamic> payload, {
+    required String recurrenceScope,
+    String? targetInstanceDate,
+  }) async {
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _submitError = null;
+    });
+    try {
+      final result = await widget.onSave(
+        payload,
+        recurrenceScope: recurrenceScope,
+        targetInstanceDate: targetInstanceDate,
+      );
+      if (!mounted) return;
+      if (result is Map && result['success'] == false) {
+        final errText =
+            (result['error'] ?? 'Failed to save schedule.').toString();
+        setState(() {
+          _isSaving = false;
+          _submitError = result['silent'] == true ? null : errText;
+        });
+        return;
+      }
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _submitError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
   void _submit() {
+    if (_isSaving) return;
     if (_titleController.text.trim().isEmpty) {
+      setState(() => _submitError = 'Please enter a schedule title');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please enter a schedule title')),
       );
@@ -807,11 +848,9 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
           return RecurrenceScopeDialog(
             actionTitle: 'Edit Recurring Schedule',
             onScopeSelected: (scope) {
-              Navigator.of(context)
-                  .pop(); // Closes CreateEditScheduleDialog (RecurrenceScopeDialog already popped itself)
               final instanceDateStr = _originalInstanceDate ??
                   _startDate.toIso8601String().split('T')[0];
-              widget.onSave(
+              _executeSave(
                 payload,
                 recurrenceScope: scope,
                 targetInstanceDate: instanceDateStr,
@@ -821,8 +860,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
         },
       );
     } else {
-      Navigator.of(context).pop(); // Close create/edit dialog
-      widget.onSave(payload, recurrenceScope: 'entire_series');
+      _executeSave(payload, recurrenceScope: 'entire_series');
     }
   }
 
@@ -832,21 +870,24 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).primaryColor;
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final mq = MediaQuery.of(context);
+    final screenWidth = mq.size.width;
+    final kbBottom = mq.viewInsets.bottom;
     final isMobile = screenWidth < 600;
     final double ts = (screenWidth / 550).clamp(0.72, 1.0);
+    final double availableMaxHeight = (mq.size.height - kbBottom - (isMobile ? 24 : 48))
+        .clamp(280.0, isDesktop ? 680.0 : 700.0);
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       insetPadding: EdgeInsets.symmetric(
-          horizontal: isMobile ? 10 : 20, vertical: isMobile ? 12 : 24),
+          horizontal: isMobile ? 10 : 20,
+          vertical: kbBottom > 0 ? 8 : (isMobile ? 12 : 24)),
       backgroundColor: Colors.transparent,
       child: Container(
         width: isDesktop ? 780 : double.infinity,
         constraints: BoxConstraints(
-          maxHeight: isDesktop
-              ? 680
-              : (MediaQuery.sizeOf(context).height * 0.92).clamp(400.0, 700.0),
+          maxHeight: availableMaxHeight,
         ),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -1180,6 +1221,38 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
               ),
             ),
 
+            if (_submitError != null)
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.fromLTRB(
+                    isMobile ? 12 : 20, 8, isMobile ? 12 : 20, 0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded,
+                        size: 16, color: Color(0xFFEF4444)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _submitError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFEF4444),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             // Modal Footer Actions
             Container(
               padding: EdgeInsets.symmetric(
@@ -1199,7 +1272,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _isSaving ? null : () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
                       padding: EdgeInsets.symmetric(
                           horizontal: isMobile ? 12 : 18,
@@ -1227,7 +1300,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _isSaving ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
                       foregroundColor: Colors.white,
@@ -1240,23 +1313,32 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                       elevation: 1.5,
                       shadowColor: primaryColor.withValues(alpha: 0.3),
                     ),
-                    child: Text(
-                      widget.initialSchedule != null
-                          ? (isMobile
-                              ? 'Update'
-                              : (widget.isLiveClass
-                                  ? 'Update Live Class'
-                                  : 'Update Schedule'))
-                          : (isMobile
-                              ? (widget.isLiveClass ? 'Schedule' : 'Create')
-                              : (widget.isLiveClass
-                                  ? 'Schedule Live Class'
-                                  : 'Create Schedule')),
-                      style: TextStyle(
-                          fontSize: (11.5 * ts).roundToDouble(),
-                          fontWeight: FontWeight.w800),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            widget.initialSchedule != null
+                                ? (isMobile
+                                    ? 'Update'
+                                    : (widget.isLiveClass
+                                        ? 'Update Live Class'
+                                        : 'Update Schedule'))
+                                : (isMobile
+                                    ? (widget.isLiveClass ? 'Schedule' : 'Create')
+                                    : (widget.isLiveClass
+                                        ? 'Schedule Live Class'
+                                        : 'Create Schedule')),
+                            style: TextStyle(
+                                fontSize: (11.5 * ts).roundToDouble(),
+                                fontWeight: FontWeight.w800),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                   ),
                 ],
               ),

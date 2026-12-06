@@ -3,6 +3,51 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/student_colors.dart';
 import 'responsive_dialog_padding.dart';
 
+InputDecorationTheme buildInputDecorationTheme({
+  required Brightness brightness,
+  required Color primaryColor,
+}) {
+  final isDark = brightness == Brightness.dark;
+  return InputDecorationTheme(
+    filled: true,
+    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(
+        color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+        width: 1.25,
+      ),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(
+        color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+        width: 1.25,
+      ),
+    ),
+    disabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(
+        color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+        width: 1.1,
+      ),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: primaryColor, width: 2.0),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: Colors.red, width: 1.4),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: Colors.red, width: 2.0),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+  );
+}
+
 ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? primaryColor}) {
   final isDark = brightness == Brightness.dark;
   final baseTheme = isDark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
@@ -13,7 +58,6 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
   final textColor = isDark ? StudentColors.darkText : StudentColors.text;
   final textColor2 = isDark ? StudentColors.darkText2 : StudentColors.text2;
   final textColor3 = isDark ? StudentColors.darkText3 : StudentColors.text3;
-  final borderColor = isDark ? StudentColors.darkBorder : StudentColors.border;
 
   return baseTheme.copyWith(
     primaryColor: activePrimary,
@@ -201,27 +245,10 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
       ),
     ),
 
-    // Input Decoration Theme
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: surfaceColor,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: borderColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: borderColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: activePrimary, width: 2),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.red),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    // Input Decoration Theme (crisp visible outer boundary in Light & Dark)
+    inputDecorationTheme: buildInputDecorationTheme(
+      brightness: brightness,
+      primaryColor: activePrimary,
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: isDark ? StudentColors.darkSurface : Colors.white,
@@ -233,8 +260,6 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
       insetPadding: const ResponsiveInsetPadding(),
     ),
     scrollbarTheme: ScrollbarThemeData(
-      thumbVisibility: WidgetStateProperty.all(true),
-      trackVisibility: WidgetStateProperty.all(true),
       interactive: true,
       thickness: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged)) {

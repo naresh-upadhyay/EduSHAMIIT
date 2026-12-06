@@ -7,6 +7,7 @@ import time
 import asyncio
 
 from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat
+from app.platform.router import router as platform_router
 
 
 @asynccontextmanager
@@ -238,8 +239,31 @@ async def enforce_modules_middleware(request: Request, call_next):
     if not path.startswith("/api/"):
         return await call_next(request)
 
-    # Exclude open/unauthenticated endpoints and modules config endpoints
-    if os.environ.get("TESTING") == "1" or any(p in path for p in ["/api/auth", "/health", "/api/admin/schools/modules/all", "/api/contact/submit", "/api/contact/public", "/api/contact/track", "/api/contact/attachments", "/api/live-chat/public", "/api/live-chat/attachments", "/api/departments", "/api/v1/departments"]):
+    # Exclude open/unauthenticated endpoints, platform administration APIs, and modules config endpoints
+    if os.environ.get("TESTING") == "1" or any(
+        p in path
+        for p in [
+            "/api/platform",
+            "/api/v1/platform",
+            "/api/auth/login",
+            "/api/auth/logout",
+            "/api/auth/refresh",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/send-otp",
+            "/api/auth/verify-otp",
+            "/health",
+            "/api/admin/schools/modules/all",
+            "/api/contact/submit",
+            "/api/contact/public",
+            "/api/contact/track",
+            "/api/contact/attachments",
+            "/api/live-chat/public",
+            "/api/live-chat/attachments",
+            "/api/departments",
+            "/api/v1/departments",
+        ]
+    ):
         return await call_next(request)
 
     try:
@@ -298,6 +322,47 @@ async def enforce_modules_middleware(request: Request, call_next):
                     module_toggles = {}
                     _SCHOOL_TOGGLES_CACHE[school_id] = (module_toggles, now + 300)
 
+            # Enforce school subscription status & feature entitlements on backend API calls
+            if str(user.get("role") or "").lower() not in ("super_admin", "superadmin", "platform_owner"):
+                try:
+                    from app.services.subscription_service import get_school_entitlement
+                    ent = await get_school_entitlement(school_id)
+                    if not ent.get("allowed", True):
+                        return JSONResponse(
+                            status_code=403,
+                            content={
+                                "success": False,
+                                "detail": f"Access Denied: School subscription is {ent.get('status', 'suspended')}.",
+                            },
+                        )
+                    feat_map = ent.get("features") or {}
+                    module_to_feature = {
+                        "ai_chat": "feature.ai_chat",
+                        "live_classes": "feature.live_classes",
+                        "lms": "feature.lms",
+                        "bus_tracking": "feature.fleet_gps",
+                        "hostel_mgmt": "feature.hostel",
+                        "hr_suite": "feature.hr_payroll",
+                        "campus": "feature.iot_campus",
+                        "payment_management": "feature.payment_bridge",
+                    }
+                    for m in modules:
+                        mod_id = m.get("id")
+                        fkey = module_to_feature.get(mod_id)
+                        if fkey and isinstance(feat_map.get(fkey), dict) and feat_map[fkey].get("enabled") is False:
+                            for pattern in (m.get("endpoints") or []):
+                                clean_pattern = pattern.rstrip("/")
+                                if path == clean_pattern or path.startswith(clean_pattern + "/"):
+                                    return JSONResponse(
+                                        status_code=403,
+                                        content={
+                                            "success": False,
+                                            "detail": f"Subscription Upgrade Required: Feature '{fkey}' is not included in your plan.",
+                                        },
+                                    )
+                except Exception:
+                    pass
+
             for m in modules:
                 mod_id = m.get("id")
                 if module_toggles.get(mod_id) is False:
@@ -317,16 +382,34 @@ async def enforce_modules_middleware(request: Request, call_next):
     return res_mod
 
 
+import re
 import traceback
 from fastapi import Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+_CORS_ORIGIN_REGEX = re.compile(
+    r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$|^https://([a-zA-Z0-9-]+\.)?shamiit\.com$"
+)
+
+
+def _with_cors_headers(request: Request, response: JSONResponse) -> JSONResponse:
+    origin = request.headers.get("origin")
+    if origin and (_CORS_ORIGIN_REGEX.match(origin) or origin in _cors_origins):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Vary"] = "Origin"
+    return response
+
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"success": False, "detail": exc.detail}
+    return _with_cors_headers(
+        request,
+        JSONResponse(
+            status_code=exc.status_code,
+            content={"success": False, "detail": exc.detail},
+        ),
     )
 
 @app.exception_handler(RequestValidationError)
@@ -393,20 +476,26 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
     final_detail = " | ".join(detail_parts) if detail_parts else "Validation failed"
 
-    return JSONResponse(
-        status_code=422,
-        content={"success": False, "detail": final_detail}
+    return _with_cors_headers(
+        request,
+        JSONResponse(
+            status_code=422,
+            content={"success": False, "detail": final_detail},
+        ),
     )
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    return JSONResponse(
-        status_code=500,
-        content={
-            "success": False,
-            "detail": "Internal Server Error",
-            "traceback": traceback.format_exc()
-        }
+    return _with_cors_headers(
+        request,
+        JSONResponse(
+            status_code=500,
+            content={
+                "success": False,
+                "detail": "Internal Server Error",
+                "traceback": traceback.format_exc(),
+            },
+        ),
     )
 
 app.add_middleware(AuditLoggingMiddleware)
@@ -563,6 +652,8 @@ app.include_router(reports_templates.router, prefix="/api/v1/results-assessment/
 app.include_router(reports_templates.router, prefix="/api/results-assessment/studio", tags=["Reports & Templates Studio"])
 app.include_router(lms.router, prefix="/api/v1/lms", tags=["Enterprise LMS v1"])
 app.include_router(lms.router, prefix="/api/lms", tags=["Enterprise LMS"])
+app.include_router(platform_router, prefix="/api/platform", tags=["Platform Owner Administration"])
+app.include_router(platform_router, prefix="/api/v1/platform", tags=["Platform Owner Administration v1"])
 
 
 @app.websocket("/api/ws/lms/{course_id}")

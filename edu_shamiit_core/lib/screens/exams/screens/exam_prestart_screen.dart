@@ -10,6 +10,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exam_prestart_handoff.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
+import 'package:edu_shamiit_core/services/screen_share_service.dart';
 
 /// Dynamic, Theme-Aware & Role-Based Examination Pre-Start Screen
 ///
@@ -212,6 +213,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
     try {
       _screenRenderer.srcObject = null;
     } catch (_) {}
+    ScreenShareService.stopService();
   }
 
   void _stopAllStreams() {
@@ -498,6 +500,18 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
     _stopScreenStream();
 
     try {
+      final ready = await ScreenShareService.prepareForScreenShare();
+      if (!ready) {
+        if (mounted) {
+          setState(() {
+            _screenStatus = 'denied';
+            _screenError = 'Screen sharing permission denied or cancelled.';
+          });
+        }
+        _syncChecksToBackend();
+        return;
+      }
+
       final track = await lk.LocalVideoTrack.createScreenShareTrack(
         const lk.ScreenShareCaptureOptions(useiOSBroadcastExtension: true),
       );
@@ -509,7 +523,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
         throw Exception('No display track selected.');
       }
 
-      // Listen for user clicking "Stop sharing" in browser bar
+      // Listen for user clicking "Stop sharing" in browser/OS bar
       videoTracks.first.onEnded = () {
         if (mounted) {
           _stopScreenStream();
@@ -532,10 +546,13 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
       _syncChecksToBackend();
     } catch (e) {
       debugPrint('[Prestart] Screen share error or cancelled: $e');
+      await ScreenShareService.stopService();
       if (mounted) {
         setState(() {
           _screenStatus = 'denied';
-          _screenError = 'Screen sharing cancelled or blocked by browser.';
+          _screenError = kIsWeb
+              ? 'Screen sharing cancelled or blocked by browser.'
+              : 'Screen sharing cancelled or unavailable on this device.';
         });
       }
       _syncChecksToBackend();
@@ -1950,7 +1967,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
           // 4 Interactive Hardware Check Cards
           LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 560) {
+              if (constraints.maxWidth < 680) {
                 return Column(
                   children: [
                     _buildCameraCard(palette),
@@ -2205,8 +2222,8 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
             if (_videoDevices.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: SizedBox(
-                  height: 28,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 38),
                   child: AppSearchableDropdown<String>.fromMenuItems(
                     isExpanded: true,
                     isDense: true,
@@ -2214,7 +2231,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                     value: _videoDevices.any((d) => d.deviceId == _selectedVideoDeviceId)
                         ? _selectedVideoDeviceId
                         : _videoDevices.first.deviceId,
-                    style: TextStyle(fontSize: 10.5, color: palette.primaryText),
+                    style: TextStyle(fontSize: 11.5, color: palette.primaryText),
                     items: _videoDevices.asMap().entries.map((e) {
                       final label = e.value.label.isNotEmpty ? e.value.label : 'Camera ${e.key + 1}';
                       return DropdownMenuItem(value: e.value.deviceId, child: Text(label, overflow: TextOverflow.ellipsis));
@@ -2342,8 +2359,8 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
             if (_audioDevices.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: SizedBox(
-                  height: 28,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 38),
                   child: AppSearchableDropdown<String>.fromMenuItems(
                     isExpanded: true,
                     isDense: true,
@@ -2351,7 +2368,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                     value: _audioDevices.any((d) => d.deviceId == _selectedAudioDeviceId)
                         ? _selectedAudioDeviceId
                         : _audioDevices.first.deviceId,
-                    style: TextStyle(fontSize: 10.5, color: palette.primaryText),
+                    style: TextStyle(fontSize: 11.5, color: palette.primaryText),
                     items: _audioDevices.asMap().entries.map((e) {
                       final label = e.value.label.isNotEmpty ? e.value.label : 'Mic ${e.key + 1}';
                       return DropdownMenuItem(value: e.value.deviceId, child: Text(label, overflow: TextOverflow.ellipsis));
@@ -2510,7 +2527,13 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
   Widget _buildDeviceNetworkCard(_ThemePalette palette) {
     final statusBadge = _statusPillFor(_systemStatus, _deviceMode, palette);
     final isDisabledPolicy = _deviceMode == 'DISABLED';
-    const platformText = kIsWeb ? 'Modern Browser (Active)' : 'Desktop / Native App';
+    final platformText = kIsWeb
+        ? 'Modern Browser (Active)'
+        : (defaultTargetPlatform == TargetPlatform.android
+            ? 'Android Native App (Active)'
+            : (defaultTargetPlatform == TargetPlatform.iOS
+                ? 'iOS Native App (Active)'
+                : 'Desktop / Native App'));
     final netText = _systemStatus == 'checking'
         ? 'Measuring RTT...'
         : (_latencyMs >= 0 ? 'Online (${_latencyMs}ms ping)' : 'Connection unstable');
@@ -2630,8 +2653,12 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: palette.accentBlue, size: 18),
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(icon, color: palette.accentBlue, size: 18),
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Column(
@@ -2640,7 +2667,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                     Text(
                       title,
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: palette.primaryText),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
@@ -2650,6 +2677,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 6),
               statusBadge,
             ],
           ),
@@ -3208,8 +3236,10 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
       disabledHint = 'Check the acknowledgment box above to enable Start Exam';
     }
 
+    final mq = MediaQuery.of(context);
+    final bottomSafe = mq.viewInsets.bottom > 0 ? 0.0 : mq.padding.bottom;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomSafe),
       decoration: BoxDecoration(
         color: palette.cardBg,
         border: Border(top: BorderSide(color: palette.borderColor)),

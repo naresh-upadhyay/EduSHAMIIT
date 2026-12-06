@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class DocumentDetailDrawer extends StatefulWidget {
   final String documentId;
@@ -118,8 +119,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
           scrollable: true,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 500),
           title: const Text('Replace Document File (New Version)'),
           content: SizedBox(
             width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
@@ -241,9 +241,12 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Archive Document'),
-        content: const Text(
-            'Are you sure you want to archive this document? It will be removed from active listings.'),
+        content: const SingleChildScrollView(
+          child: Text(
+              'Are you sure you want to archive this document? It will be removed from active listings.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -296,11 +299,12 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
     return Container(
       width: math.min(680.0, MediaQuery.sizeOf(context).width),
       color: isDark ? const Color(0xFF13182C) : Colors.white,
-      child: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? Center(child: Text('Error: $_errorMessage'))
-              : Column(
+      child: SafeArea(
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+                ? Center(child: Text('Error: $_errorMessage'))
+                : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Header
@@ -451,6 +455,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
                     ),
                   ],
                 ),
+      ),
     );
   }
 

@@ -1,4 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:intl/intl.dart';
@@ -109,14 +111,16 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
     final currentPage = (_pagination['page'] as num?)?.toInt() ?? 1;
 
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final availHeight =
+        screenHeight - MediaQuery.viewInsetsOf(context).bottom - 24;
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-          horizontal: screenWidth < 600 ? 12 : 40, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       child: Container(
         width: screenWidth < 600 ? screenWidth - 24 : screenWidth * 0.85,
-        height: MediaQuery.sizeOf(context).height * 0.85,
+        height: availHeight.clamp(180.0, screenHeight * 0.85),
         padding: EdgeInsets.all(screenWidth < 600 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -342,31 +346,15 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
             ),
 
             // Pagination
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Showing ${totalRecords == 0 ? 0 : (currentPage - 1) * _pageSize + 1} to ${(currentPage * _pageSize).clamp(0, totalRecords)} of $totalRecords events',
-                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: currentPage > 1 ? () => _fetchActivities(page: currentPage - 1) : null,
-                    ),
-                    Text(
-                      '$currentPage of $totalPages',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: currentPage < totalPages ? () => _fetchActivities(page: currentPage + 1) : null,
-                    ),
-                  ],
-                ),
-              ],
+            const SizedBox(height: 10),
+            AppPaginationBar(
+              currentPage: currentPage,
+              totalItems: totalRecords,
+              pageSize: _pageSize,
+              itemLabel: 'events',
+              showContainer: false,
+              padding: EdgeInsets.zero,
+              onPageChanged: (page) => _fetchActivities(page: page),
             ),
           ],
         ),

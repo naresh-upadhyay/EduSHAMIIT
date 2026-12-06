@@ -796,16 +796,26 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                             SizedBox(
                               width: 34,
                               child: Checkbox(
-                                value: _selectedAppointmentIds.length ==
-                                        appointments.length &&
-                                    appointments.isNotEmpty,
-                                onChanged: (val) {
+                                tristate: true,
+                                value: appointments.isNotEmpty &&
+                                        appointments.every((a) =>
+                                            _selectedAppointmentIds.contains(a.id))
+                                    ? true
+                                    : (appointments.any((a) =>
+                                            _selectedAppointmentIds.contains(a.id))
+                                        ? null
+                                        : false),
+                                onChanged: (_) {
+                                  final allSel = appointments.isNotEmpty &&
+                                      appointments.every((a) =>
+                                          _selectedAppointmentIds.contains(a.id));
                                   setState(() {
-                                    if (val == true) {
-                                      _selectedAppointmentIds.addAll(
+                                    if (allSel) {
+                                      _selectedAppointmentIds.removeAll(
                                           appointments.map((a) => a.id));
                                     } else {
-                                      _selectedAppointmentIds.clear();
+                                      _selectedAppointmentIds
+                                          .addAll(appointments.map((a) => a.id));
                                     }
                                   });
                                 },
@@ -1079,7 +1089,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                         Text(
                                           item.scheduledDate.isNotEmpty
                                               ? item.scheduledDate
-                                              : '12 May 2024',
+                                              : '-',
                                           style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
@@ -1810,7 +1820,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                     'Date',
                     appt.scheduledDate.isNotEmpty
                         ? appt.scheduledDate
-                        : '12 May 2024',
+                        : '-',
                     isDark),
                 _buildDetailRow(
                     Icons.access_time,

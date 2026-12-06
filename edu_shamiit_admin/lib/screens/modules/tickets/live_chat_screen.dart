@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,7 +36,9 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     'Audit Log',
   ];
 
+  final GlobalKey<ScaffoldState> _chatScaffoldKey = GlobalKey<ScaffoldState>();
   int _activeSection = 0;
+  bool _mobileShowChat = false;
   bool _loadingInbox = true;
   bool _loadingDetail = false;
   bool _sending = false;
@@ -394,7 +397,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Handover Chat to AI Assistant'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
@@ -474,7 +477,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Convert Conversation to Contact Enquiry'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
@@ -530,30 +533,143 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final kbOpen = MediaQuery.viewInsetsOf(context).bottom > 40;
+    final isMobileChatMode =
+        screenWidth < 900 && _activeSection == 0 && _mobileShowChat;
+    final isMobileInboxMode =
+        screenWidth < 900 && _activeSection == 0 && !_mobileShowChat;
+
     return Scaffold(
+      key: _chatScaffoldKey,
       backgroundColor:
           isDark ? const Color(0xFF0B0E1A) : const Color(0xFFF4F6FA),
+      endDrawer: screenWidth < 1200 && _activeSection == 0 && _detailConv != null
+          ? Drawer(
+              width: min(340.0, screenWidth * 0.88),
+              child: SafeArea(
+                child: _buildRightDetailsPanel(),
+              ),
+            )
+          : null,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 14),
-              _buildKpiStrip(isDark),
-              const SizedBox(height: 14),
-              _buildSectionTabs(isDark),
-              const SizedBox(height: 16),
-              _buildActiveView(),
-            ],
-          ),
-        ),
+        child: isMobileChatMode
+            ? Padding(
+                padding: const EdgeInsets.all(8),
+                child: _buildCentralWorkspace(isMobileFullScreen: true),
+              )
+            : isMobileInboxMode
+                ? Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        12, kbOpen ? 6 : 10, 12, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!kbOpen) ...[
+                          _buildHeader(compact: true),
+                          const SizedBox(height: 8),
+                          _buildSectionTabs(isDark),
+                          const SizedBox(height: 8),
+                        ],
+                        Expanded(child: _buildLeftConversationsList()),
+                      ],
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(),
+                        const SizedBox(height: 14),
+                        _buildKpiStrip(isDark),
+                        const SizedBox(height: 14),
+                        _buildSectionTabs(isDark),
+                        const SizedBox(height: 16),
+                        _buildActiveView(),
+                      ],
+                    ),
+                  ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({bool compact = false}) {
+    if (compact) {
+      return Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+                borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.forum_outlined,
+                color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Live Chat & AI Support',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(
+                  fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: (_liveChatOnline ? Colors.green : Colors.orange)
+                  .withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 4,
+                  backgroundColor:
+                      _liveChatOnline ? Colors.green : Colors.orange,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  _liveChatOnline ? 'Online' : 'Offline',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _liveChatOnline
+                        ? Colors.green.shade700
+                        : Colors.orange.shade800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Chat Settings',
+            icon: const Icon(Icons.settings_outlined, size: 20),
+            onPressed: () => _switchSection(10),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More actions',
+            onSelected: (f) {
+              if (f == 'preview') {
+                _switchSection(6);
+              } else {
+                LiveChatApiService.instance
+                    .exportConversations(format: f, tab: _inboxTab);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'preview', child: Text('Preview Widget')),
+              PopupMenuItem(value: 'csv', child: Text('Export CSV')),
+              PopupMenuItem(value: 'xlsx', child: Text('Export Excel (.xlsx)')),
+            ],
+          ),
+        ],
+      );
+    }
+
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -794,7 +910,9 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   }
 
   Widget _buildThreePanelInbox() {
-    final isWide = MediaQuery.of(context).size.width >= 1200;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 1200;
+    final isTablet = screenWidth >= 900 && screenWidth < 1200;
     final leftList = _buildLeftConversationsList();
     final centerChat = _buildCentralWorkspace();
     final rightMeta = _buildRightDetailsPanel();
@@ -810,6 +928,19 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
             Expanded(flex: 5, child: centerChat),
             const SizedBox(width: 12),
             SizedBox(width: 310, child: rightMeta),
+          ],
+        ),
+      );
+    }
+    if (isTablet) {
+      return SizedBox(
+        height: 640,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: 290, child: leftList),
+            const SizedBox(width: 12),
+            Expanded(child: centerChat),
           ],
         ),
       );
@@ -926,7 +1057,12 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                                 .colorScheme
                                 .primary
                                 .withValues(alpha: 0.1),
-                            onTap: () => _selectConversation(c.id),
+                            onTap: () {
+                              if (MediaQuery.sizeOf(context).width < 900) {
+                                setState(() => _mobileShowChat = true);
+                              }
+                              _selectConversation(c.id);
+                            },
                             leading: CircleAvatar(
                               radius: 17,
                               backgroundColor: Theme.of(context)
@@ -1041,7 +1177,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     );
   }
 
-  Widget _buildCentralWorkspace() {
+  Widget _buildCentralWorkspace({bool isMobileFullScreen = false}) {
     if (_loadingDetail)
       return _panelBox(child: const Center(child: CircularProgressIndicator()));
     if (_detailConv == null)
@@ -1059,74 +1195,170 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
             'live_chat.screen.main.update',
           ])
         : true;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final showDrawerButton = isMobileFullScreen || screenWidth < 1200;
 
     return _panelBox(
       child: Column(
         children: [
           // Header
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobileFullScreen ? 8 : 14,
+              vertical: isMobileFullScreen ? 6 : 10,
+            ),
             child: Row(
               children: [
+                if (isMobileFullScreen)
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    tooltip: 'Back to Inbox',
+                    onPressed: () => setState(() => _mobileShowChat = false),
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          _detailVisitor?['full_name']?.toString() ?? 'Visitor',
-                          style: GoogleFonts.outfit(
-                              fontSize: 15.5, fontWeight: FontWeight.bold)),
+                        _detailVisitor?['full_name']?.toString() ?? 'Visitor',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                            fontSize: 15.5, fontWeight: FontWeight.bold),
+                      ),
                       Text(
-                          '${conv['reference_number']} • $handover • ${conv['assigned_agent_name'] ?? 'Unassigned'}',
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.grey)),
+                        '${conv['reference_number']} • $handover • ${conv['assigned_agent_name'] ?? 'Unassigned'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11, color: Colors.grey),
+                      ),
                     ],
                   ),
                 ),
-                if (handover == 'WAITING_FOR_AGENT' ||
-                    handover == 'AGENT_ASSIGNED')
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      await LiveChatApiService.instance
-                          .acceptHandover(conv['id'].toString());
-                      await _selectConversation(conv['id'].toString(),
-                          silent: true);
-                      await _fetchInbox(silent: true);
-                    },
-                    icon: const Icon(Icons.check, size: 15),
-                    label:
-                        const Text('Join Chat', style: TextStyle(fontSize: 12)),
-                    style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.teal,
-                        foregroundColor: Colors.white),
+                if (isMobileFullScreen) ...[
+                  if (handover == 'WAITING_FOR_AGENT' ||
+                      handover == 'AGENT_ASSIGNED')
+                    IconButton(
+                      tooltip: 'Join Chat',
+                      icon: const Icon(Icons.check_circle, color: Colors.teal),
+                      onPressed: () async {
+                        await LiveChatApiService.instance
+                            .acceptHandover(conv['id'].toString());
+                        await _selectConversation(conv['id'].toString(),
+                            silent: true);
+                        await _fetchInbox(silent: true);
+                      },
+                    ),
+                  IconButton(
+                    tooltip: 'Visitor Details & History',
+                    icon: const Icon(Icons.info_outline_rounded),
+                    onPressed: () =>
+                        _chatScaffoldKey.currentState?.openEndDrawer(),
                   ),
-                if (canHandoverAi &&
-                    status != 'Closed' &&
-                    (handover != 'AI_ACTIVE' ||
-                        conv['mode'] == 'LIVE_AGENT')) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => _handoverChatToAi(conv['id'].toString()),
-                    icon: const Icon(Icons.smart_toy_outlined, size: 15),
-                    label: const Text('Handover to AI',
-                        style: TextStyle(fontSize: 12)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Chat actions',
+                    onSelected: (action) async {
+                      if (action == 'handover') {
+                        await _handoverChatToAi(conv['id'].toString());
+                      } else if (action == 'resolve') {
+                        await LiveChatApiService.instance.updateStatus(
+                            conv['id'].toString(), {'status': 'Resolved'});
+                        await _selectConversation(conv['id'].toString(),
+                            silent: true);
+                        await _fetchInbox(silent: true);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (canHandoverAi &&
+                          status != 'Closed' &&
+                          (handover != 'AI_ACTIVE' ||
+                              conv['mode'] == 'LIVE_AGENT'))
+                        const PopupMenuItem(
+                          value: 'handover',
+                          child: Row(
+                            children: [
+                              Icon(Icons.smart_toy_outlined, size: 16),
+                              SizedBox(width: 8),
+                              Text('Handover to AI'),
+                            ],
+                          ),
+                        ),
+                      const PopupMenuItem(
+                        value: 'resolve',
+                        child: Row(
+                          children: [
+                            Icon(Icons.check_circle_outline, size: 16),
+                            SizedBox(width: 8),
+                            Text('Resolve'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  Flexible(
+                    flex: 0,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (handover == 'WAITING_FOR_AGENT' ||
+                            handover == 'AGENT_ASSIGNED')
+                          ElevatedButton.icon(
+                            onPressed: () async {
+                              await LiveChatApiService.instance
+                                  .acceptHandover(conv['id'].toString());
+                              await _selectConversation(conv['id'].toString(),
+                                  silent: true);
+                              await _fetchInbox(silent: true);
+                            },
+                            icon: const Icon(Icons.check, size: 15),
+                            label: const Text('Join Chat',
+                                style: TextStyle(fontSize: 12)),
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.teal,
+                                foregroundColor: Colors.white),
+                          ),
+                        if (canHandoverAi &&
+                            status != 'Closed' &&
+                            (handover != 'AI_ACTIVE' ||
+                                conv['mode'] == 'LIVE_AGENT'))
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _handoverChatToAi(conv['id'].toString()),
+                            icon: const Icon(Icons.smart_toy_outlined, size: 15),
+                            label: const Text('Handover to AI',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                        ElevatedButton.icon(
+                          onPressed: () async {
+                            await LiveChatApiService.instance.updateStatus(
+                                conv['id'].toString(), {'status': 'Resolved'});
+                            await _selectConversation(conv['id'].toString(),
+                                silent: true);
+                            await _fetchInbox(silent: true);
+                          },
+                          icon: const Icon(Icons.check_circle_outline, size: 15),
+                          label: const Text('Resolve',
+                              style: TextStyle(fontSize: 12)),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                              foregroundColor: Colors.white),
+                        ),
+                        if (showDrawerButton)
+                          IconButton(
+                            tooltip: 'Visitor Details & History',
+                            icon: const Icon(Icons.info_outline_rounded),
+                            onPressed: () =>
+                                _chatScaffoldKey.currentState?.openEndDrawer(),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    await LiveChatApiService.instance.updateStatus(
-                        conv['id'].toString(), {'status': 'Resolved'});
-                    await _selectConversation(conv['id'].toString(),
-                        silent: true);
-                    await _fetchInbox(silent: true);
-                  },
-                  icon: const Icon(Icons.check_circle_outline, size: 15),
-                  label: const Text('Resolve', style: TextStyle(fontSize: 12)),
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white),
-                ),
               ],
             ),
           ),
@@ -1221,22 +1453,27 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Builder(builder: (_) {
-                                final safeName = (!isVis &&
-                                        m.senderName.contains('@'))
-                                    ? (conv['assigned_agent_name']
-                                                ?.toString()
-                                                .isNotEmpty ==
-                                            true
-                                        ? conv['assigned_agent_name'].toString()
-                                        : 'Support Agent')
-                                    : m.senderName;
-                                return Text(
-                                    '$safeName${m.isInternal ? ' (Private Internal Note)' : ' (${m.senderType})'}',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold));
-                              }),
+                              Flexible(
+                                child: Builder(builder: (_) {
+                                  final safeName = (!isVis &&
+                                          m.senderName.contains('@'))
+                                      ? (conv['assigned_agent_name']
+                                                  ?.toString()
+                                                  .isNotEmpty ==
+                                              true
+                                          ? conv['assigned_agent_name'].toString()
+                                          : 'Support Agent')
+                                      : m.senderName;
+                                  return Text(
+                                      '$safeName${m.isInternal ? ' (Private Internal Note)' : ' (${m.senderType})'}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold));
+                                }),
+                              ),
+                              const SizedBox(width: 8),
                               Text(
                                   dt != null
                                       ? DateFormat('hh:mm a').format(dt)
@@ -1263,7 +1500,10 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     ChoiceChip(
                         label: const Text('Reply',
@@ -1271,7 +1511,6 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                         selected: !_isInternalNote,
                         onSelected: (_) =>
                             setState(() => _isInternalNote = false)),
-                    const SizedBox(width: 6),
                     ChoiceChip(
                         label: const Text('Internal Note',
                             style: TextStyle(fontSize: 11.5)),
@@ -1279,7 +1518,6 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                         selectedColor: Colors.amber,
                         onSelected: (_) =>
                             setState(() => _isInternalNote = true)),
-                    const Spacer(),
                     if (_cannedResponses.isNotEmpty)
                       PopupMenuButton<Map<String, dynamic>>(
                         onSelected: (c) {
@@ -1304,7 +1542,6 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                             label:
                                 Text('Canned', style: TextStyle(fontSize: 11))),
                       ),
-                    const SizedBox(width: 6),
                     OutlinedButton.icon(
                       onPressed: _loadingAiSuggest ? null : _runAiSuggest,
                       icon: _loadingAiSuggest

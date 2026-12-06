@@ -1328,17 +1328,28 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 SizedBox(
                   width: 28,
                   child: Checkbox(
+                    tristate: true,
                     value: _questions.isNotEmpty &&
-                        _selectedQuestionIds.length == _questions.length,
+                            _questions
+                                .every((q) => _selectedQuestionIds.contains(q.id))
+                        ? true
+                        : (_questions
+                                .any((q) => _selectedQuestionIds.contains(q.id))
+                            ? null
+                            : false),
                     activeColor: Theme.of(context).colorScheme.primary,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    onChanged: (val) {
+                    onChanged: (_) {
+                      final allSel = _questions.isNotEmpty &&
+                          _questions
+                              .every((q) => _selectedQuestionIds.contains(q.id));
                       setState(() {
-                        if (val == true) {
+                        if (allSel) {
+                          _selectedQuestionIds
+                              .removeAll(_questions.map((q) => q.id));
+                        } else {
                           _selectedQuestionIds
                               .addAll(_questions.map((q) => q.id));
-                        } else {
-                          _selectedQuestionIds.clear();
                         }
                       });
                     },

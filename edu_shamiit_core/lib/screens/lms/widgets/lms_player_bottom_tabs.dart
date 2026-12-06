@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../../theme/responsive_dialog_padding.dart';
 import '../../../utils/download_helper.dart';
 import '../services/lms_api_service.dart';
 import 'lms_palette.dart';
@@ -65,62 +66,64 @@ class _LmsPlayerBottomTabsState extends State<LmsPlayerBottomTabs> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: p.surface,
-          title: Text(existing == null ? 'Add Personal Note' : 'Edit Note', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
-          content: SizedBox(
-            width: math.min(420.0, MediaQuery.sizeOf(c).width - 80),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder()),
+            title: Text(existing == null ? 'Add Personal Note' : 'Edit Note', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: math.min(420.0, MediaQuery.sizeOf(c).width - 64),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: bodyCtrl,
+                      maxLines: 4,
+                      decoration: const InputDecoration(labelText: 'Note content...', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 8),
+                    CheckboxListTile(
+                      value: isPinned,
+                      onChanged: (v) => setSt(() => isPinned = v ?? false),
+                      title: const Text('Pin this note to top'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: bodyCtrl,
-                  maxLines: 4,
-                  decoration: const InputDecoration(labelText: 'Note content...', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                  value: isPinned,
-                  onChanged: (v) => setSt(() => isPinned = v ?? false),
-                  title: const Text('Pin this note to top'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  if (bodyCtrl.text.trim().isEmpty) return;
+                  if (existing == null) {
+                    await _api.createNote(
+                      courseId: widget.courseId,
+                      topicId: widget.lesson['id']?.toString(),
+                      title: titleCtrl.text.trim(),
+                      noteText: bodyCtrl.text.trim(),
+                      isPinned: isPinned,
+                    );
+                  } else {
+                    await _api.updateNote(
+                      existing['id'].toString(),
+                      title: titleCtrl.text.trim(),
+                      noteText: bodyCtrl.text.trim(),
+                      isPinned: isPinned,
+                    );
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  widget.onRefreshNotes();
+                },
+                child: Text(existing == null ? 'Save Note' : 'Update Note'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                if (bodyCtrl.text.trim().isEmpty) return;
-                if (existing == null) {
-                  await _api.createNote(
-                    courseId: widget.courseId,
-                    topicId: widget.lesson['id']?.toString(),
-                    title: titleCtrl.text.trim(),
-                    noteText: bodyCtrl.text.trim(),
-                    isPinned: isPinned,
-                  );
-                } else {
-                  await _api.updateNote(
-                    existing['id'].toString(),
-                    title: titleCtrl.text.trim(),
-                    noteText: bodyCtrl.text.trim(),
-                    isPinned: isPinned,
-                  );
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-                widget.onRefreshNotes();
-              },
-              child: Text(existing == null ? 'Save Note' : 'Update Note'),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -420,186 +423,258 @@ class _LmsPlayerBottomTabsState extends State<LmsPlayerBottomTabs> {
     if (widget.resources.isEmpty) {
       return Text('No downloadable resources attached yet.', style: TextStyle(color: p.textMuted));
     }
-    return Column(
-      children: widget.resources.map((r) {
-        final sizeMb = ((r['file_size_bytes'] as num?)?.toDouble() ?? 0) / (1024 * 1024);
-        final url = LmsPalette.resolveUrl(r['file_url']?.toString());
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          leading: CircleAvatar(
-            backgroundColor: p.primary.withValues(alpha: 0.12),
-            child: Icon(r['resource_type'] == 'image' ? Icons.image_rounded : Icons.picture_as_pdf_rounded, color: p.primary),
-          ),
-          title: Text(r['title']?.toString() ?? 'Resource', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-          subtitle: Text(
-            '${r['description'] ?? ''} • ${(r['resource_type'] ?? '').toString().toUpperCase()}${sizeMb > 0 ? ' • ${sizeMb.toStringAsFixed(1)} MB' : ''}',
-            style: TextStyle(color: p.textMuted, fontSize: 12),
-          ),
-          trailing: r['is_downloadable'] == true && url.isNotEmpty
-              ? ElevatedButton.icon(
-                  onPressed: () => _api.downloadResourceFile(url, r['file_name']?.toString() ?? 'resource.pdf'),
-                  icon: const Icon(Icons.download_rounded, size: 16),
-                  label: const Text('Download'),
-                )
-              : null,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 520;
+        return Column(
+          children: widget.resources.map((r) {
+            final sizeMb = ((r['file_size_bytes'] as num?)?.toDouble() ?? 0) / (1024 * 1024);
+            final url = LmsPalette.resolveUrl(r['file_url']?.toString());
+            final downloadBtn = r['is_downloadable'] == true && url.isNotEmpty
+                ? ElevatedButton.icon(
+                    onPressed: () => _api.downloadResourceFile(url, r['file_name']?.toString() ?? 'resource.pdf'),
+                    icon: const Icon(Icons.download_rounded, size: 16),
+                    label: const Text('Download'),
+                  )
+                : null;
+            if (!isNarrow) {
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                leading: CircleAvatar(
+                  backgroundColor: p.primary.withValues(alpha: 0.12),
+                  child: Icon(r['resource_type'] == 'image' ? Icons.image_rounded : Icons.picture_as_pdf_rounded, color: p.primary),
+                ),
+                title: Text(r['title']?.toString() ?? 'Resource', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  '${r['description'] ?? ''} • ${(r['resource_type'] ?? '').toString().toUpperCase()}${sizeMb > 0 ? ' • ${sizeMb.toStringAsFixed(1)} MB' : ''}',
+                  style: TextStyle(color: p.textMuted, fontSize: 12),
+                ),
+                trailing: downloadBtn,
+              );
+            }
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.surfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: p.primary.withValues(alpha: 0.12),
+                        child: Icon(r['resource_type'] == 'image' ? Icons.image_rounded : Icons.picture_as_pdf_rounded, color: p.primary, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(r['title']?.toString() ?? 'Resource', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${r['description'] ?? ''} • ${(r['resource_type'] ?? '').toString().toUpperCase()}${sizeMb > 0 ? ' • ${sizeMb.toStringAsFixed(1)} MB' : ''}',
+                              style: TextStyle(color: p.textMuted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (downloadBtn != null) ...[
+                    const SizedBox(height: 10),
+                    Align(alignment: Alignment.centerRight, child: downloadBtn),
+                  ],
+                ],
+              ),
+            );
+          }).toList(),
         );
-      }).toList(),
+      },
     );
   }
 
   Widget _buildDiscussionOrQa(LmsPalette p, String kind) {
     final list = widget.discussions.where((d) => (d['post_kind']?.toString() ?? 'discussion') == kind).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _postTitleCtrl,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 500;
+        final bodyField = TextField(
+          controller: _postBodyCtrl,
+          maxLines: isNarrow ? 2 : 1,
           decoration: InputDecoration(
-            labelText: kind == 'qa' ? 'Question Subject' : 'Discussion Topic',
+            hintText: kind == 'qa' ? 'Ask your teacher a question about this lesson...' : 'Share insights or thoughts with your class...',
             isDense: true,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
-        ),
-        const SizedBox(height: 8),
-        Row(
+        );
+        final submitBtn = ElevatedButton(
+          onPressed: () => _submitPost(kind),
+          style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
+          child: Text(kind == 'qa' ? 'Ask Question' : 'Post'),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: TextField(
-                controller: _postBodyCtrl,
-                decoration: InputDecoration(
-                  hintText: kind == 'qa' ? 'Ask your teacher a question about this lesson...' : 'Share insights or thoughts with your class...',
-                  isDense: true,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                ),
+            TextField(
+              controller: _postTitleCtrl,
+              decoration: InputDecoration(
+                labelText: kind == 'qa' ? 'Question Subject' : 'Discussion Topic',
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () => _submitPost(kind),
-              style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
-              child: Text(kind == 'qa' ? 'Ask Question' : 'Post'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        if (list.isEmpty)
-          Text(kind == 'qa' ? 'No questions yet. Ask the first question above!' : 'No discussion posts yet.', style: TextStyle(color: p.textMuted))
-        else
-          ...list.map((d) {
-            final replies = (d['replies'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 8),
+            if (isNarrow) ...[
+              bodyField,
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: submitBtn),
+            ] else
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      if (d['is_pinned'] == true) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.push_pin_rounded, size: 15, color: p.primary)),
-                      Expanded(
-                        child: Text(
-                          d['title']?.toString().isNotEmpty == true ? d['title'].toString() : '${d['author_name']}',
-                          style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Text('${d['author_name']} • ${d['author_role']}', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(d['body']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 13.5)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () async {
-                          await _api.reactDiscussion(d['id'].toString(), 'like');
-                          widget.onRefreshDiscussions();
-                        },
-                        icon: Icon(d['i_liked'] == true ? Icons.thumb_up_rounded : Icons.thumb_up_outlined, size: 15),
-                        label: Text('Like (${d['likes_count'] ?? 0})'),
-                      ),
-                      if (kind == 'qa')
-                        TextButton.icon(
-                          onPressed: () async {
-                            await _api.reactDiscussion(d['id'].toString(), 'useful');
-                            widget.onRefreshDiscussions();
-                          },
-                          icon: Icon(d['i_marked_useful'] == true ? Icons.verified_rounded : Icons.verified_outlined, size: 15),
-                          label: Text('Useful (${d['useful_count'] ?? 0})'),
-                        ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          final replyCtrl = TextEditingController();
-                          await showDialog(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Write Reply'),
-                              content: TextField(controller: replyCtrl, maxLines: 3, decoration: const InputDecoration(border: OutlineInputBorder())),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                                ElevatedButton(
-                                  onPressed: () async {
-                                    if (replyCtrl.text.trim().isEmpty) return;
-                                    await _api.createDiscussion(widget.courseId, parentId: d['id'].toString(), postKind: kind, body: replyCtrl.text.trim());
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    widget.onRefreshDiscussions();
-                                  },
-                                  child: const Text('Reply'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.reply_rounded, size: 15),
-                        label: const Text('Reply'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          await _api.reactDiscussion(d['id'].toString(), 'report', reason: 'Inappropriate content');
-                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reported for moderation')));
-                        },
-                        icon: Icon(Icons.flag_outlined, size: 14, color: p.textMuted),
-                        label: Text('Report', style: TextStyle(color: p.textMuted, fontSize: 12)),
-                      ),
-                      if (d['can_edit'] == true)
-                        TextButton(
-                          onPressed: () async {
-                            await _api.deleteDiscussion(d['id'].toString());
-                            widget.onRefreshDiscussions();
-                          },
-                          child: Text('Delete', style: TextStyle(color: p.danger, fontSize: 12)),
-                        ),
-                    ],
-                  ),
-                  if (replies.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 16, top: 6),
-                      child: Column(
-                        children: replies
-                            .map((rep) => Container(
-                                  width: double.infinity,
-                                  margin: const EdgeInsets.only(bottom: 6),
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.border)),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('${rep['author_name']} (${rep['author_role']})', style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12)),
-                                      const SizedBox(height: 2),
-                                      Text(rep['body']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 13)),
-                                    ],
-                                  ),
-                                ))
-                            .toList(),
-                      ),
-                    ),
+                  Expanded(child: bodyField),
+                  const SizedBox(width: 8),
+                  submitBtn,
                 ],
               ),
-            );
-          }),
-      ],
+            const SizedBox(height: 14),
+            if (list.isEmpty)
+              Text(kind == 'qa' ? 'No questions yet. Ask the first question above!' : 'No discussion posts yet.', style: TextStyle(color: p.textMuted))
+            else
+              ...list.map((d) {
+                final replies = (d['replies'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (d['is_pinned'] == true) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.push_pin_rounded, size: 15, color: p.primary)),
+                              Flexible(
+                                child: Text(
+                                  d['title']?.toString().isNotEmpty == true ? d['title'].toString() : '${d['author_name']}',
+                                  style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text('${d['author_name']} • ${d['author_role']}', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(d['body']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 13.5)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () async {
+                              await _api.reactDiscussion(d['id'].toString(), 'like');
+                              widget.onRefreshDiscussions();
+                            },
+                            icon: Icon(d['i_liked'] == true ? Icons.thumb_up_rounded : Icons.thumb_up_outlined, size: 15),
+                            label: Text('Like (${d['likes_count'] ?? 0})'),
+                          ),
+                          if (kind == 'qa')
+                            TextButton.icon(
+                              onPressed: () async {
+                                await _api.reactDiscussion(d['id'].toString(), 'useful');
+                                widget.onRefreshDiscussions();
+                              },
+                              icon: Icon(d['i_marked_useful'] == true ? Icons.verified_rounded : Icons.verified_outlined, size: 15),
+                              label: Text('Useful (${d['useful_count'] ?? 0})'),
+                            ),
+                          TextButton.icon(
+                            onPressed: () async {
+                              final replyCtrl = TextEditingController();
+                              await showDialog(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  insetPadding: const ResponsiveInsetPadding(),
+                                  title: const Text('Write Reply'),
+                                    content: TextField(controller: replyCtrl, maxLines: 3, decoration: const InputDecoration(border: OutlineInputBorder())),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          if (replyCtrl.text.trim().isEmpty) return;
+                                          await _api.createDiscussion(widget.courseId, parentId: d['id'].toString(), postKind: kind, body: replyCtrl.text.trim());
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                          widget.onRefreshDiscussions();
+                                        },
+                                        child: const Text('Reply'),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.reply_rounded, size: 15),
+                            label: const Text('Reply'),
+                          ),
+                          TextButton.icon(
+                            onPressed: () async {
+                              await _api.reactDiscussion(d['id'].toString(), 'report', reason: 'Inappropriate content');
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reported for moderation')));
+                            },
+                            icon: Icon(Icons.flag_outlined, size: 14, color: p.textMuted),
+                            label: Text('Report', style: TextStyle(color: p.textMuted, fontSize: 12)),
+                          ),
+                          if (d['can_edit'] == true)
+                            TextButton(
+                              onPressed: () async {
+                                await _api.deleteDiscussion(d['id'].toString());
+                                widget.onRefreshDiscussions();
+                              },
+                              child: Text('Delete', style: TextStyle(color: p.danger, fontSize: 12)),
+                            ),
+                        ],
+                      ),
+                      if (replies.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 16, top: 6),
+                          child: Column(
+                            children: replies
+                                .map((rep) => Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.border)),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('${rep['author_name']} (${rep['author_role']})', style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12)),
+                                          const SizedBox(height: 2),
+                                          Text(rep['body']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 13)),
+                                        ],
+                                      ),
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        );
+      },
     );
   }
 }

@@ -12,7 +12,7 @@ import uuid
 import httpx
 
 from app.middleware.auth import get_current_user, require_school_id, require_student
-from app.services.db_pool import call_sp
+from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 from app.cache.redis_client import get_cached, set_cached
 from app.config import settings
@@ -1255,14 +1255,19 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
     # Fetch driver & vehicle details cleanly
     driver = None
     if route and route.get("driver_id"):
-        driver = (
-            await sb.table("drivers")
-            .select("id, name, phone, license_no, status")
-            .eq("school_id", school_id)
-            .eq("id", route["driver_id"])
-            .maybe_single()
-            .aexecute()
-        ).data
+        d_rows = await exec_sql(
+            """
+            SELECT d.id, d.driver_code, d.license_no, d.status, d.profile_id,
+                   COALESCE(dp.full_name, d.driver_code, '') AS name,
+                   COALESCE(dp.phone, '') AS phone
+            FROM public.drivers d
+            LEFT JOIN public.profiles dp ON dp.id = d.profile_id
+            WHERE d.id = %s::UUID
+            LIMIT 1
+            """,
+            (str(route["driver_id"]),),
+        )
+        driver = d_rows[0] if d_rows else None
 
     vehicle = None
     if route and route.get("vehicle_id"):
@@ -1637,6 +1642,347 @@ async def get_transport_authorized_wards(
     }
 
 
+async def _fallback_transport_overview(
+    school_id: str,
+    student_id: str,
+    trip_type: Optional[str] = None,
+) -> dict:
+    """Resilient direct-SQL fallback for student transport overview when DB SP hits unassigned RECORD."""
+    students = await exec_sql(
+        "SELECT id, full_name, class, roll_number, phone, avatar_url FROM public.profiles WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1",
+        (student_id, school_id),
+    )
+    if not students:
+        raise HTTPException(status_code=404, detail="Student not found")
+    stu = students[0]
+    stu_obj = {
+        "id": str(stu["id"]),
+        "full_name": stu.get("full_name") or "",
+        "class_name": stu.get("class") or "",
+        "roll_number": str(stu.get("roll_number") or ""),
+        "avatar_url": stu.get("avatar_url"),
+    }
+
+    assigns = await exec_sql(
+        "SELECT * FROM public.student_transport WHERE school_id = %s::UUID AND student_id = %s::UUID LIMIT 1",
+        (school_id, student_id),
+    )
+    if not assigns:
+        return {
+            "success": True,
+            "assigned": False,
+            "student": stu_obj,
+            "message": "No school bus route assigned yet. Contact Transport Office or submit a route request.",
+        }
+
+    assign = assigns[0]
+    route_id = str(assign.get("transport_route_id") or assign.get("route_id") or "")
+    pickup_stop_id = str(assign.get("transport_stop_id") or assign.get("stop_id") or "") or None
+    drop_stop_id = str(assign.get("drop_stop_id") or pickup_stop_id or "") or None
+
+    routes = await exec_sql(
+        "SELECT * FROM public.transport_routes WHERE (id = %s::UUID OR vehicle_id = %s::UUID) AND school_id = %s::UUID LIMIT 1",
+        (route_id, route_id, school_id),
+    ) if route_id else []
+    if not routes:
+        return {
+            "success": True,
+            "assigned": False,
+            "student": stu_obj,
+            "message": "Assigned bus route is unavailable. Contact Transport Office.",
+        }
+
+    route = routes[0]
+    route_id = str(route["id"])
+
+    vehicle = None
+    if route.get("vehicle_id"):
+        v_rows = await exec_sql("SELECT * FROM public.vehicles WHERE id = %s::UUID LIMIT 1", (str(route["vehicle_id"]),))
+        vehicle = v_rows[0] if v_rows else None
+
+    driver = None
+    if route.get("driver_id"):
+        d_rows = await exec_sql(
+            """
+            SELECT d.*,
+                   COALESCE(dp.full_name, d.driver_code, '') AS name,
+                   COALESCE(dp.phone, '') AS phone,
+                   dp.avatar_url AS photo_url
+            FROM public.drivers d
+            LEFT JOIN public.profiles dp ON dp.id = d.profile_id
+            WHERE d.id = %s::UUID
+            LIMIT 1
+            """,
+            (str(route["driver_id"]),),
+        )
+        driver = d_rows[0] if d_rows else None
+
+    trips = await exec_sql(
+        """
+        SELECT * FROM public.vehicle_trips
+        WHERE school_id = %s::UUID AND route_id = %s::UUID
+        ORDER BY CASE WHEN status IN ('in_progress', 'paused') THEN 1 ELSE 2 END,
+                 updated_at DESC NULLS LAST, created_at DESC
+        LIMIT 1
+        """,
+        (school_id, route_id),
+    )
+    trip = trips[0] if trips else None
+
+    direction = (trip_type or (trip.get("trip_type") if trip else None) or "").strip().lower()
+    if direction not in ("pickup", "drop"):
+        rt = str(route.get("route_type") or "").lower()
+        direction = "drop" if ("drop" in rt and "pickup" not in rt) else "pickup"
+
+    stops_rows = await exec_sql(
+        """
+        SELECT * FROM public.transport_route_stops
+        WHERE route_id = %s::UUID AND (status IS NULL OR status != 'Deleted')
+        ORDER BY CASE WHEN %s = 'drop' THEN -stop_order ELSE stop_order END ASC
+        """,
+        (route_id, direction),
+    )
+
+    stops_out = []
+    my_pickup_name, my_pickup_time, my_pickup_landmark = "Assigned Stop", "--", ""
+    my_pickup_lat, my_pickup_lng = None, None
+    my_drop_name, my_drop_time = "Assigned Stop", "--"
+
+    def _fmt_t(val):
+        if val is None:
+            return "--"
+        if hasattr(val, "strftime"):
+            return val.strftime("%I:%M %p")
+        return str(val)
+
+    for idx, s in enumerate(stops_rows, start=1):
+        sid = str(s["id"])
+        t_fmt = _fmt_t(s.get("estimated_arrival"))
+        if pickup_stop_id and sid == pickup_stop_id:
+            my_pickup_name = s.get("stop_name") or "Assigned Stop"
+            my_pickup_time = t_fmt if t_fmt != "--" else "--"
+            my_pickup_landmark = s.get("landmark") or ""
+            my_pickup_lat = float(s["latitude"]) if s.get("latitude") is not None else None
+            my_pickup_lng = float(s["longitude"]) if s.get("longitude") is not None else None
+        if drop_stop_id and sid == drop_stop_id:
+            my_drop_name = s.get("stop_name") or "Assigned Stop"
+            my_drop_time = t_fmt if t_fmt != "--" else "--"
+
+        stops_out.append({
+            "id": sid,
+            "stop_name": s.get("stop_name") or "",
+            "stop_code": s.get("stop_code") or "",
+            "stop_order": s.get("stop_order") or idx,
+            "sequence": idx,
+            "stop_type": s.get("stop_type") or "Pickup & Drop",
+            "landmark": s.get("landmark") or "",
+            "scheduled_time": None if t_fmt == "--" else t_fmt,
+            "scheduled_time_raw": str(s["estimated_arrival"]) if s.get("estimated_arrival") is not None else None,
+            "actual_arrival": None,
+            "status": "pending",
+            "is_completed": False,
+            "is_skipped": False,
+            "is_my_stop": sid == (drop_stop_id if direction == "drop" else pickup_stop_id),
+            "is_my_pickup_stop": sid == pickup_stop_id,
+            "is_my_drop_stop": sid == drop_stop_id,
+            "latitude": float(s["latitude"]) if s.get("latitude") is not None else None,
+            "longitude": float(s["longitude"]) if s.get("longitude") is not None else None,
+            "distance_km": None,
+            "eta_minutes": None,
+        })
+
+    lat = (
+        (vehicle.get("current_lat") if vehicle else None)
+        or (trip.get("current_lat") if trip else None)
+        or route.get("latitude")
+    )
+    lng = (
+        (vehicle.get("current_lng") if vehicle else None)
+        or (trip.get("current_lng") if trip else None)
+        or route.get("longitude")
+    )
+
+    contacts = await exec_sql(
+        """
+        SELECT id, title, role_name, phone_number, is_primary, icon_type
+        FROM public.emergency_contacts
+        WHERE school_id = %s::UUID OR school_id IS NULL
+        ORDER BY is_primary DESC, created_at ASC
+        """,
+        (school_id,),
+    )
+    updates = await exec_sql(
+        """
+        SELECT id, title, COALESCE(message, '') AS message, COALESCE(severity, 'info') AS severity,
+               COALESCE(alert_type, 'general') AS alert_type, created_at
+        FROM public.vehicle_live_alerts
+        WHERE school_id = %s::UUID AND (route_id = %s::UUID OR route_id IS NULL)
+        ORDER BY created_at DESC LIMIT 5
+        """,
+        (school_id, route_id),
+    )
+
+    ist_today = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date()
+    avail_rows = await exec_sql(
+        """
+        SELECT status, COALESCE(note, '') AS note, share_location, latitude, longitude, location_updated_at
+        FROM public.student_transport_availability
+        WHERE school_id = %s::UUID AND student_id = %s::UUID AND service_date = %s::DATE AND trip_type = %s
+        LIMIT 1
+        """,
+        (school_id, student_id, ist_today, direction),
+    )
+    avail = avail_rows[0] if avail_rows else {"status": "going", "note": "", "share_location": False}
+
+    trip_status = trip.get("status") if trip else None
+    calc_label = "Trip has not started yet"
+    calc_sub = f"Scheduled start {_fmt_t(route.get('start_time'))}"
+    calc_tone = "neutral"
+    calc_code = "trip_not_started"
+    if trip_status in ("in_progress", "paused"):
+        calc_code = "on_way_to_school" if direction == "pickup" else "return_trip_started"
+        calc_label = "Bus is on the way to School" if direction == "pickup" else "Return trip started"
+        calc_sub = "Active route"
+        calc_tone = "live"
+    elif trip_status == "completed":
+        calc_code = "trip_completed"
+        calc_label = "Trip completed"
+        calc_sub = "Completed recently"
+        calc_tone = "success"
+
+    return {
+        "success": True,
+        "assigned": True,
+        "student": stu_obj,
+        "assignment": {
+            "route_id": route_id,
+            "pickup_stop_id": pickup_stop_id,
+            "drop_stop_id": drop_stop_id,
+            "seat_no": assign.get("seat_no"),
+            "status": assign.get("status") or "active",
+            "pickup_enabled": bool(assign.get("pickup_enabled", True)),
+            "drop_enabled": bool(assign.get("drop_enabled", True)),
+        },
+        "route": {
+            "id": route_id,
+            "route_code": route.get("route_code") or "",
+            "route_name": route.get("route_name") or "",
+            "route_type": route.get("route_type") or "Pickup & Drop",
+            "distance_km": float(route.get("distance_km") or 0),
+            "estimated_duration_mins": 0,
+            "start_time": _fmt_t(route.get("start_time")),
+            "end_time": _fmt_t(route.get("end_time")),
+            "live_status": (vehicle.get("live_status") if vehicle else None) or route.get("live_status") or "offline",
+            "next_stop": route.get("next_stop") or "",
+            "next_stop_eta": route.get("next_stop_eta") or "",
+            "delay_minutes": int((trip.get("delay_minutes") if trip else None) or (vehicle.get("delay_minutes") if vehicle else None) or route.get("delay_minutes") or 0),
+            "assistant_name": route.get("assistant_name") or "",
+            "assistant_phone": route.get("assistant_phone") or "",
+            "total_stops": len(stops_out),
+            "completed_stops": 0,
+        },
+        "vehicle": None if not vehicle else {
+            "id": str(vehicle["id"]),
+            "bus_number": vehicle.get("bus_number") or vehicle.get("registration_no") or vehicle.get("vehicle_no") or "School Bus",
+            "registration_no": vehicle.get("registration_no") or vehicle.get("vehicle_no") or "",
+            "vehicle_type": vehicle.get("vehicle_type") or "Bus",
+            "make_model": vehicle.get("make_model") or vehicle.get("model") or "",
+            "seating_capacity": vehicle.get("seating_capacity") or vehicle.get("total_capacity") or 40,
+            "live_status": vehicle.get("live_status") or "offline",
+            "speed": float(vehicle.get("speed") or 0),
+            "heading": float(vehicle.get("heading") or 0),
+        },
+        "driver": None if not driver else {
+            "id": str(driver["id"]),
+            "name": driver.get("name") or "",
+            "phone": driver.get("phone") or "",
+            "license_no": driver.get("license_no") or "",
+            "photo_url": driver.get("photo_url"),
+            "status": driver.get("status") or "active",
+            "can_contact": bool((driver.get("phone") or "").strip()),
+        },
+        "active_trip": None if not trip else {
+            "id": str(trip["id"]),
+            "status": trip.get("status"),
+            "trip_type": trip.get("trip_type") or direction,
+            "scheduled_start": trip.get("scheduled_start").isoformat() if hasattr(trip.get("scheduled_start"), "isoformat") else trip.get("scheduled_start"),
+            "actual_start": trip.get("actual_start").isoformat() if hasattr(trip.get("actual_start"), "isoformat") else trip.get("actual_start"),
+            "actual_end": trip.get("actual_end").isoformat() if hasattr(trip.get("actual_end"), "isoformat") else trip.get("actual_end"),
+            "delay_minutes": int(trip.get("delay_minutes") or 0),
+            "bus_position_ratio": float(trip.get("bus_position_ratio") or 0),
+            "current_stop_index": int(trip.get("current_stop_index") or 0),
+            "elapsed_seconds": int(trip.get("elapsed_seconds") or 0),
+        },
+        "trip_direction": direction,
+        "gps": {
+            "latitude": float(lat) if lat is not None else None,
+            "longitude": float(lng) if lng is not None else None,
+            "speed": float(vehicle.get("speed") or 0) if vehicle else 0.0,
+            "heading": float(vehicle.get("heading") or 0) if vehicle else 0.0,
+            "last_updated": None,
+            "age_seconds": None,
+            "is_stale": True,
+            "gps_status": "unavailable" if (lat is None or lng is None) else ("live" if trip_status in ("in_progress", "paused") else "offline"),
+            "warning_message": "Live GPS signal is unavailable for this bus." if (lat is None or lng is None) else None,
+        },
+        "calculated_status": {"code": calc_code, "label": calc_label, "sublabel": calc_sub, "tone": calc_tone},
+        "eta": {
+            "eta_my_stop_minutes": None,
+            "eta_school_minutes": None,
+            "next_stop_name": route.get("next_stop") or "",
+            "next_stop_eta_minutes": None,
+            "distance_to_my_stop_km": None,
+            "distance_to_school_km": None,
+            "school_eta_clock": _fmt_t(route.get("end_time")),
+            "last_updated": None,
+        },
+        "timeline": [
+            {"key": "departed", "label": "Departed", "time": _fmt_t(route.get("start_time")), "completed": trip_status in ("in_progress", "paused", "completed"), "active": trip_status in ("in_progress", "paused")},
+            {"key": "on_route", "label": "On Route", "time": "--", "completed": trip_status == "completed", "active": trip_status in ("in_progress", "paused")},
+            {"key": "my_stop", "label": "My Stop", "time": f"~ {my_pickup_time}" if my_pickup_time != "--" else "--", "completed": trip_status == "completed", "active": False},
+            {"key": "school", "label": "School", "time": _fmt_t(route.get("end_time")), "completed": trip_status == "completed", "active": False},
+        ],
+        "my_stop_card": {
+            "pickup_stop_id": pickup_stop_id,
+            "pickup_stop_name": my_pickup_name,
+            "pickup_time": my_pickup_time,
+            "drop_stop_id": drop_stop_id,
+            "drop_stop_name": my_drop_name or my_pickup_name,
+            "drop_time": my_drop_time,
+            "landmark": my_pickup_landmark,
+            "latitude": my_pickup_lat,
+            "longitude": my_pickup_lng,
+        },
+        "student_trip_status": "yet_to_pick",
+        "on_leave_today": False,
+        "leave_details": None,
+        "availability": avail,
+        "stops": stops_out,
+        "recent_updates": [
+            {
+                "id": str(u["id"]),
+                "title": u["title"],
+                "message": u["message"],
+                "severity": u["severity"],
+                "alert_type": u["alert_type"],
+                "created_at": u["created_at"].isoformat() if hasattr(u.get("created_at"), "isoformat") else u.get("created_at"),
+            }
+            for u in updates
+        ],
+        "emergency_contacts": [
+            {
+                "id": str(c["id"]),
+                "title": c["title"],
+                "role_name": c["role_name"],
+                "phone_number": c["phone_number"],
+                "is_primary": c["is_primary"],
+                "icon_type": c["icon_type"],
+            }
+            for c in contacts
+        ],
+    }
+
+
 @router.get("/transport/overview")
 async def get_student_transport_overview(
     trip_type: Optional[str] = Query(None),
@@ -1645,11 +1991,14 @@ async def get_student_transport_overview(
     school_id=Depends(require_school_id),
 ):
     resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
-    res = await call_sp(
-        "fn_get_student_transport_overview",
-        "%s::UUID, %s::UUID, %s::TEXT",
-        (school_id, resolved_student_id, trip_type),
-    )
+    try:
+        res = await call_sp(
+            "fn_get_student_transport_overview",
+            "%s::UUID, %s::UUID, %s::TEXT",
+            (school_id, resolved_student_id, trip_type),
+        )
+    except Exception:
+        res = await _fallback_transport_overview(school_id, resolved_student_id, trip_type)
     if not res or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Transport overview unavailable"))
     data = dict(res)
@@ -1665,11 +2014,55 @@ async def get_student_transport_routes(
     school_id=Depends(require_school_id),
 ):
     resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
-    res = await call_sp(
-        "fn_get_student_transport_routes_info",
-        "%s::UUID, %s::UUID",
-        (school_id, resolved_student_id),
-    )
+    try:
+        res = await call_sp(
+            "fn_get_student_transport_routes_info",
+            "%s::UUID, %s::UUID",
+            (school_id, resolved_student_id),
+        )
+    except Exception:
+        overview = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        avail_routes = await exec_sql(
+            """
+            SELECT r.id, r.route_code, r.route_name, COALESCE(r.route_type, 'Pickup & Drop') AS route_type,
+                   COALESCE(r.distance_km, 0) AS distance_km,
+                   COALESCE(NULLIF(v.bus_number, ''), NULLIF(v.registration_no, ''), v.vehicle_no, 'Unassigned') AS bus_number,
+                   COALESCE(dp.full_name, d.driver_code, v.driver_name, 'Unassigned') AS driver_name
+            FROM public.transport_routes r
+            LEFT JOIN public.vehicles v ON v.id = r.vehicle_id
+            LEFT JOIN public.drivers d ON d.id = r.driver_id
+            LEFT JOIN public.profiles dp ON dp.id = d.profile_id
+            WHERE r.school_id = %s::UUID AND LOWER(COALESCE(r.status, 'active')) IN ('active', 'draft')
+            ORDER BY r.route_name ASC
+            """,
+            (school_id,),
+        )
+        for ar in avail_routes:
+            ar["id"] = str(ar["id"])
+            ar["distance_km"] = float(ar.get("distance_km") or 0)
+            stops = await exec_sql(
+                """
+                SELECT id, stop_name, stop_order, COALESCE(stop_type, 'Pickup & Drop') AS stop_type,
+                       estimated_arrival, latitude, longitude
+                FROM public.transport_route_stops
+                WHERE route_id = %s::UUID AND (status IS NULL OR status != 'Deleted')
+                ORDER BY stop_order ASC
+                """,
+                (ar["id"],),
+            )
+            ar["stops"] = [
+                {
+                    "id": str(s["id"]),
+                    "stop_name": s["stop_name"],
+                    "stop_order": s["stop_order"],
+                    "stop_type": s["stop_type"],
+                    "scheduled_time": s["estimated_arrival"].strftime("%I:%M %p") if hasattr(s.get("estimated_arrival"), "strftime") else None,
+                    "latitude": float(s["latitude"]) if s.get("latitude") is not None else None,
+                    "longitude": float(s["longitude"]) if s.get("longitude") is not None else None,
+                }
+                for s in stops
+            ]
+        res = {"success": True, "overview": overview, "available_routes": avail_routes, "change_requests": []}
     if not res or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Routes unavailable"))
     data = dict(res)
@@ -1685,12 +2078,31 @@ async def get_student_transport_change_requests(
     school_id=Depends(require_school_id),
 ):
     resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, student_id)
-    res = await call_sp(
-        "fn_get_student_transport_routes_info",
-        "%s::UUID, %s::UUID",
-        (school_id, resolved_student_id),
-    )
-    return {"success": True, "data": (res or {}).get("change_requests") or []}
+    try:
+        res = await call_sp(
+            "fn_get_student_transport_routes_info",
+            "%s::UUID, %s::UUID",
+            (school_id, resolved_student_id),
+        )
+        return {"success": True, "data": (res or {}).get("change_requests") or []}
+    except Exception:
+        rows = await exec_sql(
+            """
+            SELECT cr.*, COALESCE(curr_r.route_name, '') AS current_route_name,
+                   COALESCE(curr_s.stop_name, '') AS current_stop_name,
+                   COALESCE(req_r.route_name, '') AS requested_route_name,
+                   COALESCE(req_s.stop_name, '') AS requested_stop_name
+            FROM public.student_transport_change_requests cr
+            LEFT JOIN public.transport_routes curr_r ON curr_r.id = cr.current_route_id
+            LEFT JOIN public.transport_route_stops curr_s ON curr_s.id = cr.current_stop_id
+            LEFT JOIN public.transport_routes req_r ON req_r.id = cr.requested_route_id
+            LEFT JOIN public.transport_route_stops req_s ON req_s.id = cr.requested_stop_id
+            WHERE cr.school_id = %s::UUID AND cr.student_id = %s::UUID
+            ORDER BY cr.created_at DESC
+            """,
+            (school_id, resolved_student_id),
+        )
+        return {"success": True, "data": rows}
 
 
 @router.post("/transport/change-requests")
@@ -1756,11 +2168,63 @@ async def get_student_transport_schedule(
     except Exception:
         raise HTTPException(status_code=400, detail="Dates must be YYYY-MM-DD")
 
-    res = await call_sp(
-        "fn_get_student_transport_schedule",
-        "%s::UUID, %s::UUID, %s::DATE, %s::DATE",
-        (school_id, resolved_student_id, sd, ed),
-    )
+    try:
+        res = await call_sp(
+            "fn_get_student_transport_schedule",
+            "%s::UUID, %s::UUID, %s::DATE, %s::DATE",
+            (school_id, resolved_student_id, sd, ed),
+        )
+    except Exception:
+        overview = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        days = []
+        if overview.get("assigned"):
+            cur = sd
+            route_info = overview.get("route") or {}
+            my_stop = overview.get("my_stop_card") or {}
+            bus_lbl = (overview.get("vehicle") or {}).get("bus_number") or "Assigned Bus"
+            drv_name = (overview.get("driver") or {}).get("name") or ""
+            while cur <= ed:
+                is_sun = cur.weekday() == 6
+                days.append({
+                    "date": cur.isoformat(),
+                    "day_name": cur.strftime("%a"),
+                    "day_status": "weekly_off" if is_sun else "operational",
+                    "academic_label": "Sunday / Weekly Off" if is_sun else "Operational",
+                    "is_operational": not is_sun,
+                    "on_leave": False,
+                    "availability_status": "going",
+                    "bus_number": bus_lbl,
+                    "driver_name": drv_name,
+                    "route_name": route_info.get("route_name") or "",
+                    "pickup_summary": None if is_sun else {
+                        "enabled": True,
+                        "stop_name": my_stop.get("pickup_stop_name") or "Assigned Stop",
+                        "time": my_stop.get("pickup_time") or "--",
+                        "direction": "Home -> School",
+                        "start_time": route_info.get("start_time") or "06:30 AM",
+                        "end_time": route_info.get("end_time") or "07:30 AM",
+                        "stops": [],
+                    },
+                    "drop_summary": None if is_sun else {
+                        "enabled": True,
+                        "stop_name": my_stop.get("drop_stop_name") or "Assigned Stop",
+                        "time": my_stop.get("drop_time") or "--",
+                        "direction": "School -> Home",
+                        "start_time": "03:10 PM",
+                        "end_time": "04:00 PM",
+                        "stops": [],
+                    },
+                })
+                cur += timedelta(days=1)
+        res = {
+            "success": True,
+            "assigned": bool(overview.get("assigned")),
+            "route_id": (overview.get("route") or {}).get("id"),
+            "route_name": (overview.get("route") or {}).get("route_name") or "",
+            "notice": "Schedule reflects official Transport Routes.",
+            "days": days,
+        }
+
     if not res or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to load transport schedule"))
 
@@ -1777,11 +2241,27 @@ async def get_student_my_bus(
     school_id=Depends(require_school_id),
 ):
     resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
-    res = await call_sp(
-        "fn_get_student_my_bus_and_pass",
-        "%s::UUID, %s::UUID",
-        (school_id, resolved_student_id),
-    )
+    try:
+        res = await call_sp(
+            "fn_get_student_my_bus_and_pass",
+            "%s::UUID, %s::UUID",
+            (school_id, resolved_student_id),
+        )
+    except Exception:
+        ov = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        res = {
+            "success": True,
+            "assigned": bool(ov.get("assigned")),
+            "school_name": "EduSHAMIIT",
+            "overview": ov,
+            "vehicle_details": ov.get("vehicle"),
+            "driver_details": ov.get("driver"),
+            "attendant_details": {
+                "name": (ov.get("route") or {}).get("assistant_name") or "",
+                "phone": (ov.get("route") or {}).get("assistant_phone") or "",
+                "assigned": bool(((ov.get("route") or {}).get("assistant_name") or "").strip()),
+            },
+        }
     if not res or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Bus profile unavailable"))
     data = dict(res)
@@ -1797,11 +2277,15 @@ async def get_student_bus_pass(
     school_id=Depends(require_school_id),
 ):
     resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, student_id)
-    res = await call_sp(
-        "fn_get_student_my_bus_and_pass",
-        "%s::UUID, %s::UUID",
-        (school_id, resolved_student_id),
-    )
+    try:
+        res = await call_sp(
+            "fn_get_student_my_bus_and_pass",
+            "%s::UUID, %s::UUID",
+            (school_id, resolved_student_id),
+        )
+    except Exception:
+        ov = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        res = {"success": True, "assigned": bool(ov.get("assigned")), "school_name": "EduSHAMIIT", "overview": ov, "vehicle_details": ov.get("vehicle")}
     if not res or not res.get("success") or not res.get("assigned"):
         raise HTTPException(status_code=404, detail="No active transport pass assigned")
 

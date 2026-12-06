@@ -1,6 +1,7 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class OnboardingStageTransitionDialog extends StatefulWidget {
   final String onboardingId;
@@ -191,7 +192,7 @@ class _OnboardingStageTransitionDialogState
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 660),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
         child: SingleChildScrollView(

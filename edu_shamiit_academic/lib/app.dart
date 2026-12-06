@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_academic/app_router.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
@@ -61,12 +62,53 @@ class EduShamiitApp extends ConsumerWidget {
       themeMode: themeMode,
       routerConfig: router,
       // Wrap the entire app with the incoming call notification overlay
-      // so call banners appear on top of any route
+      // and reserve the bottom system navigation bar inset (e.g. Android
+      // 3-button navigation / gesture bar) when the soft keyboard is closed
+      // so content on every screen, modal, and sheet stays unobscured.
       builder: (context, child) {
-        return DesktopViewportScale(
+        final mq = MediaQuery.of(context);
+        final double bottomSysPad =
+            mq.viewInsets.bottom > 0 ? 0.0 : mq.padding.bottom;
+        final bool isDark = Theme.of(context).brightness == Brightness.dark;
+        final Color sysNavBg =
+            isDark ? const Color(0xFF0F172A) : Colors.white;
+
+        Widget appChild = DesktopViewportScale(
           child: CallNotificationOverlay(
             child: child ?? const SizedBox.shrink(),
           ),
+        );
+
+        if (bottomSysPad > 0) {
+          appChild = ColoredBox(
+            color: sysNavBg,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: bottomSysPad),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: appChild,
+              ),
+            ),
+          );
+        }
+
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness:
+                isDark ? Brightness.light : Brightness.dark,
+            statusBarBrightness:
+                isDark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: sysNavBg,
+            systemNavigationBarDividerColor: isDark
+                ? const Color(0xFF1E293B)
+                : const Color(0xFFE2E8F0),
+            systemNavigationBarIconBrightness:
+                isDark ? Brightness.light : Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: appChild,
         );
       },
     );

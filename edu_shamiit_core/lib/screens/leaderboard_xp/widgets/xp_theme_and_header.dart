@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../constants/app_fonts.dart';
 import '../../../constants/student_colors.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
+import '../../../widgets/pagination/app_pagination_bar.dart';
 import '../models/leaderboard_xp_models.dart';
 import '../services/leaderboard_xp_api_service.dart';
 
@@ -173,7 +174,10 @@ class XpHeaderAndTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = XpThemeColors.of(context);
-    final financialYears = options.lookup('FINANCIAL_YEAR');
+    final academicYears = options.lookup('ACADEMIC_YEAR');
+    final financialYears = academicYears.isNotEmpty
+        ? academicYears
+        : options.lookup('FINANCIAL_YEAR');
     final showAllPill = activeTab == 0 || activeTab >= 3;
     final showRecipientBar = activeTab <= 6;
     final width = MediaQuery.sizeOf(context).width;
@@ -1490,11 +1494,48 @@ class XpProgressBar extends StatelessWidget {
   }
 }
 
-/// Guards against double-encoded UTF-8 / Latin-1 mojibake characters in DB emoji fields.
+/// Guards against double-encoded UTF-8 / Latin-1 mojibake characters or Material icon names in DB emoji fields.
 String xpSafeEmoji(String? raw, [String fallback = '🏆']) {
   final s = (raw ?? '').trim();
   if (s.isEmpty) return fallback;
   if (RegExp(r'[\u0080-\u009F\uFFFD]|ðŸ|âœ|âš|â­|Ã').hasMatch(s)) {
+    return fallback;
+  }
+  const iconNameMap = <String, String>{
+    'auto_awesome': '✨',
+    'emoji_events': '🏆',
+    'star': '⭐',
+    'grade': '⭐',
+    'school': '🎓',
+    'bolt': '⚡',
+    'workspace_premium': '🎖️',
+    'military_tech': '🏅',
+    'local_fire_department': '🔥',
+    'whatshot': '🔥',
+    'psychology': '🧠',
+    'science': '🔬',
+    'biotech': '🧬',
+    'menu_book': '📖',
+    'auto_stories': '📚',
+    'eco': '🌱',
+    'park': '🌳',
+    'code': '💻',
+    'palette': '🎨',
+    'music_note': '🎵',
+    'sports': '⚽',
+    'sports_esports': '🎮',
+    'volunteer_activism': '🤝',
+    'rocket_launch': '🚀',
+    'lightbulb': '💡',
+    'diamond': '💎',
+    'crown': '👑',
+    'verified': '✅',
+    'flag': '🚩',
+    'timer': '⏱️',
+  };
+  final mapped = iconNameMap[s.toLowerCase()];
+  if (mapped != null) return mapped;
+  if (RegExp(r'^[a-zA-Z0-9_\-\s]{3,}$').hasMatch(s)) {
     return fallback;
   }
   return s;
@@ -2258,133 +2299,19 @@ class XpGridPaginationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = XpThemeColors.of(context);
-    final totalPages = totalRecords <= 0 ? 1 : ((totalRecords + pageSize - 1) ~/ pageSize);
-    final startItem = currentItemCount == 0 ? 0 : ((page - 1) * pageSize + 1);
-    final endItem = currentItemCount == 0 ? 0 : ((page - 1) * pageSize + currentItemCount);
-    final effectiveSize = pageSizes.contains(pageSize) ? pageSize : pageSizes.first;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.border),
-      ),
-      child: Wrap(
-        spacing: 14,
-        runSpacing: 10,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            'Showing $startItem to $endItem of $totalRecords records',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textSecondary),
-          ),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('Records per page:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                  SizedBox(
-                    width: 82,
-                    height: 34,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: c.inputFill,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: AppSearchableDropdown<int>.fromMenuItems(
-                          value: effectiveSize,
-                          isDense: true,
-                          isExpanded: true,
-                          dropdownColor: c.surface,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary),
-                          items: pageSizes
-                              .map((sz) => DropdownMenuItem<int>(value: sz, child: Text('$sz', style: TextStyle(color: c.textPrimary))))
-                              .toList(),
-                          onChanged: isLoading
-                              ? null
-                              : (v) {
-                                  if (v != null && v != pageSize) onPageSizeChanged(v);
-                                },
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: IconButton(
-                      tooltip: 'First Page',
-                      icon: const Icon(Icons.first_page_rounded, size: 18),
-                      onPressed: (page > 1 && !isLoading) ? () => onPageChanged(1) : null,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: IconButton(
-                      tooltip: 'Previous Page',
-                      icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                      onPressed: (page > 1 && !isLoading) ? () => onPageChanged(page - 1) : null,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      gradient: XpPalette.activeTabGradient,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Page $page / $totalPages',
-                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: IconButton(
-                      tooltip: 'Next Page',
-                      icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                      onPressed: (page < totalPages && !isLoading) ? () => onPageChanged(page + 1) : null,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: IconButton(
-                      tooltip: 'Last Page',
-                      icon: const Icon(Icons.last_page_rounded, size: 18),
-                      onPressed: (page < totalPages && !isLoading) ? () => onPageChanged(totalPages) : null,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
+    return AppPaginationBar(
+      currentPage: page,
+      totalItems: totalRecords,
+      pageSize: pageSize,
+      currentItemCount: currentItemCount,
+      pageSizes: pageSizes,
+      itemLabel: 'records',
+      isLoading: isLoading,
+      surfaceColor: c.surface,
+      borderColor: c.border,
+      accentColor: XpPalette.primary,
+      onPageChanged: onPageChanged,
+      onPageSizeChanged: onPageSizeChanged,
     );
   }
 }

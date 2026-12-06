@@ -624,45 +624,47 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_course['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18)),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                        child: Text(_course['subject_name']?.toString() ?? 'Subject', style: TextStyle(color: p.primary, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: p.levelBg(diff), borderRadius: BorderRadius.circular(6)),
-                        child: Text(
-                          diff.isEmpty ? 'Basic' : '${diff[0].toUpperCase()}${diff.substring(1)}',
-                          style: TextStyle(color: p.levelFg(diff), fontSize: 11.5, fontWeight: FontWeight.w700),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_course['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18)),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+                          child: Text(_course['subject_name']?.toString() ?? 'Subject', style: TextStyle(color: p.primary, fontSize: 11.5, fontWeight: FontWeight.w700)),
                         ),
-                      ),
-                      Text('${_course['total_lessons'] ?? 0} Lessons', style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
-                      Text(LmsPalette.formatMinutes((_course['estimated_duration_minutes'] as num?)?.toInt() ?? 60), style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
-                      InkWell(
-                        onTap: _course['enable_ratings'] == false ? null : _openRatingDialog,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 16),
-                            const SizedBox(width: 3),
-                            Text('${_course['rating_avg'] ?? 4.8} (${_course['rating_count'] ?? 0})', style: TextStyle(color: p.text, fontSize: 12, fontWeight: FontWeight.w700)),
-                          ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: p.levelBg(diff), borderRadius: BorderRadius.circular(6)),
+                          child: Text(
+                            diff.isEmpty ? 'Basic' : '${diff[0].toUpperCase()}${diff.substring(1)}',
+                            style: TextStyle(color: p.levelFg(diff), fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        Text('${_course['total_lessons'] ?? 0} Lessons', style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(LmsPalette.formatMinutes((_course['estimated_duration_minutes'] as num?)?.toInt() ?? 60), style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+                        InkWell(
+                          onTap: _course['enable_ratings'] == false ? null : _openRatingDialog,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 16),
+                              const SizedBox(width: 3),
+                              Text('${_course['rating_avg'] ?? 4.8} (${_course['rating_count'] ?? 0})', style: TextStyle(color: p.text, fontSize: 12, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

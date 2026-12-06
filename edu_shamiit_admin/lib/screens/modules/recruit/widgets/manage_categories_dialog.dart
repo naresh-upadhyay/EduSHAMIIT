@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class ManageCategoriesDialog extends StatefulWidget {
   final VoidCallback onCategoriesChanged;
@@ -133,6 +134,7 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Delete Category'),
         content: Text('Are you sure you want to delete category "$name"?'),
         actions: [
@@ -203,13 +205,16 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 820),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: math.min(780.0, MediaQuery.sizeOf(context).width - 32),
-        height: math.min(650.0, MediaQuery.sizeOf(context).height * 0.88),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 28),
+        width: math.min(780.0, mqSize.width - 24),
+        height: math.min(650.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88)),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

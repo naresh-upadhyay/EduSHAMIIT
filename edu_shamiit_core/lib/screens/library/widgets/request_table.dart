@@ -1,4 +1,4 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -1145,15 +1145,7 @@ class RequestTable extends ConsumerWidget {
     RequestNotifier notifier,
     bool isDark,
   ) {
-    final startItem =
-        state.total == 0 ? 0 : ((state.page - 1) * state.pageSize) + 1;
-    final endItem = (state.page * state.pageSize) > state.total
-        ? state.total
-        : (state.page * state.pageSize);
-
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
         border: Border(
@@ -1161,88 +1153,16 @@ class RequestTable extends ConsumerWidget {
               color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade200),
         ),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 10,
-        children: [
-          // Items Per Page Dropdown & Total Counter
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              Text(
-                'Showing $startItem-$endItem of ${state.total} requests',
-                style: TextStyle(
-                    fontSize: 13,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : Colors.grey.shade600),
-              ),
-              Text('Rows per page:',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B))),
-              AppSearchableDropdown<int>.fromMenuItems(
-                value: state.pageSize,
-                underline: const SizedBox(),
-                isDense: true,
-                items: [10, 25, 50, 100].map((e) {
-                  return DropdownMenuItem<int>(
-                    value: e,
-                    child: Text(e.toString(),
-                        style: const TextStyle(fontSize: 12)),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) notifier.setPageSize(val);
-                },
-              ),
-            ],
-          ),
-
-          // Pagination Next / Prev buttons
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                splashRadius: 18,
-                onPressed: state.page > 1
-                    ? () => notifier.setPage(state.page - 1)
-                    : null,
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E293B)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '${state.page} / ${state.totalPages == 0 ? 1 : state.totalPages}',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF334155)),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                splashRadius: 18,
-                onPressed: state.page < state.totalPages
-                    ? () => notifier.setPage(state.page + 1)
-                    : null,
-              ),
-            ],
-          ),
-        ],
+      child: AppPaginationBar(
+        currentPage: state.page,
+        totalItems: state.total,
+        pageSize: state.pageSize,
+        currentItemCount: state.items.length,
+        itemLabel: 'requests',
+        showContainer: false,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        onPageChanged: notifier.setPage,
+        onPageSizeChanged: notifier.setPageSize,
       ),
     );
   }

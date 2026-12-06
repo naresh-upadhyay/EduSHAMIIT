@@ -208,7 +208,7 @@ class CreatePurchaseOrderRequest(BaseModel):
     department: Optional[str] = "Administration"
     delivery_date: Optional[str] = None
     expected_delivery_date: Optional[str] = None
-    shipping_address: Optional[str] = "Main Campus Store, Greenwood High"
+    shipping_address: Optional[str] = "Main Campus Store"
     payment_terms: Optional[str] = "Net 30 Days"
     notes: Optional[str] = None
     terms_conditions: Optional[str] = None
@@ -1273,27 +1273,25 @@ async def download_purchase_order_pdf(
             )
         
         if not po_rows:
-            po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID OR po_number = %s LIMIT 1;"
-                if _is_uuid(po_id) else "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s LIMIT 1;",
-                (po_id, po_id) if _is_uuid(po_id) else (po_id,)
-            )
-
-        if not po_rows:
             raise HTTPException(status_code=404, detail=f"Purchase order {po_id} not found.")
 
         order = dict(po_rows[0])
         real_po_id = order["id"]
 
-        # 2. Fetch line items
+        # 2. Fetch line items & school branding
         it_rows = await exec_sql(
             "SELECT * FROM public.inventory_purchase_order_items WHERE po_id = %s::UUID ORDER BY created_at ASC;",
             (real_po_id,)
         )
         items = [dict(r) for r in (it_rows or [])]
+        sch_rows = await exec_sql(
+            "SELECT name, address, phone, owner_email AS email FROM public.schools WHERE id = %s::UUID LIMIT 1;",
+            (school_id,)
+        )
+        school_info = dict(sch_rows[0]) if sch_rows else None
 
         # 3. Generate PDF
-        pdf_bytes = generate_purchase_order_invoice_pdf(order, items)
+        pdf_bytes = generate_purchase_order_invoice_pdf(order, items, school_info=school_info)
         filename = f"Invoice-{order.get('po_number', 'PO')}.pdf"
 
         return Response(
@@ -1715,27 +1713,25 @@ async def download_sales_order_pdf(
             )
         
         if not so_rows:
-            so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID OR so_number = %s LIMIT 1;"
-                if _is_uuid(so_id) else "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s LIMIT 1;",
-                (so_id, so_id) if _is_uuid(so_id) else (so_id,)
-            )
-
-        if not so_rows:
             raise HTTPException(status_code=404, detail=f"Sales order {so_id} not found.")
 
         order = dict(so_rows[0])
         real_so_id = order["id"]
 
-        # 2. Fetch line items
+        # 2. Fetch line items & school branding
         it_rows = await exec_sql(
             "SELECT * FROM public.inventory_sales_order_items WHERE so_id = %s::UUID ORDER BY created_at ASC;",
             (real_so_id,)
         )
         items = [dict(r) for r in (it_rows or [])]
+        sch_rows = await exec_sql(
+            "SELECT name, address, phone, owner_email AS email FROM public.schools WHERE id = %s::UUID LIMIT 1;",
+            (school_id,)
+        )
+        school_info = dict(sch_rows[0]) if sch_rows else None
 
         # 3. Generate PDF
-        pdf_bytes = generate_sales_order_invoice_pdf(order, items)
+        pdf_bytes = generate_sales_order_invoice_pdf(order, items, school_info=school_info)
         filename = f"Invoice-{order.get('so_number', 'SO')}.pdf"
 
         return Response(

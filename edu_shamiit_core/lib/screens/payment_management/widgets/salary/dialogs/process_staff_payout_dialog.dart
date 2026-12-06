@@ -22,20 +22,11 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
 
   // Selected Month & Period
   late String _selectedMonthStr;
-  final List<String> _availableMonths = [
-    '2026-10',
-    '2026-11',
-    '2026-12',
-    '2027-01',
-    '2027-02',
-    '2027-03',
-    '2026-09',
-    '2026-08',
-    '2026-07',
-    '2026-06',
-    '2026-05',
-    '2026-04',
-  ];
+  late final List<String> _availableMonths = List.generate(12, (i) {
+    final now = DateTime.now();
+    final d = DateTime(now.year, now.month - i, 1);
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  });
 
   // Global Staff Search & Selection State
   String? _selectedStaffId;
@@ -118,7 +109,13 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
     _selectedStaffId = widget.preselectedStaffId;
 
     final initialMonth = ref.read(staffSalaryProvider).selectedMonthStr;
-    _selectedMonthStr = _availableMonths.contains(initialMonth) ? initialMonth : '2026-10';
+    final providerMonths = ref.read(staffSalaryProvider).availableMonths;
+    for (final m in providerMonths) {
+      if (!_availableMonths.contains(m)) _availableMonths.add(m);
+    }
+    _selectedMonthStr = _availableMonths.contains(initialMonth)
+        ? initialMonth
+        : _availableMonths.first;
 
     _basicPayController = TextEditingController(text: '35000');
     _hraController = TextEditingController(text: '14000');

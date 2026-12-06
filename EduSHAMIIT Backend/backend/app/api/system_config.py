@@ -14,7 +14,7 @@ except ImportError:
 import httpx
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_permission
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
 from app.services.supabase_client import get_supabase
 from app.config import settings
 
@@ -130,6 +130,10 @@ async def get_public_system_config(school_id: Optional[str] = Query(None)):
 
 @router.get("")
 async def get_system_config(school_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        caller_school = resolve_school_id(user, None if (not school_id or school_id == "All Institutions") else school_id)
+        school_id = str(caller_school)
     sb = get_supabase()
     try:
         data = None
@@ -187,6 +191,11 @@ async def get_system_config(school_id: Optional[str] = Query(None), user=Depends
 
 @router.put("")
 async def save_system_config(payload: SystemConfigSave, user=Depends(require_super_admin_or_director)):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        if not payload.school_id or payload.school_id == "All Institutions":
+            raise HTTPException(status_code=403, detail="Access denied: Only platform administrators can modify global configuration")
+        resolve_school_id(user, payload.school_id)
     sb = get_supabase()
     
     update_data = {
@@ -368,9 +377,11 @@ async def upload_system_file(
 @router.get("/stats")
 async def get_system_config_stats(school_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    target_school = school_id
-    if target_school == "All Institutions":
-        target_school = None
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        target_school = resolve_school_id(user, None if (not school_id or school_id == "All Institutions") else school_id)
+    else:
+        target_school = None if (not school_id or school_id == "All Institutions") else school_id
         
     try:
         if target_school:
@@ -435,31 +446,40 @@ async def get_system_config_stats(school_id: Optional[str] = Query(None), user=D
 
     total_settings = 18
     current_total = enabled + disabled
-    if current_total < total_settings:
-        not_configured = total_settings - current_total
-    else:
-        not_configured = 2
-        total_settings = current_total + not_configured
-        
-    # Real database size and active sessions
-    active_sessions = 175
-    db_size_gb = 0.02
+    not_configured = max(0, total_settings - current_total)
+    if current_total > total_settings:
+        total_settings = current_total
+
+    # Real database size and school-scoped active sessions
+    active_sessions = 0
+    db_size_gb = 0.0
     try:
         conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_database_size(current_database());")
             db_size_bytes = cur.fetchone()[0]
             db_size_gb = round(db_size_bytes / (1024 * 1024 * 1024), 4)
-            
-            cur.execute("SELECT count(*) FROM auth.sessions;")
-            active_sessions = cur.fetchone()[0]
+
+            if target_school:
+                cur.execute(
+                    """
+                    SELECT COUNT(*)
+                    FROM public.user_active_sessions uas
+                    JOIN public.profiles p ON p.id = uas.user_id
+                    WHERE p.school_id = %s::uuid AND uas.expires_at > NOW();
+                    """,
+                    (str(target_school),),
+                )
+            else:
+                cur.execute("SELECT count(*) FROM auth.sessions;")
+            active_sessions = int(cur.fetchone()[0] or 0)
         conn.close()
     except Exception as e:
         print(f"Error executing real db stats query: {e}")
-        
+
     # Real disk usage
-    storage_used_gb = 238.45
-    storage_total_gb = 1000.0
+    storage_used_gb = 0.0
+    storage_total_gb = 0.0
     try:
         total, used, free = shutil.disk_usage("/")
         storage_used_gb = round(used / (1024 * 1024 * 1024), 2)
@@ -468,7 +488,7 @@ async def get_system_config_stats(school_id: Optional[str] = Query(None), user=D
         print(f"Error checking disk usage: {e}")
 
     # Real uptime
-    uptime = "15d 7h 24m"
+    uptime = "N/A"
     try:
         with open('/proc/uptime', 'r') as f:
             uptime_seconds = float(f.readline().split()[0])

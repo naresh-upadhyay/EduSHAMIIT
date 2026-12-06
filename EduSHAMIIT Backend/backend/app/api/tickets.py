@@ -7,7 +7,7 @@ import httpx
 from pydantic import BaseModel
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_permission
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller
 from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
 
@@ -54,7 +54,7 @@ async def list_tickets(
     user=Depends(require_super_admin_or_director)
 ):
     sb = get_supabase()
-    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
         caller_school_id = user.get("effective_school_id") or user.get("school_id")
         if not caller_school_id:
@@ -122,6 +122,17 @@ async def list_tickets(
         }
     }
 
+def _assert_ticket_tenant_access(user: dict, ticket_school_id: Optional[str]) -> str:
+    if is_cross_institution_caller(user):
+        return str(ticket_school_id or "")
+    caller_school_id = user.get("effective_school_id") or user.get("school_id")
+    if not caller_school_id:
+        raise HTTPException(status_code=403, detail="Institute context required")
+    if ticket_school_id and str(ticket_school_id).lower() != str(caller_school_id).lower():
+        raise HTTPException(status_code=403, detail="Access denied: Ticket belongs to another school")
+    return str(caller_school_id)
+
+
 @router.get("/tickets/{ticket_id}")
 async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
@@ -131,11 +142,13 @@ async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_directo
 
     if not res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, res.data.get("school_id"))
     return {"success": True, "data": res.data}
 
 @router.post("/tickets")
 async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    scoped_school_id = _assert_ticket_tenant_access(user, ticket.school_id) or ticket.school_id
 
     # Generate readable ticket code
     year = datetime.utcnow().year
@@ -144,7 +157,7 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
 
     payload = {
         "ticket_code": ticket_code,
-        "school_id": ticket.school_id,
+        "school_id": scoped_school_id,
         "subject": ticket.subject,
         "description": ticket.description,
         "category": ticket.category,
@@ -174,10 +187,11 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
 async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
 
-    # Verify ticket exists
-    check_res = await sb.table("it_support_tickets").select("id").eq("id", ticket_id).maybe_single().aexecute()
+    # Verify ticket exists & tenant ownership
+    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
 
     update_payload = {}
     if ticket.status is not None:
@@ -200,6 +214,10 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
 @router.delete("/tickets/{ticket_id}")
 async def delete_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    if not check_res.data:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
     res = await sb.table("it_support_tickets").delete().eq("id", ticket_id).aexecute()
     if not res.data:
         raise HTTPException(status_code=404, detail="Ticket not found or delete failed")
@@ -212,6 +230,10 @@ async def delete_ticket(ticket_id: str, user=Depends(require_super_admin_or_dire
 @router.get("/tickets/{ticket_id}/messages")
 async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    if not check_res.data:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
     res = await sb.table("it_support_ticket_messages").select(
         "*, sender:profiles!sender_id(full_name, role, email, avatar_url)"
     ).eq("ticket_id", ticket_id).order("created_at", ascending=True).aexecute()
@@ -221,6 +243,10 @@ async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_
 @router.post("/tickets/{ticket_id}/messages")
 async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    if not check_res.data:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
 
     payload = {
         "ticket_id": ticket_id,
@@ -254,6 +280,10 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
 @router.get("/tickets/{ticket_id}/attachments")
 async def list_ticket_attachments(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    if not check_res.data:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
     res = await sb.table("it_support_ticket_attachments").select("*").eq("ticket_id", ticket_id).order("created_at", ascending=False).aexecute()
     return {"success": True, "data": res.data or []}
 
@@ -265,6 +295,10 @@ async def upload_ticket_attachment(
     user=Depends(require_super_admin_or_director)
 ):
     sb = get_supabase()
+    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    if not check_res.data:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
     file_bytes = await file.read()
     file_size = len(file_bytes)
     

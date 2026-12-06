@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
-import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:intl/intl.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -153,6 +153,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: theme.colorScheme.surface,
           surfaceTintColor: Colors.transparent,
           title: Text(
@@ -222,6 +223,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
         final theme = Theme.of(context);
         final isDark = theme.brightness == Brightness.dark;
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: theme.colorScheme.surface,
           surfaceTintColor: Colors.transparent,
           title: Text(
@@ -326,24 +328,34 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     final shellHasTopBar = hasShellTopBar(context);
     final showTopTabsInBody = isMobile || shellHasTopBar;
 
+    final tabItems = [
+      _buildCompactTabItem('Tenants', 0, Icons.business_rounded),
+      _buildCompactTabItem('Mail Server Configs', 1, Icons.mail_outline_rounded),
+      _buildCompactTabItem(
+          'Subscription Plans', 2, Icons.workspace_premium_rounded),
+    ];
+
     final tabSwitcher = Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: isMobile ? const EdgeInsets.all(4) : EdgeInsets.zero,
       decoration: BoxDecoration(
         color: isDark ? Colors.black26 : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _buildCompactTabItem('Tenants', 0, Icons.business_rounded),
-            _buildCompactTabItem(
-                'Mail Server Configs', 1, Icons.mail_outline_rounded),
-            _buildCompactTabItem(
-                'Subscription Plans', 2, Icons.workspace_premium_rounded),
-          ],
-        ),
-      ),
+      child: isMobile
+          ? Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              alignment: WrapAlignment.center,
+              children: tabItems,
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: tabItems,
+              ),
+            ),
     );
 
     return Scaffold(
@@ -410,18 +422,23 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon,
                 size: 14,
                 color: isSelected ? Colors.white : const Color(0xFF64748B)),
             const SizedBox(width: 6),
-            Text(
-              title,
-              style: TextStyle(
-                color: isSelected ? Colors.white : const Color(0xFF64748B),
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
-                fontFamily: 'Outfit',
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : const Color(0xFF64748B),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 11,
+                  fontFamily: 'Outfit',
+                ),
               ),
             ),
           ],
@@ -732,12 +749,19 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       }
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.cardColor,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: showExpiryWarning
+        onTap: ApiService.isPlatformMode && school['id'] != null
+            ? () => context.go('/platform/schools/${school['id']}')
+            : null,
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: showExpiryWarning
               ? Colors.amber.withValues(alpha: 0.5)
               : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
           width: showExpiryWarning ? 1.5 : 1,
@@ -888,12 +912,16 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                tier.toUpperCase(),
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  tier.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold),
+                ),
               ),
               Row(
                 children: [
@@ -935,6 +963,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           ),
         ],
       ),
+    ),
+    ),
     );
   }
 
@@ -2173,7 +2203,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 700),
       title: Text(title,
           style: const TextStyle(
               fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
@@ -2961,7 +2991,7 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 500),
       title: const Text('Configure Transactional Mail Limits',
           style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
       content: ConstrainedBox(
@@ -3417,7 +3447,7 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(),
       title: Text(title,
           style: const TextStyle(
               fontWeight: FontWeight.bold, fontFamily: 'Outfit')),

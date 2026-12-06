@@ -4,7 +4,7 @@ import '../models/hostel_models.dart';
 class HostelApiService {
   final ApiService _api = ApiService();
 
-  Future<HostelKPIs> getKPIs({String academicYear = '2026 - 2027'}) async {
+  Future<HostelKPIs> getKPIs({String academicYear = '2026-27'}) async {
     final res = await _api.get(
       '/hostel/kpis',
       query: {'academic_year': academicYear},
@@ -16,7 +16,7 @@ class HostelApiService {
     return HostelKPIs();
   }
 
-  Future<Map<String, dynamic>> getOverviewAnalytics({String academicYear = '2026 - 2027'}) async {
+  Future<Map<String, dynamic>> getOverviewAnalytics({String academicYear = '2026-27'}) async {
     final res = await _api.get(
       '/hostel/overview',
       query: {'academic_year': academicYear},
@@ -30,7 +30,7 @@ class HostelApiService {
 
   Future<Map<String, dynamic>> getReportsData({
     required String reportType,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     DateTime? startDate,
     DateTime? endDate,
   }) async {
@@ -255,7 +255,7 @@ class HostelApiService {
   // HOSTEL STUDENTS MANAGEMENT API METHODS
   // ==========================================================================
 
-  Future<HostelStudentsKPIs> getStudentsKPIs({String academicYear = '2026 - 2027'}) async {
+  Future<HostelStudentsKPIs> getStudentsKPIs({String academicYear = '2026-27'}) async {
     try {
       final res = await _api.get(
         '/hostel/students/kpis',
@@ -272,7 +272,7 @@ class HostelApiService {
   }
 
   Future<Map<String, dynamic>> getStudentsRoster({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String search = '',
     String? hostelId,
     String? classId,
@@ -335,7 +335,7 @@ class HostelApiService {
   }
 
   Future<List<EligibleStudentItem>> getEligibleStudents({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String search = '',
     int limit = 20,
   }) async {
@@ -500,7 +500,7 @@ class HostelApiService {
   }
 
   Future<Map<String, dynamic>> getStaffRoster({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String search = '',
     String? hostelId,
     String role = 'ALL',
@@ -706,7 +706,7 @@ class HostelApiService {
   Future<List<Map<String, dynamic>>> getNightAttendanceSessions({
     String? buildingId,
     String? attendanceDate,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
   }) async {
     final query = <String, dynamic>{'academic_year': academicYear};
     if (buildingId != null) query['building_id'] = buildingId;
@@ -721,7 +721,7 @@ class HostelApiService {
   Future<List<Map<String, dynamic>>> getStudentsForNightRoster({
     String? buildingId,
     String? floorId,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
   }) async {
     final query = <String, dynamic>{'academic_year': academicYear};
     if (buildingId != null) query['building_id'] = buildingId;
@@ -770,7 +770,7 @@ class HostelApiService {
     return await _api.post('/hostel/mess/attendance/scan', payload);
   }
 
-  Future<List<Map<String, dynamic>>> getMessRebates({String academicYear = '2026 - 2027'}) async {
+  Future<List<Map<String, dynamic>>> getMessRebates({String academicYear = '2026-27'}) async {
     final res = await _api.get('/hostel/mess/rebates', query: {'academic_year': academicYear}, useCache: false);
     if (res['success'] == true && res['data'] is List) {
       return List<Map<String, dynamic>>.from(res['data'] as List);

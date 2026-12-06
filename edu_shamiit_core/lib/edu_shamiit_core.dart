@@ -31,6 +31,7 @@ export 'services/biometric_service.dart';
 export 'services/tts_service.dart';
 export 'services/notification_service.dart';
 export 'services/lookup_event_bus.dart';
+export 'services/screen_share_service.dart';
 
 // Providers
 export 'providers/settings_provider.dart';
@@ -43,6 +44,7 @@ export 'providers/profile_provider.dart' hide DocumentModel;
 export 'providers/teacher_profile_provider.dart';
 export 'providers/system_config_provider.dart';
 export 'providers/user_appearance_provider.dart';
+export 'providers/support_session_provider.dart';
 
 // Utils
 export 'utils/responsive.dart';
@@ -64,6 +66,8 @@ export 'widgets/public_footer.dart';
 export 'widgets/public_drawer.dart';
 export 'widgets/bulk_data_transfer_dialog.dart';
 export 'widgets/desktop_viewport_scale.dart';
+export 'widgets/support_session_banner.dart';
+export 'widgets/pagination/app_pagination_bar.dart';
 
 // Shared Auth Screens
 export 'screens/auth/login_screen.dart';

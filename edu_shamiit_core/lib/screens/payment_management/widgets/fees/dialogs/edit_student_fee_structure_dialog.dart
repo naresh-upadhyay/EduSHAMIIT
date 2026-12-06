@@ -76,7 +76,7 @@ class _EditStudentFeeStructureDialogState
   bool _enableLateFine = false;
   bool _isMandatory = true;
   bool _isRefundable = false;
-  String _academicYear = '2026 - 2027';
+  String _academicYear = '2026-27';
   DateTime _academicStartDate = DateTime(2026, 4, 1);
   bool _submitting = false;
 
@@ -158,7 +158,7 @@ class _EditStudentFeeStructureDialogState
     _enableLateFine = (widget.initialLateFine ?? 0.0) > 0;
     _isMandatory = widget.initialMandatory ?? true;
     _isRefundable = widget.initialRefundable ?? false;
-    _academicYear = widget.initialAcademicYear ?? '2026 - 2027';
+    _academicYear = widget.initialAcademicYear ?? '2026-27';
 
     if (widget.initialAcademicStartDate != null &&
         widget.initialAcademicStartDate!.isNotEmpty) {

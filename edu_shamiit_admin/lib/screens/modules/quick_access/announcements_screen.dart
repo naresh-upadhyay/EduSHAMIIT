@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
-class AnnouncementsScreen extends StatefulWidget {
+class AnnouncementsScreen extends ConsumerStatefulWidget {
   const AnnouncementsScreen({super.key});
 
   @override
-  State<AnnouncementsScreen> createState() => _AnnouncementsScreenState();
+  ConsumerState<AnnouncementsScreen> createState() => _AnnouncementsScreenState();
 }
 
 class _AdminFormControllers {
@@ -32,7 +33,7 @@ class _AdminFormControllers {
   }
 }
 
-class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
+class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
   final _leftScrollController = ScrollController();
   final _rightScrollController = ScrollController();
   final _formControllers = _AdminFormControllers();
@@ -77,10 +78,25 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   @override
   void initState() {
     super.initState();
+    final perm = ref.read(permissionProvider);
+    final user = ref.read(authProvider).userData;
+    final sid = user?['school_id']?.toString();
+    if (!ApiService.isPlatformMode && sid != null && sid.isNotEmpty) {
+      _selectedInstitution = sid;
+    }
     _fetchStats();
     _fetchAnnouncements();
     _fetchRecentAnnouncements();
-    _fetchSchools();
+    if (ApiService.isPlatformMode && perm.hasCrossInstitutionAccess) {
+      _fetchSchools();
+    } else if (sid != null && sid.isNotEmpty) {
+      _schools = [
+        {
+          'id': sid,
+          'name': user?['school_name']?.toString() ?? 'My Institute',
+        }
+      ];
+    }
     _fetchRoles();
   }
 
@@ -390,6 +406,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth > 1100;
+    final isMobile = screenWidth < 700;
 
     return Scaffold(
       backgroundColor:
@@ -402,14 +419,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             flex: 7,
             child: SingleChildScrollView(
               controller: _leftScrollController,
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(isMobile ? 14 : 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(theme, isDark),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   _buildMetricsGrid(isDark),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   _isCreatingOrEditing
                       ? _buildFormCard(theme, isDark)
                       : _buildTableCard(theme, isDark),
@@ -421,7 +438,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           // Right Sidebar Panel (desktop only)
           if (isDesktop)
             Container(
-              width: 320,
+              width: 290,
               decoration: BoxDecoration(
                 border: Border(
                     left: BorderSide(
@@ -431,14 +448,14 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               ),
               child: SingleChildScrollView(
                 controller: _rightScrollController,
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildDoughnutCard(isDark),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     _buildRecentAnnouncements(isDark),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     _buildQuickActionsCard(isDark),
                   ],
                 ),
@@ -450,37 +467,33 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 
   Widget _buildHeader(ThemeData theme, bool isDark) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final titleCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Announcements',
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Outfit',
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Create, manage and publish important announcements for institutions, staff, students and parents.',
-                style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
-                  fontSize: 12,
-                ),
-              ),
-            ],
+        Text(
+          'Announcements',
+          style: TextStyle(
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Outfit',
           ),
         ),
-        if (!_isCreatingOrEditing)
-          ElevatedButton.icon(
+        const SizedBox(height: 4),
+        Text(
+          'Create, manage and publish important announcements for institutions, staff, students and parents.',
+          style: TextStyle(
+            color: isDark
+                ? const Color(0xFF94A3B8)
+                : const Color(0xFF64748B),
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+    final createBtn = _isCreatingOrEditing
+        ? const SizedBox.shrink()
+        : ElevatedButton.icon(
             onPressed: _openCreateForm,
             icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
             label: const Text('Create Announcement',
@@ -494,8 +507,33 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
-          ),
-      ],
+          );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 540) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleCol,
+              if (!_isCreatingOrEditing) ...[
+                const SizedBox(height: 12),
+                createBtn,
+              ],
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: titleCol),
+            if (!_isCreatingOrEditing) ...[
+              const SizedBox(width: 12),
+              createBtn,
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -503,13 +541,13 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        const spacing = 12.0;
+        const spacing = 10.0;
         final int cols;
-        if (width >= 1200) {
+        if (width >= 680) {
           cols = 5;
-        } else if (width >= 750) {
-          cols = 3;
         } else if (width >= 480) {
+          cols = 3;
+        } else if (width >= 310) {
           cols = 2;
         } else {
           cols = 1;
@@ -521,7 +559,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
         final cards = [
           _buildMetricCard(
-            title: "Total Announcements",
+            title: "Total",
             value: "${_stats['total']}",
             subtitle: "All time",
             color: Theme.of(context).colorScheme.primary,
@@ -531,7 +569,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           _buildMetricCard(
             title: "Published",
             value: "${_stats['published']}",
-            subtitle: "Currently visible",
+            subtitle: "Live now",
             color: const Color(0xFF3B82F6),
             icon: Icons.send_rounded,
             isDark: isDark,
@@ -539,7 +577,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           _buildMetricCard(
             title: "Scheduled",
             value: "${_stats['scheduled']}",
-            subtitle: "Upcoming announcements",
+            subtitle: "Upcoming",
             color: const Color(0xFF10B981),
             icon: Icons.timer_rounded,
             isDark: isDark,
@@ -547,7 +585,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           _buildMetricCard(
             title: "Drafts",
             value: "${_stats['draft']}",
-            subtitle: "Not published yet",
+            subtitle: "Unpublished",
             color: const Color(0xFFF59E0B),
             icon: Icons.edit_rounded,
             isDark: isDark,
@@ -555,7 +593,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           _buildMetricCard(
             title: "Expired",
             value: "${_stats['expired']}",
-            subtitle: "Past expiry date",
+            subtitle: "Past expiry",
             color: const Color(0xFFEF4444),
             icon: Icons.cancel_rounded,
             isDark: isDark,
@@ -581,78 +619,63 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
             color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
         boxShadow: [
           if (!isDark)
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, color: color, size: 17),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: 'Outfit',
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
                   title,
                   style: TextStyle(
                     color: isDark
                         ? const Color(0xFF94A3B8)
                         : const Color(0xFF64748B),
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                   overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 14),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Outfit',
-                  height: 1.1,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
-                  fontSize: 10,
-                ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -903,28 +926,29 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           theme,
           isDark,
         ),
-        _buildDropdownFilter(
-          _selectedInstitution,
-          ["All Institutions", "Global"] +
-              _schools.map((s) => s['id'].toString()).toList(),
-          (val) {
-            if (val != null) {
-              setState(() {
-                _selectedInstitution = val;
-                _currentPage = 1;
-              });
-              _fetchAnnouncements();
-            }
-          },
-          theme,
-          isDark,
-          displayMapper: (id) {
-            if (id == "All Institutions" || id == "Global") return id;
-            final match = _schools.firstWhere((s) => s['id'].toString() == id,
-                orElse: () => null);
-            return match != null ? match['name'].toString() : id;
-          },
-        ),
+        if (ApiService.isPlatformMode)
+          _buildDropdownFilter(
+            _selectedInstitution,
+            ["All Institutions", "Global"] +
+                _schools.map((s) => s['id'].toString()).toList(),
+            (val) {
+              if (val != null) {
+                setState(() {
+                  _selectedInstitution = val;
+                  _currentPage = 1;
+                });
+                _fetchAnnouncements();
+              }
+            },
+            theme,
+            isDark,
+            displayMapper: (id) {
+              if (id == "All Institutions" || id == "Global") return id;
+              final match = _schools.firstWhere((s) => s['id'].toString() == id,
+                  orElse: () => null);
+              return match != null ? match['name'].toString() : id;
+            },
+          ),
         _buildDropdownFilter(
           _selectedAudience,
           ["All Audience"] +
@@ -1168,110 +1192,26 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   }
 
   Widget _buildPaginationFooter(bool isDark) {
-    final startIdx = ((_currentPage - 1) * _pageSize) + 1;
-    final endIdx = startIdx + _announcements.length - 1;
-    final totalPages = (_totalRecords / _pageSize).ceil();
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          "Showing $startIdx to $endIdx of $_totalRecords announcements",
-          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-        ),
-        Row(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left_rounded, size: 16),
-              onPressed: _currentPage > 1
-                  ? () {
-                      setState(() => _currentPage--);
-                      _fetchAnnouncements();
-                    }
-                  : null,
-            ),
-            const SizedBox(width: 8),
-            ...List.generate(totalPages.clamp(1, 5), (index) {
-              final page = index + 1;
-              final isCurrent = page == _currentPage;
-              return InkWell(
-                onTap: () {
-                  setState(() => _currentPage = page);
-                  _fetchAnnouncements();
-                },
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isCurrent
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    "$page",
-                    style: TextStyle(
-                      color: isCurrent
-                          ? Colors.white
-                          : (isDark ? Colors.white70 : Colors.black87),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(width: 8),
-            IconButton(
-              icon: const Icon(Icons.chevron_right_rounded, size: 16),
-              onPressed: _currentPage < totalPages
-                  ? () {
-                      setState(() => _currentPage++);
-                      _fetchAnnouncements();
-                    }
-                  : null,
-            ),
-            const SizedBox(width: 16),
-            Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                    color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: _pageSize,
-                  dropdownColor:
-                      isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _pageSize = val;
-                        _currentPage = 1;
-                      });
-                      _fetchAnnouncements();
-                    }
-                  },
-                  items: [5, 10, 20, 50].map((int val) {
-                    return DropdownMenuItem<int>(
-                      value: val,
-                      child: Text("$val / page"),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return AppPaginationBar(
+      currentPage: _currentPage,
+      totalItems: _totalRecords,
+      pageSize: _pageSize,
+      currentItemCount: _announcements.length,
+      pageSizes: const [5, 10, 20, 50],
+      itemLabel: 'announcements',
+      showContainer: false,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      onPageChanged: (page) {
+        setState(() => _currentPage = page);
+        _fetchAnnouncements();
+      },
+      onPageSizeChanged: (val) {
+        setState(() {
+          _pageSize = val;
+          _currentPage = 1;
+        });
+        _fetchAnnouncements();
+      },
     );
   }
 
@@ -1610,7 +1550,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
         return AlertDialog(
           backgroundColor: cardColor,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text("Select Announcement Template",
               style: TextStyle(
                   color: textColor,
@@ -1688,6 +1628,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
 
         return AlertDialog(
           backgroundColor: cardColor,
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text("Audience Groups Overview",
               style: TextStyle(
                   color: textColor,
@@ -1696,8 +1637,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   fontFamily: 'Outfit')),
           content: SizedBox(
             width: 320,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
               children: [
                 _buildGroupTile("Students", breakdown['Student'] ?? 0,
                     Icons.school_outlined, textColor, subtitleColor),
@@ -1718,6 +1660,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 _buildGroupTile("Directors", breakdown['Director'] ?? 0,
                     Icons.work_outline, textColor, subtitleColor),
               ],
+              ),
             ),
           ),
           actions: [
@@ -1762,6 +1705,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor:
               isDarkTheme(context) ? const Color(0xFF1E293B) : Colors.white,
           title: const Text("Delete Announcement"),
@@ -1900,28 +1844,29 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 ),
               ),
               const SizedBox(width: 16),
-              Expanded(
-                child: _buildFormDropdown(
-                  "Institution",
-                  _formSchoolId ?? "All Institutions",
-                  ["All Institutions"] +
-                      _schools.map((s) => s['id'].toString()).toList(),
-                  (val) {
-                    setState(() {
-                      _formSchoolId = val == "All Institutions" ? null : val;
-                    });
-                  },
-                  theme,
-                  isDark,
-                  displayMapper: (id) {
-                    if (id == "All Institutions") return id;
-                    final match = _schools.firstWhere(
-                        (s) => s['id'].toString() == id,
-                        orElse: () => null);
-                    return match != null ? match['name'].toString() : id;
-                  },
+              if (ApiService.isPlatformMode)
+                Expanded(
+                  child: _buildFormDropdown(
+                    "Institution",
+                    _formSchoolId ?? "All Institutions",
+                    ["All Institutions"] +
+                        _schools.map((s) => s['id'].toString()).toList(),
+                    (val) {
+                      setState(() {
+                        _formSchoolId = val == "All Institutions" ? null : val;
+                      });
+                    },
+                    theme,
+                    isDark,
+                    displayMapper: (id) {
+                      if (id == "All Institutions") return id;
+                      final match = _schools.firstWhere(
+                          (s) => s['id'].toString() == id,
+                          orElse: () => null);
+                      return match != null ? match['name'].toString() : id;
+                    },
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),

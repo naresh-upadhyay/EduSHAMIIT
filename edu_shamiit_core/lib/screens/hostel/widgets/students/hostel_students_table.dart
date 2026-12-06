@@ -80,10 +80,17 @@ class HostelStudentsTable extends ConsumerWidget {
                                   label: SizedBox(
                                     width: 24,
                                     child: Checkbox(
-                                      value: allSelected,
-                                      tristate: state.selectedStudentRosterIds.isNotEmpty && !allSelected,
-                                      onChanged: (val) {
-                                        notifier.toggleSelectAllStudents(val == true);
+                                      value: allSelected
+                                          ? true
+                                          : (roster.any((s) => state
+                                                  .selectedStudentRosterIds
+                                                  .contains(s.admissionId))
+                                              ? null
+                                              : false),
+                                      tristate: true,
+                                      onChanged: (_) {
+                                        notifier.toggleSelectAllStudents(
+                                            !allSelected);
                                       },
                                     ),
                                   ),

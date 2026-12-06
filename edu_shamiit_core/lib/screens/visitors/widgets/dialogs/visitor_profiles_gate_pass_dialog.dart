@@ -1,6 +1,7 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/visitor_models.dart';
 import '../../providers/visitors_provider.dart';
 import '../../utils/visitor_avatar_helper.dart';
@@ -500,20 +501,38 @@ class _VisitorProfilesGatePassDialogState
           child: Row(
             children: [
               Checkbox(
-                value: state.profiles.isNotEmpty &&
-                    _selectedProfileIds.length == state.profiles.length,
-                onChanged: (val) {
+                tristate: true,
+                value: (() {
+                  final selectable =
+                      state.profiles.where((p) => !p.isBlacklisted).toList();
+                  if (selectable.isEmpty) return false;
+                  if (selectable
+                      .every((p) => _selectedProfileIds.contains(p.id))) {
+                    return true;
+                  }
+                  if (selectable
+                      .any((p) => _selectedProfileIds.contains(p.id))) {
+                    return null;
+                  }
+                  return false;
+                })(),
+                onChanged: (_) {
+                  final selectable =
+                      state.profiles.where((p) => !p.isBlacklisted).toList();
+                  final allSel = selectable.isNotEmpty &&
+                      selectable
+                          .every((p) => _selectedProfileIds.contains(p.id));
                   setState(() {
-                    if (val == true) {
-                      for (final p in state.profiles) {
-                        if (!p.isBlacklisted) {
-                          _selectedProfileIds.add(p.id);
-                          _selectedProfilesMap[p.id] = p;
-                        }
+                    if (allSel) {
+                      for (final p in selectable) {
+                        _selectedProfileIds.remove(p.id);
+                        _selectedProfilesMap.remove(p.id);
                       }
                     } else {
-                      _selectedProfileIds.clear();
-                      _selectedProfilesMap.clear();
+                      for (final p in selectable) {
+                        _selectedProfileIds.add(p.id);
+                        _selectedProfilesMap[p.id] = p;
+                      }
                     }
                   });
                 },
@@ -1394,7 +1413,8 @@ class _VisitorProfilesGatePassDialogState
                             ),
                           ),
                           Text(
-                            'Greenwood High International School',
+                            ref.watch(authProvider).userData?['school_name']?.toString() ??
+                                'EduSHAMIIT Institute',
                             style: TextStyle(
                               fontSize: 10.5,
                               color: isDark

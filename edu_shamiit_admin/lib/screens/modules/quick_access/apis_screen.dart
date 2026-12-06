@@ -351,17 +351,19 @@ class _ApisScreenState extends State<ApisScreen> {
       ),
     ];
 
-    if (isDesktop) {
-      return Row(
-        children: cards.map((c) => Expanded(child: Padding(padding: const EdgeInsets.only(right: 12), child: c))).toList(),
-      );
-    } else {
-      return Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: cards.map((c) => SizedBox(width: 170, child: c)).toList(),
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        const spacing = 12.0;
+        final int cols = w >= 820 ? 5 : (w >= 540 ? 3 : (w >= 360 ? 2 : 1));
+        final cardW = ((w - (cols - 1) * spacing) / cols).floorToDouble();
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: cards.map((c) => SizedBox(width: cardW, child: c)).toList(),
+        );
+      },
+    );
   }
 
   Widget _buildKpiCard(String title, String value, String subtext, IconData icon, Color color, ThemeData theme, bool isDark) {
@@ -388,10 +390,15 @@ class _ApisScreenState extends State<ApisScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
+                ),
               ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
@@ -447,8 +454,11 @@ class _ApisScreenState extends State<ApisScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'API Traffic Overview',
@@ -473,12 +483,12 @@ class _ApisScreenState extends State<ApisScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
             children: [
               _buildLegendDot('Requests', const Color(0xFF8B5CF6)),
-              const SizedBox(width: 14),
               _buildLegendDot('Successful', const Color(0xFF10B981)),
-              const SizedBox(width: 14),
               _buildLegendDot('Failed', const Color(0xFFEF4444)),
             ],
           ),
@@ -915,196 +925,24 @@ class _ApisScreenState extends State<ApisScreen> {
           const SizedBox(height: 16),
 
           // Pagination Bar
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isMobilePagination = constraints.maxWidth < 700;
-              
-              final showingText = Text(
-                "Showing ${startIndex + 1} to $endIndex of $totalRecords APIs",
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
-              );
-
-              final pageSizeSelector = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text("Show", style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B), fontSize: 11)),
-                  const SizedBox(width: 6),
-                  Container(
-                    height: 28,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFCBD5E1)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<int>.fromMenuItems(
-                        value: _pageSize,
-                        dropdownColor: theme.cardColor,
-                        icon: const Icon(Icons.arrow_drop_down, size: 14),
-                        style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Outfit',
-                        ),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() {
-                              _pageSize = val;
-                              _currentPage = 0;
-                            });
-                          }
-                        },
-                        items: [5, 10, 20, 50, 100].map((int val) {
-                          return DropdownMenuItem<int>(
-                            value: val,
-                            child: Text(val.toString()),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text("entries", style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B), fontSize: 11)),
-                ],
-              );
-
-              // Calculate visible page window (at most 5 pages) to avoid horizontal overflow
-              final List<int> visiblePages = [];
-              if (totalPages <= 5) {
-                visiblePages.addAll(List.generate(totalPages, (i) => i));
-              } else {
-                int start = (_currentPage - 2).clamp(0, totalPages - 5);
-                visiblePages.addAll(List.generate(5, (i) => start + i));
-              }
-
-              final navigationControls = SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.all(4),
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                      onPressed: _currentPage > 0
-                          ? () {
-                              setState(() {
-                                _currentPage--;
-                              });
-                            }
-                          : null,
-                      icon: const Icon(Icons.arrow_back_ios, size: 12),
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      disabledColor: isDark ? Colors.white24 : Colors.black26,
-                    ),
-                    ...visiblePages.map((pageIdx) {
-                      final isCurrent = pageIdx == _currentPage;
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            _currentPage = pageIdx;
-                          });
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            (pageIdx + 1).toString(),
-                            style: TextStyle(
-                              color: isCurrent ? Colors.white : (isDark ? Colors.white54 : const Color(0xFF64748B)),
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    if (totalPages > 5 && !visiblePages.contains(totalPages - 1)) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 2),
-                        child: Text("...", style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
-                      ),
-                      InkWell(
-                        onTap: () {
-                          setState(() {
-                            _currentPage = totalPages - 1;
-                          });
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _currentPage == totalPages - 1 ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            totalPages.toString(),
-                            style: TextStyle(
-                              color: _currentPage == totalPages - 1 ? Colors.white : (isDark ? Colors.white54 : const Color(0xFF64748B)),
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.all(4),
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                      onPressed: _currentPage < (totalPages - 1)
-                          ? () {
-                              setState(() {
-                                _currentPage++;
-                              });
-                            }
-                          : null,
-                      icon: const Icon(Icons.arrow_forward_ios, size: 12),
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      disabledColor: isDark ? Colors.white24 : Colors.black26,
-                    ),
-                  ],
-                ),
-              );
-
-              return isMobilePagination
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            showingText,
-                            pageSizeSelector,
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Center(child: navigationControls),
-                      ],
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            showingText,
-                            const SizedBox(width: 16),
-                            pageSizeSelector,
-                          ],
-                        ),
-                        navigationControls,
-                      ],
-                    );
-            }
+          AppPaginationBar(
+            currentPage: _currentPage + 1,
+            totalItems: totalRecords,
+            pageSize: _pageSize,
+            currentItemCount: apis.length,
+            pageSizes: const [5, 10, 20, 50, 100],
+            itemLabel: 'APIs',
+            showContainer: false,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            onPageChanged: (page1Based) {
+              setState(() => _currentPage = page1Based - 1);
+            },
+            onPageSizeChanged: (val) {
+              setState(() {
+                _pageSize = val;
+                _currentPage = 0;
+              });
+            },
           ),
         ],
       ),
@@ -1301,15 +1139,20 @@ class _ApisScreenState extends State<ApisScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Gateway Status',
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Outfit',
+              Expanded(
+                child: Text(
+                  'Gateway Status',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Outfit',
+                  ),
                 ),
               ),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
@@ -1332,7 +1175,7 @@ class _ApisScreenState extends State<ApisScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () => context.go('/admin/infra'),
+              onPressed: () => context.go(ApiService.isPlatformMode ? '/platform/infra' : '/admin/infra'),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1355,13 +1198,26 @@ class _ApisScreenState extends State<ApisScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Color(0xFF64748B), fontSize: 10)),
-          Text(
-            value,
-            style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -1420,11 +1276,15 @@ class _ApisScreenState extends State<ApisScreen> {
           children: [
             Icon(icon, color: const Color(0xFF64748B), size: 16),
             const SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                color: isDark ? Colors.white70 : const Color(0xFF334155),
-                fontSize: 11,
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : const Color(0xFF334155),
+                  fontSize: 11,
+                ),
               ),
             ),
           ],
@@ -1455,15 +1315,20 @@ class _ApisScreenState extends State<ApisScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Recent Activity',
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Outfit',
+              Expanded(
+                child: Text(
+                  'Recent Activity',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Outfit',
+                  ),
                 ),
               ),
+              const SizedBox(width: 6),
               TextButton(
                 onPressed: () {},
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
@@ -1529,7 +1394,7 @@ class _ApisScreenState extends State<ApisScreen> {
         return Dialog(
           backgroundColor: theme.cardColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          insetPadding: const ResponsiveInsetPadding(),
           child: Container(
             width: min(460.0, screenWidth - 48),
             padding: const EdgeInsets.all(24),
@@ -1650,7 +1515,7 @@ class _ApisScreenState extends State<ApisScreen> {
             return Dialog(
               backgroundColor: theme.cardColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              insetPadding: const ResponsiveInsetPadding(),
               child: Container(
                 width: min(480.0, screenWidth - 48),
                 padding: const EdgeInsets.all(24),
@@ -1862,7 +1727,7 @@ class _ApisScreenState extends State<ApisScreen> {
             return Dialog(
               backgroundColor: theme.cardColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              insetPadding: const ResponsiveInsetPadding(),
               child: Container(
                 width: min(480.0, screenWidth - 48),
                 padding: const EdgeInsets.all(24),
@@ -2091,7 +1956,7 @@ class _ApisScreenState extends State<ApisScreen> {
             return Dialog(
               backgroundColor: theme.cardColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              insetPadding: const ResponsiveInsetPadding(),
               child: Container(
                 width: min(480.0, screenWidth - 48),
                 padding: const EdgeInsets.all(24),

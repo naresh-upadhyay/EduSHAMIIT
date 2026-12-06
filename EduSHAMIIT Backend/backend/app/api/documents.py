@@ -967,10 +967,10 @@ async def resolve_document_user_and_access(
                 return (guest_user, doc, is_ed, "editor" if is_ed else "viewer", "")
         return (None, doc, False, "unauthorized", "You must sign in to your EduSHAMIIT institute account to view or edit this document.")
 
-    from app.services.rbac_service import has_permission
+    from app.middleware.auth import is_cross_institution_caller
     user_school_id = str(user.get("effective_school_id") or user.get("school_id") or "")
     user_id = str(user.get("id") or "")
-    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    is_cross_inst = is_cross_institution_caller(user)
 
     # Multi-tenant school isolation
     if not is_cross_inst:

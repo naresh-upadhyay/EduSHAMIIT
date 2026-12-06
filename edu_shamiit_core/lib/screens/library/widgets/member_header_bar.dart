@@ -22,7 +22,7 @@ class MemberHeaderBar extends ConsumerWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 28 : 16,
-        vertical: 18,
+        vertical: 16,
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
@@ -32,18 +32,18 @@ class MemberHeaderBar extends ConsumerWidget {
           ),
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 1. Title & Subtitle (Left)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackHeader = constraints.maxWidth < 700;
+          final titleBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
                       'Members',
                       style: TextStyle(
                         fontSize: isDesktop ? 24 : 20,
@@ -52,54 +52,49 @@ class MemberHeaderBar extends ConsumerWidget {
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                     ),
-                    if (state.selectedStatus == 'SUSPENDED') ...[
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFFEF4444).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: const Color(0xFFEF4444)
-                                  .withValues(alpha: 0.3)),
-                        ),
-                        child: const Text(
-                          'Suspended View',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFEF4444)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Manage library members, their books, fines and membership details.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
                   ),
+                  if (state.selectedStatus == 'SUSPENDED') ...[
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                            color: const Color(0xFFEF4444)
+                                .withValues(alpha: 0.3)),
+                      ),
+                      child: const Text(
+                        'Suspended View',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFEF4444)),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Manage library members, their books, fines and membership details.',
+                style: TextStyle(
+                  fontSize: isDesktop ? 13 : 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
-              ],
-            ),
-          ),
+              ),
+            ],
+          );
 
-          const SizedBox(width: 16),
-
-          // 2. Action Buttons (Right)
-          Wrap(
+          final actionsWrap = Wrap(
             spacing: 10,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (isLibraryAdmin) ...[
-                // + Add Member Button
                 ElevatedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Add Member',
@@ -109,8 +104,9 @@ class MemberHeaderBar extends ConsumerWidget {
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 16 : 12,
+                        vertical: isDesktop ? 12 : 10),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
                   ),
@@ -121,8 +117,6 @@ class MemberHeaderBar extends ConsumerWidget {
                     );
                   },
                 ),
-
-                // Import Button
                 OutlinedButton.icon(
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
                   label: const Text('Import',
@@ -135,8 +129,9 @@ class MemberHeaderBar extends ConsumerWidget {
                         color: isDark
                             ? const Color(0xFF334155)
                             : const Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 14 : 12,
+                        vertical: isDesktop ? 12 : 10),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
                   ),
@@ -148,8 +143,6 @@ class MemberHeaderBar extends ConsumerWidget {
                   },
                 ),
               ],
-
-              // Export Button
               OutlinedButton.icon(
                 icon: const Icon(Icons.file_download_outlined, size: 16),
                 label: const Text('Export',
@@ -162,8 +155,9 @@ class MemberHeaderBar extends ConsumerWidget {
                       color: isDark
                           ? const Color(0xFF334155)
                           : const Color(0xFFCBD5E1)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 14 : 12,
+                      vertical: isDesktop ? 12 : 10),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
                 ),
@@ -171,9 +165,7 @@ class MemberHeaderBar extends ConsumerWidget {
                   _triggerExport(context);
                 },
               ),
-
               if (isLibraryAdmin) ...[
-                // More Actions Menu Button
                 PopupMenuButton<String>(
                   icon: Container(
                     padding: const EdgeInsets.all(8),
@@ -232,8 +224,28 @@ class MemberHeaderBar extends ConsumerWidget {
                 ),
               ],
             ],
-          ),
-        ],
+          );
+
+          if (stackHeader) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleBlock,
+                const SizedBox(height: 12),
+                actionsWrap,
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: titleBlock),
+              const SizedBox(width: 16),
+              actionsWrap,
+            ],
+          );
+        },
       ),
     );
   }

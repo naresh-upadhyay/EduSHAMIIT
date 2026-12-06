@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/inventory_models.dart';
 
-class InventoryDetailDrawer extends StatelessWidget {
+class InventoryDetailDrawer extends ConsumerWidget {
   final InventoryItem? item;
   final InventoryMovement? movement;
   final PurchaseOrder? purchaseOrder;
@@ -23,10 +25,17 @@ class InventoryDetailDrawer extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
     final dateFmt = DateFormat('dd MMM yyyy, hh:mm a');
+    final u = ref.watch(authProvider).userData ?? const <String, dynamic>{};
+    final instName = (u['school_name'] ?? '').toString().trim().isNotEmpty
+        ? u['school_name'].toString().trim()
+        : 'EduSHAMIIT Institute';
+    final instAddr = (u['school_address'] ?? '').toString().trim();
+    final instPhone = (u['school_phone'] ?? '').toString().trim();
+    final instEmail = (u['school_email'] ?? '').toString().trim();
 
     return SelectionArea(
       child: Container(
@@ -122,7 +131,16 @@ class InventoryDetailDrawer extends StatelessWidget {
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
-                  child: _buildBody(context, isDark, currencyFmt, dateFmt),
+                  child: _buildBody(
+                    context,
+                    isDark,
+                    currencyFmt,
+                    dateFmt,
+                    instName: instName,
+                    instAddr: instAddr,
+                    instPhone: instPhone,
+                    instEmail: instEmail,
+                  ),
                 ),
               ),
             ],
@@ -148,7 +166,16 @@ class InventoryDetailDrawer extends StatelessWidget {
     return 'Details';
   }
 
-  Widget _buildBody(BuildContext context, bool isDark, NumberFormat currencyFmt, DateFormat dateFmt) {
+  Widget _buildBody(
+    BuildContext context,
+    bool isDark,
+    NumberFormat currencyFmt,
+    DateFormat dateFmt, {
+    required String instName,
+    required String instAddr,
+    required String instPhone,
+    required String instEmail,
+  }) {
     if (item != null) {
       final i = item!;
       return Column(
@@ -240,18 +267,42 @@ class InventoryDetailDrawer extends StatelessWidget {
     }
 
     if (purchaseOrder != null) {
-      return _buildPurchaseInvoiceDetails(purchaseOrder!, isDark, currencyFmt);
+      return _buildPurchaseInvoiceDetails(
+        purchaseOrder!,
+        isDark,
+        currencyFmt,
+        instName: instName,
+        instAddr: instAddr,
+        instPhone: instPhone,
+        instEmail: instEmail,
+      );
     }
 
     if (salesOrder != null) {
-      return _buildSalesInvoiceDetails(salesOrder!, isDark, currencyFmt);
+      return _buildSalesInvoiceDetails(
+        salesOrder!,
+        isDark,
+        currencyFmt,
+        instName: instName,
+        instAddr: instAddr,
+        instPhone: instPhone,
+        instEmail: instEmail,
+      );
     }
 
     return const Center(child: Text('No details available.'));
   }
 
   /// Official Purchase Order & Procurement Invoice View
-  Widget _buildPurchaseInvoiceDetails(PurchaseOrder po, bool isDark, NumberFormat currencyFmt) {
+  Widget _buildPurchaseInvoiceDetails(
+    PurchaseOrder po,
+    bool isDark,
+    NumberFormat currencyFmt, {
+    required String instName,
+    required String instAddr,
+    required String instPhone,
+    required String instEmail,
+  }) {
     final statusUpper = po.status.toUpperCase();
     Color statusColor = const Color(0xFFF59E0B);
     if (statusUpper == 'DELIVERED' || statusUpper == 'COMPLETED' || statusUpper == 'RECEIVED') {
@@ -285,7 +336,7 @@ class InventoryDetailDrawer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Greenwood High International School',
+                          instName,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -293,19 +344,23 @@ class InventoryDetailDrawer extends StatelessWidget {
                             fontFamily: 'Inter',
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Campus Road, Sarjapur, Bangalore, Karnataka - 560035',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                        ),
-                        Text(
-                          'GSTIN: 29AAACG1234F1Z8 | Phone: +91 80 4567 8900',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                        ),
-                        Text(
-                          'Email: procurement@edushamiit.edu.in',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                        ),
+                        if (instAddr.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            instAddr,
+                            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          ),
+                        ],
+                        if (instPhone.isNotEmpty)
+                          Text(
+                            'Phone: $instPhone',
+                            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          ),
+                        if (instEmail.isNotEmpty)
+                          Text(
+                            'Email: $instEmail',
+                            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          ),
                       ],
                     ),
                   ),
@@ -710,7 +765,15 @@ class InventoryDetailDrawer extends StatelessWidget {
   }
 
   /// Official Sales Order & Tax Invoice View
-  Widget _buildSalesInvoiceDetails(SalesOrder so, bool isDark, NumberFormat currencyFmt) {
+  Widget _buildSalesInvoiceDetails(
+    SalesOrder so,
+    bool isDark,
+    NumberFormat currencyFmt, {
+    required String instName,
+    required String instAddr,
+    required String instPhone,
+    required String instEmail,
+  }) {
     final statusUpper = so.status.toUpperCase();
     Color statusColor = const Color(0xFFF59E0B);
     if (statusUpper == 'DELIVERED' || statusUpper == 'COMPLETED' || statusUpper == 'FULFILLED') {
@@ -744,7 +807,7 @@ class InventoryDetailDrawer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Greenwood High International School',
+                          instName,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -752,17 +815,21 @@ class InventoryDetailDrawer extends StatelessWidget {
                             fontFamily: 'Inter',
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Campus Road, Sarjapur, Bangalore, Karnataka - 560035',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                        ),
-                        Text(
-                          'GSTIN: 29AAACG1234F1Z8 | Phone: +91 80 4567 8900',
-                          style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                        ),
-                        Text(
-                          'Email: sales@edushamiit.edu.in',
+                        if (instAddr.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            instAddr,
+                            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          ),
+                        ],
+                        if (instPhone.isNotEmpty)
+                          Text(
+                            'Phone: $instPhone',
+                            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          ),
+                        if (instEmail.isNotEmpty)
+                          Text(
+                            'Email: $instEmail',
                           style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                         ),
                       ],

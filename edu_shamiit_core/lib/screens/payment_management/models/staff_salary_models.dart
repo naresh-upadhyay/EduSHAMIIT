@@ -387,9 +387,10 @@ class StaffPayslipItem {
       role: json['role']?.toString() ?? 'teacher',
       email: json['email']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
-      month: (json['month'] as num?)?.toInt() ?? 10,
-      year: (json['year'] as num?)?.toInt() ?? 2026,
-      monthStr: json['month_str']?.toString() ?? '2026-10',
+      month: (json['month'] as num?)?.toInt() ?? DateTime.now().month,
+      year: (json['year'] as num?)?.toInt() ?? DateTime.now().year,
+      monthStr: json['month_str']?.toString() ??
+          '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}',
       basicPay: (json['basic_pay'] as num?)?.toDouble() ?? 35000.0,
       hra: (json['hra'] as num?)?.toDouble() ?? 14000.0,
       da: (json['da'] as num?)?.toDouble() ?? 7000.0,

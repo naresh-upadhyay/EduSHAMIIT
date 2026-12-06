@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -764,23 +765,26 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
-            ElevatedButton.icon(
-              onPressed: () => _handleCreateItem(),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add Item',
-                  style:
-                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
-                elevation: 0,
+            if (ref.watch(authProvider).role != UserRole.student &&
+                ref.watch(authProvider).role != UserRole.parent) ...[
+              const SizedBox(width: 4),
+              ElevatedButton.icon(
+                onPressed: () => _handleCreateItem(),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add Item',
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  elevation: 0,
+                ),
               ),
-            ),
+            ],
             PopupMenuButton<String>(
               tooltip: 'List Options',
               icon: Icon(Icons.more_vert_rounded,
@@ -2025,174 +2029,19 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
     required int endIdx,
     required bool isDark,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 780;
-          final infoWidget = Text(
-            totalItems == 0
-                ? 'Showing 0 items'
-                : 'Showing $startIdx - $endIdx of $totalItems items',
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-            ),
-          );
-
-          final controlsWidget = SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Rows per page: ',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-                DropdownButtonHideUnderline(
-                  child: AppSearchableDropdown<int>.fromMenuItems(
-                    value: _clientPageSize,
-                    isDense: true,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                    dropdownColor:
-                        isDark ? const Color(0xFF13182C) : Colors.white,
-                    items: const [
-                      DropdownMenuItem(value: 5, child: Text('5')),
-                      DropdownMenuItem(value: 10, child: Text('10')),
-                      DropdownMenuItem(value: 20, child: Text('20')),
-                      DropdownMenuItem(value: 50, child: Text('50')),
-                      DropdownMenuItem(value: 100, child: Text('100')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() {
-                          _clientPageSize = val;
-                          _clientPage = 1;
-                        });
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 14),
-                // Pagination controls
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.first_page_rounded, size: 18),
-                      color: currentPage > 1
-                          ? Theme.of(context).colorScheme.primary
-                          : const Color(0xFFCBD5E1),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: currentPage > 1
-                          ? () => setState(() => _clientPage = 1)
-                          : null,
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                      color: currentPage > 1
-                          ? Theme.of(context).colorScheme.primary
-                          : const Color(0xFFCBD5E1),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: currentPage > 1
-                          ? () => setState(() => _clientPage = currentPage - 1)
-                          : null,
-                    ),
-                    const SizedBox(width: 6),
-                    ...List.generate(totalPages.clamp(1, 6), (idx) {
-                      final p = idx + 1;
-                      final isCurrent = p == currentPage;
-                      return InkWell(
-                        onTap: () => setState(() => _clientPage = p),
-                        borderRadius: BorderRadius.circular(4),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isCurrent
-                                ? Theme.of(context).colorScheme.primary
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '$p',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isCurrent
-                                  ? Colors.white
-                                  : (isDark
-                                      ? const Color(0xFFCBD5E1)
-                                      : const Color(0xFF475569)),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                      color: currentPage < totalPages
-                          ? Theme.of(context).colorScheme.primary
-                          : const Color(0xFFCBD5E1),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: currentPage < totalPages
-                          ? () => setState(() => _clientPage = currentPage + 1)
-                          : null,
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      icon: const Icon(Icons.last_page_rounded, size: 18),
-                      color: currentPage < totalPages
-                          ? Theme.of(context).colorScheme.primary
-                          : const Color(0xFFCBD5E1),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: currentPage < totalPages
-                          ? () => setState(() => _clientPage = totalPages)
-                          : null,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-
-          if (isNarrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                infoWidget,
-                const SizedBox(height: 8),
-                controlsWidget,
-              ],
-            );
-          } else {
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(child: infoWidget),
-                const SizedBox(width: 12),
-                Flexible(child: controlsWidget),
-              ],
-            );
-          }
-        },
-      ),
+    return AppPaginationBar(
+      currentPage: currentPage,
+      totalItems: totalItems,
+      pageSize: _clientPageSize,
+      currentItemCount: totalItems == 0 ? 0 : (endIdx - startIdx + 1),
+      pageSizes: const [5, 10, 20, 50, 100],
+      itemLabel: 'items',
+      showContainer: false,
+      onPageChanged: (p) => setState(() => _clientPage = p),
+      onPageSizeChanged: (val) => setState(() {
+        _clientPageSize = val;
+        _clientPage = 1;
+      }),
     );
   }
 

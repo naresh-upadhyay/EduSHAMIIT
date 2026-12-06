@@ -141,6 +141,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
   bool get _isRootRole => widget.role['is_system_root'] == true;
 
   bool get _isLockedTemplate {
+    if (ApiService.isPlatformMode) return false;
     final perm = ref.read(permissionProvider);
     final isGlobalTemplate = widget.role['school_id'] == null;
     return isGlobalTemplate && !perm.hasCrossInstitutionAccess;
@@ -306,6 +307,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         backgroundColor: _cardBg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text(
@@ -313,10 +315,11 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
           style: TextStyle(
               color: _textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Text(
               'Publishing will make all configured screen, tab, feature, CRUD, and scope rules live immediately for "${widget.role['display_name'] ?? widget.role['name']}" and create a version snapshot for rollback.',
               style: TextStyle(color: _textSecondary, fontSize: 12),
@@ -335,6 +338,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
               ),
             ),
           ],
+        ),
         ),
         actions: [
           TextButton(
@@ -554,63 +558,73 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                     )
                   : Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(8),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(Icons.security_rounded,
+                                    size: 16, color: Color(0xFF818CF8)),
+                              ),
+                              Text('5-Dimension Access Matrix:',
+                                  style: TextStyle(
+                                      color: _textSecondary, fontSize: 12)),
+                              Text(
+                                '$roleName ($roleCode)',
+                                style: GoogleFonts.outfit(
+                                  color: _textPrimary,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF10B981)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  '$totalAllowed / ${_matrixItems.length} Enabled',
+                                  style: const TextStyle(
+                                      color: Color(0xFF10B981),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              if (_pendingDraftCount > 0 ||
+                                  _localEdits.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 3.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF59E0B)
+                                        .withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${_pendingDraftCount + _localEdits.length} Draft Changes',
+                                    style: const TextStyle(
+                                        color: Color(0xFFF59E0B),
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                            ],
                           ),
-                          child: const Icon(Icons.security_rounded,
-                              size: 16, color: Color(0xFF818CF8)),
                         ),
                         const SizedBox(width: 10),
-                        Text('5-Dimension Access Matrix:',
-                            style: TextStyle(color: _textSecondary, fontSize: 12)),
-                        const SizedBox(width: 6),
-                        Text(roleName,
-                            style: GoogleFonts.outfit(
-                                color: _textPrimary,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 6),
-                        Text('($roleCode)',
-                            style: TextStyle(color: _textMuted, fontSize: 11)),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 3.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '$totalAllowed / ${_matrixItems.length} Enabled',
-                            style: const TextStyle(
-                                color: Color(0xFF10B981),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        if (_pendingDraftCount > 0 || _localEdits.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 3.5),
-                            decoration: BoxDecoration(
-                              color:
-                                  const Color(0xFFF59E0B).withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '${_pendingDraftCount + _localEdits.length} Draft Changes',
-                              style: const TextStyle(
-                                  color: Color(0xFFF59E0B),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ],
-                        const Spacer(),
                         OutlinedButton.icon(
                           onPressed: widget.onSimulateRequested,
                           icon: const Icon(Icons.visibility_outlined, size: 14),
@@ -669,7 +683,9 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                           runSpacing: 8,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            for (final p in ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER'])
+                            for (final p in (ApiService.isPlatformMode
+                                ? const ['ALL', 'ADMIN']
+                                : const ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER']))
                               ChoiceChip(
                                 label: Text(p == 'ALL' ? 'All Portals' : p,
                                     style: const TextStyle(
@@ -733,7 +749,9 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
                             runSpacing: 8,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              for (final p in ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER'])
+                              for (final p in (ApiService.isPlatformMode
+                                  ? const ['ALL', 'ADMIN']
+                                  : const ['ALL', 'ADMIN', 'ACADEMIC', 'DRIVER']))
                                 ChoiceChip(
                                   label: Text(p == 'ALL' ? 'All Portals' : p,
                                       style: const TextStyle(

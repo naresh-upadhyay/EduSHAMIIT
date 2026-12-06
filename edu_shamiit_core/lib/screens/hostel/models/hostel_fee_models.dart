@@ -22,7 +22,7 @@ class HostelFeeKPIs {
     this.pendingStudentsCount = 0,
     this.overdueStudentsCount = 0,
     this.upcomingInvoicesCount = 0,
-    this.academicYear = '2026 - 2027',
+    this.academicYear = '2026-27',
   });
 
   int get totalStudents => totalStudentsCount;
@@ -44,7 +44,7 @@ class HostelFeeKPIs {
       pendingStudentsCount: (json['pending_students_count'] as num?)?.toInt() ?? 0,
       overdueStudentsCount: (json['overdue_students_count'] as num?)?.toInt() ?? 0,
       upcomingInvoicesCount: (json['upcoming_invoices_count'] as num?)?.toInt() ?? 0,
-      academicYear: json['academic_year'] as String? ?? '2026 - 2027',
+      academicYear: json['academic_year'] as String? ?? '2026-27',
     );
   }
 }
@@ -63,7 +63,7 @@ class HostelFeeSummaryDonut {
     this.collected = 0.0,
     this.pending = 0.0,
     this.overdue = 0.0,
-    this.academicYear = '2026 - 2027',
+    this.academicYear = '2026-27',
   });
 
   double get collectionPercentage => total > 0 ? (collected / total) * 100.0 : 0.0;
@@ -81,7 +81,7 @@ class HostelFeeSummaryDonut {
       collected: (json['collected'] as num?)?.toDouble() ?? 0.0,
       pending: (json['pending'] as num?)?.toDouble() ?? 0.0,
       overdue: (json['overdue'] as num?)?.toDouble() ?? 0.0,
-      academicYear: json['academic_year'] as String? ?? '2026 - 2027',
+      academicYear: json['academic_year'] as String? ?? '2026-27',
     );
   }
 }

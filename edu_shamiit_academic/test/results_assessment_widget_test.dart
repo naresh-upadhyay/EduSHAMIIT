@@ -259,15 +259,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    // Tab 1: Results & Reports should NOT show duplicate Grade Distribution or Performance Trend charts
-    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 1), state: _buildSeededState(tab: 1)));
+    // Tab 3: Results & Reports should NOT show duplicate Grade Distribution or Performance Trend charts
+    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 3), state: _buildSeededState(tab: 3)));
     await tester.pump();
     expect(find.text('Grade Distribution'), findsNothing);
     expect(find.text('Performance Trend (Avg %)'), findsNothing);
     expect(find.text('Subject-wise Result Summary'), findsOneWidget);
 
-    // Tab 4: Moderation should NOT have a redundant Select column or '+ +' buttons
-    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 4), state: _buildSeededState(tab: 4)));
+    // Tab 2: Moderation should NOT have a redundant Select column or '+ +' buttons
+    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 2), state: _buildSeededState(tab: 2)));
     await tester.pump();
     expect(find.text('Select'), findsNothing);
     expect(find.text('+ Create Assessment'), findsNothing);
@@ -312,7 +312,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final seeded = _buildSeededState(tab: 4).copyWith(
+    final seeded = _buildSeededState(tab: 2).copyWith(
       moderationQueue: [
         {
           'id': 'ass-1',
@@ -331,8 +331,8 @@ void main() {
       moderationKpis: {'total_assessments': 1, 'pending_moderation': 1},
     );
 
-    // Moderation Tab: bulk actions hidden initially and old bottom card removed
-    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 4), state: seeded));
+    // Moderation Tab (index 2): bulk actions hidden initially and old bottom card removed
+    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 2), state: seeded));
     await tester.pump();
     expect(find.text('Moderation & Approval Actions'), findsNothing);
     expect(find.text('Finalize & Approve'), findsNothing);
@@ -344,7 +344,7 @@ void main() {
     expect(find.text('Finalize & Approve'), findsOneWidget);
     expect(tester.getTopLeft(find.byType(RaBulkActionBar)).dy, lessThan(tester.getTopLeft(find.byType(DataTable)).dy));
 
-    // Evaluation Tab: check row -> top RaBulkActionBar appears above table
+    // Evaluation Tab (index 0): check row -> top RaBulkActionBar appears above table
     await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 0), state: seeded.copyWith(activeTab: 0)));
     await tester.pump();
     expect(find.text('Submit Selected for Moderation'), findsNothing);
@@ -353,8 +353,8 @@ void main() {
     expect(find.text('Submit Selected for Moderation'), findsOneWidget);
     expect(tester.getTopLeft(find.byType(RaBulkActionBar)).dy, lessThan(tester.getTopLeft(find.byType(DataTable).first).dy));
 
-    // Revaluation Tab: check row -> Bulk Approve bar appears above table
-    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 6), state: seeded.copyWith(activeTab: 6)));
+    // Revaluation Tab (index 5): check row -> Bulk Approve bar appears above table
+    await tester.pumpWidget(_wrap(const ResultsAssessmentScreen(initialTabIndex: 5), state: seeded.copyWith(activeTab: 5)));
     await tester.pump();
     expect(find.text('Bulk Approve'), findsNothing);
     await tester.tap(find.byType(Checkbox).first);
@@ -363,7 +363,7 @@ void main() {
     expect(tester.getTopLeft(find.byType(RaBulkActionBar)).dy, lessThan(tester.getTopLeft(find.byType(DataTable)).dy));
   });
 
-  testWidgets('All 12 rich Settings panels render cleanly without overflow across desktop and tablet', (tester) async {
+  testWidgets('All 11 rich Settings panels render cleanly without overflow across desktop and tablet', (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -397,10 +397,9 @@ void main() {
       5: 'Moderation Variance Thresholds & SLA Rules',
       6: 'Fees & Fee Management Integration',
       7: 'Remedial & Improvement Intervention Loop',
-      8: 'Layout Configurator',
-      9: 'Live Message Template Studio',
-      10: 'Multi-Module Permission Matrix',
-      11: 'Audit Capture Policies',
+      8: 'Live Message Template Studio',
+      9: 'Multi-Module Permission Matrix',
+      10: 'Audit Capture Policies',
     };
 
     for (final entry in expectedKeywords.entries) {

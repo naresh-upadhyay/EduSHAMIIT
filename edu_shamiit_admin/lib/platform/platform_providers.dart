@@ -1,0 +1,322 @@
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+
+/// Holds authenticated Platform Owner / Internal SaaS Staff state,
+/// completely isolated from School Admin ERP RBAC.
+class PlatformAuthState {
+  final bool isLoading;
+  final bool isAuthenticated;
+  final bool mfaRequired;
+  final String? mfaToken;
+  final String? token;
+  final String? sessionId;
+  final Map<String, dynamic>? user;
+  final Set<String> permissions;
+  final bool isPlatformOwner;
+  final String? error;
+
+  const PlatformAuthState({
+    this.isLoading = false,
+    this.isAuthenticated = false,
+    this.mfaRequired = false,
+    this.mfaToken,
+    this.token,
+    this.sessionId,
+    this.user,
+    this.permissions = const {},
+    this.isPlatformOwner = false,
+    this.error,
+  });
+
+  bool hasPermission(String key) {
+    if (isPlatformOwner) return true;
+    return permissions.contains(key);
+  }
+
+  bool hasAnyPermission(List<String> keys) {
+    if (isPlatformOwner) return true;
+    return keys.any(permissions.contains);
+  }
+
+  String get fullName => (user?['full_name'] ?? 'Platform Admin').toString();
+  String get email => (user?['email'] ?? '').toString();
+  String get primaryRoleName {
+    final roles = user?['roles'] as List<dynamic>? ?? [];
+    if (roles.isNotEmpty) {
+      return (roles.first['display_name'] ?? roles.first['code'] ?? 'Platform Staff').toString();
+    }
+    return isPlatformOwner ? 'Platform Owner' : 'Platform Staff';
+  }
+}
+
+class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
+  final Ref? _ref;
+  Future<void>? _restoreFuture;
+
+  PlatformAuthNotifier([this._ref]) : super(const PlatformAuthState()) {
+    restore();
+  }
+
+  Future<void> restore() {
+    _restoreFuture ??= _doRestore();
+    return _restoreFuture!;
+  }
+
+  Future<void> _doRestore() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('platform_auth_token');
+      final userJson = prefs.getString('platform_user_json');
+      if (token == null || token.isEmpty || userJson == null) return;
+
+      final user = jsonDecode(userJson) as Map<String, dynamic>;
+      await _applyUser(token, prefs.getString('platform_session_id'), user);
+
+      // Refresh authoritative identity (including saved preferred_theme & preferred_primary_color) from PostgreSQL
+      try {
+        final res = await ApiService()
+            .get('/platform/auth/me', useCache: false)
+            .timeout(const Duration(seconds: 5));
+        if (res['success'] == true && res['data'] is Map<String, dynamic>) {
+          final fresh = Map<String, dynamic>.from(res['data'] as Map);
+          await prefs.setString('platform_user_json', jsonEncode(fresh));
+          await _applyUser(token, prefs.getString('platform_session_id'), fresh);
+        }
+      } catch (_) {}
+    } catch (_) {}
+  }
+
+  Future<void> ensureRestored() => restore();
+
+  Future<void> _applyUser(String token, String? sessionId, Map<String, dynamic> user) async {
+    ApiService.platformUser = user;
+    final perms = (user['permissions'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toSet();
+    final isOwner = user['is_platform_owner'] == true;
+    state = PlatformAuthState(
+      isAuthenticated: true,
+      token: token,
+      sessionId: sessionId,
+      user: user,
+      permissions: perms,
+      isPlatformOwner: isOwner,
+    );
+    await _ref?.read(userAppearanceProvider.notifier).syncFromProfile(user);
+  }
+
+  void applyFreshUser(Map<String, dynamic> user) {
+    if (state.token == null) return;
+    _applyUser(state.token!, state.sessionId, user);
+  }
+
+  Future<void> updateCachedAppearance({
+    String? theme,
+    String? primaryColor,
+  }) async {
+    final currentUser = state.user;
+    if (currentUser == null) return;
+    final updatedUser = Map<String, dynamic>.from(currentUser);
+    if (theme != null && theme.trim().isNotEmpty) {
+      updatedUser['preferred_theme'] = normalizeVisualMode(theme);
+    }
+    if (primaryColor != null && primaryColor.trim().isNotEmpty) {
+      updatedUser['preferred_primary_color'] =
+          normalizeHexColor(primaryColor) ?? primaryColor;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('platform_user_json', jsonEncode(updatedUser));
+    } catch (_) {}
+    if (state.token != null) {
+      await _applyUser(state.token!, state.sessionId, updatedUser);
+    }
+  }
+
+  Future<bool> login(String email, String password, {String? totpCode}) async {
+    state = const PlatformAuthState(isLoading: true);
+    try {
+      final res = await ApiService().post('/platform/auth/login', {
+        'email': email.trim(),
+        'password': password,
+        if (totpCode != null && totpCode.isNotEmpty) 'totp_code': totpCode,
+      });
+
+      if (res['mfa_required'] == true || (res['data'] is Map && res['data']['mfa_required'] == true)) {
+        final mfaToken = (res['mfa_token'] ?? res['data']?['mfa_token'])?.toString();
+        state = PlatformAuthState(mfaRequired: true, mfaToken: mfaToken);
+        return false;
+      }
+
+      if (res['success'] == true && res['data'] is Map) {
+        final data = Map<String, dynamic>.from(res['data'] as Map);
+        await _persistLogin(data);
+        return true;
+      }
+      state = PlatformAuthState(error: (res['detail'] ?? 'Login failed').toString());
+      return false;
+    } catch (e) {
+      state = PlatformAuthState(error: e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> verifyMfa(String totpCode) async {
+    final mfaToken = state.mfaToken;
+    if (mfaToken == null) return false;
+    state = PlatformAuthState(isLoading: true, mfaRequired: true, mfaToken: mfaToken);
+    try {
+      final res = await ApiService().post('/platform/auth/verify-mfa', {
+        'mfa_token': mfaToken,
+        'totp_code': totpCode.trim(),
+      });
+      if (res['success'] == true && res['data'] is Map) {
+        await _persistLogin(Map<String, dynamic>.from(res['data'] as Map));
+        return true;
+      }
+      state = PlatformAuthState(
+        mfaRequired: true,
+        mfaToken: mfaToken,
+        error: (res['detail'] ?? 'Invalid authenticator code').toString(),
+      );
+      return false;
+    } catch (e) {
+      state = PlatformAuthState(mfaRequired: true, mfaToken: mfaToken, error: e.toString());
+      return false;
+    }
+  }
+
+  Future<void> _persistLogin(Map<String, dynamic> data) async {
+    final token = data['token'].toString();
+    final sessionId = data['session_id']?.toString();
+    final user = Map<String, dynamic>.from(data['user'] as Map);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('platform_auth_token', token);
+    if (sessionId != null) await prefs.setString('platform_session_id', sessionId);
+    await prefs.setString('platform_user_json', jsonEncode(user));
+    // Also clear any stale school session so platform context is crisp
+    await prefs.remove('selected_school_id');
+    await prefs.remove('active_support_session_id');
+    await prefs.remove('active_support_session_json');
+    ApiService().clearCache();
+    await _applyUser(token, sessionId, user);
+  }
+
+  Future<void> refreshProfile() async {
+    try {
+      final res = await ApiService().get('/platform/auth/me', useCache: false);
+      if (res['success'] == true && res['data'] is Map<String, dynamic>) {
+        final prefs = await SharedPreferences.getInstance();
+        final fresh = Map<String, dynamic>.from(res['data'] as Map);
+        await prefs.setString('platform_user_json', jsonEncode(fresh));
+        if (state.token != null) {
+          _applyUser(state.token!, state.sessionId, fresh);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> logout() async {
+    try {
+      await ApiService().post('/platform/auth/logout', {});
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('platform_auth_token');
+    await prefs.remove('platform_session_id');
+    await prefs.remove('platform_user_json');
+    await prefs.remove('active_support_session_id');
+    await prefs.remove('active_support_session_json');
+    await prefs.remove('selected_school_id');
+    ApiService().clearCache();
+    state = const PlatformAuthState();
+  }
+}
+
+final platformAuthProvider =
+    StateNotifierProvider<PlatformAuthNotifier, PlatformAuthState>((ref) {
+  return PlatformAuthNotifier(ref);
+});
+
+/// Database-driven lookup options for all Platform Owner dropdowns & filters.
+class PlatformLookupItem {
+  final String id;
+  final String code;
+  final String label;
+  final String? description;
+  final int sortOrder;
+
+  const PlatformLookupItem({
+    required this.id,
+    required this.code,
+    required this.label,
+    this.description,
+    this.sortOrder = 0,
+  });
+
+  factory PlatformLookupItem.fromJson(Map<String, dynamic> j) => PlatformLookupItem(
+        id: (j['id'] ?? '').toString(),
+        code: (j['code'] ?? j['value_code'] ?? '').toString(),
+        label: (j['label'] ?? j['value_name'] ?? '').toString(),
+        description: j['description']?.toString(),
+        sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class PlatformLookupsState {
+  final bool isLoading;
+  final Map<String, List<PlatformLookupItem>> byKey;
+
+  const PlatformLookupsState({this.isLoading = false, this.byKey = const {}});
+
+  List<PlatformLookupItem> optionsFor(String keyCode) {
+    return byKey[keyCode.toUpperCase()] ?? const [];
+  }
+
+  List<Map<String, String>> valuesFor(String keyCode) {
+    return optionsFor(keyCode)
+        .map((e) => {'code': e.code, 'label': e.label, 'id': e.id})
+        .toList();
+  }
+
+  List<String> labelsFor(String keyCode, {bool includeAll = false}) {
+    final opts = optionsFor(keyCode).map((e) => e.label).toList();
+    if (includeAll) return ['All', ...opts];
+    return opts;
+  }
+}
+
+class PlatformLookupsNotifier extends StateNotifier<PlatformLookupsState> {
+  PlatformLookupsNotifier() : super(const PlatformLookupsState());
+
+  Future<void> load({bool force = false}) async {
+    if (!force && state.byKey.isNotEmpty) return;
+    state = PlatformLookupsState(isLoading: true, byKey: state.byKey);
+    try {
+      final res = await ApiService().get('/platform/lookups', useCache: !force);
+      if (res['success'] == true && res['data'] is Map) {
+        final keys = (res['data']['keys'] as List<dynamic>? ?? []);
+        final map = <String, List<PlatformLookupItem>>{};
+        for (final k in keys) {
+          if (k is Map<String, dynamic>) {
+            final kc = (k['key_code'] ?? '').toString().toUpperCase();
+            final vals = (k['values'] as List<dynamic>? ?? [])
+                .whereType<Map>()
+                .map((v) => PlatformLookupItem.fromJson(Map<String, dynamic>.from(v)))
+                .toList();
+            map[kc] = vals;
+          }
+        }
+        state = PlatformLookupsState(isLoading: false, byKey: map);
+        return;
+      }
+    } catch (_) {}
+    state = PlatformLookupsState(isLoading: false, byKey: state.byKey);
+  }
+}
+
+final platformLookupsProvider =
+    StateNotifierProvider<PlatformLookupsNotifier, PlatformLookupsState>((ref) {
+  return PlatformLookupsNotifier();
+});

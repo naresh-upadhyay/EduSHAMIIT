@@ -1137,6 +1137,45 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                   ),
                                 ),
                               ),
+                              if (widget.isAdmin) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () => context.go('/platform/login'),
+                                      icon: const Icon(Icons.public_rounded, size: 15, color: Color(0xFF4F46E5)),
+                                      label: Text(
+                                        'Platform Owner Console',
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF4F46E5),
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                        side: const BorderSide(color: Color(0xFFC7D2FE)),
+                                        backgroundColor: const Color(0xFFEEF2FF),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => context.go('/activate-school-admin'),
+                                      child: Text(
+                                        'Activate Invited School',
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF0F766E),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
                         ),

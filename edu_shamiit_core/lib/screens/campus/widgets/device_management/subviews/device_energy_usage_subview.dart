@@ -2,9 +2,11 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import '../../../../../providers/auth_provider.dart';
 import '../../../models/device_management_models.dart';
 
 /// Enterprise Energy & Usage subview matching canonical EduSHAMIIT ERP design
@@ -969,14 +971,14 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           reportTitle: 'Monthly Campus Energy Executive Summary',
           templateType: 'monthly_executive',
           scopeType: 'campus',
-          scopeId: 'Greenwood High School',
-          dateFrom: '2024-12-01',
-          dateTo: '2024-12-31',
+          scopeId: 'Main Campus',
+          dateFrom: '2026-01-01',
+          dateTo: '2026-01-31',
           fileFormat: 'pdf',
           fileSizeKb: 540,
-          generatedBy: 'King Doe (Admin)',
+          generatedBy: 'System',
           status: 'completed',
-          createdAt: '2025-01-02 10:15'),
+          createdAt: ''),
       const EnergyReportItem(
           id: '2',
           reportTitle: 'Academic Block (A) Detailed Energy Audit',
@@ -995,27 +997,27 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           reportTitle: 'Campus Carbon Footprint & Scope 2 Emissions',
           templateType: 'carbon_audit',
           scopeType: 'campus',
-          scopeId: 'Greenwood High School',
-          dateFrom: '2024-01-01',
-          dateTo: '2024-12-31',
+          scopeId: 'Main Campus',
+          dateFrom: '2026-01-01',
+          dateTo: '2026-12-31',
           fileFormat: 'pdf',
           fileSizeKb: 890,
-          generatedBy: 'King Doe (Admin)',
+          generatedBy: 'System',
           status: 'completed',
-          createdAt: '2025-01-05 09:00'),
+          createdAt: ''),
       const EnergyReportItem(
           id: '4',
           reportTitle: 'Utility Bill Reconciliation & Tariff Variance',
           templateType: 'cost_reconciliation',
           scopeType: 'campus',
-          scopeId: 'Greenwood High School',
-          dateFrom: '2024-10-01',
-          dateTo: '2024-12-31',
+          scopeId: 'Main Campus',
+          dateFrom: '2026-01-01',
+          dateTo: '2026-12-31',
           fileFormat: 'csv',
           fileSizeKb: 180,
           generatedBy: 'Finance Team',
           status: 'completed',
-          createdAt: '2025-01-08 16:45'),
+          createdAt: ''),
       const EnergyReportItem(
           id: '5',
           reportTitle: 'HVAC & Lighting Operational Efficiency Report',
@@ -1386,7 +1388,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       ),
                     ),
                     Text(
-                      '12 Dec 2024 – 10 Jan 2025',
+                      _selectedDateRange,
                       style: TextStyle(
                           fontSize: 11,
                           color: isDark
@@ -2914,16 +2916,25 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   DataColumn(
                     label: Checkbox(
                       value: _devicesList.isNotEmpty &&
-                          _selectedDeviceIds.length == _devicesList.length,
-                      tristate: _selectedDeviceIds.isNotEmpty &&
-                          _selectedDeviceIds.length < _devicesList.length,
-                      onChanged: (val) {
+                              _devicesList.every(
+                                  (d) => _selectedDeviceIds.contains(d.id))
+                          ? true
+                          : (_devicesList.any(
+                                  (d) => _selectedDeviceIds.contains(d.id))
+                              ? null
+                              : false),
+                      tristate: true,
+                      onChanged: (_) {
+                        final allSel = _devicesList.isNotEmpty &&
+                            _devicesList.every(
+                                (d) => _selectedDeviceIds.contains(d.id));
                         setState(() {
-                          if (val == true) {
+                          if (allSel) {
+                            _selectedDeviceIds
+                                .removeAll(_devicesList.map((d) => d.id));
+                          } else {
                             _selectedDeviceIds
                                 .addAll(_devicesList.map((d) => d.id));
-                          } else {
-                            _selectedDeviceIds.clear();
                           }
                         });
                       },
@@ -4621,7 +4632,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       ),
                     ],
                   ),
-                  Text('12 Dec 2024 – 10 Jan 2025 vs. Baseline',
+                  Text('$_selectedDateRange vs. Baseline',
                       style: TextStyle(
                           fontSize: 11,
                           color: isDark
@@ -5509,6 +5520,9 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   // Generate Button
                   ElevatedButton.icon(
                     onPressed: () {
+                      final auth = ProviderScope.containerOf(context, listen: false).read(authProvider);
+                      final now = DateTime.now();
+                      final startOfMonth = DateTime(now.year, now.month, 1);
                       final newReport = EnergyReportItem(
                         id: DateTime.now().millisecondsSinceEpoch.toString(),
                         reportTitle: _selectedReportTemplate,
@@ -5516,12 +5530,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             .toLowerCase()
                             .replaceAll(' ', '_'),
                         scopeType: 'campus',
-                        scopeId: 'Greenwood High School',
-                        dateFrom: '2024-12-01',
-                        dateTo: '2024-12-31',
+                        scopeId: auth.userData?['school_name']?.toString() ?? 'My Institute',
+                        dateFrom: startOfMonth.toIso8601String().split('T').first,
+                        dateTo: now.toIso8601String().split('T').first,
                         fileFormat: _selectedReportFormat.toLowerCase(),
                         fileSizeKb: 450,
-                        generatedBy: 'King Doe (Admin)',
+                        generatedBy: auth.userData?['full_name']?.toString() ?? 'Admin',
                         status: 'completed',
                         createdAt: 'Just now',
                       );

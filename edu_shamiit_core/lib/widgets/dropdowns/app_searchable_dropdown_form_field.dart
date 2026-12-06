@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'anchored_dropdown_overlay.dart';
 
 /// Enterprise Searchable Dropdown Form Field.
 /// Subclasses Flutter's [FormField] to guarantee 100% full compatibility with
@@ -58,15 +59,14 @@ class AppSearchableDropdownFormField<T> extends FormField<T> {
     this.iconEnabledColor,
     this.iconDisabledColor,
     this.iconSize,
-  })  : decoration = (decoration ??
-                InputDecoration(
-                  labelText: labelText,
-                  hintText: hintText ??
-                      (hint is Text ? hint.data : 'Select option...'),
-                  prefixIcon:
-                      prefixIcon != null ? Icon(prefixIcon, size: 18) : null,
-                ))
-            .applyDefaults(const InputDecorationTheme()),
+  })  : decoration = decoration ??
+            InputDecoration(
+              labelText: labelText,
+              hintText:
+                  hintText ?? (hint is Text ? hint.data : 'Select option...'),
+              prefixIcon:
+                  prefixIcon != null ? Icon(prefixIcon, size: 18) : null,
+            ),
         super(
           initialValue: initialValue ?? value,
           builder: (FormFieldState<T> field) {
@@ -214,6 +214,13 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
       super.widget as AppSearchableDropdownFormField<T>;
 
   final LayerLink _layerLink = LayerLink();
+  final AnchoredDropdownController _overlayCtrl = AnchoredDropdownController();
+
+  @override
+  void dispose() {
+    _overlayCtrl.dismiss(notify: false);
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(AppSearchableDropdownFormField<T> oldWidget) {
@@ -257,96 +264,48 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
 
-    final targetOffset = renderBox.localToGlobal(Offset.zero);
     final targetSize = renderBox.size;
-    final mediaQuery = MediaQuery.of(context);
-    final screenSize = mediaQuery.size;
-
-    final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 420.0);
     final rawWidth = widget.dropdownWidth ??
-        (targetSize.width > 240 ? targetSize.width : 280.0);
-    final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
-
-    final estimatedNeededHeight = (96.0 + widget.items.length * 38.0)
-        .clamp(140.0, widget.maxDropdownHeight);
-
-    // Calculate vertical position (flip up if not enough space below)
-    final spaceBelow =
-        screenSize.height - (targetOffset.dy + targetSize.height);
-    final spaceAbove = targetOffset.dy;
-    final openUpwards =
-        spaceBelow < estimatedNeededHeight + 16 && spaceAbove > spaceBelow;
-
-    // Calculate horizontal position
-    double left = targetOffset.dx;
-    if (left + menuWidth > screenSize.width - 12) {
-      left = screenSize.width - menuWidth - 12;
-    }
-    if (left < 12) left = 12;
-
-    double? top;
-    double? bottom;
-    double maxHeight;
-    if (openUpwards) {
-      maxHeight = (spaceAbove - 16).clamp(140.0, widget.maxDropdownHeight);
-      bottom = (screenSize.height - targetOffset.dy) + 4;
-    } else {
-      maxHeight = (spaceBelow - 16).clamp(140.0, widget.maxDropdownHeight);
-      top = targetOffset.dy + targetSize.height + 4;
-    }
+        (targetSize.width >= 180 ? targetSize.width : 240.0);
 
     final theme = Theme.of(context);
     final fillCol = widget.decoration.fillColor;
-    final fieldIsDark = (widget.decoration.filled == true && fillCol != null && fillCol.a > 0.5)
-        ? ThemeData.estimateBrightnessForColor(fillCol) == Brightness.dark
-        : theme.brightness == Brightness.dark;
+    final fieldIsDark =
+        (widget.decoration.filled == true && fillCol != null && fillCol.a > 0.5)
+            ? ThemeData.estimateBrightnessForColor(fillCol) == Brightness.dark
+            : theme.brightness == Brightness.dark;
     final popupColor = widget.dropdownColor ??
         (fieldIsDark ? const Color(0xFF0F172A) : Colors.white);
-    final popupIsDark = ThemeData.estimateBrightnessForColor(popupColor) == Brightness.dark;
+    final popupIsDark =
+        ThemeData.estimateBrightnessForColor(popupColor) == Brightness.dark;
 
-    showDialog<_DropdownSelectionResult<T>>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (dialogCtx) {
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () => Navigator.of(dialogCtx).pop(),
-              ),
-            ),
-            Positioned(
-              left: left,
-              top: top,
-              bottom: bottom,
-              width: menuWidth,
-              child: _FormFieldPopoverContent<T>(
-                labelText: widget.decoration.labelText ?? 'Option',
-                currentValue: value,
-                items: widget.items,
-                maxHeight: maxHeight,
-                itemLabel: widget.itemLabel,
-                itemSubtitle: widget.itemSubtitle,
-                itemIcon: widget.itemIcon,
-                itemIconColor: widget.itemIconColor,
-                allowClear: widget.allowClear,
-                isDark: popupIsDark,
-                surfaceColor: popupColor,
-                accentColor: theme.colorScheme.primary,
-                onSelected: (val) {
-                  Navigator.of(dialogCtx).pop(_DropdownSelectionResult<T>(val));
-                },
-              ),
-            ),
-          ],
+    _overlayCtrl.show(
+      anchorContext: context,
+      layerLink: _layerLink,
+      desiredWidth: rawWidth,
+      desiredMaxHeight: widget.maxDropdownHeight,
+      itemCount: widget.items.length,
+      builder: (overlayCtx, dynamicMaxHeight) {
+        return _FormFieldPopoverContent<T>(
+          labelText: widget.decoration.labelText ?? 'Option',
+          currentValue: value,
+          items: widget.items,
+          maxHeight: dynamicMaxHeight,
+          itemLabel: widget.itemLabel,
+          itemSubtitle: widget.itemSubtitle,
+          itemIcon: widget.itemIcon,
+          itemIconColor: widget.itemIconColor,
+          allowClear: widget.allowClear,
+          isDark: popupIsDark,
+          surfaceColor: popupColor,
+          accentColor: theme.colorScheme.primary,
+          onSelected: (val) {
+            _overlayCtrl.dismiss(notify: false);
+            onSelected(val);
+          },
         );
       },
-    ).then((result) {
-      if (result != null) {
-        onSelected(result.value);
-      }
-    });
+    );
   }
 
   Widget buildField(ValueChanged<T?> onSelected) {
@@ -381,10 +340,33 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
     // Suppress InputDecorator's internal hintText and handle the text rendering
     // explicitly in the child Row. This avoids Flutter's InputDecorator painting
     // duplicate text directly over the child Text widget (which causes blurry ghosting).
-    final effectiveDecoration = widget.decoration.copyWith(
+    final resolvedBorderSide = BorderSide(
+      color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+      width: 1.25,
+    );
+    final baseDecoration = widget.decoration.applyDefaults(theme.inputDecorationTheme);
+    final effectiveDecoration = baseDecoration.copyWith(
       errorText: errorText,
       enabled: widget.enabled,
       hintText: '',
+      filled: baseDecoration.filled ?? true,
+      fillColor: baseDecoration.fillColor ??
+          (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+      border: baseDecoration.border ??
+          OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: resolvedBorderSide,
+          ),
+      enabledBorder: baseDecoration.enabledBorder ??
+          OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: resolvedBorderSide,
+          ),
+      focusedBorder: baseDecoration.focusedBorder ??
+          OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
+          ),
     );
 
     final resolvedTextColor = widget.style?.color ??
@@ -780,9 +762,4 @@ class _FormFieldPopoverContentState<T>
       ),
     );
   }
-}
-
-class _DropdownSelectionResult<T> {
-  final T? value;
-  const _DropdownSelectionResult(this.value);
 }

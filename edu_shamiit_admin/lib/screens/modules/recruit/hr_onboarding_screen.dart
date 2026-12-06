@@ -1,7 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'package:intl/intl.dart';
@@ -302,6 +304,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Row(
           children: [
             Container(
@@ -314,11 +317,14 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   color: Color(0xFFF59E0B), size: 20),
             ),
             const SizedBox(width: 10),
-            const Text('Send Onboarding Reminder',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Expanded(
+              child: Text('Send Onboarding Reminder',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
-        content: Column(
+        content: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -342,6 +348,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               ),
             ),
           ],
+        ),
         ),
         actions: [
           TextButton(
@@ -2335,124 +2342,22 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   Widget _buildPaginationFooter(bool isDark) {
     final currentPage = (_pagination['page'] as num?)?.toInt() ?? 1;
     final totalRecords = (_pagination['total_records'] as num?)?.toInt() ?? 0;
-    final totalPages = (_pagination['total_pages'] as num?)?.toInt() ?? 1;
 
-    final startIdx = totalRecords == 0 ? 0 : (currentPage - 1) * _pageSize + 1;
-    final endIdx = math.min<int>(currentPage * _pageSize, totalRecords);
-
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 10,
-      children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 6,
-          children: [
-            Text(
-              'Showing $startIdx to $endIdx of $totalRecords new joiners',
-              style: TextStyle(
-                  fontSize: 12,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B)),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Rows per page: ',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B)),
-                ),
-                const SizedBox(width: 4),
-                DropdownButton<int>(
-                  value: const [10, 25, 50, 100].contains(_pageSize)
-                      ? _pageSize
-                      : 10,
-                  isDense: true,
-                  underline: const SizedBox(),
-                  dropdownColor:
-                      isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                  items: const [10, 25, 50, 100]
-                      .map((n) =>
-                          DropdownMenuItem<int>(value: n, child: Text('$n')))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null && val != _pageSize) {
-                      setState(() => _pageSize = val);
-                      _fetchRecords(page: 1);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left_rounded),
-              onPressed: currentPage > 1
-                  ? () => _fetchRecords(page: currentPage - 1)
-                  : null,
-            ),
-            ...List.generate(math.min<int>(5, totalPages), (idx) {
-              final pageNum = idx + 1;
-              final isCur = pageNum == currentPage;
-              return InkWell(
-                onTap: () => _fetchRecords(page: pageNum),
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: isCur
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                        color: isCur
-                            ? Theme.of(context).colorScheme.primary
-                            : (isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFCBD5E1))),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$pageNum',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: isCur ? FontWeight.bold : FontWeight.w500,
-                        color: isCur
-                            ? Colors.white
-                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-            IconButton(
-              icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: currentPage < totalPages
-                  ? () => _fetchRecords(page: currentPage + 1)
-                  : null,
-            ),
-          ],
-        ),
-      ],
+    return AppPaginationBar(
+      currentPage: currentPage,
+      totalItems: totalRecords,
+      pageSize: _pageSize,
+      pageSizes: const [10, 25, 50, 100],
+      itemLabel: 'new joiners',
+      showContainer: false,
+      padding: EdgeInsets.zero,
+      onPageChanged: (page) => _fetchRecords(page: page),
+      onPageSizeChanged: (val) {
+        if (val != _pageSize) {
+          setState(() => _pageSize = val);
+          _fetchRecords(page: 1);
+        }
+      },
     );
   }
 

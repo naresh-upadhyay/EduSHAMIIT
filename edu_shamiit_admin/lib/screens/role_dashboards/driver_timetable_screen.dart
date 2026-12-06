@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,7 +141,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -200,7 +201,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -261,7 +262,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -314,12 +315,15 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final isDesktop = width >= 1000;
-          final isCompact = width < 700;
-          return SingleChildScrollView(
+      body: SafeArea(
+        top: !hasShellTopBar(context),
+        bottom: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final isDesktop = width >= 1000;
+            final isCompact = width < 700;
+            return SingleChildScrollView(
             padding: EdgeInsets.all(isCompact ? 12.0 : 24.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,6 +364,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             ),
           );
         },
+        ),
       ),
     );
   }

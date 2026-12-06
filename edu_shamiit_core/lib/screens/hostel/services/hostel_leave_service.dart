@@ -5,7 +5,7 @@ class HostelLeaveService {
   final ApiService _api = ApiService();
 
   /// Retrieve high-level KPI cards data
-  Future<LeaveOutingKpiData> getKpis({String academicYear = '2026 - 2027'}) async {
+  Future<LeaveOutingKpiData> getKpis({String academicYear = '2026-27'}) async {
     try {
       final res = await _api.get(
         '/hostel/leave-outing/kpis',
@@ -31,7 +31,7 @@ class HostelLeaveService {
     bool? currentlyOut,
     bool? overdueOnly,
     bool? isEmergency,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     int page = 1,
     int pageSize = 10,
     String sortBy = 'request_number',
@@ -329,7 +329,7 @@ class HostelLeaveService {
 
   /// Calendar events
   Future<List<Map<String, dynamic>>> getCalendarEvents({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     int? month,
     int? year,
   }) async {
@@ -350,7 +350,7 @@ class HostelLeaveService {
   }
 
   /// Export Leave & Outing requests to CSV bytes
-  Future<List<int>?> exportLeaveOutingCsv({String academicYear = '2026 - 2027'}) async {
+  Future<List<int>?> exportLeaveOutingCsv({String academicYear = '2026-27'}) async {
     final queryStr = Uri.encodeComponent(academicYear);
     return await _api.getRawBytes('/hostel/leave-outing/export/csv?academic_year=$queryStr');
   }

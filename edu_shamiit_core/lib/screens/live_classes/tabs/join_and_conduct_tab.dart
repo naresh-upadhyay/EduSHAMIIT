@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -48,6 +49,11 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         ? (user!['role'] as String).trim()
         : (authState.role == UserRole.superAdmin ? 'super_admin' : 'teacher');
     return {'id': id, 'name': name, 'role': role};
+  }
+
+  bool get _isStudentOrParent {
+    final role = ref.watch(authProvider).role;
+    return role == UserRole.student || role == UserRole.parent;
   }
 
   // Subnav switcher: defaults to 'My Classes (Today)' matching the primary requirement
@@ -1236,13 +1242,14 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   }
 
   Widget _buildHorizontalSubnav() {
+    final isStudentOrParent = _isStudentOrParent;
     final navItems = [
       (Icons.calendar_month_outlined, 'My Classes (Today)'),
       (Icons.code_rounded, 'Join via Code'),
       (Icons.person_add_alt_1_rounded, 'Guest Join'),
       (Icons.headphones_outlined, 'Device & Audio Test'),
-      (Icons.poll_outlined, 'Live Polls & Q&A'),
-      (Icons.podcasts_rounded, 'Streaming & Broadcast'),
+      if (!isStudentOrParent) (Icons.poll_outlined, 'Live Polls & Q&A'),
+      if (!isStudentOrParent) (Icons.podcasts_rounded, 'Streaming & Broadcast'),
     ];
 
     return Container(
@@ -1257,21 +1264,24 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            ElevatedButton.icon(
-              onPressed: _showStartNewClassWizard,
-              icon: const Icon(Icons.add, size: 14),
-              label: const Text('Start Class',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1D4ED8),
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8)),
+            if (!isStudentOrParent) ...[
+              ElevatedButton.icon(
+                onPressed: _showStartNewClassWizard,
+                icon: const Icon(Icons.add, size: 14),
+                label: const Text('Start Class',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1D4ED8),
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
+            ],
             Builder(
               builder: (context) {
                 final activeSession =
@@ -1304,12 +1314,12 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: _buildSubnavItem(
-                      Icons.videocam_outlined, 'Live Classroom'),
+                      Icons.videocam_outlined, 'Live Classroom', compact: true),
                 );
               },
             ),
             for (final item in navItems) ...[
-              _buildSubnavItem(item.$1, item.$2),
+              _buildSubnavItem(item.$1, item.$2, compact: true),
               const SizedBox(width: 6),
             ],
           ],
@@ -2006,21 +2016,23 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // + Start New Class (Solid Blue Button)
-          ElevatedButton.icon(
-            onPressed: _showStartNewClassWizard,
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('Start New Class',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1D4ED8),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+          if (!_isStudentOrParent) ...[
+            // + Start New Class (Solid Blue Button)
+            ElevatedButton.icon(
+              onPressed: _showStartNewClassWizard,
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('Start New Class',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1D4ED8),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
 
           // Join a Class (Outlined Button)
           OutlinedButton.icon(
@@ -2122,16 +2134,19 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           _buildSubnavItem(Icons.calendar_month_outlined, 'My Classes (Today)'),
           _buildSubnavItem(Icons.code_rounded, 'Join via Code'),
           _buildSubnavItem(Icons.person_add_alt_1_rounded, 'Guest Join'),
-          _buildSubnavItem(Icons.settings_outlined, 'Class Settings'),
+          if (!_isStudentOrParent)
+            _buildSubnavItem(Icons.settings_outlined, 'Class Settings'),
           _buildSubnavItem(Icons.headphones_outlined, 'Device & Audio Test'),
-          _buildSubnavItem(Icons.poll_outlined, 'Live Polls & Q&A'),
-          _buildSubnavItem(Icons.podcasts_rounded, 'Streaming & Broadcast'),
+          if (!_isStudentOrParent) ...[
+            _buildSubnavItem(Icons.poll_outlined, 'Live Polls & Q&A'),
+            _buildSubnavItem(Icons.podcasts_rounded, 'Streaming & Broadcast'),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildSubnavItem(IconData icon, String label) {
+  Widget _buildSubnavItem(IconData icon, String label, {bool compact = false}) {
     final isSelected = _selectedSubnav == label ||
         (label == 'Live Classroom' && _selectedSubnav == 'Conduct Class');
 
@@ -2176,6 +2191,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               : null,
         ),
         child: Row(
+          mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
           children: [
             Icon(
               icon,
@@ -2187,8 +2203,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(
+            if (compact)
+              Text(
                 label,
                 style: TextStyle(
                   fontSize: 12,
@@ -2201,9 +2217,26 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                           ? const Color(0xFF94A3B8)
                           : const Color(0xFF334155)),
                 ),
-                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              )
+            else
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected
+                        ? (isDark
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF1D4ED8))
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF334155)),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -2345,22 +2378,23 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       elevation: 2,
                     ),
                   ),
-                  ElevatedButton.icon(
-                    onPressed: _showStartNewClassWizard,
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Start New Class',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 13)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      elevation: 2,
+                  if (!_isStudentOrParent)
+                    ElevatedButton.icon(
+                      onPressed: _showStartNewClassWizard,
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Start New Class',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        elevation: 2,
+                      ),
                     ),
-                  ),
                   OutlinedButton.icon(
                     onPressed: () {
                       setState(() => _selectedSubnav = 'Join via Code');
@@ -5237,10 +5271,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             final rawSessions = state.academicSessions.isNotEmpty
                 ? state.academicSessions
                 : const [
-                    '2026 - 2027',
-                    '2025 - 2026',
-                    '2024 - 2025',
-                    '2027 - 2028'
+                    '2026-27',
+                    '2025-26',
+                    '2024-25',
+                    '2027-28'
                   ];
             final sessions = <String>[];
             for (final s in rawSessions) {
@@ -5249,7 +5283,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 sessions.add(trimmed);
               }
             }
-            if (sessions.isEmpty) sessions.add('2026 - 2027');
+            if (sessions.isEmpty) sessions.add('2026-27');
 
             final meta = state.dropdownsData;
             final classesList = meta?.classes ?? [];
@@ -5521,7 +5555,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           Divider(height: 1, color: cardDivider),
 
           // 2.5 Multi-selection Bulk Operations Toolbar
-          if (state.selectedMyClassIds.isNotEmpty)
+          if (state.selectedMyClassIds.isNotEmpty && !_isStudentOrParent)
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -5983,217 +6017,25 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           ),
           Divider(height: 1, color: cardDivider),
 
-          // 4. Powerful Dynamic Pagination Control
-          () {
-            final totalPages =
-                state.myClassesTotalPages > 0 ? state.myClassesTotalPages : 1;
-            final currentPage = state.myClassesPage.clamp(1, totalPages);
-            final startCount = totalCount == 0
-                ? 0
-                : ((currentPage - 1) * state.myClassesPageSize + 1);
-            final endCount = totalCount == 0
-                ? 0
-                : math.min(totalCount, startCount + classesList.length - 1);
-
-            // Compute dynamic pagination window
-            final pageNumbers = <int>[];
-            final startP = math.max(1, currentPage - 2);
-            final endP = math.min(totalPages, currentPage + 2);
-            for (int p = startP; p <= endP; p++) {
-              pageNumbers.add(p);
-            }
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    totalCount == 0
-                        ? 'Showing 0 of 0 classes'
-                        : 'Showing $startCount - $endCount of $totalCount classes',
-                    style: TextStyle(fontSize: 12, color: textSecondary),
-                  ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 2,
-                    runSpacing: 6,
-                    children: [
-                      // First page
-                      IconButton(
-                        icon: const Icon(Icons.first_page_rounded, size: 18),
-                        color: currentPage > 1
-                            ? textSecondary
-                            : textSecondary.withValues(alpha: 0.3),
-                        onPressed: currentPage > 1
-                            ? () => ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setMyClassesPage(1)
-                            : null,
-                        tooltip: 'First Page',
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 28, minHeight: 28),
-                      ),
-                      // Prev page
-                      IconButton(
-                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                        color: currentPage > 1
-                            ? textSecondary
-                            : textSecondary.withValues(alpha: 0.3),
-                        onPressed: currentPage > 1
-                            ? () => ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setMyClassesPage(currentPage - 1)
-                            : null,
-                        tooltip: 'Previous Page',
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 28, minHeight: 28),
-                      ),
-                      if (startP > 1) ...[
-                        InkWell(
-                          onTap: () => ref
-                              .read(liveClassManagementProvider.notifier)
-                              .setMyClassesPage(1),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            alignment: Alignment.center,
-                            child: Text('1',
-                                style: TextStyle(
-                                    fontSize: 11, color: textSecondary)),
-                          ),
-                        ),
-                        if (startP > 2)
-                          Text('...',
-                              style: TextStyle(
-                                  fontSize: 11, color: textSecondary)),
-                      ],
-                      for (final p in pageNumbers) ...[
-                        InkWell(
-                          onTap: () => ref
-                              .read(liveClassManagementProvider.notifier)
-                              .setMyClassesPage(p),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: currentPage == p
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              '$p',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: currentPage == p
-                                    ? Colors.white
-                                    : textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                      ],
-                      if (endP < totalPages) ...[
-                        if (endP < totalPages - 1)
-                          Text('...',
-                              style: TextStyle(
-                                  fontSize: 11, color: textSecondary)),
-                        InkWell(
-                          onTap: () => ref
-                              .read(liveClassManagementProvider.notifier)
-                              .setMyClassesPage(totalPages),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            alignment: Alignment.center,
-                            child: Text('$totalPages',
-                                style: TextStyle(
-                                    fontSize: 11, color: textSecondary)),
-                          ),
-                        ),
-                      ],
-                      // Next page
-                      IconButton(
-                        icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                        color: currentPage < totalPages
-                            ? textSecondary
-                            : textSecondary.withValues(alpha: 0.3),
-                        onPressed: currentPage < totalPages
-                            ? () => ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setMyClassesPage(currentPage + 1)
-                            : null,
-                        tooltip: 'Next Page',
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 28, minHeight: 28),
-                      ),
-                      // Last page
-                      IconButton(
-                        icon: const Icon(Icons.last_page_rounded, size: 18),
-                        color: currentPage < totalPages
-                            ? textSecondary
-                            : textSecondary.withValues(alpha: 0.3),
-                        onPressed: currentPage < totalPages
-                            ? () => ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setMyClassesPage(totalPages)
-                            : null,
-                        tooltip: 'Last Page',
-                        padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 28, minHeight: 28),
-                      ),
-                      const SizedBox(width: 14),
-
-                      // Rows per page
-                      Text('Rows per page: ',
-                          style: TextStyle(fontSize: 11, color: textSecondary)),
-                      AppSearchableDropdown<int>.fromMenuItems(
-                        value: const [5, 10, 20, 50, 100]
-                                .contains(state.myClassesPageSize)
-                            ? state.myClassesPageSize
-                            : 10,
-                        underline: const SizedBox(),
-                        dropdownColor:
-                            isDark ? const Color(0xFF1E293B) : Colors.white,
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: textPrimary),
-                        items: const [
-                          DropdownMenuItem(value: 5, child: Text('5')),
-                          DropdownMenuItem(value: 10, child: Text('10')),
-                          DropdownMenuItem(value: 20, child: Text('20')),
-                          DropdownMenuItem(value: 50, child: Text('50')),
-                          DropdownMenuItem(value: 100, child: Text('100')),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setMyClassesPageSize(val);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }(),
+          // 4. Centralized Premium Pagination Control
+          AppPaginationBar(
+            currentPage: state.myClassesPage,
+            totalItems: totalCount,
+            pageSize: const [5, 10, 20, 50, 100]
+                    .contains(state.myClassesPageSize)
+                ? state.myClassesPageSize
+                : 10,
+            currentItemCount: classesList.length,
+            pageSizes: const [5, 10, 20, 50, 100],
+            itemLabel: 'classes',
+            showContainer: false,
+            onPageChanged: (p) => ref
+                .read(liveClassManagementProvider.notifier)
+                .setMyClassesPage(p),
+            onPageSizeChanged: (val) => ref
+                .read(liveClassManagementProvider.notifier)
+                .setMyClassesPageSize(val),
+          ),
         ],
       ),
     );
@@ -6296,27 +6138,30 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 fontWeight: FontWeight.bold,
                 color: textSecondary)),
         const SizedBox(width: 4),
-        Container(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: inputBg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: cardBorder),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: AppSearchableDropdown<String>.fromMenuItems(
-              value: effectiveValue,
-              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: textPrimary),
-              icon: Icon(Icons.arrow_drop_down, size: 18, color: textSecondary),
-              items: uniqueItems
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                  .toList(),
-              onChanged: onChanged,
+        Flexible(
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: inputBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: cardBorder),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: AppSearchableDropdown<String>.fromMenuItems(
+                value: effectiveValue,
+                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: textPrimary),
+                icon:
+                    Icon(Icons.arrow_drop_down, size: 18, color: textSecondary),
+                items: uniqueItems
+                    .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                    .toList(),
+                onChanged: onChanged,
+              ),
             ),
           ),
         ),
@@ -6396,7 +6241,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         ),
       );
-    } else if (status == 'upcoming') {
+    } else if (status == 'upcoming' && !_isStudentOrParent) {
       return OutlinedButton.icon(
         onPressed: () => _launchAuthorizedMeeting(item, startIfHost: true),
         icon: Icon(Icons.play_arrow_rounded,
@@ -6496,29 +6341,31 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           }
         },
         itemBuilder: (ctx) => [
-          PopupMenuItem(
-            value: 'edit',
-            child: Row(
-              children: [
-                Icon(Icons.edit_calendar_rounded,
-                    size: 16, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Text('Edit / Reschedule', style: TextStyle(fontSize: 12)),
-              ],
+          if (!_isStudentOrParent) ...[
+            PopupMenuItem(
+              value: 'edit',
+              child: Row(
+                children: [
+                  Icon(Icons.edit_calendar_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('Edit / Reschedule', style: TextStyle(fontSize: 12)),
+                ],
+              ),
             ),
-          ),
-          PopupMenuItem(
-            value: 'duplicate',
-            child: Row(
-              children: [
-                Icon(Icons.copy_rounded,
-                    size: 16, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Text('Duplicate for Next Week',
-                    style: TextStyle(fontSize: 12)),
-              ],
+            PopupMenuItem(
+              value: 'duplicate',
+              child: Row(
+                children: [
+                  Icon(Icons.copy_rounded,
+                      size: 16, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('Duplicate for Next Week',
+                      style: TextStyle(fontSize: 12)),
+                ],
+              ),
             ),
-          ),
+          ],
           const PopupMenuItem(
             value: 'copy_link',
             child: Row(
@@ -6539,30 +6386,35 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               ],
             ),
           ),
-          const PopupMenuDivider(),
-          const PopupMenuItem(
-            value: 'cancel',
-            child: Row(
-              children: [
-                Icon(Icons.cancel_outlined, size: 16, color: Color(0xFFF59E0B)),
-                SizedBox(width: 8),
-                Text('Cancel Session',
-                    style: TextStyle(fontSize: 12, color: Color(0xFFF59E0B))),
-              ],
+          if (!_isStudentOrParent) ...[
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'cancel',
+              child: Row(
+                children: [
+                  Icon(Icons.cancel_outlined,
+                      size: 16, color: Color(0xFFF59E0B)),
+                  SizedBox(width: 8),
+                  Text('Cancel Session',
+                      style:
+                          TextStyle(fontSize: 12, color: Color(0xFFF59E0B))),
+                ],
+              ),
             ),
-          ),
-          const PopupMenuItem(
-            value: 'delete',
-            child: Row(
-              children: [
-                Icon(Icons.delete_forever_rounded,
-                    size: 16, color: Color(0xFFDC2626)),
-                SizedBox(width: 8),
-                Text('Delete Session',
-                    style: TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
-              ],
+            const PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_forever_rounded,
+                      size: 16, color: Color(0xFFDC2626)),
+                  SizedBox(width: 8),
+                  Text('Delete Session',
+                      style:
+                          TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -7205,12 +7057,15 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               Icon(Icons.settings_suggest_rounded,
                   color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
-              Text(
-                "Today's Class Progress",
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: textPrimary),
+              Expanded(
+                child: Text(
+                  "Today's Class Progress",
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -7335,12 +7190,15 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               Icon(Icons.access_time_rounded,
                   color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
-              Text(
-                'Teaching Summary (Today)',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: textPrimary),
+              Expanded(
+                child: Text(
+                  'Teaching Summary (Today)',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -7419,12 +7277,15 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               Icon(Icons.bar_chart_rounded,
                   color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
-              Text(
-                'Class Trend (This Week)',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: textPrimary),
+              Expanded(
+                child: Text(
+                  'Class Trend (This Week)',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: textPrimary),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -7747,7 +7608,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     final classSection = session != null
         ? '${session.className} - ${session.sectionName}'
         : 'Class 10 - A';
-    final dateStr = session?.dateStr ?? 'Tue, 21 Jan 2025';
+    final dateStr = session?.dateStr ?? '';
     final timeStr = session?.timeStr ?? '08:00 AM - 08:45 AM (45 min)';
     final meetLink =
         session?.meetingLink ?? 'https://meet.edushamiit.com/cls/10A-math';

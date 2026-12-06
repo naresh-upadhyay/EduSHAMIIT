@@ -16,12 +16,13 @@ class PublicSupportShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     return Stack(
       children: [
         Positioned.fill(child: child),
         Positioned(
           right: 20,
-          bottom: 20,
+          bottom: 20 + keyboardInset,
           child: Material(
             type: MaterialType.transparency,
             child: PublicSupportChatWidget(currentPath: currentPath),

@@ -49,6 +49,40 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
     return await asyncio.to_thread(_run)
 
 
+_SCHEDULE_SCHEMA_ENSURED = False
+
+
+async def _ensure_schedule_schema_columns(force: bool = False):
+    """Idempotently ensure migration 225/295 columns exist on public.schedules and schedule_participants."""
+    global _SCHEDULE_SCHEMA_ENSURED
+    if _SCHEDULE_SCHEMA_ENSURED and not force:
+        return
+    try:
+        await exec_sql(
+            """
+            ALTER TABLE public.schedules
+                ADD COLUMN IF NOT EXISTS recurring_parent_id UUID REFERENCES public.schedules(id) ON DELETE CASCADE,
+                ADD COLUMN IF NOT EXISTS original_instance_date DATE,
+                ADD COLUMN IF NOT EXISTS recurrence_exception_type VARCHAR(30) DEFAULT 'none',
+                ADD COLUMN IF NOT EXISTS audience_type TEXT DEFAULT 'individual',
+                ADD COLUMN IF NOT EXISTS target_roles JSONB DEFAULT '[]'::jsonb,
+                ADD COLUMN IF NOT EXISTS target_classes JSONB DEFAULT '[]'::jsonb,
+                ADD COLUMN IF NOT EXISTS target_class_sections JSONB DEFAULT '[]'::jsonb,
+                ADD COLUMN IF NOT EXISTS target_user_ids JSONB DEFAULT '[]'::jsonb,
+                ADD COLUMN IF NOT EXISTS route_id UUID;
+            ALTER TABLE public.schedule_participants
+                ADD COLUMN IF NOT EXISTS class_id UUID,
+                ADD COLUMN IF NOT EXISTS section_id UUID,
+                ADD COLUMN IF NOT EXISTS target_subject_id UUID,
+                ADD COLUMN IF NOT EXISTS target_subject TEXT;
+            """,
+            fetch=False,
+        )
+        _SCHEDULE_SCHEMA_ENSURED = True
+    except Exception as schema_err:
+        logger.warning(f"[Calendar Schema Ensure Warning]: {schema_err}")
+
+
 def _serialize_datetime(val: Any) -> Any:
     """Format dates, datetimes, and UUIDs for clean JSON serialization."""
     if isinstance(val, (datetime, date, time)):
@@ -1226,11 +1260,14 @@ async def get_calendar_transport_routes(user=Depends(get_current_user)):
             SELECT tr.id, tr.route_code, tr.route_name, tr.area_zone, tr.distance_km,
                    tr.start_time, tr.end_time, tr.vehicle_id, tr.driver_id, tr.status,
                    v.bus_number, v.registration_no, v.capacity,
-                   d.name AS driver_name, d.phone AS driver_phone, d.driver_code, d.profile_id AS driver_profile_id,
+                   COALESCE(dp.full_name, d.driver_code, v.driver_name) AS driver_name,
+                   COALESCE(dp.phone, v.driver_phone) AS driver_phone,
+                   d.driver_code, d.profile_id AS driver_profile_id,
                    (SELECT COUNT(*) FROM public.transport_route_stops WHERE route_id = tr.id) AS stops_count
             FROM public.transport_routes tr
             LEFT JOIN public.vehicles v ON v.id = tr.vehicle_id
             LEFT JOIN public.drivers d ON d.id = tr.driver_id
+            LEFT JOIN public.profiles dp ON dp.id = d.profile_id
             WHERE tr.school_id = %s AND tr.status != 'Inactive'
             ORDER BY tr.route_name ASC
         """
@@ -1428,7 +1465,7 @@ async def get_schedules(
                p.avatar_url AS organizer_avatar,
                tr.route_name, tr.route_code, tr.start_time AS route_start_time, tr.end_time AS route_end_time,
                v.bus_number, v.registration_no,
-               d.name AS driver_name,
+               COALESCE(dp.full_name, d.driver_code, v.driver_name) AS driver_name,
                (
                     SELECT vt.id FROM public.vehicle_trips vt
                     WHERE vt.schedule_id = s.id
@@ -1551,6 +1588,7 @@ async def get_schedules(
         LEFT JOIN public.transport_routes tr ON tr.id = s.route_id
         LEFT JOIN public.vehicles v ON v.id = tr.vehicle_id
         LEFT JOIN public.drivers d ON d.id = tr.driver_id
+        LEFT JOIN public.profiles dp ON dp.id = d.profile_id
         WHERE {where_clause}
         ORDER BY s.start_time ASC
         LIMIT %s
@@ -1635,7 +1673,7 @@ async def get_schedules(
                        p.full_name AS organizer_name, p.avatar_url AS organizer_avatar,
                        tr.route_name, tr.route_code, tr.start_time AS route_start_time, tr.end_time AS route_end_time,
                        v.bus_number, v.registration_no,
-                       d.name AS driver_name,
+                       COALESCE(dp.full_name, d.driver_code, v.driver_name) AS driver_name,
                        (
                            SELECT json_agg(json_build_object(
                                'id', sp.id,
@@ -1705,6 +1743,7 @@ async def get_schedules(
                 LEFT JOIN public.transport_routes tr ON tr.id = s.route_id
                 LEFT JOIN public.vehicles v ON v.id = tr.vehicle_id
                 LEFT JOIN public.drivers d ON d.id = tr.driver_id
+                LEFT JOIN public.profiles dp ON dp.id = d.profile_id
                 WHERE {rec_where}
             """
             rec_rows = await exec_sql(rec_sql, tuple(rec_params))
@@ -2053,10 +2092,30 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
         req_dict["target_class_sections"] = t_cs
     payload_json = json.dumps(req_dict, default=str)
 
-    rows = await exec_sql(
-        "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-        (school_id, user_id, payload_json)
-    )
+    await _ensure_schedule_schema_columns()
+
+    try:
+        rows = await exec_sql(
+            "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
+            (school_id, user_id, payload_json)
+        )
+    except psycopg2.errors.UndefinedColumn as col_err:
+        logger.warning(f"[create_schedule UndefinedColumn - auto-healing schema]: {col_err}")
+        await _ensure_schedule_schema_columns(force=True)
+        try:
+            rows = await exec_sql(
+                "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
+                (school_id, user_id, payload_json)
+            )
+        except Exception as retry_err:
+            logger.error(f"[create_schedule retry error]: {retry_err}")
+            raise HTTPException(status_code=400, detail=f"Failed to create schedule: {str(retry_err)}")
+    except HTTPException:
+        raise
+    except Exception as db_err:
+        logger.error(f"[create_schedule error]: {db_err}")
+        raise HTTPException(status_code=400, detail=f"Failed to create schedule: {str(db_err)}")
+
     if rows and rows[0].get("res"):
         res = rows[0]["res"]
         if res.get("success") is False:
@@ -2202,13 +2261,33 @@ async def update_schedule(
     elif req_dict.get("target_instance_date") and isinstance(req_dict["target_instance_date"], str):
         clean_target_date = req_dict["target_instance_date"].strip()
 
-    rows = await exec_sql(
-        "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-        (
-            schedule_id, school_id, user_id, payload_json, clean_scope,
-            clean_target_date
+    await _ensure_schedule_schema_columns()
+
+    try:
+        rows = await exec_sql(
+            "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
+            (
+                schedule_id, school_id, user_id, payload_json, clean_scope,
+                clean_target_date
+            )
         )
-    )
+    except psycopg2.errors.UndefinedColumn as col_err:
+        logger.warning(f"[update_schedule UndefinedColumn - auto-healing schema]: {col_err}")
+        await _ensure_schedule_schema_columns(force=True)
+        try:
+            rows = await exec_sql(
+                "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
+                (
+                    schedule_id, school_id, user_id, payload_json, clean_scope,
+                    clean_target_date
+                )
+            )
+        except Exception as retry_err:
+            raise HTTPException(status_code=400, detail=f"Failed to update schedule: {str(retry_err)}")
+    except HTTPException:
+        raise
+    except Exception as db_err:
+        raise HTTPException(status_code=400, detail=f"Failed to update schedule: {str(db_err)}")
     if rows and rows[0].get("res"):
         res = rows[0]["res"]
         if res.get("success") is False:
@@ -2903,7 +2982,9 @@ async def get_assignable_transport_routes(user=Depends(get_current_user)):
         SELECT tr.id, tr.route_name, tr.route_code, tr.start_time, tr.end_time, tr.status,
                tr.vehicle_id, tr.driver_id, tr.school_id,
                v.bus_number, v.registration_no,
-               d.name AS driver_name, d.phone AS driver_phone, d.profile_id AS driver_profile_id,
+               COALESCE(dp.full_name, d.driver_code, v.driver_name) AS driver_name,
+               COALESCE(dp.phone, v.driver_phone) AS driver_phone,
+               d.profile_id AS driver_profile_id,
                (
                    SELECT COUNT(*) 
                    FROM public.transport_route_stops trs 
@@ -2912,6 +2993,7 @@ async def get_assignable_transport_routes(user=Depends(get_current_user)):
         FROM public.transport_routes tr
         INNER JOIN public.vehicles v ON v.id = tr.vehicle_id
         INNER JOIN public.drivers d ON d.id = tr.driver_id
+        LEFT JOIN public.profiles dp ON dp.id = d.profile_id
         WHERE {where_clause}
         ORDER BY tr.route_name ASC
     """

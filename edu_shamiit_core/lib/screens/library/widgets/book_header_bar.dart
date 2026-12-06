@@ -26,7 +26,7 @@ class BookHeaderBar extends ConsumerWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 28 : 16,
-        vertical: 18,
+        vertical: 16,
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
@@ -36,18 +36,18 @@ class BookHeaderBar extends ConsumerWidget {
           ),
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 1. Title & Subtitle (Left)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Text(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackHeader = constraints.maxWidth < 700;
+          final titleBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
                       'Books',
                       style: TextStyle(
                         fontSize: isDesktop ? 24 : 20,
@@ -56,53 +56,51 @@ class BookHeaderBar extends ConsumerWidget {
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                     ),
-                    if (state.selectedStatus == 'ARCHIVED') ...[
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFFEF4444).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: const Color(0xFFEF4444)
-                                  .withValues(alpha: 0.3)),
-                        ),
-                        child: const Text(
-                          'ARCHIVED VIEW',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFEF4444),
-                            letterSpacing: 0.5,
-                          ),
+                  ),
+                  if (state.selectedStatus == 'ARCHIVED') ...[
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                            color: const Color(0xFFEF4444)
+                                .withValues(alpha: 0.3)),
+                      ),
+                      child: const Text(
+                        'ARCHIVED VIEW',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFEF4444),
+                          letterSpacing: 0.5,
                         ),
                       ),
-                    ],
+                    ),
                   ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Manage all library books, copies, availability and details.',
+                style: TextStyle(
+                  fontSize: isDesktop ? 13 : 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Manage all library books, copies, availability and details.',
-                  style: TextStyle(
-                    fontSize: isDesktop ? 13 : 12,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
+                maxLines: stackHeader ? 2 : 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          );
 
-          const SizedBox(width: 12),
-
-          // 2. Action Buttons (Right) - Matching Screenshot 4: [+ Add Book] [Import] [Export] [:]
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          final actionsWrap = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (isLibraryAdmin) ...[
                 // Primary Add Book Button
@@ -135,10 +133,7 @@ class BookHeaderBar extends ConsumerWidget {
                   },
                 ),
 
-                if (isDesktop && isBulkAdmin) ...[
-                  const SizedBox(width: 10),
-
-                  // Import Button (Admin / Super Admin only)
+                if (isDesktop && isBulkAdmin)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.file_upload_outlined, size: 17),
                     label: const Text(
@@ -213,8 +208,6 @@ class BookHeaderBar extends ConsumerWidget {
                       );
                     },
                   ),
-                ],
-                const SizedBox(width: 10),
               ],
 
               // Export Button
@@ -234,8 +227,10 @@ class BookHeaderBar extends ConsumerWidget {
                         ? const Color(0xFF334155)
                         : const Color(0xFFE2E8F0),
                   ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop ? 14 : 12,
+                    vertical: isDesktop ? 12 : 10,
+                  ),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
                 ),
@@ -270,8 +265,6 @@ class BookHeaderBar extends ConsumerWidget {
                   }
                 },
               ),
-
-              const SizedBox(width: 8),
 
               // More Options Menu (3 Dots)
               PopupMenuButton<String>(
@@ -416,8 +409,28 @@ class BookHeaderBar extends ConsumerWidget {
                 },
               ),
             ],
-          ),
-        ],
+          );
+
+          if (stackHeader) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleBlock,
+                const SizedBox(height: 12),
+                actionsWrap,
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: titleBlock),
+              const SizedBox(width: 12),
+              actionsWrap,
+            ],
+          );
+        },
       ),
     );
   }

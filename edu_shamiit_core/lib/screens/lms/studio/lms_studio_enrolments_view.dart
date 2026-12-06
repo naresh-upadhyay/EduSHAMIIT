@@ -559,16 +559,43 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
+                        showCheckboxColumn: false,
                         headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
-                        columns: const [
-                          DataColumn(label: Text('Select')),
-                          DataColumn(label: Text('Student Details')),
-                          DataColumn(label: Text('Course / Subject')),
-                          DataColumn(label: Text('Class / Section')),
-                          DataColumn(label: Text('Type')),
-                          DataColumn(label: Text('Progress')),
-                          DataColumn(label: Text('Status')),
-                          DataColumn(label: Text('Actions')),
+                        columns: [
+                          DataColumn(
+                            label: Checkbox(
+                              tristate: true,
+                              value: _rows.isNotEmpty &&
+                                      _rows.every((x) =>
+                                          _selectedIds.contains(x['id'].toString()))
+                                  ? true
+                                  : (_rows.any((x) =>
+                                          _selectedIds.contains(x['id'].toString()))
+                                      ? null
+                                      : false),
+                              onChanged: (_) {
+                                final allSel = _rows.isNotEmpty &&
+                                    _rows.every((x) =>
+                                        _selectedIds.contains(x['id'].toString()));
+                                setState(() {
+                                  if (allSel) {
+                                    _selectedIds.removeAll(
+                                        _rows.map((x) => x['id'].toString()));
+                                  } else {
+                                    _selectedIds.addAll(
+                                        _rows.map((x) => x['id'].toString()));
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                          const DataColumn(label: Text('Student Details')),
+                          const DataColumn(label: Text('Course / Subject')),
+                          const DataColumn(label: Text('Class / Section')),
+                          const DataColumn(label: Text('Type')),
+                          const DataColumn(label: Text('Progress')),
+                          const DataColumn(label: Text('Status')),
+                          const DataColumn(label: Text('Actions')),
                         ],
                         rows: _rows.map((e) {
                           final eid = e['id'].toString();

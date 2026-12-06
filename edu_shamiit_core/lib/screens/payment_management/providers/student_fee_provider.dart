@@ -39,8 +39,8 @@ class StudentFeeState {
   final int pendingVerificationCount;
 
   const StudentFeeState({
-    this.selectedAcademicYear = '2026 - 2027',
-    this.availableAcademicYears = const ['2026 - 2027', '2025 - 2026', '2024 - 2025'],
+    this.selectedAcademicYear = '2026-27',
+    this.availableAcademicYears = const ['2026-27', '2025-26', '2024-25'],
     this.classesList = const ['All Classes', 'Class 9', 'Class 10', 'Class 11', 'Class 12'],
     this.feeTypesList = const ['Tuition Fee', 'Lab Fee', 'Library Fee', 'Exam Fee', 'Transport Fee'],
     required this.kpis,
@@ -572,7 +572,7 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
   Future<Map<String, dynamic>> createBatchCohortSchedules({
     required String targetClass,
     String targetSection = 'All Sections',
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     bool autoDeductAdvanceCredit = true,
     bool sendParentEmail = true,
   }) async {

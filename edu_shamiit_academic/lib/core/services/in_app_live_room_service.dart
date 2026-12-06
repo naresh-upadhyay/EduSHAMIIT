@@ -449,8 +449,22 @@ class InAppLiveRoomService extends ChangeNotifier {
       return;
     }
 
-    _isScreenSharing = !_isScreenSharing;
-    await _room?.localParticipant?.setScreenShareEnabled(_isScreenSharing);
+    final targetState = !_isScreenSharing;
+    try {
+      if (targetState) {
+        final ready = await ScreenShareService.prepareForScreenShare();
+        if (!ready) return;
+        await _room?.localParticipant?.setScreenShareEnabled(true);
+      } else {
+        await _room?.localParticipant?.setScreenShareEnabled(false);
+        await ScreenShareService.stopService();
+      }
+      _isScreenSharing = targetState;
+    } catch (e) {
+      debugPrint('[LiveKitService] toggleScreenShare error: $e');
+      await ScreenShareService.stopService();
+      _isScreenSharing = false;
+    }
     notifyListeners();
     _roomUpdateController.add(null);
   }

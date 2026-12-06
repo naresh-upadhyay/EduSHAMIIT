@@ -3142,9 +3142,14 @@ async def toggle_recording(
 @router.get("/live-classes/join-code/{code}/preview")
 async def preview_join_code(
     code: str,
+    request: Request,
     school_id: Optional[str] = None,
 ):
     """Public or student preview of meeting information prior to joining."""
+    school_id = (
+        (school_id or "").strip()
+        or (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    )
     if not school_id:
         raise HTTPException(status_code=400, detail="school_id is required to preview meeting code")
     rows = await exec_sql(
@@ -3203,6 +3208,7 @@ async def clear_recent_codes(
 
 @router.post("/live-classes/guest/request")
 async def request_guest_join(
+    request: Request,
     payload: Dict[str, Any] = Body(...),
 ):
     """Submit external guest join request with temporary identity."""
@@ -3212,7 +3218,10 @@ async def request_guest_join(
     purpose = payload.get("purpose", "Guest Speaker")
     organization = payload.get("organization")
     options = payload.get("options", {})
-    school_id = payload.get("school_id")
+    school_id = (
+        (str(payload.get("school_id") or "")).strip()
+        or (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    )
     if not school_id:
         raise HTTPException(status_code=400, detail="school_id is required for guest join request")
 
@@ -3256,9 +3265,14 @@ async def request_guest_join(
 
 @router.get("/live-classes/guest/upcoming-sessions")
 async def get_upcoming_guest_sessions(
+    request: Request,
     school_id: Optional[str] = None,
 ):
     """Fetch scheduled guest-accessible upcoming lectures and expert talks."""
+    school_id = (
+        (school_id or "").strip()
+        or (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    )
     if not school_id:
         raise HTTPException(status_code=400, detail="school_id is required")
     rows = await exec_sql(

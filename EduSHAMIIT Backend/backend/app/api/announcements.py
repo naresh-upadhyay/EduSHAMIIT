@@ -3,7 +3,7 @@ from typing import Optional, List
 from datetime import datetime
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_permission
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
@@ -40,10 +40,19 @@ class AnnouncementUpdate(BaseModel):
 # ===========================================================
 
 @router.get("/stats")
-async def get_announcement_stats(user=Depends(require_super_admin_or_director)):
+async def get_announcement_stats(
+    school_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
     sb = get_supabase()
+    is_cross_inst = is_cross_institution_caller(user)
     try:
-        res = await sb.table("notifications").select("id, status").eq("category", "announcement").aexecute()
+        q = sb.table("notifications").select("id, status, school_id").eq("category", "announcement")
+        if not is_cross_inst:
+            q = q.eq("school_id", resolve_school_id(user))
+        elif school_id and school_id not in ("All Institutions", "Global"):
+            q = q.eq("school_id", school_id)
+        res = await q.aexecute()
         rows = res.data or []
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database query failed: {e}")
@@ -82,9 +91,12 @@ async def list_announcements(
     sb = get_supabase()
     q = sb.table("notifications").select("*").eq("category", "announcement").count("exact")
 
-    if school_id and school_id != "All Institutions":
-        if school_id != "Global":
-            q = q.eq("school_id", school_id)
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        eff_school = resolve_school_id(user, None if school_id in (None, "", "All Institutions", "Global") else school_id)
+        q = q.eq("school_id", eff_school)
+    elif school_id and school_id not in ("All Institutions", "Global"):
+        q = q.eq("school_id", school_id)
 
     if search:
         clean_search = sanitize_search_input(search)
@@ -124,12 +136,18 @@ async def list_announcements(
 @router.post("")
 async def create_announcement(announcement: AnnouncementCreate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    is_cross_inst = is_cross_institution_caller(user)
+    target_school = (
+        announcement.school_id
+        if is_cross_inst
+        else resolve_school_id(user, announcement.school_id)
+    )
 
     payload = {
         "title": announcement.title,
         "message": announcement.description or announcement.title,
         "category": "announcement",
-        "school_id": announcement.school_id,
+        "school_id": target_school,
         "is_read": False,
         "created_at": datetime.utcnow().isoformat()
     }
@@ -145,13 +163,21 @@ async def create_announcement(announcement: AnnouncementCreate, user=Depends(req
 @router.put("/{id}")
 async def update_announcement(id: str, announcement: AnnouncementUpdate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        caller_school = resolve_school_id(user)
+        existing = await sb.table("notifications").select("id, school_id").eq("id", id).maybe_single().aexecute()
+        if not existing.data:
+            raise HTTPException(status_code=404, detail="Announcement not found")
+        if str(existing.data.get("school_id") or "") != caller_school:
+            raise HTTPException(status_code=403, detail="Access denied: Announcement belongs to another institute")
 
     payload = {}
     if announcement.title is not None:
         payload["title"] = announcement.title
     if announcement.description is not None:
         payload["message"] = announcement.description
-    if announcement.school_id is not None:
+    if announcement.school_id is not None and is_cross_inst:
         payload["school_id"] = announcement.school_id
 
     payload["updated_at"] = datetime.utcnow().isoformat()
@@ -167,6 +193,14 @@ async def update_announcement(id: str, announcement: AnnouncementUpdate, user=De
 @router.delete("/{id}")
 async def delete_announcement(id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        caller_school = resolve_school_id(user)
+        existing = await sb.table("notifications").select("id, school_id").eq("id", id).maybe_single().aexecute()
+        if not existing.data:
+            raise HTTPException(status_code=404, detail="Announcement not found")
+        if str(existing.data.get("school_id") or "") != caller_school:
+            raise HTTPException(status_code=403, detail="Access denied: Announcement belongs to another institute")
     try:
         await sb.table("notifications").delete().eq("id", id).aexecute()
         return {"success": True, "message": "Announcement deleted successfully"}

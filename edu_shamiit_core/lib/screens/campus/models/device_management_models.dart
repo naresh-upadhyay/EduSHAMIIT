@@ -2123,7 +2123,7 @@ class DeviceScheduleItem {
     this.recurrenceType = 'daily',
     this.recurrenceLabel = 'Daily (Every day)',
     this.timeWindowLabel = '07:00 AM - 06:00 PM',
-    this.validityLabel = '01 Jan 2025 - No End Date',
+    this.validityLabel = 'Ongoing - No End Date',
     this.startTime,
     this.endTime,
     this.daysOfWeek = const [1, 2, 3, 4, 5],
@@ -2166,7 +2166,7 @@ class DeviceScheduleItem {
       recurrenceType: json['recurrence_type']?.toString() ?? 'daily',
       recurrenceLabel: json['recurrence_label']?.toString() ?? 'Daily (Every day)',
       timeWindowLabel: json['time_window_label']?.toString() ?? '07:00 AM - 06:00 PM',
-      validityLabel: json['validity_label']?.toString() ?? '01 Jan 2025 - No End Date',
+      validityLabel: json['validity_label']?.toString() ?? 'Ongoing - No End Date',
       startTime: json['start_time']?.toString(),
       endTime: json['end_time']?.toString(),
       daysOfWeek: days.isNotEmpty ? days : const [1, 2, 3, 4, 5],
@@ -3268,7 +3268,7 @@ class HealthSystemStatus {
     this.commandService = 'Healthy',
     this.diagnosticsWorker = 'Running',
     this.databaseTelemetry = 'Healthy',
-    this.lastDataReceived = '10 Jan 2025, 02:18 PM',
+    this.lastDataReceived = '—',
   });
 
   factory HealthSystemStatus.fromJson(Map<String, dynamic> json) {
@@ -3278,7 +3278,7 @@ class HealthSystemStatus {
       commandService: json['command_service']?.toString() ?? 'Healthy',
       diagnosticsWorker: json['diagnostics_worker']?.toString() ?? 'Running',
       databaseTelemetry: json['database_telemetry']?.toString() ?? 'Healthy',
-      lastDataReceived: json['last_data_received']?.toString() ?? '10 Jan 2025, 02:18 PM',
+      lastDataReceived: json['last_data_received']?.toString() ?? '—',
     );
   }
 }
@@ -3330,7 +3330,7 @@ class DeviceHealthItem {
       healthStatus: json['health_status']?.toString() ?? 'healthy',
       uptime: json['uptime']?.toString() ?? '99.5%',
       uptimePct: (json['uptime_pct'] as num?)?.toDouble() ?? 99.5,
-      lastSeen: json['last_seen']?.toString() ?? '10 Jan 2025, 02:17 PM',
+      lastSeen: json['last_seen']?.toString() ?? '—',
       issuesAlerts: json['issues_alerts']?.toString() ?? '-',
       responseLatencyMs: (json['response_latency_ms'] as num?)?.toInt() ?? 45,
       firmwareVersion: json['firmware_version']?.toString() ?? 'v2.4.1',
@@ -3648,7 +3648,7 @@ class CampusGatewayItem {
     this.firmwareVersion = 'v2.3.1',
     this.firmwareUpdateAvailable = 'v2.4.0',
     this.dataThroughputMbMin = 2.8,
-    this.lastHeartbeat = '10 Jan 2025, 02:18 PM',
+    this.lastHeartbeat = '—',
   });
 
   factory CampusGatewayItem.fromJson(Map<String, dynamic> json) {
@@ -3668,7 +3668,7 @@ class CampusGatewayItem {
       firmwareVersion: json['firmware_version']?.toString() ?? 'v2.3.1',
       firmwareUpdateAvailable: json['firmware_update_available']?.toString(),
       dataThroughputMbMin: (json['data_throughput_mb_min'] as num?)?.toDouble() ?? 1.6,
-      lastHeartbeat: json['last_heartbeat']?.toString() ?? '10 Jan 2025, 02:18 PM',
+      lastHeartbeat: json['last_heartbeat']?.toString() ?? '—',
     );
   }
 
@@ -3735,7 +3735,7 @@ class ThirdPartyIntegrationItem {
     this.connectedDevicesCount = 0,
     this.status = 'active',
     this.isActive = true,
-    this.lastSync = '10 Jan 2025, 02:10 PM',
+    this.lastSync = '—',
   });
 
   factory ThirdPartyIntegrationItem.fromJson(Map<String, dynamic> json) {
@@ -3750,7 +3750,7 @@ class ThirdPartyIntegrationItem {
       connectedDevicesCount: (json['connected_devices_count'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? 'active',
       isActive: json['is_active'] != false,
-      lastSync: json['last_sync']?.toString() ?? '10 Jan 2025, 02:10 PM',
+      lastSync: json['last_sync']?.toString() ?? '—',
     );
   }
 }
@@ -3824,7 +3824,7 @@ class IotWebhookItem {
     this.eventTypes = const [],
     this.status = 'active',
     this.retryCount = 3,
-    this.lastDelivery = '10 Jan 2025, 02:15 PM',
+    this.lastDelivery = '—',
     this.lastStatusCode = 200,
   });
 
@@ -3841,7 +3841,7 @@ class IotWebhookItem {
       eventTypes: events,
       status: json['status']?.toString() ?? 'active',
       retryCount: (json['retry_count'] as num?)?.toInt() ?? 3,
-      lastDelivery: json['last_delivery_at']?.toString() ?? '10 Jan 2025, 02:15 PM',
+      lastDelivery: json['last_delivery_at']?.toString() ?? '—',
       lastStatusCode: (json['last_status_code'] as num?)?.toInt() ?? 200,
     );
   }
@@ -3897,7 +3897,7 @@ class IotLogItem {
     required this.event,
     required this.message,
     this.correlationId = 'CORR-001',
-    this.timestamp = '10 Jan 2025, 02:18 PM',
+    this.timestamp = '—',
   });
 
   factory IotLogItem.fromJson(Map<String, dynamic> json) {
@@ -3909,7 +3909,7 @@ class IotLogItem {
       event: json['event']?.toString() ?? '',
       message: json['message']?.toString() ?? '',
       correlationId: json['correlation_id']?.toString() ?? 'CORR-001',
-      timestamp: json['timestamp']?.toString() ?? json['created_at']?.toString() ?? '10 Jan 2025, 02:18 PM',
+      timestamp: json['timestamp']?.toString() ?? json['created_at']?.toString() ?? '—',
     );
   }
 }
@@ -4096,7 +4096,7 @@ class EnterpriseUserAccessItem {
     this.groupName = 'General',
     this.locationScope = 'All Locations',
     this.status = 'Active',
-    this.lastLogin = '10 Jan 2025, 02:18 PM',
+    this.lastLogin = '—',
   });
 
   EnterpriseUserAccessItem copyWith({
@@ -4126,7 +4126,7 @@ class EnterpriseUserAccessItem {
       groupName: json['group_name']?.toString() ?? 'General',
       locationScope: json['location_scope']?.toString() ?? 'All Locations',
       status: json['status']?.toString() ?? 'Active',
-      lastLogin: json['last_login']?.toString() ?? '10 Jan 2025, 02:18 PM',
+      lastLogin: json['last_login']?.toString() ?? '—',
     );
   }
 }
@@ -4312,7 +4312,7 @@ class AccessRequestItem {
     this.priority = 'Medium',
     this.status = 'Pending',
     this.approverName = '',
-    this.createdAt = '10 Jan 2025, 02:18 PM',
+    this.createdAt = '—',
   });
 
   factory AccessRequestItem.fromJson(Map<String, dynamic> json) {
@@ -4328,7 +4328,7 @@ class AccessRequestItem {
       priority: json['priority']?.toString() ?? 'Medium',
       status: json['status']?.toString() ?? 'Pending',
       approverName: json['approver_name']?.toString() ?? '',
-      createdAt: json['created_at']?.toString() ?? '10 Jan 2025, 02:18 PM',
+      createdAt: json['created_at']?.toString() ?? '—',
     );
   }
 }
@@ -4355,7 +4355,7 @@ class SecurityAuditLogItem {
     this.status = 'Success',
     this.ipAddress = '192.168.1.100',
     this.correlationId = 'CORR-SEC-001',
-    this.timestamp = '10 Jan 2025, 02:18 PM',
+    this.timestamp = '—',
   });
 
   factory SecurityAuditLogItem.fromJson(Map<String, dynamic> json) {
@@ -4369,7 +4369,7 @@ class SecurityAuditLogItem {
       status: json['status']?.toString() ?? 'Success',
       ipAddress: json['ip_address']?.toString() ?? '192.168.1.100',
       correlationId: json['correlation_id']?.toString() ?? 'CORR-SEC-001',
-      timestamp: json['timestamp']?.toString() ?? '10 Jan 2025, 02:18 PM',
+      timestamp: json['timestamp']?.toString() ?? '—',
     );
   }
 }

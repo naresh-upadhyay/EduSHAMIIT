@@ -180,6 +180,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             ? Colors.white
             : Colors.black;
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text(isEdit ? 'Edit Category' : 'Create Category',
               style: GoogleFonts.outfit(
                   fontWeight: FontWeight.bold, color: textPrimary)),
@@ -305,8 +306,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 450, maxHeight: 560),
             child: SingleChildScrollView(
@@ -554,6 +554,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text('Delete Category',
               style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
           content: Text(
@@ -841,8 +842,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         final isDark = theme.brightness == Brightness.dark;
 
         return Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           backgroundColor: theme.scaffoldBackgroundColor,
@@ -1035,8 +1035,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 500),
               backgroundColor: theme.scaffoldBackgroundColor,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
@@ -1951,95 +1950,21 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           ),
           const Divider(height: 1, color: Colors.white10),
           // Pagination footer
-          Padding(
+          AppPaginationBar(
+            currentPage: displayPage,
+            totalItems: totalFiltered,
+            pageSize: _pageSize,
+            pageSizes: const [5, 10, 20, 50],
+            itemLabel: 'modules',
+            showContainer: false,
+            surfaceColor: cardBg,
+            accentColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Showing ${totalFiltered == 0 ? 0 : startIndex + 1} to $endIndex of $totalFiltered modules',
-                  style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 16),
-                      color: displayPage > 1 ? textPrimary : textMuted,
-                      onPressed: displayPage > 1
-                          ? () => setState(() => _currentPage = displayPage - 1)
-                          : null,
-                    ),
-                    ...List.generate(maxPage, (index) {
-                      final pageNum = index + 1;
-                      final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 &&
-                          (pageNum - displayPage).abs() > 2 &&
-                          pageNum != 1 &&
-                          pageNum != maxPage) {
-                        if (pageNum == 2 || pageNum == maxPage - 1) {
-                          return Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4.0),
-                            child:
-                                Text('...', style: TextStyle(color: textMuted)),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      }
-                      return InkWell(
-                        onTap: () => setState(() => _currentPage = pageNum),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isCurrent ? accentColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            pageNum.toString(),
-                            style: GoogleFonts.dmSans(
-                              color: isCurrent ? Colors.white : textSecondary,
-                              fontSize: 12,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 16),
-                      color: displayPage < maxPage ? textPrimary : textMuted,
-                      onPressed: displayPage < maxPage
-                          ? () => setState(() => _currentPage = displayPage + 1)
-                          : null,
-                    ),
-                  ],
-                ),
-                AppSearchableDropdown<int>.fromMenuItems(
-                  value: _pageSize,
-                  dropdownColor: cardBg,
-                  style: TextStyle(color: textPrimary, fontSize: 12),
-                  underline: const SizedBox.shrink(),
-                  items: [5, 10, 20, 50].map((int val) {
-                    return DropdownMenuItem<int>(
-                      value: val,
-                      child: Text('$val / page'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _pageSize = val;
-                        _currentPage = 1;
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
+            onPageChanged: (page) => setState(() => _currentPage = page),
+            onPageSizeChanged: (val) => setState(() {
+              _pageSize = val;
+              _currentPage = 1;
+            }),
           ),
         ],
       ),
@@ -2924,98 +2849,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             },
           ),
           const Divider(height: 1, color: Colors.white10),
-          Padding(
+          AppPaginationBar(
+            currentPage: displayPage,
+            totalItems: totalFiltered,
+            pageSize: _categoriesPageSize,
+            pageSizes: const [5, 10, 20, 50],
+            itemLabel: 'categories',
+            showContainer: false,
+            surfaceColor: cardBg,
+            accentColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Showing ${totalFiltered == 0 ? 0 : startIndex + 1} to $endIndex of $totalFiltered categories',
-                  style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 16),
-                      color: displayPage > 1 ? textPrimary : textMuted,
-                      onPressed: displayPage > 1
-                          ? () => setState(
-                              () => _categoriesCurrentPage = displayPage - 1)
-                          : null,
-                    ),
-                    ...List.generate(maxPage, (index) {
-                      final pageNum = index + 1;
-                      final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 &&
-                          (pageNum - displayPage).abs() > 2 &&
-                          pageNum != 1 &&
-                          pageNum != maxPage) {
-                        if (pageNum == 2 || pageNum == maxPage - 1) {
-                          return Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4.0),
-                            child:
-                                Text('...', style: TextStyle(color: textMuted)),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      }
-                      return InkWell(
-                        onTap: () =>
-                            setState(() => _categoriesCurrentPage = pageNum),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isCurrent ? accentColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            pageNum.toString(),
-                            style: GoogleFonts.dmSans(
-                              color: isCurrent ? Colors.white : textSecondary,
-                              fontSize: 12,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 16),
-                      color: displayPage < maxPage ? textPrimary : textMuted,
-                      onPressed: displayPage < maxPage
-                          ? () => setState(
-                              () => _categoriesCurrentPage = displayPage + 1)
-                          : null,
-                    ),
-                  ],
-                ),
-                AppSearchableDropdown<int>.fromMenuItems(
-                  value: _categoriesPageSize,
-                  dropdownColor: cardBg,
-                  style: TextStyle(color: textPrimary, fontSize: 12),
-                  underline: const SizedBox.shrink(),
-                  items: [5, 10, 20, 50].map((int val) {
-                    return DropdownMenuItem<int>(
-                      value: val,
-                      child: Text('$val / page'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _categoriesPageSize = val;
-                        _categoriesCurrentPage = 1;
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
+            onPageChanged: (page) =>
+                setState(() => _categoriesCurrentPage = page),
+            onPageSizeChanged: (val) => setState(() {
+              _categoriesPageSize = val;
+              _categoriesCurrentPage = 1;
+            }),
           ),
         ],
       ),
@@ -4088,98 +3937,21 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             },
           ),
           const Divider(height: 1, color: Colors.white10),
-          Padding(
+          AppPaginationBar(
+            currentPage: displayPage,
+            totalItems: totalFiltered,
+            pageSize: _assignPageSize,
+            pageSizes: const [5, 10, 20, 50],
+            itemLabel: 'modules',
+            showContainer: false,
+            surfaceColor: cardBg,
+            accentColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Showing ${totalFiltered == 0 ? 0 : startIndex + 1} to $endIndex of $totalFiltered modules',
-                  style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 16),
-                      color: displayPage > 1 ? textPrimary : textMuted,
-                      onPressed: displayPage > 1
-                          ? () => setState(
-                              () => _assignCurrentPage = displayPage - 1)
-                          : null,
-                    ),
-                    ...List.generate(maxPage, (index) {
-                      final pageNum = index + 1;
-                      final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 &&
-                          (pageNum - displayPage).abs() > 2 &&
-                          pageNum != 1 &&
-                          pageNum != maxPage) {
-                        if (pageNum == 2 || pageNum == maxPage - 1) {
-                          return Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4.0),
-                            child:
-                                Text('...', style: TextStyle(color: textMuted)),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      }
-                      return InkWell(
-                        onTap: () =>
-                            setState(() => _assignCurrentPage = pageNum),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isCurrent ? accentColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            pageNum.toString(),
-                            style: GoogleFonts.dmSans(
-                              color: isCurrent ? Colors.white : textSecondary,
-                              fontSize: 12,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 16),
-                      color: displayPage < maxPage ? textPrimary : textMuted,
-                      onPressed: displayPage < maxPage
-                          ? () => setState(
-                              () => _assignCurrentPage = displayPage + 1)
-                          : null,
-                    ),
-                  ],
-                ),
-                AppSearchableDropdown<int>.fromMenuItems(
-                  value: _assignPageSize,
-                  dropdownColor: cardBg,
-                  style: TextStyle(color: textPrimary, fontSize: 12),
-                  underline: const SizedBox.shrink(),
-                  items: [5, 10, 20, 50].map((int val) {
-                    return DropdownMenuItem<int>(
-                      value: val,
-                      child: Text('$val / page'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _assignPageSize = val;
-                        _assignCurrentPage = 1;
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
+            onPageChanged: (page) => setState(() => _assignCurrentPage = page),
+            onPageSizeChanged: (val) => setState(() {
+              _assignPageSize = val;
+              _assignCurrentPage = 1;
+            }),
           ),
         ],
       ),
@@ -5112,23 +4884,24 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     textSecondary: textSecondary,
                     width: 130,
                   ),
-                  // Institution Filter
-                  _buildRequestsDropdown(
-                    hint: 'All Institutions',
-                    value: _requestsInstitutionFilter,
-                    items: ['All', ...schoolNames],
-                    onChanged: (val) {
-                      setState(() {
-                        _requestsInstitutionFilter = val ?? 'All';
-                        _requestsCurrentPage = 1;
-                      });
-                    },
-                    cardBg: cardBg,
-                    borderColor: borderColor,
-                    textPrimary: textPrimary,
-                    textSecondary: textSecondary,
-                    width: 160,
-                  ),
+                  if (ApiService.isPlatformMode)
+                    // Institution Filter
+                    _buildRequestsDropdown(
+                      hint: 'All Institutions',
+                      value: _requestsInstitutionFilter,
+                      items: ['All', ...schoolNames],
+                      onChanged: (val) {
+                        setState(() {
+                          _requestsInstitutionFilter = val ?? 'All';
+                          _requestsCurrentPage = 1;
+                        });
+                      },
+                      cardBg: cardBg,
+                      borderColor: borderColor,
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                      width: 160,
+                    ),
                   // Module Filter
                   _buildRequestsDropdown(
                     hint: 'All Modules',
@@ -5407,98 +5180,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             },
           ),
           const Divider(height: 1, color: Colors.white10),
-          Padding(
+          AppPaginationBar(
+            currentPage: displayPage,
+            totalItems: totalFiltered,
+            pageSize: _requestsPageSize,
+            pageSizes: const [5, 10, 20, 50],
+            itemLabel: 'requests',
+            showContainer: false,
+            surfaceColor: cardBg,
+            accentColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Showing ${totalFiltered == 0 ? 0 : startIndex + 1} to $endIndex of $totalFiltered requests',
-                  style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 16),
-                      color: displayPage > 1 ? textPrimary : textMuted,
-                      onPressed: displayPage > 1
-                          ? () => setState(
-                              () => _requestsCurrentPage = displayPage - 1)
-                          : null,
-                    ),
-                    ...List.generate(maxPage, (index) {
-                      final pageNum = index + 1;
-                      final isCurrent = pageNum == displayPage;
-                      if (maxPage > 5 &&
-                          (pageNum - displayPage).abs() > 2 &&
-                          pageNum != 1 &&
-                          pageNum != maxPage) {
-                        if (pageNum == 2 || pageNum == maxPage - 1) {
-                          return Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 4.0),
-                            child:
-                                Text('...', style: TextStyle(color: textMuted)),
-                          );
-                        }
-                        return const SizedBox.shrink();
-                      }
-                      return InkWell(
-                        onTap: () =>
-                            setState(() => _requestsCurrentPage = pageNum),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isCurrent ? accentColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            pageNum.toString(),
-                            style: GoogleFonts.dmSans(
-                              color: isCurrent ? Colors.white : textSecondary,
-                              fontSize: 12,
-                              fontWeight: isCurrent
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 16),
-                      color: displayPage < maxPage ? textPrimary : textMuted,
-                      onPressed: displayPage < maxPage
-                          ? () => setState(
-                              () => _requestsCurrentPage = displayPage + 1)
-                          : null,
-                    ),
-                  ],
-                ),
-                AppSearchableDropdown<int>.fromMenuItems(
-                  value: _requestsPageSize,
-                  dropdownColor: cardBg,
-                  style: TextStyle(color: textPrimary, fontSize: 12),
-                  underline: const SizedBox.shrink(),
-                  items: [5, 10, 20, 50].map((int val) {
-                    return DropdownMenuItem<int>(
-                      value: val,
-                      child: Text('$val / page'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _requestsPageSize = val;
-                        _requestsCurrentPage = 1;
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
+            onPageChanged: (page) =>
+                setState(() => _requestsCurrentPage = page),
+            onPageSizeChanged: (val) => setState(() {
+              _requestsPageSize = val;
+              _requestsCurrentPage = 1;
+            }),
           ),
         ],
       ),

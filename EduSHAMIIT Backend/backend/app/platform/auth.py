@@ -1,0 +1,323 @@
+"""
+Platform Owner Authentication, MFA Verification & School Admin Invitation Activation
+==================================================================================
+Uses shared Supabase Auth credentials (no separate password system) while
+maintaining isolated platform sessions (`platform_admin_sessions`), login history
+(`platform_login_history`), and invite-based school admin onboarding.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import secrets
+import struct
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from jose import jwt
+from pydantic import BaseModel
+
+from app.config import settings
+from app.core.platform_security import (
+    decode_jwt_payload,
+    get_platform_user,
+    record_platform_audit,
+)
+from app.services.db_pool import call_sp
+from app.services.supabase_client import get_supabase
+
+router = APIRouter(prefix="/auth", tags=["Platform Auth"])
+
+JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
+
+
+class PlatformLoginRequest(BaseModel):
+    email: str
+    password: str
+    totp_code: Optional[str] = None
+
+
+class PlatformMfaVerifyRequest(BaseModel):
+    mfa_token: str
+    totp_code: str
+
+
+class AcceptInvitationRequest(BaseModel):
+    token: str
+    password: str
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+
+
+def _verify_totp(secret: str, code: str, window: int = 1, step: int = 30) -> bool:
+    if not secret or not code:
+        return False
+    clean_code = code.strip().replace(" ", "")
+    if not clean_code.isdigit() or len(clean_code) != 6:
+        return False
+    try:
+        padded = secret.strip().upper()
+        padded += "=" * ((8 - len(padded) % 8) % 8)
+        key = base64.b32decode(padded)
+    except Exception:
+        return False
+    counter = int(time.time() // step)
+    for offset in range(-window, window + 1):
+        msg = struct.pack(">Q", counter + offset)
+        digest = hmac.new(key, msg, hashlib.sha1).digest()
+        pos = digest[-1] & 0x0F
+        truncated = struct.unpack(">I", digest[pos : pos + 4])[0] & 0x7FFFFFFF
+        if f"{truncated % 1000000:06d}" == clean_code:
+            return True
+    return False
+
+
+def _parse_ua(request: Request) -> tuple[str, str, str]:
+    ua = request.headers.get("user-agent", "") or ""
+    ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else "127.0.0.1")
+    if "," in ip:
+        ip = ip.split(",")[0].strip()
+    ua_l = ua.lower()
+    device = "Windows" if "windows" in ua_l else ("MacOS" if "mac" in ua_l else ("Linux" if "linux" in ua_l else "Unknown"))
+    browser = "Edge" if "edg" in ua_l else ("Chrome" if "chrome" in ua_l else ("Firefox" if "firefox" in ua_l else "Web/App"))
+    return ip, ua, f"{device}|{browser}"
+
+
+def _mint_platform_jwt(
+    user_id: str,
+    email: str,
+    jti: str,
+    roles: list,
+    mfa_pending: bool = False,
+    hours: int = 12,
+) -> tuple[str, datetime]:
+    exp = datetime.now(timezone.utc) + timedelta(minutes=10 if mfa_pending else hours * 60)
+    token = jwt.encode(
+        {
+            "sub": user_id,
+            "email": email,
+            "role": "platform_owner" if any(r.get("is_system_owner") for r in roles) else "platform_staff",
+            "token_domain": "platform",
+            "jti": jti,
+            "mfa_pending": mfa_pending,
+            "exp": exp,
+        },
+        JWT_SECRET,
+        algorithm="HS256",
+    )
+    return token, exp
+
+
+@router.post("/login")
+async def platform_login(body: PlatformLoginRequest, request: Request):
+    email = body.email.strip().lower()
+    if not email or not body.password:
+        raise HTTPException(status_code=400, detail="Email and password are required")
+
+    ip, ua, dev_browser = _parse_ua(request)
+    device_name, browser_name = dev_browser.split("|", 1)
+    sb = get_supabase()
+
+    try:
+        auth_resp = await sb.auth().sign_in_with_password({"email": email, "password": body.password})
+    except Exception:
+        await call_sp(
+            "fn_platform_record_audit",
+            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB",
+            (None, "platform_user", email, email, None, None, "PLATFORM_LOGIN_FAILED", "platform_auth", email, None, "Invalid credentials", None, ip, ua, "failed", "{}"),
+        )
+        raise HTTPException(status_code=401, detail="Invalid platform credentials")
+
+    user_id = str(auth_resp.user.id)
+    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+        raise HTTPException(status_code=403, detail="This account is not authorized for Platform Owner Administration")
+
+    if str(identity.get("status") or "").lower() != "active":
+        raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+
+    jti = str(uuid.uuid4())
+    roles = identity.get("roles") or []
+
+    # Check MFA if enabled
+    if identity.get("mfa_enabled"):
+        # Verify TOTP if provided, otherwise issue short-lived mfa_pending token
+        totp_ok = False
+        if body.totp_code:
+            from app.services.db_pool import exec_sql
+
+            rows = await exec_sql("SELECT mfa_secret_enc FROM public.platform_users WHERE id = %s::UUID", (user_id,))
+            secret = rows[0]["mfa_secret_enc"] if rows else None
+            totp_ok = _verify_totp(secret or "", body.totp_code)
+            if not totp_ok:
+                await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
+                raise HTTPException(status_code=401, detail="Invalid MFA verification code")
+        else:
+            mfa_token, _ = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=True)
+            return {
+                "success": True,
+                "mfa_required": True,
+                "mfa_token": mfa_token,
+                "data": {"mfa_required": True, "mfa_token": mfa_token},
+            }
+
+    token, exp = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=False)
+    reg = await call_sp(
+        "fn_platform_register_login_session",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
+        (user_id, email, jti, ip, ua, device_name, browser_name, bool(identity.get("mfa_enabled")), exp.isoformat()),
+    )
+
+    await record_platform_audit(
+        identity,
+        "PLATFORM_LOGIN_SUCCESS",
+        "platform_auth",
+        user_id,
+        request=request,
+        metadata={"suspicious": bool((reg or {}).get("is_suspicious")), "device": device_name, "browser": browser_name},
+    )
+
+    return {
+        "success": True,
+        "mfa_required": False,
+        "data": {
+            "token": token,
+            "refresh_token": auth_resp.session.refresh_token if auth_resp.session else None,
+            "session_id": (reg or {}).get("session_id"),
+            "is_suspicious": bool((reg or {}).get("is_suspicious")),
+            "user": identity,
+        },
+    }
+
+
+@router.post("/verify-mfa")
+async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
+    payload = decode_jwt_payload(body.mfa_token)
+    user_id = str(payload["sub"])
+    from app.services.db_pool import exec_sql
+
+    rows = await exec_sql("SELECT email, mfa_secret_enc FROM public.platform_users WHERE id = %s::UUID AND status = 'active'", (user_id,))
+    if not rows:
+        raise HTTPException(status_code=403, detail="Platform account not active")
+    if not _verify_totp(rows[0].get("mfa_secret_enc") or "", body.totp_code):
+        raise HTTPException(status_code=401, detail="Invalid 6-digit MFA code")
+
+    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    jti = str(uuid.uuid4())
+    ip, ua, dev_browser = _parse_ua(request)
+    device_name, browser_name = dev_browser.split("|", 1)
+    token, exp = _mint_platform_jwt(user_id, rows[0]["email"], jti, identity.get("roles") or [], mfa_pending=False)
+    reg = await call_sp(
+        "fn_platform_register_login_session",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
+        (user_id, rows[0]["email"], jti, ip, ua, device_name, browser_name, True, exp.isoformat()),
+    )
+    await record_platform_audit(identity, "PLATFORM_MFA_VERIFIED", "platform_auth", user_id, request=request)
+    return {
+        "success": True,
+        "data": {"token": token, "session_id": (reg or {}).get("session_id"), "user": identity},
+    }
+
+
+@router.get("/me")
+async def platform_me(platform_user: Dict[str, Any] = Depends(get_platform_user)):
+    return {"success": True, "data": platform_user}
+
+
+@router.post("/logout")
+async def platform_logout(request: Request, platform_user: Dict[str, Any] = Depends(get_platform_user)):
+    jti = platform_user.get("token_jti")
+    if jti:
+        from app.services.db_pool import exec_sql
+
+        rows = await exec_sql(
+            "SELECT id FROM public.platform_admin_sessions WHERE token_jti = %s AND platform_user_id = %s::UUID LIMIT 1",
+            (jti, platform_user["id"]),
+        )
+        if rows:
+            await call_sp(
+                "fn_platform_revoke_session",
+                "%s::UUID, %s::UUID, %s",
+                (str(rows[0]["id"]), platform_user["id"], "User logged out"),
+            )
+    await record_platform_audit(platform_user, "PLATFORM_LOGOUT", "platform_auth", platform_user["id"], request=request)
+    return {"success": True, "message": "Logged out successfully"}
+
+
+@router.get("/invitation/{token}")
+async def get_invitation_info(token: str):
+    token_hash = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+    from app.services.db_pool import exec_sql
+
+    rows = await exec_sql(
+        """
+        SELECT i.email, i.full_name, i.status, i.expires_at, s.name AS school_name, s.school_code
+        FROM public.school_admin_invitations i
+        JOIN public.schools s ON s.id = i.school_id
+        WHERE i.invitation_token_hash = %s
+        LIMIT 1
+        """,
+        (token_hash,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Invitation token not found")
+    return {"success": True, "data": rows[0]}
+
+
+@router.post("/accept-invitation")
+async def accept_school_admin_invitation(body: AcceptInvitationRequest, request: Request):
+    """Invited primary school admin sets their own password and activates their account."""
+    if not body.password or len(body.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters long")
+
+    token_hash = hashlib.sha256(body.token.strip().encode("utf-8")).hexdigest()
+    from app.services.db_pool import exec_sql
+
+    rows = await exec_sql(
+        "SELECT id, school_id, email, full_name, status, expires_at FROM public.school_admin_invitations WHERE invitation_token_hash = %s LIMIT 1",
+        (token_hash,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Invalid invitation token")
+    inv = rows[0]
+    if inv["status"] != "pending":
+        raise HTTPException(status_code=400, detail=f"Invitation is already {inv['status']}")
+
+    sb = get_supabase()
+    try:
+        auth_resp = await sb.auth().admin_create_user(
+            {
+                "email": inv["email"],
+                "password": body.password,
+                "email_confirm": True,
+                "app_metadata": {"role": "admin", "school_id": str(inv["school_id"])},
+            }
+        )
+        auth_uid = str(auth_resp.user.id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to provision auth account: {exc}")
+
+    res = await call_sp(
+        "fn_platform_accept_school_invitation",
+        "%s, %s::UUID, %s, %s",
+        (token_hash, auth_uid, body.full_name or inv["full_name"], body.phone),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Activation failed"))
+
+    await record_platform_audit(
+        None,
+        "SCHOOL_ADMIN_ACTIVATED",
+        "school_admin_invitations",
+        str(inv["id"]),
+        target_school_id=str(inv["school_id"]),
+        target_user_id=auth_uid,
+        request=request,
+        metadata={"email": inv["email"]},
+    )
+    return {"success": True, "message": "School admin account activated. You may now sign in.", "data": res}

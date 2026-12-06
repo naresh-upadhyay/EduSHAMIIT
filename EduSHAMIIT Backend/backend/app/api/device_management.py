@@ -484,7 +484,7 @@ class GenerateEnergyReportRequest(BaseModel):
     report_title: str
     template_type: str
     scope_type: str = "campus"
-    scope_id: str = "Greenwood High School"
+    scope_id: str = ""
     date_from: str
     date_to: str
     file_format: str = "pdf"

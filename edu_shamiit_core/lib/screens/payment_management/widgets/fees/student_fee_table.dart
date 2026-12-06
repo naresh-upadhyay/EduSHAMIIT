@@ -79,7 +79,10 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
 
     final students = state.studentFeesRoster;
     final allSelected = students.isNotEmpty &&
-        state.selectedStudentIds.length == students.length;
+        students.every((s) => state.selectedStudentIds.contains(s.studentId));
+    final someSelected = students.isNotEmpty &&
+        students.any((s) => state.selectedStudentIds.contains(s.studentId)) &&
+        !allSelected;
 
     return Container(
       decoration: BoxDecoration(
@@ -143,6 +146,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 920),
                             child: DataTable(
+                              showCheckboxColumn: false,
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,
                               dataRowMaxHeight: 58,
@@ -156,9 +160,12 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                               columns: [
                                 DataColumn(
                                   label: Checkbox(
-                                    value: allSelected,
-                                    onChanged: (v) =>
-                                        notifier.toggleSelectAll(v ?? false),
+                                    tristate: true,
+                                    value: allSelected
+                                        ? true
+                                        : (someSelected ? null : false),
+                                    onChanged: (_) =>
+                                        notifier.toggleSelectAll(!allSelected),
                                   ),
                                 ),
                                 DataColumn(

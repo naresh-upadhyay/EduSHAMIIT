@@ -1,7 +1,9 @@
+import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'package:edu_shamiit_admin/services/hr_template_presets.dart';
 import 'institutional_document_renderer.dart';
@@ -41,6 +43,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
   String _selectedCategory = 'Employee Policies';
   String _selectedVarCategory = 'All';
   int _activeStudioTab = 0; // 0: Editor & Tags, 1: Live Letterhead Preview
+  bool _mobileShowEditor = false;
 
   List<String> _standardTypes = [
     'Warning Letter',
@@ -73,7 +76,10 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
     HRLookupHelper.instance.addListener(_onLookupsChanged);
     _loadDynamicLookups();
     if (widget.initialTemplate != null) {
+      _mobileShowEditor = true;
       _selectTemplate(widget.initialTemplate!);
+    } else if (widget.initialTemplateId != null) {
+      _mobileShowEditor = true;
     }
     _fetchTemplates();
   }
@@ -204,6 +210,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
       _descController.text = preset.description;
       _contentController.text = preset.contentHtml.trim();
       _activeStudioTab = 0;
+      _mobileShowEditor = true;
     });
   }
 
@@ -374,9 +381,12 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Deactivate Template'),
-        content: Text(
-            'Are you sure you want to deactivate "$name"? It will be hidden from new issuances.'),
+        content: SingleChildScrollView(
+          child: Text(
+              'Are you sure you want to deactivate "$name"? It will be hidden from new issuances.'),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -433,9 +443,16 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final size = MediaQuery.of(context).size;
-    final dialogWidth = (size.width * 0.94).clamp(920.0, 1260.0);
-    final dialogHeight = (size.height * 0.90).clamp(620.0, 840.0);
+    final size = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final isCompact = size.width < 820;
+    final dialogWidth = isCompact
+        ? size.width - 16
+        : (size.width * 0.94).clamp(760.0, 1260.0);
+    final dialogHeight = math.min(
+      840.0,
+      (size.height - kbBottom - 20).clamp(260.0, size.height * 0.92),
+    );
 
     final filteredTemplates = _templates.where((t) {
       final q = _searchController.text.trim().toLowerCase();
@@ -446,9 +463,212 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
       return name.contains(q) || type.contains(q) || code.contains(q);
     }).toList();
 
+    Widget buildLibraryPane({required bool fullWidth}) {
+      return Container(
+        width: fullWidth ? double.infinity : 320,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
+          border: fullWidth
+              ? null
+              : Border(
+                  right: BorderSide(
+                      color: isDark
+                          ? const Color(0xFF1E293B)
+                          : const Color(0xFFE2E8F0)),
+                ),
+        ),
+        padding: EdgeInsets.all(isCompact ? 12 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: 'Search templates...',
+                hintStyle: const TextStyle(fontSize: 12),
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                filled: true,
+                fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('TEMPLATES (${filteredTemplates.length})',
+                    style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF64748B))),
+                InkWell(
+                  onTap: () => _createNewTemplate(),
+                  child: Text('+ New',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filteredTemplates.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.folder_open_rounded,
+                                  size: 36, color: Colors.grey),
+                              const SizedBox(height: 8),
+                              const Text('No templates found',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
+                              const SizedBox(height: 10),
+                              TextButton(
+                                onPressed: () => _createNewTemplate(),
+                                child: const Text('Create from Preset',
+                                    style: TextStyle(fontSize: 12)),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: filteredTemplates.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (ctx, idx) {
+                            final item = filteredTemplates[idx];
+                            final isSelected =
+                                _selectedTemplate?['id'] == item['id'];
+                            final tType = item['template_type'] ?? 'Template';
+                            final typeColor = _getTypeColor(tType);
+
+                            return InkWell(
+                              onTap: () {
+                                _selectTemplate(item);
+                                if (isCompact) {
+                                  setState(() => _mobileShowEditor = true);
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(10),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? (isDark
+                                          ? const Color(0xFF1E1B4B)
+                                          : const Color(0xFFEEF2FF))
+                                      : (isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? Theme.of(context).colorScheme.primary
+                                        : (isDark
+                                            ? const Color(0xFF334155)
+                                            : const Color(0xFFE2E8F0)),
+                                    width: isSelected ? 1.6 : 1.0,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: typeColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            item['template_name'] ??
+                                                'Untitled Template',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w600,
+                                              color: isSelected
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                  : (isDark
+                                                      ? Colors.white
+                                                      : const Color(
+                                                          0xFF0F172A)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Flexible(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: typeColor
+                                                  .withValues(alpha: 0.1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              tType,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: typeColor),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          item['template_code'] ?? '',
+                                          style: TextStyle(
+                                              fontSize: 10,
+                                              color: isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B)),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 1280),
       child: Container(
         width: dialogWidth,
         height: dialogHeight,
@@ -460,7 +680,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
           children: [
             // Top Master Header
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 14 : 24,
+                  vertical: isCompact ? 12 : 16),
               decoration: BoxDecoration(
                 color:
                     isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
@@ -479,7 +701,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: EdgeInsets.all(isCompact ? 8 : 10),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
@@ -491,18 +713,20 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
                             ),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.auto_stories_rounded,
-                              color: Colors.white, size: 22),
+                          child: Icon(Icons.auto_stories_rounded,
+                              color: Colors.white, size: isCompact ? 18 : 22),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'HR Document & Letter Templates Studio',
+                                isCompact
+                                    ? 'Templates Studio'
+                                    : 'HR Document & Letter Templates Studio',
                                 style: TextStyle(
-                                  fontSize: 17,
+                                  fontSize: isCompact ? 15 : 17,
                                   fontWeight: FontWeight.bold,
                                   color: isDark
                                       ? Colors.white
@@ -510,23 +734,25 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Design and issue legally compliant institutional letters with real-world formatting & dynamic tags.',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? const Color(0xFF94A3B8)
-                                        : const Color(0xFF64748B)),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              if (!isCompact) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Design and issue legally compliant institutional letters with real-world formatting & dynamic tags.',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 8),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -534,21 +760,22 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
                         onPressed: () => _createNewTemplate(),
                         icon: const Icon(Icons.add_rounded,
                             size: 16, color: Colors.white),
-                        label: const Text('Create New Template',
-                            style: TextStyle(
+                        label: Text(
+                            isCompact ? 'New' : 'Create New Template',
+                            style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor:
                               Theme.of(context).colorScheme.primary,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: isCompact ? 10 : 14, vertical: 10),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 6),
                       IconButton(
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close_rounded),
@@ -560,532 +787,385 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog>
               ),
             ),
 
-            // Body: 2-Column Studio
+            // Body: 2-Column on desktop/tablet, toggleable single pane on compact
             Expanded(
-              child: Row(
-                children: [
-                  // Left Pane: Templates Library List (30% width)
-                  Container(
-                    width: 320,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF13182C)
-                          : const Color(0xFFF8FAFC),
-                      border: Border(
-                        right: BorderSide(
-                            color: isDark
-                                ? const Color(0xFF1E293B)
-                                : const Color(0xFFE2E8F0)),
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: isCompact && !_mobileShowEditor
+                  ? buildLibraryPane(fullWidth: true)
+                  : Row(
                       children: [
-                        // Search bar
-                        TextField(
-                          controller: _searchController,
-                          onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(
-                            hintText: 'Search templates...',
-                            hintStyle: const TextStyle(fontSize: 12),
-                            prefixIcon:
-                                const Icon(Icons.search_rounded, size: 18),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                            filled: true,
-                            fillColor:
-                                isDark ? const Color(0xFF1E293B) : Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('TEMPLATES (${filteredTemplates.length})',
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF64748B))),
-                            InkWell(
-                              onTap: () => _createNewTemplate(),
-                              child: Text('+ New',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
-                                      fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
+                        if (!isCompact) buildLibraryPane(fullWidth: false),
                         Expanded(
-                          child: _isLoading
-                              ? const Center(child: CircularProgressIndicator())
-                              : filteredTemplates.isEmpty
-                                  ? Center(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(Icons.folder_open_rounded,
-                                              size: 36, color: Colors.grey),
-                                          const SizedBox(height: 8),
-                                          const Text('No templates found',
-                                              style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: Colors.grey)),
-                                          const SizedBox(height: 10),
-                                          TextButton(
-                                            onPressed: () =>
-                                                _createNewTemplate(),
-                                            child: const Text(
-                                                'Create from Preset',
-                                                style: TextStyle(fontSize: 12)),
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                  : ListView.separated(
-                                      itemCount: filteredTemplates.length,
-                                      separatorBuilder: (_, __) =>
-                                          const SizedBox(height: 8),
-                                      itemBuilder: (ctx, idx) {
-                                        final item = filteredTemplates[idx];
-                                        final isSelected =
-                                            _selectedTemplate?['id'] ==
-                                                item['id'];
-                                        final tType =
-                                            item['template_type'] ?? 'Template';
-                                        final typeColor = _getTypeColor(tType);
-
-                                        return InkWell(
-                                          onTap: () => _selectTemplate(item),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          child: AnimatedContainer(
-                                            duration: const Duration(
-                                                milliseconds: 200),
-                                            padding: const EdgeInsets.all(12),
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? (isDark
-                                                      ? const Color(0xFF1E1B4B)
-                                                      : const Color(0xFFEEF2FF))
-                                                  : (isDark
-                                                      ? const Color(0xFF1E293B)
-                                                      : Colors.white),
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              border: Border.all(
-                                                color: isSelected
-                                                    ? Theme.of(context)
-                                                        .colorScheme
-                                                        .primary
-                                                    : (isDark
-                                                        ? const Color(
-                                                            0xFF334155)
-                                                        : const Color(
-                                                            0xFFE2E8F0)),
-                                                width: isSelected ? 1.6 : 1.0,
-                                              ),
-                                            ),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Container(
-                                                      width: 8,
-                                                      height: 8,
-                                                      decoration: BoxDecoration(
-                                                        color: typeColor,
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 6),
-                                                    Expanded(
-                                                      child: Text(
-                                                        item['template_name'] ??
-                                                            'Untitled Template',
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          fontWeight: isSelected
-                                                              ? FontWeight.bold
-                                                              : FontWeight.w600,
-                                                          color: isSelected
-                                                              ? Theme.of(
-                                                                      context)
-                                                                  .colorScheme
-                                                                  .primary
-                                                              : (isDark
-                                                                  ? Colors.white
-                                                                  : const Color(
-                                                                      0xFF0F172A)),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment
-                                                          .spaceBetween,
-                                                  children: [
-                                                    Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: typeColor
-                                                            .withValues(
-                                                                alpha: 0.1),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(4),
-                                                      ),
-                                                      child: Text(
-                                                        tType,
-                                                        style: TextStyle(
-                                                            fontSize: 10,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            color: typeColor),
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      item['template_code'] ??
-                                                          '',
-                                                      style: TextStyle(
-                                                          fontSize: 10,
-                                                          color: isDark
-                                                              ? const Color(
-                                                                  0xFF94A3B8)
-                                                              : const Color(
-                                                                  0xFF64748B)),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Right Pane: The Template Studio (70% width)
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Metadata Controls Bar
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
-                          decoration: BoxDecoration(
-                            color:
-                                isDark ? const Color(0xFF13182C) : Colors.white,
-                            border: Border(
-                              bottom: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF1E293B)
-                                      : const Color(0xFFE2E8F0)),
-                            ),
-                          ),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Row(
-                                children: [
-                                  // Template Name Field
-                                  Expanded(
-                                    flex: 5,
-                                    child: TextField(
-                                      controller: _nameController,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14),
-                                      decoration: InputDecoration(
-                                        labelText: 'Template Title / Name *',
-                                        hintText:
-                                            'e.g. Formal Disciplinary & Performance Warning Notice',
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 12),
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8)),
-                                      ),
+                              if (isCompact)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1E293B)
+                                        : const Color(0xFFF1F5F9),
+                                    border: Border(
+                                      bottom: BorderSide(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0)),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
-                                  // Letter Type Dropdown
-                                  Expanded(
-                                    flex: 3,
-                                    child: InputDecorator(
-                                      decoration: InputDecoration(
-                                        labelText: 'Letter Type *',
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 8),
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8)),
-                                      ),
-                                      child: DropdownButtonHideUnderline(
-                                        child: AppSearchableDropdown<
-                                            String>.fromMenuItems(
-                                          value: _templateType,
-                                          isExpanded: true,
-                                          isDense: true,
-                                          items: _standardTypes.map((type) {
-                                            return DropdownMenuItem(
-                                              value: type,
-                                              child: Text(type,
-                                                  style: const TextStyle(
-                                                      fontSize: 12)),
-                                            );
-                                          }).toList(),
-                                          onChanged: _onTypeChanged,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  // Code Field
-                                  Expanded(
-                                    flex: 2,
-                                    child: TextField(
-                                      controller: _codeController,
-                                      style: const TextStyle(
-                                          fontFamily: 'monospace',
-                                          fontSize: 12),
-                                      decoration: InputDecoration(
-                                        labelText: 'Code *',
-                                        hintText: 'TMPL-WARN-01',
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 12),
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8)),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  // Category Selector
-                                  Row(
-                                    children: [
-                                      const Text('Category: ',
+                                  child: InkWell(
+                                    onTap: () => setState(
+                                        () => _mobileShowEditor = false),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.arrow_back_rounded,
+                                            size: 16,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'All Templates (${filteredTemplates.length})',
                                           style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold)),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        height: 32,
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 10),
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                          border: Border.all(
-                                              color: isDark
-                                                  ? const Color(0xFF334155)
-                                                  : const Color(0xFFCBD5E1)),
-                                        ),
-                                        child: DropdownButtonHideUnderline(
-                                          child: AppSearchableDropdown<
-                                              String>.fromMenuItems(
-                                            value: _selectedCategory,
-                                            isDense: true,
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                color: isDark
-                                                    ? Colors.white
-                                                    : Colors.black),
-                                            items: _standardCategories
-                                                .map((c) => DropdownMenuItem(
-                                                    value: c, child: Text(c)))
-                                                .toList(),
-                                            onChanged: (v) => setState(() =>
-                                                _selectedCategory =
-                                                    v ?? _selectedCategory),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  // Preset quick-loader button
-                                  OutlinedButton.icon(
-                                    onPressed: _loadPresetForCurrentType,
-                                    icon: Icon(Icons.auto_awesome,
-                                        size: 14,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary),
-                                    label: Text(
-                                        'Load Standard $_templateType Preset',
-                                        style: TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.bold,
                                             color: Theme.of(context)
                                                 .colorScheme
-                                                .primary)),
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 12, vertical: 6),
-                                      side: BorderSide(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(6)),
+                                                .primary,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                                ),
+                                Expanded(
+                                  child: isCompact
+                                      ? SingleChildScrollView(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              _buildMetadataControls(
+                                                  isDark, true),
+                                              _buildStudioTabsBar(isDark, true),
+                                              SizedBox(
+                                                height: 360,
+                                                child: _activeStudioTab == 0
+                                                    ? _buildComposeAndTagsView(
+                                                        isDark)
+                                                    : _buildLiveLetterheadPreview(
+                                                        isDark),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            _buildMetadataControls(
+                                                isDark, false),
+                                            _buildStudioTabsBar(isDark, false),
+                                            Expanded(
+                                              child: _activeStudioTab == 0
+                                                  ? _buildComposeAndTagsView(
+                                                      isDark)
+                                                  : _buildLiveLetterheadPreview(
+                                                      isDark),
+                                            ),
+                                          ],
+                                        ),
+                                ),
 
-                        // Studio Tab Switcher (Compose vs Live Letterhead Preview)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF0F172A)
-                                : const Color(0xFFF1F5F9),
-                            border: Border(
-                              bottom: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF1E293B)
-                                      : const Color(0xFFE2E8F0)),
+                                // Studio Footer Actions Bar
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: isCompact ? 12 : 20,
+                                      vertical: isCompact ? 10 : 12),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF13182C)
+                                        : Colors.white,
+                                    border: Border(
+                                      top: BorderSide(
+                                          color: isDark
+                                              ? const Color(0xFF1E293B)
+                                              : const Color(0xFFE2E8F0)),
+                                    ),
+                                  ),
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      if (_selectedTemplate != null)
+                                        TextButton.icon(
+                                          onPressed: _isSaving
+                                              ? null
+                                              : _deleteTemplate,
+                                          icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 16,
+                                              color: Colors.red),
+                                          label: Text(
+                                              isCompact
+                                                  ? 'Deactivate'
+                                                  : 'Deactivate Template',
+                                              style: const TextStyle(
+                                                  color: Colors.red,
+                                                  fontSize: 12)),
+                                        )
+                                      else
+                                        const Text('New Template (Unsaved)',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF64748B),
+                                                fontStyle: FontStyle.italic)),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          OutlinedButton(
+                                            onPressed: _isSaving
+                                                ? null
+                                                : () => Navigator.pop(context),
+                                            child: const Text('Close'),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          ElevatedButton.icon(
+                                            onPressed: _isSaving
+                                                ? null
+                                                : _saveTemplate,
+                                            icon: _isSaving
+                                                ? const SizedBox(
+                                                    width: 14,
+                                                    height: 14,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                            color:
+                                                                Colors.white))
+                                                : const Icon(Icons.save_rounded,
+                                                    size: 16,
+                                                    color: Colors.white),
+                                            label: Text(
+                                              _isSaving
+                                                  ? 'Saving...'
+                                                  : (_selectedTemplate == null
+                                                      ? (isCompact
+                                                          ? 'Save'
+                                                          : 'Save & Create Template')
+                                                      : (isCompact
+                                                          ? 'Update'
+                                                          : 'Update Template')),
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.bold),
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              padding: EdgeInsets.symmetric(
+                                                  horizontal:
+                                                      isCompact ? 14 : 20,
+                                                  vertical: 12),
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              _buildStudioTab(0, 'Compose & Variables',
-                                  Icons.edit_note_rounded, isDark),
-                              const SizedBox(width: 8),
-                              _buildStudioTab(1, 'Live Institutional Preview',
-                                  Icons.visibility_rounded, isDark),
-                            ],
-                          ),
-                        ),
+                        ],
+                      ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-                        // Studio Main Body
-                        Expanded(
-                          child: _activeStudioTab == 0
-                              ? _buildComposeAndTagsView(isDark)
-                              : _buildLiveLetterheadPreview(isDark),
-                        ),
+  Widget _buildMetadataControls(bool isDark, bool isCompact) {
+    final nameField = TextField(
+      controller: _nameController,
+      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: 'Template Title / Name *',
+        hintText: 'e.g. Formal Disciplinary & Performance Warning Notice',
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
 
-                        // Studio Footer Actions Bar
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 12),
-                          decoration: BoxDecoration(
-                            color:
-                                isDark ? const Color(0xFF13182C) : Colors.white,
-                            border: Border(
-                              top: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF1E293B)
-                                      : const Color(0xFFE2E8F0)),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              if (_selectedTemplate != null)
-                                TextButton.icon(
-                                  onPressed: _isSaving ? null : _deleteTemplate,
-                                  icon: const Icon(Icons.delete_outline_rounded,
-                                      size: 16, color: Colors.red),
-                                  label: const Text('Deactivate Template',
-                                      style: TextStyle(
-                                          color: Colors.red, fontSize: 12)),
-                                )
-                              else
-                                const Text('New Template (Unsaved)',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: Color(0xFF64748B),
-                                        fontStyle: FontStyle.italic)),
-                              Row(
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: _isSaving
-                                        ? null
-                                        : () => Navigator.pop(context),
-                                    child: const Text('Close'),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  ElevatedButton.icon(
-                                    onPressed: _isSaving ? null : _saveTemplate,
-                                    icon: _isSaving
-                                        ? const SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white))
-                                        : const Icon(Icons.save_rounded,
-                                            size: 16, color: Colors.white),
-                                    label: Text(
-                                      _isSaving
-                                          ? 'Saving...'
-                                          : (_selectedTemplate == null
-                                              ? 'Save & Create Template'
-                                              : 'Update Template'),
-                                      style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 20, vertical: 12),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(8)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+    final typeField = InputDecorator(
+      decoration: InputDecoration(
+        labelText: 'Letter Type *',
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: AppSearchableDropdown<String>.fromMenuItems(
+          value: _templateType,
+          isExpanded: true,
+          isDense: true,
+          items: _standardTypes.map((type) {
+            return DropdownMenuItem(
+              value: type,
+              child: Text(type, style: const TextStyle(fontSize: 12)),
+            );
+          }).toList(),
+          onChanged: _onTypeChanged,
+        ),
+      ),
+    );
+
+    final codeField = TextField(
+      controller: _codeController,
+      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+      decoration: InputDecoration(
+        labelText: 'Code *',
+        hintText: 'TMPL-WARN-01',
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          isCompact ? 12 : 20, isCompact ? 12 : 16, isCompact ? 12 : 20, 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF13182C) : Colors.white,
+        border: Border(
+          bottom: BorderSide(
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isCompact) ...[
+            nameField,
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(flex: 3, child: typeField),
+                const SizedBox(width: 8),
+                Expanded(flex: 2, child: codeField),
+              ],
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(flex: 5, child: nameField),
+                const SizedBox(width: 12),
+                Expanded(flex: 3, child: typeField),
+                const SizedBox(width: 12),
+                Expanded(flex: 2, child: codeField),
+              ],
+            ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Category: ',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 6),
+                  Container(
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSearchableDropdown<String>.fromMenuItems(
+                        value: _selectedCategory,
+                        isDense: true,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white : Colors.black),
+                        items: _standardCategories
+                            .map((c) =>
+                                DropdownMenuItem(value: c, child: Text(c)))
+                            .toList(),
+                        onChanged: (v) => setState(
+                            () => _selectedCategory = v ?? _selectedCategory),
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
+              OutlinedButton.icon(
+                onPressed: _loadPresetForCurrentType,
+                icon: Icon(Icons.auto_awesome,
+                    size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Load Standard $_templateType Preset',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary)),
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStudioTabsBar(bool isDark, bool isCompact) {
+    return Container(
+      padding:
+          EdgeInsets.symmetric(horizontal: isCompact ? 12 : 20, vertical: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        border: Border(
+          bottom: BorderSide(
+              color:
+                  isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _buildStudioTab(
+                0, 'Compose & Variables', Icons.edit_note_rounded, isDark),
+            const SizedBox(width: 8),
+            _buildStudioTab(
+                1, 'Live Institutional Preview', Icons.visibility_rounded, isDark),
           ],
         ),
       ),

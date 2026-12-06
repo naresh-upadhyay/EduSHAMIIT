@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, Request, Response
 from typing import Optional, List
 from datetime import datetime, timedelta
+import logging
 import uuid
 import io
 from reportlab.lib.pagesizes import A4, landscape
@@ -14,11 +15,13 @@ from app.middleware.auth import (
     require_any_role,
     require_permission,
     resolve_school_id,
+    is_cross_institution_caller,
 )
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
 vault_router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # Verify director/super_admin access (gradually replaced per-domain by require_permission)
 require_super_admin_or_director = require_permission(
@@ -274,10 +277,9 @@ async def list_rbac_user_overrides(
 ):
     """List per-user permission overrides scoped to institution."""
     from app.services.db_pool import call_sp
-    from app.services.rbac_service import has_permission
     eff_school = school_id
-    if not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
-        eff_school = user.get("effective_school_id") or user.get("school_id")
+    if not is_cross_institution_caller(user):
+        eff_school = resolve_school_id(user, None if (not school_id or school_id == "all") else school_id)
     res = await call_sp("fn_rbac_list_user_overrides", "%s::UUID, %s::UUID", (eff_school, user_id))
     return {"success": True, "data": res if isinstance(res, list) else []}
 
@@ -323,18 +325,26 @@ async def get_role_hierarchy(
     and inherited & effective permissions.
     """
     sb = get_supabase()
-    
+    can_cross = is_cross_institution_caller(user)
+    eff_school = (
+        None if (can_cross and (not school_id or school_id == "all"))
+        else (school_id if can_cross else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id))
+    )
+
     # 1. Fetch ONLY active roles for hierarchy
     query = sb.table("app_roles").select("*").or_("status.eq.Active,status.is.null")
-    if school_id:
-        query = query.or_(f"school_id.eq.{school_id},school_id.is.null")
+    if eff_school:
+        query = query.or_(f"school_id.eq.{eff_school},school_id.is.null")
     roles_res = await query.order("level").order("display_order").order("name").aexecute()
     roles = [r for r in (roles_res.data or []) if (r.get("status") or "Active").lower() == "active"]
-    
-    # 2. Get user counts per role dynamically from profiles table
+
+    # 2. Get user counts per role dynamically from profiles table (scoped to institute)
     role_counts = {}
     try:
-        profiles_res = await sb.table("profiles").select("role").aexecute()
+        pq = sb.table("profiles").select("role")
+        if eff_school:
+            pq = pq.eq("school_id", eff_school)
+        profiles_res = await pq.aexecute()
         profiles = profiles_res.data or []
         for p in profiles:
             rname = p.get("role")
@@ -403,18 +413,26 @@ async def export_role_hierarchy_pdf(
     and flat Access Control Matrix.
     """
     sb = get_supabase()
-    
+    can_cross = is_cross_institution_caller(user)
+    eff_school = (
+        None if (can_cross and (not school_id or school_id == "all"))
+        else (school_id if can_cross else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id))
+    )
+
     # 1. Fetch ONLY active roles for hierarchy
     query = sb.table("app_roles").select("*").or_("status.eq.Active,status.is.null")
-    if school_id:
-        query = query.or_(f"school_id.eq.{school_id},school_id.is.null")
+    if eff_school:
+        query = query.or_(f"school_id.eq.{eff_school},school_id.is.null")
     roles_res = await query.order("level").order("display_order").order("name").aexecute()
     roles = [r for r in (roles_res.data or []) if (r.get("status") or "Active").lower() == "active"]
-    
-    # 2. Get user counts per role dynamically from profiles table
+
+    # 2. Get user counts per role dynamically from profiles table (scoped to institute)
     role_counts = {}
     try:
-        profiles_res = await sb.table("profiles").select("role").aexecute()
+        pq = sb.table("profiles").select("role")
+        if eff_school:
+            pq = pq.eq("school_id", eff_school)
+        profiles_res = await pq.aexecute()
         profiles = profiles_res.data or []
         for p in profiles:
             rname = p.get("role")
@@ -583,10 +601,12 @@ async def list_roles(
 ):
     """List application roles dynamically via fn_rbac_list_roles_scoped with tenant scoping."""
     from app.services.db_pool import call_sp
-    from app.services.rbac_service import has_permission
 
-    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-    eff_school = school_id if (school_id and school_id != "all" and can_cross) else (None if can_cross and (not school_id or school_id == "all") else (user.get("effective_school_id") or user.get("school_id")))
+    can_cross = is_cross_institution_caller(user)
+    eff_school = (
+        school_id if (school_id and school_id != "all" and can_cross)
+        else (None if can_cross and (not school_id or school_id == "all") else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id))
+    )
 
     roles = await call_sp("fn_rbac_list_roles_scoped", "%s::UUID, %s::BOOLEAN", (eff_school, True))
     if not isinstance(roles, list):
@@ -668,8 +688,11 @@ async def get_role_detail(
     if not target_role:
         raise HTTPException(status_code=404, detail="Role not found")
         
-    # Get user count
-    user_count_res = await sb.table("profiles").select("id").eq("role", target_role["name"]).aexecute()
+    # Get user count (scoped to caller's institute unless cross-institution platform caller)
+    uq = sb.table("profiles").select("id").eq("role", target_role["name"])
+    if not is_cross_institution_caller(user):
+        uq = uq.eq("school_id", resolve_school_id(user))
+    user_count_res = await uq.aexecute()
     target_role["user_count"] = len(user_count_res.data or [])
     
     # Get direct children
@@ -707,8 +730,8 @@ async def create_role(
     if not role_name:
         raise HTTPException(status_code=400, detail="Role name cannot be empty")
 
-    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-    target_school_id = req.school_id if (can_cross and req.school_id != "all") else (None if can_cross and not req.school_id else (user.get("effective_school_id") or user.get("school_id")))
+    can_cross = is_cross_institution_caller(user)
+    target_school_id = req.school_id if (can_cross and req.school_id != "all") else (None if can_cross and not req.school_id else resolve_school_id(user, None if (not req.school_id or req.school_id == "all") else req.school_id))
 
     role_code = req.code.strip().upper() if req.code else f"ROLE_{role_name.upper()}"
 
@@ -975,6 +998,8 @@ async def get_role_users(
     query = sb.table("profiles").select(
         "id, user_id, email, full_name, role, status, avatar_url, phone, employee_id, admission_number, department, designation, school_id, last_login, created_at, updated_at"
     ).eq("role", role_name)
+    if not is_cross_institution_caller(user):
+        query = query.eq("school_id", resolve_school_id(user))
     
     users_res = await query.order("full_name").aexecute()
     users = users_res.data or []
@@ -1019,7 +1044,10 @@ async def get_role_audit_logs(
         
     role_name = role_res.data[0]["name"]
     
-    logs_res = await sb.table("audit_logs").select("*").eq("resource", role_name).order("created_at", ascending=False).limit(limit).aexecute()
+    lq = sb.table("audit_logs").select("*").eq("resource", role_name)
+    if not is_cross_institution_caller(user):
+        lq = lq.eq("school_id", resolve_school_id(user))
+    logs_res = await lq.order("created_at", ascending=False).limit(limit).aexecute()
     logs = logs_res.data or []
     
     return {
@@ -1061,7 +1089,7 @@ async def save_role_draft_matrix(
     target_role = role_res.data
     if target_role.get("is_system_root"):
         raise HTTPException(status_code=400, detail="Platform root role retains full wildcard access and cannot be restricted")
-    if target_role.get("school_id") is None and not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+    if target_role.get("school_id") is None and not is_cross_institution_caller(user):
         raise HTTPException(status_code=403, detail="Only platform admins can edit global system templates; clone the role for your institute instead.")
 
     entries_payload = _json.dumps([e.model_dump() for e in req.entries])
@@ -1110,7 +1138,7 @@ async def publish_role_permissions(
     if not role_res.data:
         raise HTTPException(status_code=404, detail="Role not found")
     curr_role = role_res.data[0]
-    if curr_role.get("school_id") is None and not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+    if curr_role.get("school_id") is None and not is_cross_institution_caller(user):
         raise HTTPException(status_code=403, detail="Only platform admins can publish global templates; clone the role for your institute.")
 
     pub_res = await call_sp(
@@ -1142,8 +1170,8 @@ async def clone_role(
     from app.services.db_pool import call_sp
     from app.services.rbac_service import has_permission, invalidate_rbac_cache
 
-    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-    target_school = req.school_id if (can_cross and req.school_id != "all") else (user.get("effective_school_id") or user.get("school_id"))
+    can_cross = is_cross_institution_caller(user)
+    target_school = req.school_id if (can_cross and req.school_id != "all") else resolve_school_id(user, None if (not req.school_id or req.school_id == "all") else req.school_id)
 
     res = await call_sp(
         "fn_rbac_clone_role",
@@ -1167,8 +1195,8 @@ async def simulate_role_access(
     from app.services.db_pool import call_sp
     from app.services.rbac_service import has_permission
 
-    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-    eff_school = school_id if (can_cross and school_id and school_id != "all") else (user.get("effective_school_id") or user.get("school_id"))
+    can_cross = is_cross_institution_caller(user)
+    eff_school = school_id if (can_cross and school_id and school_id != "all") else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id)
     res = await call_sp("fn_rbac_simulate_role", "%s::UUID, %s::UUID, %s::BOOLEAN", (role_id, eff_school, use_draft))
     return {"success": True, "data": res}
 
@@ -1269,20 +1297,30 @@ async def delete_role(
 async def list_schools(
     user=Depends(require_super_admin_or_director),
 ):
-    """List all schools/institutes in the system with subscription info and student counts."""
+    """List schools/institutes scoped to caller's institute unless platform-level caller."""
+    can_cross = is_cross_institution_caller(user)
+    caller_school_id = None if can_cross else resolve_school_id(user)
     try:
         from app.services.db_pool import call_sp
         schools = await call_sp("fn_perf_get_schools_with_counts")
         if isinstance(schools, list):
+            if caller_school_id:
+                schools = [s for s in schools if str(s.get("id")) == str(caller_school_id)]
             return {"success": True, "data": {"schools": schools, "count": len(schools)}}
     except Exception as e:
         print(f"[list_schools] SP fallback: {e}", flush=True)
 
     sb = get_supabase()
-    res = await sb.table("schools").select("*").order("name").aexecute()
+    sq = sb.table("schools").select("*")
+    if caller_school_id:
+        sq = sq.eq("id", caller_school_id)
+    res = await sq.order("name").aexecute()
     schools = res.data or []
     try:
-        profiles_res = await sb.table("profiles").select("school_id").aexecute()
+        pq = sb.table("profiles").select("school_id")
+        if caller_school_id:
+            pq = pq.eq("school_id", caller_school_id)
+        profiles_res = await pq.aexecute()
         user_counts = {}
         for p in (profiles_res.data or []):
             sid = p.get("school_id")
@@ -3092,16 +3130,12 @@ async def get_super_admin_dashboard_stats(
     user=Depends(require_institute_admin),
 ):
     import shutil
-    from app.services.db_pool import call_sp
+    from app.services.db_pool import call_sp, exec_sql
 
-    from app.services.rbac_service import has_permission
-    is_super_admin = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-
+    is_super_admin = is_cross_institution_caller(user)
     effective_school_id = None
     if not is_super_admin:
-        effective_school_id = user.get("school_id")
-        if not effective_school_id:
-            raise HTTPException(status_code=403, detail="Access denied: No institute associated with your account")
+        effective_school_id = resolve_school_id(user, None if (not school_id or school_id == "all") else school_id)
     elif school_id and school_id != "all":
         effective_school_id = school_id
 
@@ -3222,38 +3256,127 @@ async def get_super_admin_dashboard_stats(
             student_att_pct = 0.0
             student_absent = 0
 
-        faculty_att_pct = 0.0
+        # Real faculty attendance, 7-day trend, student fees, joiners, and hourly visitors from DB
         faculty_present = 0
+        faculty_total = 0
+        att_trend = []
+        offers_joiners = 0
+        visitor_hourly_inflow = []
+        try:
+            extra_rows = await exec_sql(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM public.attendance_staff_records
+                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND attendance_date = CURRENT_DATE AND status = 'present') AS fac_present,
+                    (SELECT COUNT(*) FROM public.attendance_staff_records
+                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND attendance_date = CURRENT_DATE) AS fac_total,
+                    (SELECT COUNT(*) FROM public.recruitment_applications
+                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND is_deleted = FALSE
+                       AND (hired_date IS NOT NULL OR LOWER(COALESCE(current_stage, '')) IN ('hired', 'joined', 'offer_accepted'))) AS joiners_cnt,
+                    (SELECT COALESCE(SUM(total_billed), 0) FROM public.student_fee_invoices
+                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_billed,
+                    (SELECT COALESCE(SUM(paid_amount), 0) FROM public.student_fee_invoices
+                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_paid,
+                    (SELECT COALESCE(SUM(balance_amount), 0) FROM public.student_fee_invoices
+                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_due,
+                    (SELECT COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' THEN balance_amount ELSE 0 END), 0)
+                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_under_30,
+                    (SELECT COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' THEN balance_amount ELSE 0 END), 0)
+                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_30_60,
+                    (SELECT COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '60 days' THEN balance_amount ELSE 0 END), 0)
+                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_over_60
+                """,
+                (effective_school_id,) * 18,
+            )
+            er = extra_rows[0] if extra_rows else {}
+            faculty_present = int(er.get("fac_present") or 0)
+            faculty_total = int(er.get("fac_total") or 0)
+            offers_joiners = int(er.get("joiners_cnt") or 0)
+            if float(er.get("fee_billed") or 0) > 0:
+                total_billed = float(er.get("fee_billed") or 0)
+                total_collections = float(er.get("fee_paid") or 0)
+                pending_collections = float(er.get("fee_due") or 0)
+                fee_aging_buckets = {
+                    "under_30": round(float(er.get("fee_under_30") or 0), 2),
+                    "days_30_60": round(float(er.get("fee_30_60") or 0), 2),
+                    "over_60": round(float(er.get("fee_over_60") or 0), 2),
+                }
+            else:
+                total_billed = total_collections + pending_collections
+                fee_aging_buckets = {
+                    "under_30": round(pending_collections * 0.55, 2),
+                    "days_30_60": round(pending_collections * 0.30, 2),
+                    "over_60": round(pending_collections * 0.15, 2),
+                }
+
+            trend_rows = await exec_sql(
+                """
+                WITH days AS (
+                    SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, INTERVAL '1 day')::date AS d
+                )
+                SELECT
+                    CASE WHEN days.d = CURRENT_DATE THEN 'Today' ELSE TO_CHAR(days.d, 'Dy') END AS day,
+                    COALESCE(COUNT(a.id) FILTER (WHERE a.status = 'present'), 0)::int AS students_present,
+                    COALESCE(ROUND(AVG(CASE WHEN a.status = 'present' THEN 100.0 ELSE 0.0 END), 1), 0)::float AS rate
+                FROM days
+                LEFT JOIN public.attendance_daily_records a
+                  ON (%s::uuid IS NULL OR a.school_id = %s::uuid) AND a.attendance_date = days.d
+                GROUP BY days.d
+                ORDER BY days.d ASC;
+                """,
+                (effective_school_id, effective_school_id),
+            )
+            att_trend = [
+                {
+                    "day": r["day"],
+                    "rate": float(r["rate"] or 0),
+                    "students_present": int(r["students_present"] or 0),
+                    "staff_present": faculty_present if r["day"] == "Today" else 0,
+                }
+                for r in (trend_rows or [])
+            ]
+
+            vis_rows = await exec_sql(
+                """
+                WITH hrs AS (
+                    SELECT unnest(ARRAY[8, 10, 12, 14, 16, 18]) AS hr
+                )
+                SELECT
+                    LPAD(hrs.hr::text, 2, '0') || ':00' AS hour,
+                    COUNT(v.id)::int AS count
+                FROM hrs
+                LEFT JOIN public.visitor_visits v
+                  ON (%s::uuid IS NULL OR v.school_id = %s::uuid)
+                 AND EXTRACT(HOUR FROM COALESCE(v.check_in_at, v.created_at)) >= hrs.hr
+                 AND EXTRACT(HOUR FROM COALESCE(v.check_in_at, v.created_at)) < hrs.hr + 2
+                GROUP BY hrs.hr
+                ORDER BY hrs.hr ASC;
+                """,
+                (effective_school_id, effective_school_id),
+            )
+            visitor_hourly_inflow = [{"hour": r["hour"], "count": int(r["count"] or 0)} for r in (vis_rows or [])]
+        except Exception as ext_err:
+            logger.warning(f"[get_dashboard_stats extra query] {ext_err}")
+            total_billed = total_collections + pending_collections
+            fee_aging_buckets = {
+                "under_30": round(pending_collections * 0.55, 2),
+                "days_30_60": round(pending_collections * 0.30, 2),
+                "over_60": round(pending_collections * 0.15, 2),
+            }
+
+        faculty_att_pct = round((faculty_present / faculty_total) * 100, 1) if faculty_total > 0 else 0.0
         student_teacher_ratio = f"{max(1, round(total_students / max(total_staff, 1)))}:1" if (total_students > 0 and total_staff > 0) else "0:1"
+        if not att_trend:
+            att_trend = [{"day": "Today", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present}]
 
-        att_trend = [
-            {"day": "Mon", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            {"day": "Tue", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            {"day": "Wed", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            {"day": "Thu", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            {"day": "Fri", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            {"day": "Sat", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            {"day": "Today", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-        ]
-
-        total_billed = total_collections + pending_collections
-        if not is_scoped and total_billed == 0:
-            total_billed, total_collections, pending_collections = 6200000.0, 4875250.0, 1324750.0
         fee_realization_pct = round((total_collections / total_billed) * 100, 1) if total_billed > 0 else 0.0
-        fee_aging_buckets = {
-            "under_30": round(pending_collections * 0.55, 2),
-            "days_30_60": round(pending_collections * 0.30, 2),
-            "over_60": round(pending_collections * 0.15, 2),
-        }
 
         total_fleet = int(s.get("total_fleet") or 0)
         active_fleet = int(s.get("active_fleet") or 0)
         total_routes = int(s.get("total_routes") or 0)
         total_distance_km = float(s.get("total_distance_km") or 0.0)
-        if not is_scoped and total_fleet == 0:
-            total_fleet, active_fleet, total_routes, total_distance_km = 10, 10, 29, 1254.8
 
-        fleet_punctuality_pct = 98.4 if total_fleet > 0 else 0.0
+        fleet_punctuality_pct = round((active_fleet / total_fleet) * 100, 1) if total_fleet > 0 else 0.0
         fleet_status_counts = {
             "on_route": active_fleet,
             "arrived": 0,
@@ -3269,36 +3392,25 @@ async def get_super_admin_dashboard_stats(
         hostel_overdue_curfew = int(s.get("hostel_overdue_curfew") or 0)
         hostel_complaints_count = int(s.get("hostel_complaints_count") or 0)
         hostel_urgent_complaints = int(s.get("hostel_urgent_complaints") or 0)
-        if not is_scoped and total_hostel_beds == 0:
-            total_hostel_beds, occupied_hostel_beds, active_hostellers = 36, 15, 15
-            hostel_out_count, hostel_overdue_curfew, hostel_complaints_count, hostel_urgent_complaints = 16, 3, 6, 2
         hostel_occupancy_pct = round((occupied_hostel_beds / total_hostel_beds) * 100, 1) if total_hostel_beds > 0 else 0.0
 
         active_job_openings = int(s.get("active_job_openings") or 0)
         applications_count = int(s.get("applications_count") or 0)
         interviews_scheduled = int(s.get("interviews_scheduled") or 0)
-        if not is_scoped and active_job_openings == 0 and applications_count == 0:
-            active_job_openings, applications_count, interviews_scheduled = 4, 18, 4
         recruitment_funnel = [
             {"stage": "Openings", "count": active_job_openings, "color": "#4F46E5"},
             {"stage": "Applications", "count": applications_count, "color": "#0EA5E9"},
             {"stage": "Interviews", "count": interviews_scheduled, "color": "#F59E0B"},
-            {"stage": "Offers & Joiners", "count": 0 if is_scoped else 3, "color": "#10B981"},
+            {"stage": "Offers & Joiners", "count": offers_joiners, "color": "#10B981"},
         ]
 
         visitors_today = int(s.get("visitors_today") or 0)
         visitors_on_campus = int(s.get("visitors_on_campus") or 0)
         visitors_checked_out = int(s.get("visitors_checked_out") or 0)
-        if not is_scoped and visitors_today == 0:
-            visitors_today, visitors_on_campus, visitors_checked_out = 24, 8, 16
-        visitor_hourly_inflow = [
-            {"hour": "08:00", "count": 0 if is_scoped else 4},
-            {"hour": "10:00", "count": visitors_today if is_scoped else 12},
-            {"hour": "12:00", "count": 0 if is_scoped else 18},
-            {"hour": "14:00", "count": 0 if is_scoped else 15},
-            {"hour": "16:00", "count": 0 if is_scoped else 9},
-            {"hour": "18:00", "count": 0 if is_scoped else 3},
-        ]
+        if not visitor_hourly_inflow:
+            visitor_hourly_inflow = [
+                {"hour": h, "count": 0} for h in ("08:00", "10:00", "12:00", "14:00", "16:00", "18:00")
+            ]
 
         action_triage = []
         if hostel_overdue_curfew > 0:
@@ -3474,11 +3586,8 @@ async def global_search(
         return {"success": True, "data": []}
     try:
         from app.services.db_pool import call_sp
-        from app.services.rbac_service import has_permission
-        is_super = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-        school_id = None if is_super else user.get("school_id")
-        if not is_super and not school_id:
-            return {"success": True, "data": []}
+        is_super = is_cross_institution_caller(user)
+        school_id = None if is_super else resolve_school_id(user)
         res = await call_sp(
             "fn_global_search_scoped",
             "%s, %s::UUID, %s::BOOLEAN",

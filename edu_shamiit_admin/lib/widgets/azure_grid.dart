@@ -1,7 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Column definition for the [AzureGrid] table view.
@@ -70,6 +72,7 @@ class AzureGrid<T> extends StatefulWidget {
       onSortChanged;
   final void Function(int page)? onPageChanged;
   final void Function(int pageSize)? onPageSizeChanged;
+  final void Function(T item)? onRowTap;
 
   const AzureGrid({
     super.key,
@@ -95,6 +98,7 @@ class AzureGrid<T> extends StatefulWidget {
     this.onSortChanged,
     this.onPageChanged,
     this.onPageSizeChanged,
+    this.onRowTap,
   });
 
   @override
@@ -221,45 +225,74 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
           color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Command Bar (Header + Search + Filters + Actions)
-          _buildCommandBar(context, isMobile),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompactHeight = !widget.disableVerticalScroll &&
+              constraints.hasBoundedHeight &&
+              constraints.maxHeight < 260;
+          final gridContent = totalItems == 0
+              ? _buildEmptyState(isDark)
+              : isMobile
+                  ? _buildMobileListView(pagedItems)
+                  : _buildDesktopGrid(pagedItems, context, isDark);
 
-          if (widget.loading)
-            const LinearProgressIndicator(
-                minHeight: 2, backgroundColor: Colors.transparent),
+          if (isCompactHeight) {
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildCommandBar(context, isMobile),
+                  if (widget.loading)
+                    const LinearProgressIndicator(
+                        minHeight: 2, backgroundColor: Colors.transparent),
+                  const Divider(height: 1, thickness: 1),
+                  if (widget.subHeader != null) ...[
+                    widget.subHeader!,
+                    const Divider(height: 1, thickness: 1),
+                  ],
+                  totalItems == 0
+                      ? gridContent
+                      : SizedBox(height: 240, child: gridContent),
+                  const Divider(height: 1, thickness: 1),
+                  _buildPaginationFooter(totalItems, startIndex, endIndex,
+                      totalPages, isDark, activePage, activePageSize),
+                ],
+              ),
+            );
+          }
 
-          const Divider(height: 1, thickness: 1),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Command Bar (Header + Search + Filters + Actions)
+              _buildCommandBar(context, isMobile),
 
-          // Sub-header (e.g. stats row)
-          if (widget.subHeader != null) ...[
-            widget.subHeader!,
-            const Divider(height: 1, thickness: 1),
-          ],
+              if (widget.loading)
+                const LinearProgressIndicator(
+                    minHeight: 2, backgroundColor: Colors.transparent),
 
-          // 2. Content (Table or Mobile Cards list)
-          widget.disableVerticalScroll
-              ? (totalItems == 0
-                  ? _buildEmptyState(isDark)
-                  : isMobile
-                      ? _buildMobileListView(pagedItems)
-                      : _buildDesktopGrid(pagedItems, context, isDark))
-              : Expanded(
-                  child: totalItems == 0
-                      ? _buildEmptyState(isDark)
-                      : isMobile
-                          ? _buildMobileListView(pagedItems)
-                          : _buildDesktopGrid(pagedItems, context, isDark),
-                ),
+              const Divider(height: 1, thickness: 1),
 
-          const Divider(height: 1, thickness: 1),
+              // Sub-header (e.g. stats row)
+              if (widget.subHeader != null) ...[
+                widget.subHeader!,
+                const Divider(height: 1, thickness: 1),
+              ],
 
-          // 3. Pagination Controls (Footer)
-          _buildPaginationFooter(totalItems, startIndex, endIndex, totalPages,
-              isDark, activePage, activePageSize),
-        ],
+              // 2. Content (Table or Mobile Cards list)
+              widget.disableVerticalScroll
+                  ? gridContent
+                  : Expanded(child: gridContent),
+
+              const Divider(height: 1, thickness: 1),
+
+              // 3. Pagination Controls (Footer)
+              _buildPaginationFooter(totalItems, startIndex, endIndex,
+                  totalPages, isDark, activePage, activePageSize),
+            ],
+          );
+        },
       ),
     );
   }
@@ -286,17 +319,20 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Row 1: Title & Extra Actions
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+          LayoutBuilder(
+            builder: (ctx, c) {
+              final titleWidget = Row(
                 children: [
-                  Text(
-                    widget.title,
-                    style: GoogleFonts.outfit(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  Flexible(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF1E293B),
+                      ),
                     ),
                   ),
                   if (_selectedItems.isNotEmpty) ...[
@@ -305,8 +341,7 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color:
-                            theme.colorScheme.primary.withValues(alpha: 0.15),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                             color: theme.colorScheme.primary
@@ -323,13 +358,20 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                     ),
                   ],
                 ],
-              ),
-              Row(
+              );
+
+              final actionsWidget = Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.end,
                 children: [
                   if (widget.onRefresh != null)
                     IconButton(
                       icon: const Icon(Icons.refresh, size: 18),
                       tooltip: 'Refresh',
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                      padding: EdgeInsets.zero,
                       onPressed: () {
                         setState(() {
                           _selectedItems.clear();
@@ -340,8 +382,27 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                   if (widget.extraCommandActions != null)
                     ...widget.extraCommandActions!,
                 ],
-              ),
-            ],
+              );
+
+              if (c.maxWidth < 460 && (widget.extraCommandActions?.isNotEmpty ?? false)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    titleWidget,
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerRight, child: actionsWidget),
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: titleWidget),
+                  const SizedBox(width: 8),
+                  Flexible(child: Align(alignment: Alignment.centerRight, child: actionsWidget)),
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 8),
@@ -606,64 +667,71 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
             : 1.0;
         final double finalSelectionWidth = selectionWidth * scale;
 
-        return Scrollbar(
+        final isDesktop = EduShamiitScrollBehavior.isDesktopScreen(context);
+        final tightHeight = !widget.disableVerticalScroll &&
+            constraints.hasBoundedHeight &&
+            constraints.maxHeight < 92;
+        final tableContent = SizedBox(
+          width: max(viewportWidth, totalMinWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Table Header
+              _buildTableHeader(
+                  pagedItems, finalSelectionWidth, scale, isDark),
+
+              const Divider(height: 1, thickness: 1),
+
+              // Table Body
+              (widget.disableVerticalScroll || tightHeight)
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(pagedItems.length, (index) {
+                        final item = pagedItems[index];
+                        return _buildTableRow(
+                          item: item,
+                          index: index,
+                          selectionWidth: finalSelectionWidth,
+                          scale: scale,
+                          isDark: isDark,
+                        );
+                      }),
+                    )
+                  : Expanded(
+                      child: Scrollbar(
+                        controller: _verticalController,
+                        thumbVisibility: isDesktop ? true : null,
+                        child: ListView.builder(
+                          controller: _verticalController,
+                          itemCount: pagedItems.length,
+                          itemBuilder: (context, index) {
+                            final item = pagedItems[index];
+                            return _buildTableRow(
+                              item: item,
+                              index: index,
+                              selectionWidth: finalSelectionWidth,
+                              scale: scale,
+                              isDark: isDark,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+            ],
+          ),
+        );
+
+        return DesktopHorizontalScrollbar(
           controller: _horizontalController,
-          thumbVisibility: true,
           trackVisibility: true,
           child: SingleChildScrollView(
             controller: _horizontalController,
             scrollDirection: Axis.horizontal,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: SizedBox(
-                width: max(viewportWidth, totalMinWidth),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Table Header
-                    _buildTableHeader(
-                        pagedItems, finalSelectionWidth, scale, isDark),
-
-                    const Divider(height: 1, thickness: 1),
-
-                    // Table Body
-                    widget.disableVerticalScroll
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(pagedItems.length, (index) {
-                              final item = pagedItems[index];
-                              return _buildTableRow(
-                                item: item,
-                                index: index,
-                                selectionWidth: finalSelectionWidth,
-                                scale: scale,
-                                isDark: isDark,
-                              );
-                            }),
-                          )
-                        : Expanded(
-                            child: Scrollbar(
-                              controller: _verticalController,
-                              thumbVisibility: true,
-                              child: ListView.builder(
-                                controller: _verticalController,
-                                itemCount: pagedItems.length,
-                                itemBuilder: (context, index) {
-                                  final item = pagedItems[index];
-                                  return _buildTableRow(
-                                    item: item,
-                                    index: index,
-                                    selectionWidth: finalSelectionWidth,
-                                    scale: scale,
-                                    isDark: isDark,
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                  ],
-                ),
-              ),
+              padding: EdgeInsets.only(bottom: (isDesktop && !tightHeight) ? 14 : 0),
+              child: tightHeight
+                  ? SingleChildScrollView(child: tableContent)
+                  : tableContent,
             ),
           ),
         );
@@ -682,6 +750,9 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
 
     final isAllSelected = pagedItems.isNotEmpty &&
         pagedItems.every((item) => _selectedItems.contains(item));
+    final hasSomeSelected = pagedItems.isNotEmpty &&
+        pagedItems.any((item) => _selectedItems.contains(item)) &&
+        !isAllSelected;
 
     return Container(
       color: headerBg,
@@ -693,18 +764,16 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
             SizedBox(
               width: selectionWidth,
               child: Checkbox(
-                value: isAllSelected,
-                tristate: pagedItems.isNotEmpty &&
-                    pagedItems.any((item) => _selectedItems.contains(item)) &&
-                    !isAllSelected,
-                onChanged: (val) {
+                value: isAllSelected ? true : (hasSomeSelected ? null : false),
+                tristate: true,
+                onChanged: (_) {
                   setState(() {
-                    if (val == true) {
-                      _selectedItems.addAll(pagedItems);
-                    } else {
+                    if (isAllSelected) {
                       for (final item in pagedItems) {
                         _selectedItems.remove(item);
                       }
+                    } else {
+                      _selectedItems.addAll(pagedItems);
                     }
                   });
                 },
@@ -829,6 +898,10 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          if (widget.onRowTap != null) {
+            widget.onRowTap!(item);
+            return;
+          }
           if (widget.enableSelection) {
             setState(() {
               if (isSelected) {
@@ -1016,140 +1089,56 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
       int totalPages, bool isDark, int activePage, int activePageSize) {
     final footerBg = isDark ? const Color(0xFF18181F) : const Color(0xFFF8F9FA);
     final pageSizes = [5, 10, 25, 50, 100];
-    final dropdownValue =
-        pageSizes.contains(activePageSize) ? activePageSize : 10;
+    final currentCount = totalItems == 0 ? 0 : max(0, endIndex - startIndex);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: footerBg,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          // Items Per Page Dropdown
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Items per page:',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 28,
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: dropdownValue,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                  dropdownColor:
-                      isDark ? const Color(0xFF262633) : Colors.white,
-                  underline: const SizedBox(),
-                  items: pageSizes.map((size) {
-                    return DropdownMenuItem<int>(
-                      value: size,
-                      child: Text('$size'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _pageSize = val;
-                        _currentPage = 0; // reset
-                      });
-                      widget.onPageSizeChanged?.call(val);
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          // Showing entries info
-          Text(
-            totalItems == 0
-                ? 'Showing 0-0 of 0 items'
-                : 'Showing ${startIndex + 1}-$endIndex of $totalItems items',
-            style: GoogleFonts.dmSans(
-              fontSize: 12,
-              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-            ),
-          ),
-
-          // Pagination buttons
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.first_page, size: 18),
-                onPressed: activePage > 0 ? () => _goToPage(0) : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_left, size: 18),
-                onPressed:
-                    activePage > 0 ? () => _goToPage(activePage - 1) : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              Text(
-                'Page ${activePage + 1} of ${max(1, totalPages)}',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.grey.shade300 : Colors.grey.shade800,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right, size: 18),
-                onPressed: activePage < totalPages - 1
-                    ? () => _goToPage(activePage + 1)
-                    : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              IconButton(
-                icon: const Icon(Icons.last_page, size: 18),
-                onPressed: activePage < totalPages - 1
-                    ? () => _goToPage(totalPages - 1)
-                    : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-            ],
-          ),
-        ],
+      child: AppPaginationBar(
+        currentPage: activePage + 1,
+        totalItems: totalItems,
+        pageSize: activePageSize,
+        currentItemCount: currentCount,
+        pageSizes: pageSizes,
+        itemLabel: 'items',
+        isLoading: widget.loading,
+        showContainer: false,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        onPageChanged: (page1Based) => _goToPage(page1Based - 1),
+        onPageSizeChanged: (val) {
+          setState(() {
+            _pageSize = val;
+            _currentPage = 0; // reset
+          });
+          widget.onPageSizeChanged?.call(val);
+        },
       ),
     );
   }
 
   Widget _buildEmptyState(bool isDark) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.grid_off_outlined,
-            size: 40,
-            color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'No matching records found',
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.grid_off_outlined,
+              size: 36,
+              color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            Text(
+              'No matching records found',
+              style: GoogleFonts.dmSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

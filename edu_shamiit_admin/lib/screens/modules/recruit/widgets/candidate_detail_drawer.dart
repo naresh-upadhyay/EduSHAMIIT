@@ -137,29 +137,32 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Row(
           children: [
             Icon(Icons.cancel_outlined, color: Color(0xFFEF4444)),
             SizedBox(width: 8),
-            Text('Reject Application'),
+            Expanded(child: Text('Reject Application')),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-                'Are you sure you want to reject ${_data['full_name'] ?? "this candidate"}?'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'Rejection Reason (Optional)',
-                hintText: 'e.g. Qualifications do not match requirements',
-                border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  'Are you sure you want to reject ${_data['full_name'] ?? "this candidate"}?'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'Rejection Reason (Optional)',
+                  hintText: 'e.g. Qualifications do not match requirements',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -308,14 +311,17 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Add Internal Recruitment Note'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Enter internal notes, observations, or action items...',
-            border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: TextField(
+            controller: controller,
+            maxLines: 4,
+            autofocus: true,
+            decoration: const InputDecoration(
+              hintText: 'Enter internal notes, observations, or action items...',
+              border: OutlineInputBorder(),
+            ),
           ),
         ),
         actions: [
@@ -384,11 +390,12 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
                   offset: const Offset(-5, 0)),
             ],
           ),
-          child: _isLoading
-              ? Center(
-                  child: CircularProgressIndicator(
-                      color: Theme.of(context).colorScheme.primary))
-              : _errorMessage != null
+          child: SafeArea(
+            child: _isLoading
+                ? Center(
+                    child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary))
+                : _errorMessage != null
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -821,6 +828,7 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
                         ),
                       ],
                     ),
+          ),
         ),
       ),
     );
@@ -1203,22 +1211,25 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Mark Offer as Declined'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Enter reason given by the candidate:'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Pursuing another opportunity...',
-                border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Enter reason given by the candidate:'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Pursuing another opportunity...',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
               ),
-              maxLines: 2,
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(

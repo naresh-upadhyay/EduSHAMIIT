@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 import 'widgets/create_training_dialog.dart';
@@ -445,7 +447,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
         title: Row(
@@ -793,6 +795,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Text('Change Status: $title'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -845,6 +848,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Delete Training Program'),
         content: Text(
             'Are you sure you want to permanently delete "$title"? This action cannot be undone.'),
@@ -2468,152 +2472,32 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             },
           ),
 
-          // Pagination Footer (Responsive Wrap)
+          // Pagination Footer (Responsive)
           const SizedBox(height: 12),
           const Divider(height: 1),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _programs.isEmpty
-                        ? 'Showing 0 of $_totalPrograms programs'
-                        : 'Showing ${(_currentPage - 1) * _pageSize + 1} to ${((_currentPage - 1) * _pageSize + _programs.length)} of $_totalPrograms programs',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? Colors.grey.shade400
-                            : Colors.grey.shade600),
-                  ),
-                  const SizedBox(width: 16),
-                  Container(
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF1E293B)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFCBD5E1)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<int>.fromMenuItems(
-                        value: _pageSize,
-                        isDense: true,
-                        dropdownColor:
-                            isDark ? const Color(0xFF1E293B) : Colors.white,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark
-                              ? const Color(0xFFF1F5F9)
-                              : const Color(0xFF1E293B),
-                          fontWeight: FontWeight.w600,
-                        ),
-                        items: const [
-                          DropdownMenuItem(value: 5, child: Text('5 per page')),
-                          DropdownMenuItem(
-                              value: 10, child: Text('10 per page')),
-                          DropdownMenuItem(
-                              value: 20, child: Text('20 per page')),
-                          DropdownMenuItem(
-                              value: 50, child: Text('50 per page')),
-                          DropdownMenuItem(
-                              value: 100, child: Text('100 per page')),
-                        ],
-                        onChanged: (newSize) {
-                          if (newSize != null && newSize != _pageSize) {
-                            setState(() {
-                              _pageSize = newSize;
-                              _currentPage = 1;
-                            });
-                            _fetchPrograms();
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded),
-                    onPressed: _currentPage > 1
-                        ? () {
-                            setState(() => _currentPage--);
-                            _fetchPrograms();
-                          }
-                        : null,
-                  ),
-                  ...(() {
-                    final startPage = (_currentPage - 2)
-                        .clamp(1, (_totalPages - 4).clamp(1, _totalPages));
-                    final endPage = (startPage + 4).clamp(1, _totalPages);
-                    final pages = <int>[];
-                    for (var p = startPage; p <= endPage; p++) {
-                      pages.add(p);
-                    }
-                    return pages.map((pNum) {
-                      final isCur = pNum == _currentPage;
-                      return InkWell(
-                        onTap: () {
-                          setState(() => _currentPage = pNum);
-                          _fetchPrograms();
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isCur
-                                ? Theme.of(context).colorScheme.primary
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(
-                                color: isCur
-                                    ? Theme.of(context).colorScheme.primary
-                                    : (isDark
-                                        ? const Color(0xFF334155)
-                                        : Colors.grey.shade300)),
-                          ),
-                          child: Text(
-                            '$pNum',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: isCur
-                                  ? Colors.white
-                                  : (isDark
-                                      ? Colors.grey.shade300
-                                      : Colors.grey.shade700),
-                            ),
-                          ),
-                        ),
-                      );
-                    });
-                  })(),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right, size: 18),
-                    onPressed: _currentPage < _totalPages
-                        ? () {
-                            setState(() => _currentPage++);
-                            _fetchPrograms();
-                          }
-                        : null,
-                  ),
-                ],
-              ),
-            ],
+          const SizedBox(height: 8),
+          AppPaginationBar(
+            currentPage: _currentPage,
+            totalItems: _totalPrograms,
+            pageSize: _pageSize,
+            currentItemCount: _programs.length,
+            pageSizes: const [5, 10, 20, 50, 100],
+            itemLabel: 'programs',
+            showContainer: false,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            onPageChanged: (page) {
+              setState(() => _currentPage = page);
+              _fetchPrograms();
+            },
+            onPageSizeChanged: (newSize) {
+              if (newSize != _pageSize) {
+                setState(() {
+                  _pageSize = newSize;
+                  _currentPage = 1;
+                });
+                _fetchPrograms();
+              }
+            },
           ),
         ],
       ),
@@ -3252,6 +3136,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Filter Training Programs'),
         content: Column(
           mainAxisSize: MainAxisSize.min,

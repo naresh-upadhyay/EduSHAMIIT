@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import '../../../../core/file_download_helper.dart';
 
 class TrainingReportsDialog extends StatefulWidget {
@@ -67,17 +68,24 @@ class _TrainingReportsDialogState extends State<TrainingReportsDialog> {
       },
     ];
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 680),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: math.min(640.0, MediaQuery.sizeOf(context).width - 32),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
+        width: math.min(640.0, mqSize.width - 24),
+        constraints: BoxConstraints(
+          maxHeight: (mqSize.height - kbBottom - 24).clamp(240.0, mqSize.height * 0.90),
+        ),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -203,6 +211,7 @@ class _TrainingReportsDialogState extends State<TrainingReportsDialog> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

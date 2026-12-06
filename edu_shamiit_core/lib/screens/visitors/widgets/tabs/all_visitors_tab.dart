@@ -185,8 +185,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
     final location = detail?.location ?? visit.location;
     final host = detail?.hostName ?? visit.hostName;
     final checkIn = detail?.checkInAt ?? visit.checkInAt;
-    final expectedOut =
-        detail?.expectedOutAt ?? visit.expectedOutAt ?? '12 May 2024, 11:00 AM';
+    final expectedOut = detail?.expectedOutAt ?? visit.expectedOutAt ?? 'N/A';
     final duration = detail?.durationText ?? '1 hr 45 mins (ongoing)';
     final vehicleNo =
         detail?.vehicleNumber ?? visit.vehicleNumber ?? 'UP16 AB 1234';

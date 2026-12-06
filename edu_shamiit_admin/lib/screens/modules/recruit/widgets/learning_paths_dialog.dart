@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class LearningPathsDialog extends StatefulWidget {
   const LearningPathsDialog({super.key});
@@ -55,13 +56,16 @@ class _LearningPathsDialogState extends State<LearningPathsDialog> {
     final isDark = theme.brightness == Brightness.dark;
     final list = _filteredPaths;
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 900),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: math.min(860.0, MediaQuery.sizeOf(context).width - 32),
-        height: math.min(720.0, MediaQuery.sizeOf(context).height * 0.88),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
+        width: math.min(860.0, mqSize.width - 24),
+        height: math.min(720.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88)),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),

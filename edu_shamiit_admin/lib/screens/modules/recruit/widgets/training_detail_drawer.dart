@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'assign_employees_dialog.dart';
 import 'add_session_dialog.dart';
@@ -317,8 +318,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
           }
 
           return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
             title: Row(
               children: [
                 Container(
@@ -968,10 +968,12 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text('Record Assessment Score: $name'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               Row(
                 children: ['PASSED', 'FAILED', 'PENDING'].map((opt) {
                   final isSel = outcome == opt;
@@ -1035,6 +1037,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                     border: OutlineInputBorder()),
               ),
             ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1098,10 +1101,12 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Configure Assessment Settings'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: [
                   'Quiz',
@@ -1140,6 +1145,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                 ),
               ),
             ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1194,11 +1200,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Bulk Evaluate Participants'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               const Text(
                 'Apply assessment score and outcome to all enrolled participants:',
                 style: TextStyle(fontSize: 12, color: Colors.grey),
@@ -1258,6 +1266,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                 ),
               ),
             ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1367,7 +1376,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(maxWidth: 580),
         contentPadding: const EdgeInsets.all(24),
         content: Container(
           width: math.min(540.0, MediaQuery.sizeOf(ctx).width - 80),
@@ -1487,6 +1496,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Revoke Certificate?'),
         content: Text(
             'Are you sure you want to revoke certificate $certNo issued to $empName?'),
@@ -1542,8 +1552,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
           title: const Text('Submit Participant Feedback'),
           content: SingleChildScrollView(
             child: SizedBox(
@@ -1732,11 +1741,16 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
       alignment: Alignment.centerRight,
-      insetPadding: EdgeInsets.symmetric(
-        vertical: 20,
-        horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20,
+      insetPadding: EdgeInsets.only(
+        top: kbBottom > 0 ? 8 : 20,
+        bottom: kbBottom > 0 ? 8 : 20,
+        left: mqSize.width < 600 ? 8 : 20,
+        right: mqSize.width < 600 ? 8 : 20,
       ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(
@@ -1991,7 +2005,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
     final p = _programData ?? {};
     final desc = p['description'] ?? 'No detailed description provided.';
     final trainer = p['trainer_name'] ?? 'Faculty Lead';
-    final provider = p['provider_name'] ?? 'Greenfield Academy';
+    final provider = p['provider_name'] ?? 'Internal Training Wing';
     final mode = p['mode'] ?? 'Offline';
     final location = p['location_or_link'] ?? 'Main Campus';
     final duration = p['duration_display'] ?? '2 Hours';

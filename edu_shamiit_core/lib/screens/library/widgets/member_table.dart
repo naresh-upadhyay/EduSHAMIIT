@@ -1,4 +1,4 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +11,7 @@ import 'dialogs/bulk_members_dialog.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 
 class MemberTable extends ConsumerStatefulWidget {
   const MemberTable({super.key});
@@ -261,9 +262,8 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                     ],
                   ),
                 ),
-              Scrollbar(
+              DesktopHorizontalScrollbar(
                 controller: _horizontalScrollCtrl,
-                thumbVisibility: true,
                 child: SingleChildScrollView(
                   controller: _horizontalScrollCtrl,
                   scrollDirection: Axis.horizontal,
@@ -1141,158 +1141,16 @@ class _MemberTableState extends ConsumerState<MemberTable> {
     MemberNotifier notifier,
     bool isDark,
   ) {
-    final startItem = state.totalRecords == 0
-        ? 0
-        : (state.currentPage - 1) * state.pageSize + 1;
-    final endItem =
-        (state.currentPage * state.pageSize).clamp(0, state.totalRecords);
-
-    return Container(
-      width: double.infinity,
+    return AppPaginationBar(
+      currentPage: state.currentPage,
+      totalItems: state.totalRecords,
+      pageSize: state.pageSize,
+      currentItemCount: state.members.length,
+      itemLabel: 'members',
+      showContainer: false,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 10,
-        children: [
-          // "Showing X to Y of Z members"
-          Text(
-            'Showing $startItem to $endItem of ${state.totalRecords} members',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-            ),
-          ),
-
-          // Rows per page dropdown
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
-            runSpacing: 6,
-            children: [
-              Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFCBD5E1),
-                  ),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: AppSearchableDropdown<int>.fromMenuItems(
-                    value: state.pageSize,
-                    dropdownColor:
-                        isDark ? const Color(0xFF1E293B) : Colors.white,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 10, child: Text('10 per page')),
-                      DropdownMenuItem(value: 25, child: Text('25 per page')),
-                      DropdownMenuItem(value: 50, child: Text('50 per page')),
-                      DropdownMenuItem(value: 100, child: Text('100 per page')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) notifier.setPageSize(val);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              // Previous Page Button (<)
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                onPressed: state.currentPage > 1
-                    ? () => notifier.setPage(state.currentPage - 1)
-                    : null,
-                color: isDark ? Colors.white : const Color(0xFF334155),
-              ),
-
-              // Page Numbers
-              _buildPageNumbers(state, notifier, isDark),
-
-              // Next Page Button (>)
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                onPressed: state.currentPage < state.totalPages
-                    ? () => notifier.setPage(state.currentPage + 1)
-                    : null,
-                color: isDark ? Colors.white : const Color(0xFF334155),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPageNumbers(
-      MemberState state, MemberNotifier notifier, bool isDark) {
-    final current = state.currentPage;
-    final total = state.totalPages;
-    final pages = <int>[];
-
-    if (total <= 5) {
-      for (int i = 1; i <= total; i++) {
-        pages.add(i);
-      }
-    } else {
-      pages.add(1);
-      if (current > 3) pages.add(-1); // Ellipsis
-      final start = (current - 1).clamp(2, total - 1);
-      final end = (current + 1).clamp(2, total - 1);
-      for (int i = start; i <= end; i++) {
-        if (!pages.contains(i)) pages.add(i);
-      }
-      if (current < total - 2) pages.add(-2); // Ellipsis
-      if (!pages.contains(total)) pages.add(total);
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: pages.map((p) {
-        if (p < 0) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4),
-            child: Text('...', style: TextStyle(color: Color(0xFF94A3B8))),
-          );
-        }
-        final isSelected = p == current;
-        return InkWell(
-          onTap: () => notifier.setPage(p),
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? Theme.of(context).colorScheme.primary
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              '$p',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? Colors.white
-                    : (isDark
-                        ? const Color(0xFFCBD5E1)
-                        : const Color(0xFF334155)),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
+      onPageChanged: notifier.setPage,
+      onPageSizeChanged: notifier.setPageSize,
     );
   }
 

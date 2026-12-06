@@ -15,7 +15,7 @@ class StudentFeeHeaderBar extends ConsumerWidget {
     final availableYears = {
       if (state.selectedAcademicYear.isNotEmpty) state.selectedAcademicYear,
       ...state.availableAcademicYears,
-      '2026 - 2027',
+      '2026-27',
     }.toList();
     final effectiveYear = availableYears.contains(state.selectedAcademicYear)
         ? state.selectedAcademicYear

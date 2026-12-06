@@ -416,14 +416,20 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
 
   /// Select all visible documents.
   void selectAllVisible() {
-    final next = state.documents.map((d) => d.id).toSet();
+    final next = Set<String>.from(state.selectedDocumentIds)
+      ..addAll(state.documents.map((d) => d.id));
     state = state.copyWith(selectedDocumentIds: next);
   }
 
-  /// Toggle select all or clear selection.
+  /// Toggle select all visible documents.
   void toggleSelectAll() {
-    if (state.selectedDocumentIds.length == state.documents.length && state.documents.isNotEmpty) {
-      clearSelection();
+    final visibleIds = state.documents.map((d) => d.id).toSet();
+    final allVisibleSelected = visibleIds.isNotEmpty &&
+        visibleIds.every((id) => state.selectedDocumentIds.contains(id));
+    if (allVisibleSelected) {
+      final next = Set<String>.from(state.selectedDocumentIds)
+        ..removeAll(visibleIds);
+      state = state.copyWith(selectedDocumentIds: next);
     } else {
       selectAllVisible();
     }

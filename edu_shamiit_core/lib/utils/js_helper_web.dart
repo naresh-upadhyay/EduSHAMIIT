@@ -633,8 +633,10 @@ String _buildStaffPayslipHtmlTemplate({required Map<String, dynamic> payslip}) {
   final empId = payslip['employee_id']?.toString() ?? 'EMP-001';
   final designation = payslip['designation']?.toString() ?? 'Senior Faculty';
   final department = payslip['department']?.toString() ?? 'Academic & Teaching';
-  final payslipNum = payslip['payslip_number']?.toString() ?? 'PS-2026-10-0001';
-  final monthStr = payslip['month_str']?.toString() ?? '2026-10';
+  final now = DateTime.now();
+  final fallbackMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  final payslipNum = payslip['payslip_number']?.toString() ?? 'PS-$fallbackMonth-0001';
+  final monthStr = payslip['month_str']?.toString() ?? fallbackMonth;
 
   final bpay = (payslip['basic_pay'] as num?)?.toDouble() ?? 45000.0;
   final hra = (payslip['hra'] as num?)?.toDouble() ?? 18000.0;

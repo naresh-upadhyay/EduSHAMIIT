@@ -1224,16 +1224,26 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     columns: [
                       DataColumn(
                         label: Checkbox(
+                          tristate: true,
                           value: groups.isNotEmpty &&
-                              _selectedGroupIds.length == groups.length,
+                                  groups
+                                      .every((g) => _selectedGroupIds.contains(g.id))
+                              ? true
+                              : (groups.any(
+                                      (g) => _selectedGroupIds.contains(g.id))
+                                  ? null
+                                  : false),
                           activeColor: primaryColor,
-                          onChanged: (val) {
+                          onChanged: (_) {
+                            final allSel = groups.isNotEmpty &&
+                                groups.every((g) => _selectedGroupIds.contains(g.id));
                             setState(() {
-                              if (val == true) {
+                              if (allSel) {
+                                _selectedGroupIds
+                                    .removeAll(groups.map((g) => g.id));
+                              } else {
                                 _selectedGroupIds
                                     .addAll(groups.map((g) => g.id));
-                              } else {
-                                _selectedGroupIds.clear();
                               }
                             });
                           },

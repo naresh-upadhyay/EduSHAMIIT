@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class UserAppearanceState {
   final String? themeMode; // 'Light', 'Dark', 'System Mode'
-  final String? primaryColorHex; // e.g. '#3F51B5'
+  final String? primaryColorHex; // e.g. '#2196F3'
 
   const UserAppearanceState({
     this.themeMode,
@@ -24,12 +24,19 @@ class UserAppearanceState {
 
 String normalizeVisualMode(String? raw) {
   final v = (raw ?? '').trim().toLowerCase();
-  if (v == 'light') return 'Light';
+  if (v == 'dark') return 'Dark';
   if (v == 'system' || v == 'system mode') return 'System Mode';
-  return 'Dark';
+  return 'Light';
 }
 
-ThemeMode resolveThemeMode(String? mode, {ThemeMode fallback = ThemeMode.dark}) {
+/// Normalizes any valid color string (#2196f3, 0xFF2196F3, #FF2196F3) to uppercase `#RRGGBB`.
+String? normalizeHexColor(String? hex) {
+  final parsed = parseHexColor(hex);
+  if (parsed == null) return null;
+  return '#${parsed.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
+}
+
+ThemeMode resolveThemeMode(String? mode, {ThemeMode fallback = ThemeMode.light}) {
   if (mode == null || mode.trim().isEmpty) return fallback;
   final v = mode.trim().toLowerCase();
   if (v == 'light') return ThemeMode.light;
@@ -41,7 +48,11 @@ ThemeMode resolveThemeMode(String? mode, {ThemeMode fallback = ThemeMode.dark}) 
 Color? parseHexColor(String? hex) {
   if (hex == null || hex.trim().isEmpty) return null;
   try {
-    final cleaned = hex.replaceAll('#', '').trim();
+    var cleaned = hex.trim().toUpperCase();
+    if (cleaned.startsWith('0X')) {
+      cleaned = cleaned.substring(2);
+    }
+    cleaned = cleaned.replaceAll('#', '');
     if (cleaned.length == 6) {
       return Color(int.parse('FF$cleaned', radix: 16));
     }
@@ -56,19 +67,26 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
   static const _themeKey = 'user_preferred_theme';
   static const _colorKey = 'user_preferred_primary_color';
 
-  UserAppearanceNotifier() : super(const UserAppearanceState()) {
-    _loadSaved();
+  bool _syncedFromBackend = false;
+
+  UserAppearanceNotifier()
+      : super(const UserAppearanceState(
+          themeMode: 'Light',
+          primaryColorHex: '#10B981',
+        )) {
+    initialize();
   }
 
-  Future<void> _loadSaved() async {
+  Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_syncedFromBackend) return;
       final savedTheme = prefs.getString(_themeKey);
-      final savedColor = prefs.getString(_colorKey);
+      final savedColor = normalizeHexColor(prefs.getString(_colorKey));
       if (savedTheme != null || savedColor != null) {
         state = UserAppearanceState(
-          themeMode: savedTheme != null ? normalizeVisualMode(savedTheme) : null,
-          primaryColorHex: savedColor,
+          themeMode: savedTheme != null ? normalizeVisualMode(savedTheme) : state.themeMode,
+          primaryColorHex: savedColor ?? state.primaryColorHex,
         );
       }
     } catch (_) {}
@@ -76,6 +94,7 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
 
   Future<void> setThemeMode(String mode) async {
     final normalized = normalizeVisualMode(mode);
+    _syncedFromBackend = true;
     state = state.copyWith(themeMode: normalized);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -84,32 +103,42 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
   }
 
   Future<void> setPrimaryColor(String hex) async {
-    state = state.copyWith(primaryColorHex: hex);
+    final normalizedHex = normalizeHexColor(hex) ?? hex;
+    _syncedFromBackend = true;
+    state = state.copyWith(primaryColorHex: normalizedHex);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_colorKey, hex);
+      await prefs.setString(_colorKey, normalizedHex);
     } catch (_) {}
   }
 
   Future<void> syncFromProfile(Map<String, dynamic> profile) async {
-    final rawTheme = profile['preferred_theme']?.toString();
-    final rawColor = profile['preferred_primary_color']?.toString();
-    final nextTheme =
-        (rawTheme != null && rawTheme.trim().isNotEmpty) ? normalizeVisualMode(rawTheme) : state.themeMode;
-    final nextColor =
-        (rawColor != null && rawColor.trim().isNotEmpty) ? rawColor : state.primaryColorHex;
+    final rawTheme =
+        (profile['preferred_theme'] ?? profile['preferredTheme'])?.toString();
+    final rawColor =
+        (profile['preferred_primary_color'] ?? profile['preferredPrimaryColor'])
+            ?.toString();
+
+    final hasTheme = rawTheme != null && rawTheme.trim().isNotEmpty;
+    final parsedColor = normalizeHexColor(rawColor);
+
+    if (!hasTheme && parsedColor == null) return;
+
+    _syncedFromBackend = true;
+    final nextTheme = hasTheme ? normalizeVisualMode(rawTheme) : state.themeMode;
+    final nextColor = parsedColor ?? state.primaryColorHex;
 
     if (nextTheme != state.themeMode || nextColor != state.primaryColorHex) {
       state = UserAppearanceState(
         themeMode: nextTheme,
         primaryColorHex: nextColor,
       );
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        if (nextTheme != null) await prefs.setString(_themeKey, nextTheme);
-        if (nextColor != null) await prefs.setString(_colorKey, nextColor);
-      } catch (_) {}
     }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (nextTheme != null) await prefs.setString(_themeKey, nextTheme);
+      if (nextColor != null) await prefs.setString(_colorKey, nextColor);
+    } catch (_) {}
   }
 }
 

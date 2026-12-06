@@ -1,10 +1,12 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
@@ -638,9 +640,11 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (context, setDlgState) => AlertDialog(
+            insetPadding: const ResponsiveInsetPadding(),
             title: const Text('Move to Category',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            content: Column(
+            content: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -676,6 +680,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                   ),
                 ),
               ],
+            ),
             ),
             actions: [
               TextButton(
@@ -740,6 +745,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Text(actionTitle,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         content: Text(actionPrompt, style: const TextStyle(fontSize: 13)),
@@ -2298,19 +2304,24 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                       tristate: true,
                       value: _items.isEmpty
                           ? false
-                          : (_selectedItemIds.length == _items.length
+                          : (_items.every(
+                                  (i) => _selectedItemIds.contains(i['id']))
                               ? true
-                              : (_selectedItemIds.isNotEmpty ? null : false)),
-                      onChanged: (val) {
+                              : (_items.any((i) =>
+                                      _selectedItemIds.contains(i['id']))
+                                  ? null
+                                  : false)),
+                      onChanged: (_) {
+                        final allSel = _items.isNotEmpty &&
+                            _items
+                                .every((i) => _selectedItemIds.contains(i['id']));
                         setState(() {
-                          if (val == true ||
-                              (_selectedItemIds.isNotEmpty &&
-                                  _selectedItemIds.length < _items.length)) {
-                            _selectedItemIds = _items
-                                .map<String>((i) => i['id'] as String)
-                                .toSet();
+                          if (allSel) {
+                            _selectedItemIds
+                                .removeAll(_items.map((i) => i['id'].toString()));
                           } else {
-                            _selectedItemIds.clear();
+                            _selectedItemIds.addAll(
+                                _items.map<String>((i) => i['id'].toString()));
                           }
                         });
                       },
@@ -2721,6 +2732,8 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                                     final confirmed = await showDialog<bool>(
                                       context: context,
                                       builder: (ctx) => AlertDialog(
+                                        insetPadding:
+                                            const ResponsiveInsetPadding(),
                                         title:
                                             const Text('Deactivate Template'),
                                         content: Text(
@@ -2992,140 +3005,26 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
   }
 
   Widget _buildPaginationFooter(bool isDark) {
-    if (_totalRecords == 0) {
-      return Text(
-        'Showing 0 records',
-        style: TextStyle(
-            fontSize: 12,
-            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-      );
-    }
-    final start = (_currentPage - 1) * _pageSize + 1;
-    final end = (_currentPage * _pageSize).clamp(1, _totalRecords);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 620;
-
-        final infoWidget = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Showing $start to $end of $_totalRecords documents',
-              style: TextStyle(
-                  fontSize: 12,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B)),
-            ),
-            const SizedBox(width: 14),
-            Container(
-              height: 32,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFCBD5E1)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: _pageSize,
-                  isDense: true,
-                  dropdownColor:
-                      isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? const Color(0xFFF1F5F9)
-                        : const Color(0xFF1E293B),
-                    fontWeight: FontWeight.w600,
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 5, child: Text('5 / page')),
-                    DropdownMenuItem(value: 10, child: Text('10 / page')),
-                    DropdownMenuItem(value: 20, child: Text('20 / page')),
-                    DropdownMenuItem(value: 50, child: Text('50 / page')),
-                    DropdownMenuItem(value: 100, child: Text('100 / page')),
-                  ],
-                  onChanged: (newSize) {
-                    if (newSize != null && newSize != _pageSize) {
-                      setState(() {
-                        _pageSize = newSize;
-                        _currentPage = 1;
-                      });
-                      _fetchTableData();
-                    }
-                  },
-                ),
-              ),
-            ),
-          ],
-        );
-
-        final navWidget = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left_rounded),
-              onPressed: _currentPage > 1
-                  ? () {
-                      setState(() => _currentPage--);
-                      _fetchTableData();
-                    }
-                  : null,
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                '$_currentPage',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text('of $_totalPages', style: const TextStyle(fontSize: 12)),
-            IconButton(
-              icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: _currentPage < _totalPages
-                  ? () {
-                      setState(() => _currentPage++);
-                      _fetchTableData();
-                    }
-                  : null,
-            ),
-          ],
-        );
-
-        if (isCompact) {
-          return Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              infoWidget,
-              navWidget,
-            ],
-          );
+    return AppPaginationBar(
+      currentPage: _currentPage,
+      totalItems: _totalRecords,
+      pageSize: _pageSize,
+      pageSizes: const [5, 10, 20, 50, 100],
+      itemLabel: 'documents',
+      showContainer: false,
+      padding: EdgeInsets.zero,
+      onPageChanged: (page) {
+        setState(() => _currentPage = page);
+        _fetchTableData();
+      },
+      onPageSizeChanged: (newSize) {
+        if (newSize != _pageSize) {
+          setState(() {
+            _pageSize = newSize;
+            _currentPage = 1;
+          });
+          _fetchTableData();
         }
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            infoWidget,
-            navWidget,
-          ],
-        );
       },
     );
   }

@@ -190,18 +190,18 @@ def generate_purchase_order_invoice_pdf(
     story = []
 
     # School Header Details
-    school_name = _clean_text((school_info or {}).get("name") or "Greenwood High International School")
-    school_addr = _clean_text((school_info or {}).get("address") or "Campus Road, Sarjapur, Bangalore, Karnataka - 560035")
-    school_gst = _clean_text((school_info or {}).get("gstin") or "29AAACG1234F1Z8")
-    school_phone = _clean_text((school_info or {}).get("phone") or "+91 80 4567 8900")
-    school_email = _clean_text((school_info or {}).get("email") or "inventory@edushamiit.edu.in")
+    school_name = _clean_text((school_info or {}).get("name") or "EduSHAMIIT Institute")
+    school_addr = _clean_text((school_info or {}).get("address") or "")
+    school_gst = _clean_text((school_info or {}).get("gstin") or "")
+    school_phone = _clean_text((school_info or {}).get("phone") or "")
+    school_email = _clean_text((school_info or {}).get("email") or "")
 
     po_number = _clean_text(order.get("po_number") or "PO-DRAFT")
     order_date = str(order.get("order_date") or date.today())
     delivery_date = str(order.get("delivery_date") or "N/A")
     supplier_name = _clean_text(order.get("supplier_name") or "General Supplier")
-    supplier_gstin = _clean_text(order.get("supplier_gstin") or "29AAACG1234F1Z8")
-    shipping_address = _clean_text(order.get("shipping_address") or "Main Campus Store, Greenwood High")
+    supplier_gstin = _clean_text(order.get("supplier_gstin") or "")
+    shipping_address = _clean_text(order.get("shipping_address") or f"Main Campus Store, {school_name}")
     status = _clean_text(order.get("status") or "PENDING").upper()
     payment_terms = _clean_text(order.get("payment_terms") or "Net 30 Days")
     department = _clean_text(order.get("department") or "Central Inventory Store")
@@ -468,19 +468,19 @@ def generate_sales_order_invoice_pdf(
 
     story = []
 
-    school_name = _clean_text((school_info or {}).get("name") or "Greenwood High International School")
-    school_addr = _clean_text((school_info or {}).get("address") or "Campus Road, Sarjapur, Bangalore, Karnataka - 560035")
-    school_gst = _clean_text((school_info or {}).get("gstin") or "29AAACG1234F1Z8")
-    school_phone = _clean_text((school_info or {}).get("phone") or "+91 80 4567 8900")
-    school_email = _clean_text((school_info or {}).get("email") or "sales@edushamiit.edu.in")
+    school_name = _clean_text((school_info or {}).get("name") or "EduSHAMIIT Institute")
+    school_addr = _clean_text((school_info or {}).get("address") or "")
+    school_gst = _clean_text((school_info or {}).get("gstin") or "")
+    school_phone = _clean_text((school_info or {}).get("phone") or "")
+    school_email = _clean_text((school_info or {}).get("email") or "")
 
     so_number = _clean_text(order.get("so_number") or "SO-DRAFT")
     order_date = str(order.get("order_date") or date.today())
     delivery_date = str(order.get("delivery_date") or "N/A")
     customer_name = _clean_text(order.get("customer_name") or "Institutional Buyer")
     customer_type = _clean_text(order.get("customer_type") or "Partner School")
-    customer_gstin = _clean_text(order.get("customer_gstin") or "29AAACG1234F1Z8")
-    shipping_address = _clean_text(order.get("shipping_address") or "Bangalore Center Distribution")
+    customer_gstin = _clean_text(order.get("customer_gstin") or "")
+    shipping_address = _clean_text(order.get("shipping_address") or f"Main Campus Store, {school_name}")
     payment_terms = _clean_text(order.get("payment_terms") or "Due on Receipt")
     status = _clean_text(order.get("status") or "DELIVERED").upper()
     department = _clean_text(order.get("department") or "Distribution & Sales Desk")

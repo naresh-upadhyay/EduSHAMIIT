@@ -608,17 +608,44 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
+                        showCheckboxColumn: false,
                         headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
-                        columns: const [
-                          DataColumn(label: Text('Select')),
-                          DataColumn(label: Text('Discussion Title')),
-                          DataColumn(label: Text('Course / Subject')),
-                          DataColumn(label: Text('Type')),
-                          DataColumn(label: Text('Started By')),
-                          DataColumn(label: Text('Replies')),
-                          DataColumn(label: Text('Views')),
-                          DataColumn(label: Text('Status')),
-                          DataColumn(label: Text('Actions')),
+                        columns: [
+                          DataColumn(
+                            label: Checkbox(
+                              tristate: true,
+                              value: _posts.isNotEmpty &&
+                                      _posts.every((x) =>
+                                          _selectedIds.contains(x['id'].toString()))
+                                  ? true
+                                  : (_posts.any((x) =>
+                                          _selectedIds.contains(x['id'].toString()))
+                                      ? null
+                                      : false),
+                              onChanged: (_) {
+                                final allSel = _posts.isNotEmpty &&
+                                    _posts.every((x) =>
+                                        _selectedIds.contains(x['id'].toString()));
+                                setState(() {
+                                  if (allSel) {
+                                    _selectedIds.removeAll(
+                                        _posts.map((x) => x['id'].toString()));
+                                  } else {
+                                    _selectedIds.addAll(
+                                        _posts.map((x) => x['id'].toString()));
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                          const DataColumn(label: Text('Discussion Title')),
+                          const DataColumn(label: Text('Course / Subject')),
+                          const DataColumn(label: Text('Type')),
+                          const DataColumn(label: Text('Started By')),
+                          const DataColumn(label: Text('Replies')),
+                          const DataColumn(label: Text('Views')),
+                          const DataColumn(label: Text('Status')),
+                          const DataColumn(label: Text('Actions')),
                         ],
                         rows: _posts.map((post) {
                           final did = post['id'].toString();

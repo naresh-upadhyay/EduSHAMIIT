@@ -165,7 +165,7 @@ class AssignStudentPayload(BaseModel):
     student_id: str
     room_id: str
     bed_id: Optional[str] = None
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
     monthly_fee: Optional[float] = None
     deposit_amount: Optional[float] = 10000.0
     allocation_reason: Optional[str] = "Student Allocation"
@@ -184,7 +184,7 @@ class TransferStudentPayload(BaseModel):
 
 class HostelAdmitPayload(BaseModel):
     student_id: str
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
     hostel_id: Optional[str] = None
     room_id: Optional[str] = None
     bed_id: Optional[str] = None
@@ -247,7 +247,7 @@ class HostelStaffAreaItem(BaseModel):
 class HostelStaffAssignPayload(BaseModel):
     profile_id: str
     hostel_id: str
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
     hostel_role: str
     assigned_area_text: Optional[str] = "Overall"
     shift_timings: Optional[str] = "6:00 AM - 10:00 PM"
@@ -330,7 +330,7 @@ class HostelFeePlanHeadItem(BaseModel):
     sort_order: int = 1
 
 class HostelFeePlanCreatePayload(BaseModel):
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
     name: str = Field(..., min_length=2, max_length=150)
     code: str = Field(..., min_length=2, max_length=50)
     description: Optional[str] = None
@@ -355,7 +355,7 @@ class HostelInvoiceCreatePayload(BaseModel):
     items: Optional[List[Dict[str, Any]]] = None
 
 class HostelBulkInvoicePayload(BaseModel):
-    academic_year: Optional[str] = "2026 - 2027"
+    academic_year: Optional[str] = "2026-27"
     billing_period: Optional[str] = None
     title: Optional[str] = None
     due_date: Optional[str] = None
@@ -387,7 +387,7 @@ class HostelConcessionPayload(BaseModel):
     concession_value: Optional[float] = None
     concession_amount: Optional[float] = None
     concession_value_type: Optional[str] = "FIXED"
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
     reason: Optional[str] = None
     notes: Optional[str] = None
     approved_by: Optional[str] = None
@@ -397,7 +397,7 @@ class HostelPenaltyPayload(BaseModel):
     student_id: str
     penalty_type: Optional[str] = "DAMAGE_CHARGE"
     amount: float = Field(..., gt=0)
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
     description: Optional[str] = None
     reason: Optional[str] = None
     due_date: Optional[str] = None
@@ -418,10 +418,10 @@ class HostelRefundApprovePayload(BaseModel):
 class HostelAssignPlanPayload(BaseModel):
     student_id: str
     fee_plan_id: str
-    academic_year: Optional[str] = "2024 - 2025"
+    academic_year: Optional[str] = "2024-25"
 
 class HostelReminderSendPayload(BaseModel):
-    academic_year: Optional[str] = "2026 - 2027"
+    academic_year: Optional[str] = "2026-27"
     student_ids: Optional[List[str]] = None
     reminder_type: Optional[str] = "OVERDUE"
     channel: Optional[str] = "ALL"
@@ -434,7 +434,7 @@ class HostelReminderSendPayload(BaseModel):
 
 @router.get("/overview")
 async def get_overview(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -452,7 +452,7 @@ async def get_overview(
 @router.get("/reports")
 async def get_reports(
     report_type: str = Query("occupancy"),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     school_id_override: Optional[str] = Query(None),
@@ -472,7 +472,7 @@ async def get_reports(
 
 @router.get("/kpis")
 async def get_kpis(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve Top 6 KPI summary cards matching approved visual reference."""
@@ -1451,7 +1451,7 @@ async def export_rooms(
 
 @router.get("/students/kpis")
 async def get_students_kpis(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve 6 KPI summary cards matching approved Hostel Students visual reference."""
@@ -1467,7 +1467,7 @@ async def get_students_kpis(
 
 @router.get("/students")
 async def get_students_roster(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: str = Query(""),
     hostel_id: Optional[str] = Query(None),
     class_id: Optional[str] = Query(None),
@@ -1515,7 +1515,7 @@ async def get_students_roster(
 
 @router.get("/students/export")
 async def export_students(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: str = Query(""),
     hostel_id: Optional[str] = Query(None),
     status: str = Query("ALL"),
@@ -1591,7 +1591,7 @@ async def get_student_detail(
 
 @router.get("/eligible-students")
 async def get_eligible_students(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: str = Query(""),
     limit: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(get_current_user)
@@ -2156,7 +2156,7 @@ async def delete_student_document(
 
 @router.get("/staff/kpis")
 async def get_staff_kpis(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve Top 6 Staff KPI summary cards matching approved visual reference."""
@@ -2172,7 +2172,7 @@ async def get_staff_kpis(
 
 @router.get("/staff")
 async def get_staff_roster(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: str = Query(""),
     hostel_id: Optional[str] = Query(None),
     role: str = Query("ALL"),
@@ -2234,7 +2234,7 @@ async def get_eligible_staff_profiles(
 
 @router.get("/staff/export")
 async def export_staff(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: str = Query(""),
     hostel_id: Optional[str] = Query(None),
     role: str = Query("ALL"),
@@ -2803,7 +2803,7 @@ async def return_staff_to_duty(
 
 @router.get("/fees/summary")
 async def get_hostel_fee_summary(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -2940,7 +2940,7 @@ async def get_hostel_fee_summary(
 
 @router.get("/fees/students")
 async def get_hostel_student_fees(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     search: Optional[str] = Query(""),
     hostel_id: Optional[str] = Query(None),
     class_name: Optional[str] = Query(None),
@@ -3122,7 +3122,7 @@ async def get_hostel_student_ledger(
 
 @router.get("/fees/structures")
 async def list_hostel_fee_structures(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     sort_by: Optional[str] = Query(None),
@@ -3309,7 +3309,7 @@ async def assign_fee_plan(
 async def list_hostel_invoices(
     student_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = Query(None),
@@ -3439,7 +3439,7 @@ async def generate_single_invoice(
         if adm_rows and adm_rows[0].get("academic_year"):
             target_year = adm_rows[0]["academic_year"]
         else:
-            target_year = "2026 - 2027"
+            target_year = "2026-27"
 
     data = {
         "student_id": payload.student_id,
@@ -3485,7 +3485,7 @@ async def generate_bulk_invoices(
             hostel_id = str(b_rows[0]["id"])
 
     period = payload.title or payload.billing_period or f"Batch Invoicing {date.today().strftime('%b %Y')}"
-    acad_year = payload.academic_year or "2026 - 2027"
+    acad_year = payload.academic_year or "2026-27"
 
     data = {
         "academic_year": acad_year,
@@ -3895,7 +3895,7 @@ async def add_penalty_or_charge(
         "penalty_type": p_type,
         "charge_type": p_type,
         "amount": payload.amount,
-        "academic_year": payload.academic_year or "2026 - 2027",
+        "academic_year": payload.academic_year or "2026-27",
         "description": desc,
         "reason": desc,
         "due_date": payload.due_date,
@@ -4071,7 +4071,7 @@ async def reject_hostel_refund(
 @router.get("/fees/reports/{report_type}")
 async def get_hostel_fee_report(
     report_type: str,
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -4137,7 +4137,7 @@ async def get_hostel_fee_report(
 
 @router.get("/fees/export")
 async def export_hostel_fees_csv(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     hostel_id: Optional[str] = Query(None),
     class_name: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -4240,7 +4240,7 @@ async def send_hostel_fee_reminders(
     """
     school_id = _get_school_id(current_user)
     user_id = current_user.get("id")
-    academic_year = payload.academic_year or "2026 - 2027"
+    academic_year = payload.academic_year or "2026-27"
 
     # 1. Fetch active students roster for current academic year using fn_hostel_get_student_fees
     grid_res = await exec_sql(
@@ -4424,7 +4424,7 @@ async def send_hostel_fee_reminders(
 class LeaveOutingPayload(BaseModel):
     id: Optional[str] = None
     student_id: str
-    academic_year: Optional[str] = "2026 - 2027"
+    academic_year: Optional[str] = "2026-27"
     request_type: str = "OUTING"
     request_subtype: Optional[str] = "Personal"
     reason: str
@@ -4629,7 +4629,7 @@ async def get_awaiting_approval_requests(
 
 @router.get("/leave-outing/currently-out")
 async def get_currently_out_students(
-    academic_year: Optional[str] = "2026 - 2027",
+    academic_year: Optional[str] = "2026-27",
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve list of hostel students currently outside campus."""
@@ -4748,7 +4748,7 @@ async def get_leave_outing_calendar(
 @router.get("/leave-outing/export")
 @router.get("/leave-outing/export/csv")
 async def export_leave_outing_requests(
-    academic_year: Optional[str] = "2026 - 2027",
+    academic_year: Optional[str] = "2026-27",
     current_user: dict = Depends(get_current_user)
 ):
     """Export all Leave & Outing requests to CSV."""
@@ -5780,7 +5780,7 @@ class HostelComplaintCreatePayload(BaseModel):
     reported_by_name: Optional[str] = None
     reported_by_class: Optional[str] = None
     source: str = "STUDENT_PORTAL"
-    academic_year: str = "2026 - 2027"
+    academic_year: str = "2026-27"
     force_create: bool = False
 
 class HostelComplaintAssignPayload(BaseModel):
@@ -5824,7 +5824,7 @@ class HostelComplaintBulkPayload(BaseModel):
 
 @router.get("/complaints/overview")
 async def get_complaints_overview_endpoint(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -5843,7 +5843,7 @@ async def get_complaints_overview_endpoint(
 
 @router.get("/complaints/analytics")
 async def get_complaints_analytics_endpoint(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -5868,7 +5868,7 @@ async def export_complaints_csv_endpoint(
     priority: Optional[str] = Query("All Priorities"),
     status: Optional[str] = Query("All Status"),
     subtab: Optional[str] = Query("All Complaints"),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -6006,7 +6006,7 @@ async def list_complaints_endpoint(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: str = Query("created_at"),
     sort_order: str = Query("desc"),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -6365,7 +6365,7 @@ async def submit_complaint_feedback_endpoint(
 async def get_night_attendance_sessions(
     building_id: Optional[str] = Query(None),
     attendance_date: Optional[str] = Query(None),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve night roll-call attendance sessions."""
@@ -6394,7 +6394,7 @@ async def get_night_attendance_sessions(
 async def get_students_for_night_roster(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve active hostel students for taking bed-by-bed night roll-call."""
@@ -6455,7 +6455,7 @@ async def submit_night_attendance(
     building_id = payload.get("building_id")
     floor_id = payload.get("floor_id")
     attendance_date = payload.get("attendance_date")
-    academic_year = payload.get("academic_year", "2026 - 2027")
+    academic_year = payload.get("academic_year", "2026-27")
     records = payload.get("records", [])
     remarks = payload.get("remarks")
     staff_id = current_user.get("id")
@@ -6622,7 +6622,7 @@ async def get_hostel_classes_endpoint(
 
 @router.get("/mess/rebates")
 async def get_mess_rebates(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve mess rebates calculated for students on approved leaves."""
@@ -6938,7 +6938,7 @@ async def get_hostel_classes_endpoint(
 
 @router.get("/turnover-forecast")
 async def get_turnover_forecast_endpoint(
-    academic_year: str = Query("2026 - 2027"),
+    academic_year: str = Query("2026-27"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):

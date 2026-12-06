@@ -63,15 +63,15 @@ class _AdminSystemConfigScreenState
     "version": "v2.6.1",
     "environment": "Production",
     "last_updated": "--",
-    "uptime": "15d 7h 24m",
-    "active_sessions": 156,
-    "storage_used_gb": 238.45,
-    "storage_total_gb": 1000.0,
-    "database_size_gb": 125.72,
+    "uptime": "--",
+    "active_sessions": 0,
+    "storage_used_gb": 0.0,
+    "storage_total_gb": 0.0,
+    "database_size_gb": 0.0,
     "total_settings": 18,
-    "enabled_settings": 12,
-    "disabled_settings": 4,
-    "not_configured_settings": 2
+    "enabled_settings": 0,
+    "disabled_settings": 0,
+    "not_configured_settings": 18
   };
 
   // Text Controllers
@@ -173,7 +173,12 @@ class _AdminSystemConfigScreenState
   void initState() {
     super.initState();
     _activeTab = widget.initialTab.clamp(0, 11);
-    _fetchSchools();
+    final sid = ref.read(authProvider).userData?['school_id']?.toString();
+    if (!ApiService.isPlatformMode && sid != null && sid.isNotEmpty) {
+      _selectedSchoolId = sid;
+    } else if (ApiService.isPlatformMode) {
+      _fetchSchools();
+    }
     _fetchCommunicationLookups();
     _fetchGatewaySims();
     _fetchConfig();
@@ -274,12 +279,15 @@ class _AdminSystemConfigScreenState
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text("Enter System Logo URL"),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: "https://example.com/logo.png",
-              border: OutlineInputBorder(),
+          content: SingleChildScrollView(
+            child: TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: "https://example.com/logo.png",
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
           actions: [
@@ -308,12 +316,15 @@ class _AdminSystemConfigScreenState
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text("Enter Favicon URL"),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: "https://example.com/favicon.png",
-              border: OutlineInputBorder(),
+          content: SingleChildScrollView(
+            child: TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: "https://example.com/favicon.png",
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
           actions: [
@@ -833,12 +844,15 @@ class _AdminSystemConfigScreenState
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text("Set $label URL"),
-          content: TextField(
-            controller: textController,
-            decoration: const InputDecoration(
-              hintText: "https://example.com/image.png",
-              border: OutlineInputBorder(),
+          content: SingleChildScrollView(
+            child: TextField(
+              controller: textController,
+              decoration: const InputDecoration(
+                hintText: "https://example.com/image.png",
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
           actions: [
@@ -1000,14 +1014,19 @@ class _AdminSystemConfigScreenState
         return Dialog(
           backgroundColor: dialogBg,
           elevation: 24,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 600),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: borderColor, width: 1.5),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600, maxHeight: 500),
+            constraints: BoxConstraints(
+              maxWidth: 600,
+              maxHeight: (MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom -
+                      64)
+                  .clamp(240.0, 500.0),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -1146,8 +1165,7 @@ class _AdminSystemConfigScreenState
         return Dialog(
           backgroundColor: dialogBg,
           elevation: 24,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: borderColor, width: 1.5),
@@ -1484,50 +1502,51 @@ class _AdminSystemConfigScreenState
           runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            // Top dropdown: All Institutions
-            Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: AppSearchableDropdown<String>.fromMenuItems(
-                  value: _selectedSchoolId,
-                  dropdownColor:
-                      isDark ? const Color(0xFF1E293B) : Colors.white,
-                  style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _selectedSchoolId = val;
-                      });
-                      _fetchConfig();
-                      _fetchStats();
-                    }
-                  },
-                  items: [
-                    const DropdownMenuItem(
-                      value: "All Institutions",
-                      child: Text("All Institutions"),
+            if (ApiService.isPlatformMode)
+              // Top dropdown: All Institutions
+              Container(
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: AppSearchableDropdown<String>.fromMenuItems(
+                    value: _selectedSchoolId,
+                    dropdownColor:
+                        isDark ? const Color(0xFF1E293B) : Colors.white,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                     ),
-                    ..._schools.map((s) {
-                      return DropdownMenuItem<String>(
-                        value: s['id'].toString(),
-                        child: Text(s['name'].toString()),
-                      );
-                    })
-                  ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          _selectedSchoolId = val;
+                        });
+                        _fetchConfig();
+                        _fetchStats();
+                      }
+                    },
+                    items: [
+                      const DropdownMenuItem(
+                        value: "All Institutions",
+                        child: Text("All Institutions"),
+                      ),
+                      ..._schools.map((s) {
+                        return DropdownMenuItem<String>(
+                          value: s['id'].toString(),
+                          child: Text(s['name'].toString()),
+                        );
+                      })
+                    ],
+                  ),
                 ),
               ),
-            ),
             // Search Input placeholder
             Container(
               width: 200,
@@ -2678,11 +2697,14 @@ class _AdminSystemConfigScreenState
       testRecipient = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Send Test Email'),
-          content: TextField(
-            controller: ctrl,
-            decoration: const InputDecoration(
-                labelText: 'Recipient Email', border: OutlineInputBorder()),
+          content: SingleChildScrollView(
+            child: TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(
+                  labelText: 'Recipient Email', border: OutlineInputBorder()),
+            ),
           ),
           actions: [
             TextButton(
@@ -2753,24 +2775,27 @@ class _AdminSystemConfigScreenState
     final send = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Send Test SMS via Message Queue'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: recCtrl,
-              decoration: const InputDecoration(
-                  labelText: 'Receiver Mobile Number',
-                  border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: bodyCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                  labelText: 'Message Body', border: OutlineInputBorder()),
-            ),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: recCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Receiver Mobile Number',
+                    border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: bodyCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                    labelText: 'Message Body', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -3197,7 +3222,7 @@ class _AdminSystemConfigScreenState
                 color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
           ),
           child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
+            child: AppSearchableDropdown<String>.fromMenuItems(
               value: effectiveVal,
               isExpanded: true,
               dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -3945,21 +3970,24 @@ class _AdminSystemConfigScreenState
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text("Edit Link in $columnTitle"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: labelController,
-                decoration: const InputDecoration(labelText: "Link Label"),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: urlController,
-                decoration:
-                    const InputDecoration(labelText: "Target URL / Route"),
-              ),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: labelController,
+                  decoration: const InputDecoration(labelText: "Link Label"),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: urlController,
+                  decoration:
+                      const InputDecoration(labelText: "Target URL / Route"),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -3993,20 +4021,23 @@ class _AdminSystemConfigScreenState
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text("Edit Social Connection"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: platformController,
-                decoration: const InputDecoration(labelText: "Platform Name"),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: urlController,
-                decoration: const InputDecoration(labelText: "Target URL"),
-              ),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: platformController,
+                  decoration: const InputDecoration(labelText: "Platform Name"),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: urlController,
+                  decoration: const InputDecoration(labelText: "Target URL"),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(

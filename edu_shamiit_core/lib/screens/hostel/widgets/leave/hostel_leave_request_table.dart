@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/hostel_provider.dart';
@@ -203,9 +204,8 @@ class _HostelLeaveRequestTableState
               ),
             )
           else
-            Scrollbar(
+            DesktopHorizontalScrollbar(
               controller: _horizontalScrollController,
-              thumbVisibility: true,
               child: SingleChildScrollView(
                 controller: _horizontalScrollController,
                 scrollDirection: Axis.horizontal,

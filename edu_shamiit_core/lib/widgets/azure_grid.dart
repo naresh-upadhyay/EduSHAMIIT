@@ -1,7 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Column definition for the [AzureGrid] / [ShamiitGrid] table view.
@@ -611,15 +613,15 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
             : 1.0;
         final double finalSelectionWidth = selectionWidth * scale;
 
-        return Scrollbar(
+        final isDesktop = EduShamiitScrollBehavior.isDesktopScreen(context);
+        return DesktopHorizontalScrollbar(
           controller: _horizontalController,
-          thumbVisibility: true,
           trackVisibility: true,
           child: SingleChildScrollView(
             controller: _horizontalController,
             scrollDirection: Axis.horizontal,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: EdgeInsets.only(bottom: isDesktop ? 16 : 0),
               child: SizedBox(
                 width: max(viewportWidth, totalMinWidth),
                 child: Column(
@@ -649,7 +651,7 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                         : Expanded(
                             child: Scrollbar(
                               controller: _verticalController,
-                              thumbVisibility: true,
+                              thumbVisibility: isDesktop ? true : null,
                               child: ListView.builder(
                                 controller: _verticalController,
                                 itemCount: pagedItems.length,
@@ -687,6 +689,9 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
 
     final isAllSelected = pagedItems.isNotEmpty &&
         pagedItems.every((item) => _selectedItems.contains(item));
+    final hasSomeSelected = pagedItems.isNotEmpty &&
+        pagedItems.any((item) => _selectedItems.contains(item)) &&
+        !isAllSelected;
 
     return Container(
       color: headerBg,
@@ -698,18 +703,16 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
             SizedBox(
               width: selectionWidth,
               child: Checkbox(
-                value: isAllSelected,
-                tristate: pagedItems.isNotEmpty &&
-                    pagedItems.any((item) => _selectedItems.contains(item)) &&
-                    !isAllSelected,
-                onChanged: (val) {
+                value: isAllSelected ? true : (hasSomeSelected ? null : false),
+                tristate: true,
+                onChanged: (_) {
                   setState(() {
-                    if (val == true) {
-                      _selectedItems.addAll(pagedItems);
-                    } else {
+                    if (isAllSelected) {
                       for (final item in pagedItems) {
                         _selectedItems.remove(item);
                       }
+                    } else {
+                      _selectedItems.addAll(pagedItems);
                     }
                   });
                 },
@@ -1021,116 +1024,28 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
       int totalPages, bool isDark, int activePage, int activePageSize) {
     final footerBg = isDark ? const Color(0xFF18181F) : const Color(0xFFF8F9FA);
     final pageSizes = [5, 10, 25, 50, 100];
-    final dropdownValue =
-        pageSizes.contains(activePageSize) ? activePageSize : 10;
+    final currentCount = totalItems == 0 ? 0 : max(0, endIndex - startIndex);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: footerBg,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          // Items Per Page Dropdown
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Items per page:',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                height: 28,
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: dropdownValue,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                  dropdownColor:
-                      isDark ? const Color(0xFF262633) : Colors.white,
-                  underline: const SizedBox(),
-                  items: pageSizes.map((size) {
-                    return DropdownMenuItem<int>(
-                      value: size,
-                      child: Text('$size'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() {
-                        _pageSize = val;
-                        _currentPage = 0; // reset
-                      });
-                      widget.onPageSizeChanged?.call(val);
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          // Showing entries info
-          Text(
-            totalItems == 0
-                ? 'Showing 0-0 of 0 items'
-                : 'Showing ${startIndex + 1}-$endIndex of $totalItems items',
-            style: GoogleFonts.dmSans(
-              fontSize: 12,
-              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-            ),
-          ),
-
-          // Pagination buttons
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.first_page, size: 18),
-                onPressed: activePage > 0 ? () => _goToPage(0) : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_left, size: 18),
-                onPressed:
-                    activePage > 0 ? () => _goToPage(activePage - 1) : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              Text(
-                'Page ${activePage + 1} of ${max(1, totalPages)}',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.grey.shade300 : Colors.grey.shade800,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right, size: 18),
-                onPressed: activePage < totalPages - 1
-                    ? () => _goToPage(activePage + 1)
-                    : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              IconButton(
-                icon: const Icon(Icons.last_page, size: 18),
-                onPressed: activePage < totalPages - 1
-                    ? () => _goToPage(totalPages - 1)
-                    : null,
-                constraints: const BoxConstraints(),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-            ],
-          ),
-        ],
+      child: AppPaginationBar(
+        currentPage: activePage + 1,
+        totalItems: totalItems,
+        pageSize: activePageSize,
+        currentItemCount: currentCount,
+        pageSizes: pageSizes,
+        itemLabel: 'items',
+        isLoading: widget.loading,
+        showContainer: false,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        onPageChanged: (page1Based) => _goToPage(page1Based - 1),
+        onPageSizeChanged: (val) {
+          setState(() {
+            _pageSize = val;
+            _currentPage = 0;
+          });
+          widget.onPageSizeChanged?.call(val);
+        },
       ),
     );
   }

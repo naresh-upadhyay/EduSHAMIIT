@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 
 class OfferLetterPreviewDialog extends StatefulWidget {
@@ -144,24 +145,27 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Mark Offer as Declined'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-                'Enter the reason provided by candidate for declining the offer:'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonController,
-              decoration: const InputDecoration(
-                hintText:
-                    'e.g. Accepted competing offer, relocation constraints...',
-                border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                  'Enter the reason provided by candidate for declining the offer:'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  hintText:
+                      'e.g. Accepted competing offer, relocation constraints...',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
               ),
-              maxLines: 2,
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -277,14 +281,17 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
       statusColor = const Color(0xFFF59E0B);
     }
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 760),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: math.min(720.0, MediaQuery.sizeOf(context).width - 32),
+        width: math.min(720.0, mqSize.width - 24),
         constraints: BoxConstraints(
-            maxHeight: math.min(780.0, MediaQuery.sizeOf(context).height * 0.88)),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
+            maxHeight: math.min(780.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88))),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

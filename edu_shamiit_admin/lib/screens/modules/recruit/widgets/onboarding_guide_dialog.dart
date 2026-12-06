@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 
 class OnboardingGuideDialog extends StatefulWidget {
   final int initialTabIndex;
@@ -62,16 +63,19 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 900),
       child: Container(
         width: 880,
         height: 720,
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.95,
-          maxHeight: MediaQuery.of(context).size.height * 0.92,
+          maxWidth: mqSize.width * 0.95,
+          maxHeight: (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.92),
         ),
         child: Column(
           children: [

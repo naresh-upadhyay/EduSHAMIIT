@@ -731,16 +731,26 @@ class _BlacklistedVisitorsTabState
                             SizedBox(
                               width: 34,
                               child: Checkbox(
-                                value: _selectedRestrictionIds.length ==
-                                        restrictions.length &&
-                                    restrictions.isNotEmpty,
-                                onChanged: (val) {
+                                tristate: true,
+                                value: restrictions.isNotEmpty &&
+                                        restrictions.every((r) =>
+                                            _selectedRestrictionIds.contains(r.id))
+                                    ? true
+                                    : (restrictions.any((r) =>
+                                            _selectedRestrictionIds.contains(r.id))
+                                        ? null
+                                        : false),
+                                onChanged: (_) {
+                                  final allSel = restrictions.isNotEmpty &&
+                                      restrictions.every((r) =>
+                                          _selectedRestrictionIds.contains(r.id));
                                   setState(() {
-                                    if (val == true) {
-                                      _selectedRestrictionIds.addAll(
+                                    if (allSel) {
+                                      _selectedRestrictionIds.removeAll(
                                           restrictions.map((r) => r.id));
                                     } else {
-                                      _selectedRestrictionIds.clear();
+                                      _selectedRestrictionIds
+                                          .addAll(restrictions.map((r) => r.id));
                                     }
                                   });
                                 },
@@ -1432,7 +1442,7 @@ class _BlacklistedVisitorsTabState
         {
           'performed_at': rest.blockedOnText.isNotEmpty
               ? rest.blockedOnText
-              : '12 May 2024, 10:30 AM',
+              : 'Not recorded',
           'action':
               'Restriction Created by ${rest.blockedByName ?? "Security"}',
           'reason': 'Reason: ${rest.reasonCategory}',
@@ -1586,7 +1596,7 @@ class _BlacklistedVisitorsTabState
                     'Blocked On',
                     rest.blockedOnText.isNotEmpty
                         ? rest.blockedOnText
-                        : '12 May 2024, 10:30 AM',
+                        : 'Not recorded',
                     isDark),
                 _buildDetailRow(Icons.lock_clock_outlined, 'Valid Till',
                     rest.validTillText, isDark),

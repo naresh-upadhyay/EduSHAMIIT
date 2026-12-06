@@ -1,6 +1,7 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'package:intl/intl.dart';
 import 'onboarding_document_viewer_dialog.dart';
@@ -85,12 +86,15 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Text('Verify Document: $docName'),
-        content: TextField(
-          controller: remarksCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Verification Remarks (Optional)',
-            hintText: 'e.g. Scanned copy verified against original',
+        content: SingleChildScrollView(
+          child: TextField(
+            controller: remarksCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Verification Remarks (Optional)',
+              hintText: 'e.g. Scanned copy verified against original',
+            ),
           ),
         ),
         actions: [
@@ -140,12 +144,15 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Text('Reject Document: $docName'),
-        content: TextField(
-          controller: reasonCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Mandatory Rejection Reason *',
-            hintText: 'e.g. Image blurry, signature missing, wrong format',
+        content: SingleChildScrollView(
+          child: TextField(
+            controller: reasonCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Mandatory Rejection Reason *',
+              hintText: 'e.g. Image blurry, signature missing, wrong format',
+            ),
           ),
         ),
         actions: [
@@ -223,50 +230,53 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Reschedule Joining Date'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Select New Expected Joining Date *',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: ctx,
-                    initialDate: newDate,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 180)),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => newDate = picked);
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(DateFormat('dd MMMM yyyy').format(newDate)),
-                      const Icon(Icons.calendar_month_rounded, size: 16),
-                    ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Select New Expected Joining Date *',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: newDate,
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime.now().add(const Duration(days: 180)),
+                    );
+                    if (picked != null) {
+                      setDialogState(() => newDate = picked);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(DateFormat('dd MMMM yyyy').format(newDate)),
+                        const Icon(Icons.calendar_month_rounded, size: 16),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: reasonCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for Rescheduling *',
-                  hintText: 'e.g. Relocation delay requested by candidate',
+                const SizedBox(height: 14),
+                TextField(
+                  controller: reasonCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason for Rescheduling *',
+                    hintText: 'e.g. Relocation delay requested by candidate',
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -346,6 +356,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Row(
           children: [
             Container(
@@ -358,34 +369,38 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
                   color: Color(0xFFF59E0B), size: 20),
             ),
             const SizedBox(width: 10),
-            const Text('Send Onboarding Reminder',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Expanded(
+              child: Text('Send Onboarding Reminder',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-                'Send a detailed onboarding checklist reminder to $candidateName ($email).',
-                style: const TextStyle(fontSize: 13)),
-            const SizedBox(height: 6),
-            const Text(
-              'The candidate will receive an email listing their pending documents, tasks, expected joining date, and reporting venue.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: noteCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Custom Note to Candidate (Optional)',
-                hintText:
-                    'e.g. Please submit pending certificates before Friday.',
-                border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  'Send a detailed onboarding checklist reminder to $candidateName ($email).',
+                  style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 6),
+              const Text(
+                'The candidate will receive an email listing their pending documents, tasks, expected joining date, and reporting venue.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),
-            ),
-          ],
+              const SizedBox(height: 14),
+              TextField(
+                controller: noteCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Custom Note to Candidate (Optional)',
+                  hintText:
+                      'e.g. Please submit pending certificates before Friday.',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -437,6 +452,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Confirm Candidate Joined'),
         content: const Text(
           'Are you sure you want to mark this candidate as Joined? This confirms employee presence and updates joining status.',
@@ -497,52 +513,55 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
       final proceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Row(
             children: [
               Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B)),
               SizedBox(width: 8),
-              Text('Requirements Incomplete'),
+              Expanded(child: Text('Requirements Incomplete')),
             ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Onboarding has the following unresolved items:',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
-              ...blockers.map((b) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('• ',
-                            style: TextStyle(
-                                color: Color(0xFFEF4444),
-                                fontWeight: FontWeight.bold)),
-                        Expanded(
-                            child:
-                                Text(b, style: const TextStyle(fontSize: 12))),
-                      ],
-                    ),
-                  )),
-              const SizedBox(height: 14),
-              const Text(
-                'To force complete onboarding as an authorized administrator, enter an override reason:',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: overrideReasonCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Override Reason *',
-                  hintText:
-                      'e.g. Principal approved provisional joining pending degree certificate',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Onboarding has the following unresolved items:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                ...blockers.map((b) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('• ',
+                              style: TextStyle(
+                                  color: Color(0xFFEF4444),
+                                  fontWeight: FontWeight.bold)),
+                          Expanded(
+                              child:
+                                  Text(b, style: const TextStyle(fontSize: 12))),
+                        ],
+                      ),
+                    )),
+                const SizedBox(height: 14),
+                const Text(
+                  'To force complete onboarding as an authorized administrator, enter an override reason:',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: overrideReasonCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Override Reason *',
+                    hintText:
+                        'e.g. Principal approved provisional joining pending degree certificate',
+                  ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -636,13 +655,14 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
     return Container(
       constraints: const BoxConstraints(maxWidth: 720),
       color: isDark ? const Color(0xFF0F172A) : Colors.white,
-      child: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? Center(
-                  child: Text(_errorMessage!,
-                      style: const TextStyle(color: Color(0xFFEF4444))))
-              : Column(
+      child: SafeArea(
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+                ? Center(
+                    child: Text(_errorMessage!,
+                        style: const TextStyle(color: Color(0xFFEF4444))))
+                : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Drawer Header
@@ -696,6 +716,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
                     ),
                   ],
                 ),
+      ),
     );
   }
 
@@ -1084,12 +1105,15 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
                   final added = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
+                      insetPadding: const ResponsiveInsetPadding(),
                       title: const Text('Add Required Document'),
-                      content: TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(
-                            labelText: 'Document Name',
-                            hintText: 'e.g. Police Clearance Certificate'),
+                      content: SingleChildScrollView(
+                        child: TextField(
+                          controller: nameCtrl,
+                          decoration: const InputDecoration(
+                              labelText: 'Document Name',
+                              hintText: 'e.g. Police Clearance Certificate'),
+                        ),
                       ),
                       actions: [
                         TextButton(
@@ -1304,40 +1328,43 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
                     context: context,
                     builder: (ctx) => StatefulBuilder(
                       builder: (ctx, setDState) => AlertDialog(
+                        insetPadding: const ResponsiveInsetPadding(),
                         title: const Text('Add Onboarding Task'),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextField(
-                              controller: titleCtrl,
-                              decoration: const InputDecoration(
-                                  labelText: 'Task Title',
-                                  hintText: 'e.g. Issue Campus ID Card'),
-                            ),
-                            const SizedBox(height: 12),
-                            AppSearchableDropdownFormField<
-                                String>.fromMenuItems(
-                              initialValue: categories.contains(cat)
-                                  ? cat
-                                  : (categories.isNotEmpty
-                                      ? categories.first
-                                      : null),
-                              items: categories
-                                  .map((c) => DropdownMenuItem(
-                                      value: c, child: Text(c)))
-                                  .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setDState(() {
-                                    cat = val;
-                                    team = '$val Team';
-                                  });
-                                }
-                              },
-                              decoration:
-                                  const InputDecoration(labelText: 'Category'),
-                            ),
-                          ],
+                        content: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextField(
+                                controller: titleCtrl,
+                                decoration: const InputDecoration(
+                                    labelText: 'Task Title',
+                                    hintText: 'e.g. Issue Campus ID Card'),
+                              ),
+                              const SizedBox(height: 12),
+                              AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
+                                initialValue: categories.contains(cat)
+                                    ? cat
+                                    : (categories.isNotEmpty
+                                        ? categories.first
+                                        : null),
+                                items: categories
+                                    .map((c) => DropdownMenuItem(
+                                        value: c, child: Text(c)))
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setDState(() {
+                                      cat = val;
+                                      team = '$val Team';
+                                    });
+                                  }
+                                },
+                                decoration:
+                                    const InputDecoration(labelText: 'Category'),
+                              ),
+                            ],
+                          ),
                         ),
                         actions: [
                           TextButton(
@@ -1564,13 +1591,16 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
+                        insetPadding: const ResponsiveInsetPadding(),
                         title: const Text('Mark Candidate as No-Show'),
-                        content: TextField(
-                          controller: reasonCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'No Show Reason *',
-                              hintText:
-                                  'Candidate did not report on expected date'),
+                        content: SingleChildScrollView(
+                          child: TextField(
+                            controller: reasonCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'No Show Reason *',
+                                hintText:
+                                    'Candidate did not report on expected date'),
+                          ),
                         ),
                         actions: [
                           TextButton(

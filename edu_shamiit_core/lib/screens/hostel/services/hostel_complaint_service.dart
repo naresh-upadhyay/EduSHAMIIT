@@ -5,7 +5,7 @@ class HostelComplaintService {
   final ApiService _api = ApiService();
 
   /// Retrieve top 6 KPI overview cards
-  Future<ComplaintKpiData> getOverview({String academicYear = '2026 - 2027'}) async {
+  Future<ComplaintKpiData> getOverview({String academicYear = '2026-27'}) async {
     try {
       final res = await _api.get(
         '/hostel/complaints/overview',
@@ -32,7 +32,7 @@ class HostelComplaintService {
     int pageSize = 10,
     String sortBy = 'created_at',
     String sortOrder = 'desc',
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
   }) async {
     try {
       final query = <String, dynamic>{
@@ -287,7 +287,7 @@ class HostelComplaintService {
 
   /// Export complaints to CSV bytes
   Future<List<int>?> exportComplaintsCsv({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String? search,
     String? hostel,
     String? category,

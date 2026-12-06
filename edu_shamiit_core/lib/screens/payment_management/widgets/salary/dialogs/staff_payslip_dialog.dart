@@ -16,9 +16,10 @@ class StaffPayslipDialog extends StatelessWidget {
     final designation = payslip['designation']?.toString() ?? 'Senior Faculty';
     final department =
         payslip['department']?.toString() ?? 'Academic & Teaching';
+    final fallbackMonth = DateFormat('yyyy-MM').format(DateTime.now());
     final payslipNum =
-        payslip['payslip_number']?.toString() ?? 'PS-2026-10-0001';
-    final monthStr = payslip['month_str']?.toString() ?? '2026-10';
+        payslip['payslip_number']?.toString() ?? 'PS-$fallbackMonth-0001';
+    final monthStr = payslip['month_str']?.toString() ?? fallbackMonth;
 
     final bpay = (payslip['basic_pay'] as num?)?.toDouble() ?? 45000.0;
     final hra = (payslip['hra'] as num?)?.toDouble() ?? 18000.0;

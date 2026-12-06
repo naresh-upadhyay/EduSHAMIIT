@@ -251,12 +251,20 @@ class ScheduleModel {
     DateTime end = DateTime.now().add(const Duration(hours: 1));
     DateTime? startUtc;
     DateTime? endUtc;
+    DateTime toIstDisplay(DateTime dt, String raw) {
+      if (dt.isUtc || raw.contains('Z') || raw.contains('+') || RegExp(r'T.*-\d{2}').hasMatch(raw)) {
+        final utc = dt.toUtc();
+        return utc.add(const Duration(hours: 5, minutes: 30));
+      }
+      return dt;
+    }
+
     if (json['start_time'] != null) {
       final str = json['start_time'].toString();
       final parsed = DateTime.tryParse(str);
       if (parsed != null) {
         startUtc = parsed.toUtc();
-        start = parsed.isUtc ? parsed.toLocal() : (str.contains('Z') || str.contains('+') || str.contains('-') ? parsed.toLocal() : parsed);
+        start = toIstDisplay(parsed, str);
       }
     }
     if (json['end_time'] != null) {
@@ -264,7 +272,7 @@ class ScheduleModel {
       final parsed = DateTime.tryParse(str);
       if (parsed != null) {
         endUtc = parsed.toUtc();
-        end = parsed.isUtc ? parsed.toLocal() : (str.contains('Z') || str.contains('+') || str.contains('-') ? parsed.toLocal() : parsed);
+        end = toIstDisplay(parsed, str);
       }
     }
 

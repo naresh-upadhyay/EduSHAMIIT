@@ -1,0 +1,1269 @@
+"""
+Platform Operations Endpoints
+=============================
+Global Configuration (+ version history & secret masking), Immutable Audit Logs,
+Data & Storage / Backups / Deletion Requests, Support Tickets (+ internal notes),
+Legal & DPDP Compliance, Platform Notifications, and Platform Security Center.
+
+All database reads & writes go through PostgreSQL stored procedures.
+"""
+
+from __future__ import annotations
+
+import base64
+import csv
+import io
+import json
+import secrets
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from app.core.platform_security import (
+    get_platform_user,
+    record_platform_audit,
+    require_platform_permission,
+)
+from app.platform.auth import _verify_totp
+from app.services.db_pool import call_sp
+
+router = APIRouter(tags=["Platform Operations"])
+
+
+# ---- Schemas ----
+class SettingSaveRequest(BaseModel):
+    value_json: Dict[str, Any]
+    change_note: Optional[str] = None
+
+
+class BackupCreateRequest(BaseModel):
+    scope: str = "full_platform"
+    school_id: Optional[str] = None
+    backup_type: str = "manual"
+    retention_days: int = 30
+    notes: Optional[str] = None
+
+
+class DeletionRequestCreate(BaseModel):
+    school_id: Optional[str] = None
+    target_scope: str = "user"
+    target_user_id: Optional[str] = None
+    target_email: Optional[str] = None
+    requester_name: str
+    requester_email: str
+    reason: str
+
+
+class DeletionProcessRequest(BaseModel):
+    action: str  # check_dependencies | approve | reject | legal_hold | release_hold | execute
+    legal_hold: bool = False
+    legal_hold_reason: Optional[str] = None
+
+
+class StorageQuotaUpdateRequest(BaseModel):
+    quota_mb: float
+
+
+class BackupPolicySaveRequest(BaseModel):
+    auto_backup_enabled: Optional[bool] = None
+    schedule_frequency: Optional[str] = None
+    schedule_time_ist: Optional[str] = None
+    rpo_target_minutes: Optional[int] = None
+    rto_target_minutes: Optional[int] = None
+    default_retention_days: Optional[int] = None
+    pitr_wal_enabled: Optional[bool] = None
+
+
+class TicketUpdateRequest(BaseModel):
+    status: Optional[str] = None
+    priority: Optional[str] = None
+    escalated_to: Optional[str] = None
+    escalation_level: Optional[int] = None
+    resolution_summary: Optional[str] = None
+
+
+class TicketNoteRequest(BaseModel):
+    note: str
+    is_escalation_note: bool = False
+
+
+class TicketReplyRequest(BaseModel):
+    message: str
+
+
+class AgreementUpsertRequest(BaseModel):
+    agreement_id: Optional[str] = None
+    code: str
+    agreement_type: str
+    title: str
+    summary: Optional[str] = None
+    is_mandatory: bool = True
+    status: str = "active"
+
+
+class AgreementVersionPublishRequest(BaseModel):
+    version_number: str
+    content_markdown: str
+    jurisdiction: str = "India (DPDP Act 2023)"
+    change_summary: Optional[str] = None
+
+
+class AgreementAcceptRequest(BaseModel):
+    school_id: str
+    agreement_id: str
+    version_id: str
+    accepted_by_name: str
+    accepted_by_email: str
+    accepted_by_role: str = "school_admin"
+
+
+class AgreementRemindRequest(BaseModel):
+    school_id: str
+    agreement_id: Optional[str] = None
+
+
+class DpdpRequestUpsert(BaseModel):
+    request_id: Optional[str] = None
+    school_id: Optional[str] = None
+    subject_email: str = ""
+    subject_type: str = "parent_guardian"
+    request_type: str = "access"
+    status: str = "submitted"
+    description: str = ""
+    guardian_verification_status: str = "pending"
+    verified_by_method: Optional[str] = None
+    resolution_notes: Optional[str] = None
+
+
+class BreachIncidentUpsert(BaseModel):
+    incident_id: Optional[str] = None
+    title: str
+    severity: str = "medium"
+    status: str = "investigating"
+    affected_school_ids: List[str] = []
+    affected_records_estimate: int = 0
+    includes_children_data: bool = False
+    summary: str
+    containment_actions: Optional[str] = None
+    dpdp_board_notified: bool = False
+    principals_notified: bool = False
+
+
+class RetentionPolicyUpsert(BaseModel):
+    policy_id: Optional[str] = None
+    policy_code: str
+    data_category: str
+    retention_days: int
+    post_expiry_action: str = "anonymize"
+    legal_basis: str
+    applies_to_minors: bool = False
+    is_active: bool = True
+
+
+class RetentionExecuteRequest(BaseModel):
+    dry_run: bool = True
+
+
+class SubprocessorUpsert(BaseModel):
+    subprocessor_id: Optional[str] = None
+    vendor_name: str
+    service_purpose: str
+    data_categories: str = "Tenant Metadata"
+    data_region: str = "Mumbai, India (ap-south-1)"
+    transfer_mechanism: str = "India Data Residency"
+    certifications: str = "ISO 27001, SOC 2 Type II"
+    risk_level: str = "low"
+    status: str = "active"
+    notice_period_days: int = 30
+    contact_email: Optional[str] = None
+
+
+class RopaUpsert(BaseModel):
+    ropa_id: Optional[str] = None
+    activity_code: str = ""
+    activity_name: str
+    platform_role: str = "data_processor"
+    purpose_of_processing: str
+    lawful_basis: str = "School Contract & Explicit Consent (DPDP Sec. 4 & 6)"
+    data_subjects: str = "Students (<18), Parents/Guardians, Teachers"
+    personal_data_categories: str
+    processes_children_data: bool = False
+    parental_consent_required: bool = False
+    retention_period: str = "As per Retention Schedule"
+    security_controls: str = "AES-256, TLS 1.3, Tenant RLS"
+    cross_border_transfer: str = "None (India Region)"
+    status: str = "active"
+
+
+class GrievanceOfficerUpsert(BaseModel):
+    officer_name: str
+    designation: str = "Group Data Protection & Grievance Officer (DPDP Act Sec. 13)"
+    email: str
+    phone: str
+    office_address: str = ""
+    breach_sla_hours: int = 72
+    dsar_sla_days: int = 30
+    minor_age_threshold: int = 18
+    subprocessor_notice_days: int = 30
+    consent_manager_integrated: bool = True
+    child_profiling_blocked: bool = True
+    last_dpia_audit_at: Optional[str] = None
+    iso27001_certified: bool = True
+    soc2_type2_attested: bool = True
+
+
+class NotificationSendRequest(BaseModel):
+    title: str
+    message: str
+    category: str = "announcement"
+    severity: str = "info"
+    target_scope: str = "all_schools"
+    target_school_ids: List[str] = []
+    channels: List[str] = ["in_app"]
+    template_code: Optional[str] = None
+
+
+class MfaVerifyBody(BaseModel):
+    totp_code: str
+
+
+# ============================================================================
+# GLOBAL CONFIGURATION
+# ============================================================================
+@router.get("/config")
+async def get_global_config(
+    _: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    data = await call_sp("fn_platform_get_settings")
+    return {"success": True, "data": data or {"settings": [], "versions": []}}
+
+
+@router.put("/config/{setting_key}")
+async def save_global_config(
+    setting_key: str,
+    body: SettingSaveRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    res = await call_sp(
+        "fn_platform_save_setting",
+        "%s, %s::JSONB, %s, %s::UUID",
+        (setting_key, json.dumps(body.value_json), body.change_note, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save configuration"))
+
+    await record_platform_audit(
+        actor,
+        "GLOBAL_CONFIG_UPDATED",
+        "platform_settings",
+        setting_key,
+        reason=body.change_note,
+        request=request,
+        metadata={"version": res.get("version")},
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/config/{setting_key}/rollback/{version}")
+async def rollback_global_config(
+    setting_key: str,
+    version: int,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    res = await call_sp(
+        "fn_platform_rollback_setting",
+        "%s, %s::INT, %s::UUID",
+        (setting_key, version, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Version rollback failed"))
+
+    await record_platform_audit(
+        actor,
+        "GLOBAL_CONFIG_ROLLBACK",
+        "platform_settings",
+        setting_key,
+        reason=f"Rolled back to version {version}",
+        request=request,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/config/{setting_key}/test-connection")
+async def test_config_provider_connection(
+    setting_key: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    res = await call_sp(
+        "fn_platform_test_provider_connection",
+        "%s, %s::UUID",
+        (setting_key, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Unknown configuration namespace"))
+
+    await record_platform_audit(
+        actor,
+        "GLOBAL_CONFIG_PROVIDER_TESTED",
+        "platform_settings",
+        setting_key,
+        request=request,
+        metadata={"healthy": res.get("healthy")},
+    )
+    return {"success": True, "data": res}
+
+
+@router.get("/config/export")
+async def export_global_config_snapshot(
+    _: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    data = await call_sp("fn_platform_get_settings") or {}
+    buf = json.dumps(
+        {
+            "exported_by": "EduSHAMIIT Platform Control Plane",
+            "summary": data.get("summary") or {},
+            "settings": data.get("settings") or [],
+        },
+        indent=2,
+        default=str,
+    )
+    return StreamingResponse(
+        iter([buf]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=edushamiit_global_config_snapshot.json"},
+    )
+
+
+# ============================================================================
+# IMMUTABLE PLATFORM AUDIT LOGS
+# ============================================================================
+@router.get("/audit-logs")
+async def list_platform_audit_logs(
+    search: Optional[str] = Query(None),
+    school_id: Optional[str] = Query(None),
+    actor_type: Optional[str] = Query(None),
+    action: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    support_session_id: Optional[str] = Query(None),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+    _: dict = Depends(require_platform_permission("platform.audit.read")),
+):
+    data = await call_sp(
+        "fn_platform_list_audit_logs",
+        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT",
+        (search, school_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size),
+    )
+    return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
+
+
+@router.get("/audit-logs/export")
+async def export_platform_audit_logs(
+    request: Request,
+    school_id: Optional[str] = Query(None),
+    action: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.audit.export")),
+):
+    data = await call_sp(
+        "fn_platform_list_audit_logs",
+        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT",
+        (None, school_id, None, action, None, None, None, None, 1, 200),
+    )
+    items = (data or {}).get("items") or []
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Timestamp", "Actor Email", "Actor Type", "Action", "Resource", "Resource ID", "School", "Support Session", "Status", "Correlation ID", "Reason"])
+    for r in items:
+        w.writerow([
+            r.get("created_at"), r.get("actor_email"), r.get("actor_type"),
+            r.get("action"), r.get("resource"), r.get("resource_id"),
+            r.get("target_school_name") or r.get("target_school_id"),
+            r.get("support_session_id"), r.get("status"), r.get("correlation_id"), r.get("reason"),
+        ])
+    await record_platform_audit(actor, "AUDIT_LOGS_EXPORTED", "platform_audit_logs", None, request=request)
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=platform_audit_logs.csv"},
+    )
+
+
+# ============================================================================
+# DATA, STORAGE, BACKUPS & DELETION WORKFLOWS
+# ============================================================================
+@router.get("/data-storage")
+async def get_data_and_storage(
+    _: dict = Depends(require_platform_permission("platform.data.read")),
+):
+    data = await call_sp("fn_platform_get_data_storage_overview")
+    return {"success": True, "data": data or {}}
+
+
+@router.post("/data-storage/backups")
+async def create_backup_snapshot(
+    body: BackupCreateRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_create_backup",
+        "%s, %s::UUID, %s, %s::INT, %s, %s::UUID",
+        (body.scope, body.school_id, body.backup_type, body.retention_days, body.notes, actor["id"]),
+    )
+    await record_platform_audit(
+        actor,
+        "BACKUP_TRIGGERED",
+        "backup_records",
+        str((res or {}).get("backup_id")),
+        target_school_id=body.school_id,
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/data-storage/deletion-requests")
+async def create_deletion_request(
+    body: DeletionRequestCreate,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_create_deletion_request",
+        "%s::UUID, %s, %s::UUID, %s, %s, %s, %s",
+        (body.school_id, body.target_scope, body.target_user_id, body.target_email, body.requester_name, body.requester_email, body.reason),
+    )
+    await record_platform_audit(
+        actor,
+        "DATA_DELETION_REQUEST_CREATED",
+        "data_deletion_requests",
+        str((res or {}).get("id")),
+        target_school_id=body.school_id,
+        reason=body.reason,
+        request=request,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/data-storage/deletion-requests/{request_id}/process")
+async def process_deletion_request(
+    request_id: str,
+    body: DeletionProcessRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_process_deletion_request",
+        "%s::UUID, %s, %s::BOOLEAN, %s, %s::UUID",
+        (request_id, body.action, body.legal_hold, body.legal_hold_reason, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Deletion workflow failed"))
+    await record_platform_audit(
+        actor,
+        f"DATA_DELETION_{body.action.upper()}",
+        "data_deletion_requests",
+        request_id,
+        reason=body.legal_hold_reason,
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/data-storage/recalculate")
+async def recalculate_school_storage(
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp("fn_platform_recalculate_storage", "%s::UUID", (actor["id"],))
+    await record_platform_audit(
+        actor,
+        "STORAGE_TELEMETRY_RECALCULATED",
+        "school_storage_usage",
+        "all",
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res or {}}
+
+
+@router.put("/data-storage/schools/{school_id}/quota")
+async def update_school_storage_quota(
+    school_id: str,
+    body: StorageQuotaUpdateRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_update_school_storage_quota",
+        "%s::UUID, %s::NUMERIC, %s::UUID",
+        (school_id, body.quota_mb, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update storage quota"))
+    await record_platform_audit(
+        actor,
+        "SCHOOL_STORAGE_QUOTA_UPDATED",
+        "school_storage_usage",
+        school_id,
+        target_school_id=school_id,
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res}
+
+
+@router.put("/data-storage/policy")
+async def save_backup_dr_policy(
+    body: BackupPolicySaveRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_save_backup_policy",
+        "%s::JSONB, %s::UUID",
+        (json.dumps(body.model_dump(exclude_none=True)), actor["id"]),
+    )
+    await record_platform_audit(
+        actor,
+        "BACKUP_DR_POLICY_UPDATED",
+        "platform_backup_policies",
+        "default_platform_dr",
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res or {}}
+
+
+@router.post("/data-storage/backups/{backup_id}/verify")
+async def verify_backup_snapshot(
+    backup_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_verify_or_drill_backup",
+        "%s::UUID, %s, %s::UUID",
+        (backup_id, "verify", actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Backup not found"))
+    await record_platform_audit(
+        actor,
+        "BACKUP_CHECKSUM_VERIFIED",
+        "backup_records",
+        backup_id,
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/data-storage/backups/{backup_id}/drill")
+async def run_backup_restore_drill(
+    backup_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    res = await call_sp(
+        "fn_platform_verify_or_drill_backup",
+        "%s::UUID, %s, %s::UUID",
+        (backup_id, "drill", actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Backup not found"))
+    await record_platform_audit(
+        actor,
+        "BACKUP_DR_RESTORE_DRILL",
+        "backup_records",
+        backup_id,
+        request=request,
+        metadata=res,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/data-storage/integrity-scan")
+async def trigger_tenant_integrity_scan(
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.read")),
+):
+    res = await call_sp("fn_validate_tenant_integrity")
+    await record_platform_audit(
+        actor,
+        "TENANT_ISOLATION_SCAN_RUN",
+        "tenant_integrity",
+        "all",
+        request=request,
+        metadata={"tables_checked": (res or {}).get("tables_checked"), "issues_count": (res or {}).get("issues_count")},
+    )
+    return {"success": True, "data": res or {}}
+
+
+@router.get("/data-storage/export")
+async def export_data_storage_report(
+    _: dict = Depends(require_platform_permission("platform.data.read")),
+):
+    data = await call_sp("fn_platform_get_data_storage_overview") or {}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["SECTION", "IDENTIFIER", "METRIC_1", "METRIC_2", "METRIC_3", "STATUS", "TIMESTAMP_OR_NOTES"])
+    for s in data.get("school_storage") or []:
+        w.writerow([
+            "SCHOOL_STORAGE",
+            f"{s.get('school_name')} ({s.get('school_code')})",
+            f"Used {s.get('used_mb')} MB",
+            f"Quota {s.get('quota_mb')} MB",
+            f"{s.get('utilization_pct')}%",
+            s.get("status"),
+            s.get("last_calculated_at") or "",
+        ])
+    for b in data.get("backups") or []:
+        w.writerow([
+            "BACKUP_RECORD",
+            b.get("backup_code"),
+            f"{b.get('scope')} / {b.get('backup_type')}",
+            f"{b.get('size_mb')} MB",
+            f"SHA256:{str(b.get('checksum_sha256') or '')[:16]}",
+            b.get("status"),
+            b.get("retention_until") or "",
+        ])
+    for t in (data.get("tenant_integrity") or {}).get("tables") or []:
+        w.writerow([
+            "TENANT_ISOLATION",
+            t.get("table_name"),
+            f"Rows:{t.get('live_rows')}",
+            f"RLS:{t.get('rls_enabled')} (Policies:{t.get('policy_count')})",
+            f"Null:{t.get('null_school_id_count')}/Orphan:{t.get('orphaned_school_id_count')}",
+            t.get("status"),
+            "",
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=edushamiit_data_backup_governance.csv"},
+    )
+
+
+# ============================================================================
+# SUPPORT TICKETS & INTERNAL NOTES
+# ============================================================================
+@router.get("/tickets")
+async def list_platform_tickets(
+    school_id: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+):
+    data = await call_sp("fn_platform_list_tickets", "%s::UUID, %s, %s, %s, %s", (school_id, status, priority, category, search))
+    return {"success": True, "data": data or {"tickets": []}}
+
+
+@router.get("/tickets/{ticket_id}")
+async def get_platform_ticket_detail(
+    ticket_id: str,
+    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+):
+    data = await call_sp("fn_platform_get_ticket_detail", "%s::UUID", (ticket_id,))
+    if not isinstance(data, dict) or not data.get("found"):
+        raise HTTPException(status_code=404, detail="Support ticket not found")
+    return {"success": True, "data": data}
+
+
+@router.put("/tickets/{ticket_id}")
+async def update_platform_ticket(
+    ticket_id: str,
+    body: TicketUpdateRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    res = await call_sp(
+        "fn_platform_update_ticket",
+        "%s::UUID, %s, %s, %s::UUID, %s::INT, %s, %s::UUID",
+        (ticket_id, body.status, body.priority, body.escalated_to, body.escalation_level, body.resolution_summary, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Ticket update failed"))
+    await record_platform_audit(actor, "TICKET_UPDATED", "it_support_tickets", ticket_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/tickets/{ticket_id}/notes")
+async def add_platform_ticket_internal_note(
+    ticket_id: str,
+    body: TicketNoteRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    res = await call_sp(
+        "fn_platform_add_ticket_note",
+        "%s::UUID, %s::UUID, %s, %s::BOOLEAN",
+        (ticket_id, actor["id"], body.note, body.is_escalation_note),
+    )
+    await record_platform_audit(actor, "TICKET_INTERNAL_NOTE", "platform_ticket_internal_notes", ticket_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/tickets/{ticket_id}/reply")
+async def reply_platform_ticket(
+    ticket_id: str,
+    body: TicketReplyRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    res = await call_sp("fn_platform_reply_ticket", "%s::UUID, %s::UUID, %s", (ticket_id, actor["id"], body.message))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Failed to reply"))
+    await record_platform_audit(actor, "TICKET_REPLY_SENT", "it_support_tickets", ticket_id, request=request)
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# LEGAL & DPDP COMPLIANCE MANAGEMENT
+# ============================================================================
+@router.get("/compliance")
+async def get_compliance_overview(
+    _: dict = Depends(require_platform_permission("platform.compliance.read")),
+):
+    data = await call_sp("fn_platform_get_compliance_overview")
+    return {"success": True, "data": data or {}}
+
+
+@router.post("/compliance/agreements")
+async def upsert_legal_agreement(
+    body: AgreementUpsertRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_agreement",
+        "%s::UUID, %s, %s, %s, %s, %s::BOOLEAN, %s, %s::UUID",
+        (body.agreement_id, body.code, body.agreement_type, body.title, body.summary, body.is_mandatory, body.status, actor["id"]),
+    )
+    await record_platform_audit(actor, "AGREEMENT_SAVED", "school_agreements", str((res or {}).get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/compliance/agreements/{agreement_id}")
+async def delete_legal_agreement(
+    agreement_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_delete_agreement", "%s::UUID", (agreement_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Agreement not found"))
+    await record_platform_audit(actor, "AGREEMENT_DELETED", "school_agreements", agreement_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/agreements/{agreement_id}/versions")
+async def publish_agreement_version(
+    agreement_id: str,
+    body: AgreementVersionPublishRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_publish_agreement_version",
+        "%s::UUID, %s, %s, %s, %s::UUID, %s",
+        (agreement_id, body.version_number, body.content_markdown, body.jurisdiction, actor["id"], body.change_summary),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Failed to publish version"))
+    await record_platform_audit(actor, "AGREEMENT_VERSION_PUBLISHED", "agreement_versions", str(res.get("version_id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/agreements/accept")
+async def record_school_agreement_acceptance(
+    body: AgreementAcceptRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else None)
+    res = await call_sp(
+        "fn_platform_record_agreement_acceptance",
+        "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s",
+        (body.school_id, body.agreement_id, body.version_id, actor["id"], body.accepted_by_name, body.accepted_by_email, body.accepted_by_role, ip),
+    )
+    await record_platform_audit(actor, "AGREEMENT_ACCEPTED", "agreement_acceptances", str((res or {}).get("acceptance_id")), target_school_id=body.school_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/acceptances/remind")
+async def remind_school_agreement_acceptance(
+    body: AgreementRemindRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_remind_school_acceptance",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (body.school_id, body.agreement_id, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "School not found"))
+    await record_platform_audit(
+        actor,
+        "AGREEMENT_REMINDER_SENT",
+        "platform_compliance_reminders",
+        str((res or {}).get("reminder_id") or body.school_id),
+        target_school_id=body.school_id,
+        request=request,
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/dpdp-requests")
+async def upsert_dpdp_data_request(
+    body: DpdpRequestUpsert,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_dpdp_request",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s",
+        (
+            body.request_id,
+            body.school_id,
+            body.subject_email,
+            body.subject_type,
+            body.request_type,
+            body.status,
+            body.description,
+            body.guardian_verification_status,
+            body.resolution_notes,
+            actor["id"],
+            body.verified_by_method,
+        ),
+    )
+    await record_platform_audit(actor, "DPDP_REQUEST_SAVED", "data_access_requests", str((res or {}).get("id")), target_school_id=body.school_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/compliance/dpdp-requests/{request_id}")
+async def delete_dpdp_data_request(
+    request_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_delete_dpdp_request", "%s::UUID", (request_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "DPDP request not found"))
+    await record_platform_audit(actor, "DPDP_REQUEST_DELETED", "data_access_requests", request_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/breach-incidents")
+async def upsert_breach_incident(
+    body: BreachIncidentUpsert,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_breach_incident",
+        "%s::UUID, %s, %s, %s, %s::UUID[], %s::INT, %s::BOOLEAN, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::UUID",
+        (
+            body.incident_id,
+            body.title,
+            body.severity,
+            body.status,
+            body.affected_school_ids,
+            body.affected_records_estimate,
+            body.includes_children_data,
+            body.summary,
+            body.containment_actions,
+            body.dpdp_board_notified,
+            body.principals_notified,
+            actor["id"],
+        ),
+    )
+    await record_platform_audit(actor, "BREACH_INCIDENT_SAVED", "data_breach_incidents", str((res or {}).get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/compliance/breach-incidents/{incident_id}")
+async def delete_breach_incident(
+    incident_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_delete_breach_incident", "%s::UUID", (incident_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Breach incident not found"))
+    await record_platform_audit(actor, "BREACH_INCIDENT_DELETED", "data_breach_incidents", incident_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/retention-policies")
+async def upsert_retention_policy(
+    body: RetentionPolicyUpsert,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_retention_policy",
+        "%s::UUID, %s, %s, %s::INT, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::UUID",
+        (
+            body.policy_id,
+            body.policy_code,
+            body.data_category,
+            body.retention_days,
+            body.post_expiry_action,
+            body.legal_basis,
+            body.applies_to_minors,
+            body.is_active,
+            actor["id"],
+        ),
+    )
+    await record_platform_audit(actor, "RETENTION_POLICY_SAVED", "data_retention_policies", str((res or {}).get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/compliance/retention-policies/{policy_id}")
+async def delete_retention_policy(
+    policy_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_delete_retention_policy", "%s::UUID", (policy_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Retention policy not found"))
+    await record_platform_audit(actor, "RETENTION_POLICY_DELETED", "data_retention_policies", policy_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/retention-policies/{policy_id}/execute")
+async def execute_retention_policy(
+    policy_id: str,
+    body: RetentionExecuteRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_execute_retention_policy",
+        "%s::UUID, %s::BOOLEAN, %s::UUID",
+        (policy_id, body.dry_run, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Retention policy not found"))
+    await record_platform_audit(
+        actor,
+        "RETENTION_POLICY_EXECUTED",
+        "platform_retention_executions",
+        str(res.get("execution_id") or policy_id),
+        request=request,
+        metadata={"dry_run": body.dry_run},
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/subprocessors")
+async def upsert_subprocessor(
+    body: SubprocessorUpsert,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_subprocessor",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s::INT, %s, %s::UUID",
+        (
+            body.subprocessor_id,
+            body.vendor_name,
+            body.service_purpose,
+            body.data_categories,
+            body.data_region,
+            body.transfer_mechanism,
+            body.certifications,
+            body.risk_level,
+            body.status,
+            body.notice_period_days,
+            body.contact_email,
+            actor["id"],
+        ),
+    )
+    await record_platform_audit(actor, "SUBPROCESSOR_SAVED", "platform_compliance_subprocessors", str((res or {}).get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/compliance/subprocessors/{subprocessor_id}")
+async def delete_subprocessor(
+    subprocessor_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_delete_subprocessor", "%s::UUID", (subprocessor_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Sub-processor not found"))
+    await record_platform_audit(actor, "SUBPROCESSOR_DELETED", "platform_compliance_subprocessors", subprocessor_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/subprocessors/{subprocessor_id}/notify-change")
+async def notify_subprocessor_change(
+    subprocessor_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_notify_subprocessor_change", "%s::UUID, %s::UUID", (subprocessor_id, actor["id"]))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Sub-processor not found"))
+    await record_platform_audit(actor, "SUBPROCESSOR_NOTICE_SENT", "platform_compliance_subprocessors", subprocessor_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/ropa")
+async def upsert_ropa_entry(
+    body: RopaUpsert,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_ropa",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s, %s, %s, %s, %s::UUID",
+        (
+            body.ropa_id,
+            body.activity_code,
+            body.activity_name,
+            body.platform_role,
+            body.purpose_of_processing,
+            body.lawful_basis,
+            body.data_subjects,
+            body.personal_data_categories,
+            body.processes_children_data,
+            body.parental_consent_required,
+            body.retention_period,
+            body.security_controls,
+            body.cross_border_transfer,
+            body.status,
+            actor["id"],
+        ),
+    )
+    await record_platform_audit(actor, "ROPA_ENTRY_SAVED", "platform_compliance_ropa", str((res or {}).get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/compliance/ropa/{ropa_id}")
+async def delete_ropa_entry(
+    ropa_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp("fn_platform_delete_ropa", "%s::UUID", (ropa_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "RoPA entry not found"))
+    await record_platform_audit(actor, "ROPA_ENTRY_DELETED", "platform_compliance_ropa", ropa_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/compliance/grievance-officer")
+async def save_grievance_officer_config(
+    body: GrievanceOfficerUpsert,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_grievance_officer",
+        "%s::JSONB, %s::UUID",
+        (json.dumps(body.model_dump()), actor["id"]),
+    )
+    await record_platform_audit(actor, "DPO_GOVERNANCE_UPDATED", "platform_compliance_settings", "grievance_dpo", request=request)
+    return {"success": True, "data": res}
+
+
+@router.get("/compliance/export")
+async def export_compliance_pack(
+    request: Request,
+    format: str = Query("csv"),
+    section: str = Query("overview"),
+    actor: dict = Depends(require_platform_permission("platform.compliance.read")),
+):
+    data = await call_sp("fn_platform_get_compliance_overview") or {}
+    await record_platform_audit(actor, "COMPLIANCE_PACK_EXPORTED", "platform_compliance", section, request=request, metadata={"format": format})
+    if format.lower() == "json":
+        return {"success": True, "data": data}
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    kpis = data.get("kpis") or {}
+    writer.writerow(["EduSHAMIIT Platform Legal, DPDP Act 2023 & Governance Compliance Export"])
+    writer.writerow(["Metric", "Value"])
+    for k, v in kpis.items():
+        writer.writerow([k, v])
+    writer.writerow([])
+
+    if section in ("overview", "acceptances"):
+        writer.writerow(["SCHOOL COMPLIANCE MATRIX"])
+        writer.writerow(["School", "Code", "Owner Email", "Status", "Accepted Mandatory", "Total Mandatory", "Pending Count"])
+        for row in data.get("school_compliance_matrix") or []:
+            writer.writerow([
+                row.get("school_name"),
+                row.get("school_code"),
+                row.get("owner_email"),
+                row.get("compliance_status"),
+                row.get("accepted_mandatory_count"),
+                row.get("total_mandatory_count"),
+                row.get("pending_count"),
+            ])
+        writer.writerow([])
+
+    if section in ("overview", "dpdp"):
+        writer.writerow(["DPDP DATA RIGHTS REQUESTS (DSAR)"])
+        writer.writerow(["Code", "School", "Subject Email", "Subject Type", "Request Type", "Guardian Verification", "Status", "Days Remaining", "Overdue"])
+        for r in data.get("data_access_requests") or []:
+            writer.writerow([
+                r.get("request_code"),
+                r.get("school_name"),
+                r.get("subject_email"),
+                r.get("subject_type"),
+                r.get("request_type"),
+                r.get("guardian_verification_status"),
+                r.get("status"),
+                r.get("days_remaining"),
+                r.get("is_overdue"),
+            ])
+        writer.writerow([])
+
+    if section in ("overview", "breaches"):
+        writer.writerow(["BREACH INCIDENTS (72-HOUR DPBI SLA)"])
+        writer.writerow(["Code", "Title", "Severity", "Status", "Children Data", "Affected Records", "DPBI Notified At", "Principals Notified At"])
+        for b in data.get("breach_incidents") or []:
+            writer.writerow([
+                b.get("incident_code"),
+                b.get("title"),
+                b.get("severity"),
+                b.get("status"),
+                b.get("includes_children_data"),
+                b.get("affected_records_estimate"),
+                b.get("dpdp_board_notified_at") or "Pending",
+                b.get("principals_notified_at") or "Pending",
+            ])
+        writer.writerow([])
+
+    if section in ("overview", "subprocessors", "ropa"):
+        writer.writerow(["AUTHORIZED SUB-PROCESSORS"])
+        writer.writerow(["Vendor", "Purpose", "Region", "Certifications", "Risk Level", "Status"])
+        for sp in data.get("subprocessors") or []:
+            writer.writerow([sp.get("vendor_name"), sp.get("service_purpose"), sp.get("data_region"), sp.get("certifications"), sp.get("risk_level"), sp.get("status")])
+
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=edushamiit_dpdp_compliance_{section}.csv"},
+    )
+
+
+# ============================================================================
+# PLATFORM NOTIFICATIONS
+# ============================================================================
+@router.get("/notifications")
+async def list_platform_notifications(
+    _: dict = Depends(require_platform_permission("platform.notifications.read")),
+):
+    data = await call_sp("fn_platform_list_notifications")
+    return {"success": True, "data": data or {"notifications": [], "templates": []}}
+
+
+@router.post("/notifications")
+async def send_platform_notification(
+    body: NotificationSendRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+):
+    res = await call_sp(
+        "fn_platform_send_notification",
+        "%s, %s, %s, %s, %s, %s::UUID[], %s::TEXT[], %s, %s::UUID",
+        (
+            body.title,
+            body.message,
+            body.category,
+            body.severity,
+            body.target_scope,
+            body.target_school_ids,
+            body.channels,
+            body.template_code,
+            actor["id"],
+        ),
+    )
+    await record_platform_audit(
+        actor,
+        "PLATFORM_NOTIFICATION_SENT",
+        "platform_notifications",
+        str((res or {}).get("notification_id")),
+        request=request,
+        metadata={"scope": body.target_scope, "channels": body.channels},
+    )
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# PLATFORM SECURITY CENTER & MFA
+# ============================================================================
+@router.get("/security")
+async def get_platform_security_overview(
+    _: dict = Depends(require_platform_permission("platform.security.read")),
+):
+    data = await call_sp("fn_platform_get_security_overview")
+    return {"success": True, "data": data or {}}
+
+
+@router.post("/security/sessions/{session_id}/revoke")
+async def revoke_platform_session(
+    session_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.security.manage")),
+):
+    res = await call_sp("fn_platform_revoke_session", "%s::UUID, %s::UUID, %s", (session_id, actor["id"], "Revoked via Security Center"))
+    await record_platform_audit(actor, "PLATFORM_SESSION_REVOKED", "platform_admin_sessions", session_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.post("/security/mfa/setup")
+async def setup_platform_mfa(
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+    res = await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "setup", secret, None))
+    otpauth_uri = f"otpauth://totp/EduSHAMIIT%20Platform:{actor['email']}?secret={secret}&issuer=EduSHAMIIT%20Cloud"
+    await record_platform_audit(actor, "PLATFORM_MFA_SETUP_INITIATED", "platform_users", actor["id"], request=request)
+    return {"success": True, "data": {"secret": secret, "otpauth_uri": otpauth_uri, "email": (res or {}).get("email")}}
+
+
+@router.post("/security/mfa/verify")
+async def verify_and_enable_platform_mfa(
+    body: MfaVerifyBody,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    sec = await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "get_secret", None, None))
+    secret = (sec or {}).get("secret") or ""
+    if not _verify_totp(secret, body.totp_code):
+        raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code")
+    await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "enable", None, True))
+    await record_platform_audit(actor, "PLATFORM_MFA_ENABLED", "platform_users", actor["id"], request=request)
+    return {"success": True, "message": "Two-factor authentication enabled for your platform account."}
+
+
+@router.post("/security/mfa/disable")
+async def disable_platform_mfa(
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "disable", None, False))
+    await record_platform_audit(actor, "PLATFORM_MFA_DISABLED", "platform_users", actor["id"], request=request)
+    return {"success": True, "message": "Two-factor authentication disabled."}

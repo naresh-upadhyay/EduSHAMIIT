@@ -15,7 +15,6 @@ import 'package:edu_shamiit_admin/screens/modules/users/users_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/super_admin_dashboard_screen.dart';
-import 'package:edu_shamiit_admin/widgets/admin_bottom_nav.dart';
 
 const List<Size> _kTestViewports = [
   Size(320, 640),
@@ -135,22 +134,16 @@ void main() {
     expect(EduShamiitAdminApp, isNotNull);
   });
 
-  testWidgets('AdminBottomNav renders without bottom overflow across viewports', (tester) async {
-    await _pumpAcrossViewports(
-      tester,
-      builder: () => const Scaffold(
-        bottomNavigationBar: AdminBottomNav(
-          currentLocation: '/admin/vehicle-dashboard',
-        ),
-      ),
-    );
-  });
-
-  testWidgets('AdminDashboardScreen top bar & bottom nav render cleanly on mobile/tablet/desktop', (tester) async {
+  testWidgets('AdminDashboardScreen renders top bar and left drawer without any bottom nav bar across viewports', (tester) async {
     await _pumpAcrossViewports(
       tester,
       wrapWithAdminShellRouter: true,
-      builder: () => const Center(child: Text('Body Content')),
+      builder: () => Builder(
+        builder: (context) {
+          expect(Scaffold.of(context).hasDrawer || MediaQuery.sizeOf(context).width >= 1100, isTrue);
+          return const Center(child: Text('Body Content'));
+        },
+      ),
     );
   });
 

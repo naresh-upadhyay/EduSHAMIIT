@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../widgets/dropdowns/anchored_dropdown_overlay.dart';
 
 /// Premium, high-performance searchable dropdown component designed for
 /// enterprise Work Management filters across all tabs.
@@ -85,6 +86,13 @@ class WorkSearchableDropdown extends StatefulWidget {
 
 class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
   final LayerLink _layerLink = LayerLink();
+  final AnchoredDropdownController _overlayCtrl = AnchoredDropdownController();
+
+  @override
+  void dispose() {
+    _overlayCtrl.dismiss(notify: false);
+    super.dispose();
+  }
 
   void _showDropdownMenu() {
     if (widget.onChanged == null || widget.items.isEmpty) return;
@@ -92,84 +100,33 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
 
-    final targetOffset = renderBox.localToGlobal(Offset.zero);
-    final targetSize = renderBox.size;
-    final mediaQuery = MediaQuery.of(context);
-    final screenSize = mediaQuery.size;
-
     final sortedItems = WorkSearchableDropdown.sortOptions(widget.items);
-    final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 360.0);
     final rawWidth = widget.dropdownWidth ??
         (widget.width != null ? widget.width!.clamp(240.0, 360.0) : 260.0);
-    final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
 
-    final estimatedNeededHeight = (96.0 + sortedItems.length * 38.0)
-        .clamp(120.0, widget.maxDropdownHeight);
-
-    // Calculate vertical position
-    final spaceBelow =
-        screenSize.height - (targetOffset.dy + targetSize.height);
-    final spaceAbove = targetOffset.dy;
-    final openUpwards =
-        spaceBelow < estimatedNeededHeight + 16 && spaceAbove > spaceBelow;
-
-    // Calculate horizontal position
-    double left = targetOffset.dx;
-    if (left + menuWidth > screenSize.width - 12) {
-      left = screenSize.width - menuWidth - 12;
-    }
-    if (left < 12) left = 12;
-
-    double? top;
-    double? bottom;
-    double maxHeight;
-    if (openUpwards) {
-      maxHeight = (spaceAbove - 16).clamp(120.0, widget.maxDropdownHeight);
-      bottom = (screenSize.height - targetOffset.dy) + 4;
-    } else {
-      maxHeight = (spaceBelow - 16).clamp(120.0, widget.maxDropdownHeight);
-      top = targetOffset.dy + targetSize.height + 4;
-    }
-
-    showDialog<String>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (dialogCtx) {
-        return Stack(
-          children: [
-            // Barrier dismisser
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () => Navigator.of(dialogCtx).pop(),
-              ),
-            ),
-            // Floating Dropdown Menu
-            Positioned(
-              left: left,
-              top: top,
-              bottom: bottom,
-              width: menuWidth,
-              child: _SearchableDropdownMenuContent(
-                label: widget.label ?? 'Option',
-                currentValue: widget.value,
-                items: sortedItems,
-                maxHeight: maxHeight,
-                itemIcons: widget.itemIcons,
-                itemColors: widget.itemColors,
-                onSelected: (val) {
-                  Navigator.of(dialogCtx).pop(val);
-                },
-              ),
-            ),
-          ],
+    _overlayCtrl.show(
+      anchorContext: context,
+      layerLink: _layerLink,
+      desiredWidth: rawWidth,
+      desiredMaxHeight: widget.maxDropdownHeight,
+      itemCount: sortedItems.length,
+      builder: (overlayCtx, dynamicMaxHeight) {
+        return _SearchableDropdownMenuContent(
+          label: widget.label ?? 'Option',
+          currentValue: widget.value,
+          items: sortedItems,
+          maxHeight: dynamicMaxHeight,
+          itemIcons: widget.itemIcons,
+          itemColors: widget.itemColors,
+          onSelected: (val) {
+            _overlayCtrl.dismiss(notify: false);
+            if (val != widget.value) {
+              widget.onChanged?.call(val);
+            }
+          },
         );
       },
-    ).then((selected) {
-      if (selected != null && selected != widget.value) {
-        widget.onChanged?.call(selected);
-      }
-    });
+    );
   }
 
   @override

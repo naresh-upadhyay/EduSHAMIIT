@@ -187,8 +187,8 @@ class HostelState {
 
   HostelState({
     this.activeTab = 0, // Default to Tab 0: Overview Dashboard
-    this.selectedAcademicYear = '2026 - 2027',
-    this.availableAcademicYears = const ['2024 - 2025', '2025 - 2026', '2026 - 2027'],
+    this.selectedAcademicYear = '2026-27',
+    this.availableAcademicYears = const ['2024-25', '2025-26', '2026-27'],
     required this.kpis,
     this.structureTree = const [],
     this.rooms = const [],

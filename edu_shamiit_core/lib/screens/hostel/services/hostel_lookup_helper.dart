@@ -138,10 +138,10 @@ class HostelLookupHelper {
       case 'ACADEMIC_YEAR':
       case 'FINANCIAL_YEAR':
         return const [
-          HostelLookupItem(id: '1', code: 'AY_2024_25', label: '2024 - 2025'),
-          HostelLookupItem(id: '2', code: 'AY_2025_26', label: '2025 - 2026'),
-          HostelLookupItem(id: '3', code: 'AY_2026_27', label: '2026 - 2027'),
-          HostelLookupItem(id: '4', code: 'AY_2027_28', label: '2027 - 2028'),
+          HostelLookupItem(id: '1', code: 'AY_2026_27', label: '2026-27'),
+          HostelLookupItem(id: '2', code: 'AY_2025_26', label: '2025-26'),
+          HostelLookupItem(id: '3', code: 'AY_2024_25', label: '2024-25'),
+          HostelLookupItem(id: '4', code: 'AY_2027_28', label: '2027-28'),
         ];
       case 'ROOM_TYPE':
         return const [

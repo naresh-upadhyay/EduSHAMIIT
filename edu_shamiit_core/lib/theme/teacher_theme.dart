@@ -145,8 +145,6 @@ ThemeData getTeacherTheme({Brightness brightness = Brightness.light}) {
       insetPadding: ResponsiveInsetPadding(),
     ),
     scrollbarTheme: ScrollbarThemeData(
-      thumbVisibility: WidgetStateProperty.all(true),
-      trackVisibility: WidgetStateProperty.all(true),
       interactive: true,
       thickness: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged)) {

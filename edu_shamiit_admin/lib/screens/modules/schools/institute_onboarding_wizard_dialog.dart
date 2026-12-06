@@ -222,9 +222,15 @@ class _InstituteOnboardingWizardDialogState
     return Dialog(
       backgroundColor: cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 820),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820, maxHeight: 740),
+        constraints: BoxConstraints(
+          maxWidth: 820,
+          maxHeight: (MediaQuery.sizeOf(context).height -
+                  MediaQuery.viewInsetsOf(context).bottom -
+                  32)
+              .clamp(280.0, 740.0),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -452,7 +458,7 @@ class _InstituteOnboardingWizardDialogState
                       decoration: const InputDecoration(labelText: 'Institute Name *', border: OutlineInputBorder()),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Institute name is required' : null,
                     ),
-                    DropdownButtonFormField<String>(
+                    AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: _instituteType,
                       decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
                       items: const ['School', 'Institute', 'College', 'University']

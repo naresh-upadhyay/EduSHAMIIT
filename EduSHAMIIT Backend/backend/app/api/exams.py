@@ -307,7 +307,7 @@ async def get_exam_management_lookups(
     """Dynamic lookup values for categories (unified with RA Assessment Types), status, modes, terms, sessions, classes, and cascading subject offerings."""
     sb = get_supabase()
     keys_res = await sb.table("lookup_keys").select("id, key_code").eq("school_id", school_id).in_(
-        "key_code", ["EXAM_STATUS", "EXAM_MODE", "ATTENDANCE_STATUS", "GRADING_SCHEME", "EXAM_PURPOSE", "ASSESSMENT_TERM", "FINANCIAL_YEAR"]
+        "key_code", ["EXAM_STATUS", "EXAM_MODE", "ATTENDANCE_STATUS", "GRADING_SCHEME", "EXAM_PURPOSE", "ASSESSMENT_TERM", "ACADEMIC_YEAR"]
     ).aexecute()
     keys_data = keys_res.data or []
     key_ids = [k["id"] for k in keys_data]
@@ -384,7 +384,7 @@ async def get_exam_management_lookups(
         {"code": "TERM_2", "name": "Term 2"},
         {"code": "FINAL", "name": "Annual / Final"},
     ]
-    academic_sessions = ra_filters.get("financial_years") or values_map.get("FINANCIAL_YEAR") or [
+    academic_sessions = ra_filters.get("academic_years") or values_map.get("ACADEMIC_YEAR") or ra_filters.get("financial_years") or [
         {"code": "2026-27", "name": "2026-27"},
         {"code": "2025-26", "name": "2025-26"},
     ]

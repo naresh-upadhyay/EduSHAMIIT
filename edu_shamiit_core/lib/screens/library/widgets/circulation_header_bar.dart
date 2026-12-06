@@ -22,7 +22,7 @@ class CirculationHeaderBar extends ConsumerWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 28 : 16,
-        vertical: 18,
+        vertical: 16,
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
@@ -32,52 +32,45 @@ class CirculationHeaderBar extends ConsumerWidget {
           ),
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 1. Title & Subtitle (Left)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  !isLibraryAdmin
-                      ? 'My Issue / Return Loans'
-                      : 'Issue / Return',
-                  style: TextStyle(
-                    fontSize: isDesktop ? 24 : 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackHeader = constraints.maxWidth < 700;
+          final titleBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                !isLibraryAdmin
+                    ? 'My Issue / Return Loans'
+                    : 'Issue / Return',
+                style: TextStyle(
+                  fontSize: isDesktop ? 24 : 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  !isLibraryAdmin
-                      ? 'View books issued to you, your renewal requests, and return history. Physical returns must be submitted directly at the library counter.'
-                      : 'Issue, return, renew books and manage all library transactions.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                  ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                !isLibraryAdmin
+                    ? 'View books issued to you, your renewal requests, and return history. Physical returns must be submitted directly at the library counter.'
+                    : 'Issue, return, renew books and manage all library transactions.',
+                style: TextStyle(
+                  fontSize: isDesktop ? 13 : 12,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
                 ),
-              ],
-            ),
-          ),
+              ),
+            ],
+          );
 
-          const SizedBox(width: 16),
-
-          // 2. Action Buttons (Right)
-          Wrap(
+          final actionsWrap = Wrap(
             spacing: 10,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (!isLibraryAdmin) ...[
-                // Info banner for returning books
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -100,17 +93,18 @@ class CirculationHeaderBar extends ConsumerWidget {
                           size: 16,
                           color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 6),
-                      Text(
-                        'Physical Returns at Library Desk',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Theme.of(context).colorScheme.primary),
+                      Flexible(
+                        child: Text(
+                          'Physical Returns at Library Desk',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                // Refresh button
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded, size: 20),
                   tooltip: 'Refresh Transactions',
@@ -120,7 +114,6 @@ class CirculationHeaderBar extends ConsumerWidget {
                   },
                 ),
               ] else ...[
-                // + Issue Book (Primary Purple Button)
                 ElevatedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Issue Book',
@@ -130,8 +123,9 @@ class CirculationHeaderBar extends ConsumerWidget {
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 16 : 12,
+                        vertical: isDesktop ? 12 : 10),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
                   ),
@@ -142,8 +136,6 @@ class CirculationHeaderBar extends ConsumerWidget {
                     );
                   },
                 ),
-
-                // Return Book (Outlined Button)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.keyboard_return_rounded, size: 17),
                   label: const Text('Return Book',
@@ -156,8 +148,9 @@ class CirculationHeaderBar extends ConsumerWidget {
                         color: isDark
                             ? const Color(0xFF334155)
                             : const Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 14 : 12,
+                        vertical: isDesktop ? 12 : 10),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
                   ),
@@ -168,8 +161,6 @@ class CirculationHeaderBar extends ConsumerWidget {
                     );
                   },
                 ),
-
-                // More Actions Dropdown Menu
                 PopupMenuButton<String>(
                   icon: Container(
                     padding: const EdgeInsets.symmetric(
@@ -280,8 +271,28 @@ class CirculationHeaderBar extends ConsumerWidget {
                 ),
               ],
             ],
-          ),
-        ],
+          );
+
+          if (stackHeader) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleBlock,
+                const SizedBox(height: 12),
+                actionsWrap,
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: titleBlock),
+              const SizedBox(width: 16),
+              actionsWrap,
+            ],
+          );
+        },
       ),
     );
   }

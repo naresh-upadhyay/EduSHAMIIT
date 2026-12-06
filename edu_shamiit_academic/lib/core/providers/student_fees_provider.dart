@@ -208,7 +208,7 @@ class StudentFeeInvoiceModel {
     required this.title,
     required this.feeType,
     this.feePlan = 'Monthly',
-    this.academicYear = '2026 - 2027',
+    this.academicYear = '2026-27',
     this.billingDate,
     this.dueDate = '',
     this.subtotal = 0.0,
@@ -244,7 +244,7 @@ class StudentFeeInvoiceModel {
       title: json['title']?.toString() ?? 'Fee Invoice',
       feeType: json['fee_type']?.toString() ?? 'Tuition Fee',
       feePlan: json['fee_plan']?.toString() ?? 'Monthly',
-      academicYear: json['academic_year']?.toString() ?? '2026 - 2027',
+      academicYear: json['academic_year']?.toString() ?? '2026-27',
       billingDate: json['billing_date']?.toString(),
       dueDate: json['due_date']?.toString() ?? '',
       subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0.0,
@@ -405,7 +405,7 @@ class StudentFeesState {
   final double feeStructureAnnualLiability;
 
   // Filters & UI controls
-  final String academicYearFilter; // 'All Years' or e.g. '2026 - 2027'
+  final String academicYearFilter; // 'All Years' or e.g. '2026-27'
   final String scopeTab; // ALL, DUE, PARTIAL, PAID, RECEIPTS, STRUCTURE, LEDGER
   final String statusFilter; // ALL, Overdue, Pending, Partial, Paid, Overpaid
   final String feeTypeFilter; // ALL or specific type
@@ -424,7 +424,7 @@ class StudentFeesState {
     this.student = const StudentFeeProfileSummary(),
     this.summary = const StudentFeePortalSummary(),
     this.settings = const StudentFeePaymentSettings(),
-    this.academicYears = const ['2026 - 2027', '2025 - 2026'],
+    this.academicYears = const ['2026-27', '2025-26'],
     this.feeTypes = const [],
     this.categoryBreakdown = const [],
     this.invoices = const [],
@@ -717,7 +717,7 @@ class StudentFeesNotifier extends StateNotifier<StudentFeesState> {
         student: student,
         summary: summary,
         settings: settings,
-        academicYears: yearsRaw.isNotEmpty ? yearsRaw : const ['2026 - 2027', '2025 - 2026'],
+        academicYears: yearsRaw.isNotEmpty ? yearsRaw : const ['2026-27', '2025-26'],
         feeTypes: typesRaw,
         categoryBreakdown: breakdownRaw,
         invoices: invoicesRaw,

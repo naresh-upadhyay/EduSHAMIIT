@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -59,8 +60,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   String _selectedBloodGroup = 'O+';
   String _selectedLanguage = 'English (US)';
   String _selectedTimezone = '(GMT +05:30) Asia/Kolkata';
-  String _selectedTheme = 'Dark';
-  String _selectedPrimaryColor = '#3F51B5';
+  String _selectedTheme = 'Light';
+  String _selectedPrimaryColor = '#10B981';
 
   // Academic / Professional Info
   final _classNameController = TextEditingController();
@@ -157,7 +158,52 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
+    final currentAppearance = ref.read(userAppearanceProvider);
+    _selectedTheme = normalizeVisualMode(currentAppearance.themeMode);
+    _selectedPrimaryColor =
+        normalizeHexColor(currentAppearance.primaryColorHex) ?? '#10B981';
     _fetchProfileData();
+  }
+
+  Future<void> _syncPlatformCachedUserPrefs({
+    String? theme,
+    String? primaryColor,
+  }) async {
+    if (!ApiService.isPlatformMode) {
+      final patch = <String, dynamic>{};
+      if (theme != null && theme.trim().isNotEmpty) {
+        patch['preferred_theme'] = normalizeVisualMode(theme);
+      }
+      if (primaryColor != null && primaryColor.trim().isNotEmpty) {
+        patch['preferred_primary_color'] =
+            normalizeHexColor(primaryColor) ?? primaryColor;
+      }
+      if (patch.isNotEmpty) {
+        await ref.read(authProvider.notifier).updateUserData(patch);
+      }
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('platform_user_json');
+      Map<String, dynamic> cached = {};
+      if (raw != null && raw.isNotEmpty) {
+        cached = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      } else if (ApiService.platformUser != null) {
+        cached = Map<String, dynamic>.from(ApiService.platformUser!);
+      }
+      if (cached.isNotEmpty) {
+        if (theme != null && theme.trim().isNotEmpty) {
+          cached['preferred_theme'] = normalizeVisualMode(theme);
+        }
+        if (primaryColor != null && primaryColor.trim().isNotEmpty) {
+          cached['preferred_primary_color'] =
+              normalizeHexColor(primaryColor) ?? primaryColor;
+        }
+        ApiService.platformUser = cached;
+        await prefs.setString('platform_user_json', jsonEncode(cached));
+      }
+    } catch (_) {}
   }
 
   @override
@@ -221,11 +267,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       final res =
           await ApiService().get('/admin/schools/my-profile', useCache: false);
       if (res['success'] == true) {
-        final profileData = res['profile'] ?? {};
+        final rawProfile = res['profile'];
+        final profileData = rawProfile is Map
+            ? Map<String, dynamic>.from(rawProfile)
+            : <String, dynamic>{};
         setState(() {
           _profile = profileData;
           _sessions = res['sessions'] ?? [];
-          _logs = res['logs'] ?? [];
+          _logs = res['logs'] ?? res['audit_logs'] ?? [];
           _documents = (profileData['documents'] as List<dynamic>?) ?? [];
 
           // Personal Details
@@ -260,16 +309,23 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           _selectedTimezone =
               _validTimezones.contains(tz) ? tz : '(GMT +05:30) Asia/Kolkata';
 
-          _selectedTheme =
-              normalizeVisualMode(profileData['preferred_theme']?.toString());
-          final rawColor = profileData['preferred_primary_color']?.toString();
-          _selectedPrimaryColor =
-              (rawColor != null && rawColor.trim().isNotEmpty)
-                  ? rawColor
-                  : '#3F51B5';
+          _selectedTheme = normalizeVisualMode(
+              (profileData['preferred_theme'] ?? profileData['preferredTheme'])
+                  ?.toString());
+          final normalizedProfileColor = normalizeHexColor(
+              (profileData['preferred_primary_color'] ??
+                      profileData['preferredPrimaryColor'])
+                  ?.toString());
+          _selectedPrimaryColor = normalizedProfileColor ??
+              normalizeHexColor(ref.read(userAppearanceProvider).primaryColorHex) ??
+              '#10B981';
           ref
               .read(userAppearanceProvider.notifier)
               .syncFromProfile(profileData);
+          _syncPlatformCachedUserPrefs(
+            theme: _selectedTheme,
+            primaryColor: _selectedPrimaryColor,
+          );
 
           // Academic / Professional
           _classNameController.text = profileData['class'] ?? '';
@@ -367,6 +423,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         'preferredLanguage': _selectedLanguage,
         'timezone': _selectedTimezone,
         'preferredTheme': _selectedTheme,
+        'preferredPrimaryColor': _selectedPrimaryColor,
         // Demographics
         'bloodGroup': _selectedBloodGroup,
         'nationality': _nationalityController.text.trim(),
@@ -479,6 +536,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       final res = await ApiService()
           .post('/admin/schools/my-profile/preferences', payload);
       if (res['success'] == true) {
+        await _syncPlatformCachedUserPrefs(
+          theme: theme,
+          primaryColor: primaryColor,
+        );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -1899,7 +1960,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     String displayRole = 'User';
     Color roleBadgeColor = Theme.of(context).colorScheme.primary;
 
-    if (rawRole == 'super_admin') {
+    if (rawRole == 'platform_owner') {
+      displayRole = 'Platform Owner';
+      roleBadgeColor = Theme.of(context).colorScheme.primary;
+    } else if (rawRole == 'super_admin') {
       displayRole = 'Super Administrator';
       roleBadgeColor = Theme.of(context).colorScheme.primary;
     } else if (rawRole == 'director' ||
@@ -2051,21 +2115,21 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Flexible(
-                              child: Text(
-                                _profile['full_name'] ?? 'User',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
-                                ),
+                            Text(
+                              _profile['full_name'] ?? 'User',
+                              style: GoogleFonts.outfit(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
-                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 2),
@@ -2214,14 +2278,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           if (rawRole == 'student' || rawRole == 'teacher') ...[
             const SizedBox(height: 20),
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
               decoration: BoxDecoration(
                 color:
                     isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              child: Wrap(
+                alignment: WrapAlignment.spaceAround,
+                runAlignment: WrapAlignment.center,
+                spacing: 16,
+                runSpacing: 12,
                 children: rawRole == 'student'
                     ? [
                         _buildStatItem(
@@ -2497,19 +2565,26 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   text: 'Activity Log'),
             ],
           ),
-          SizedBox(
-            height: 640,
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildPersonalInfoTab(isDark),
-                _buildFamilyGuardianTab(isDark),
-                _buildContactInfoTab(isDark),
-                _buildDocumentsTab(isDark),
-                _buildPreferencesTab(isDark),
-                _buildActivityLogTab(isDark),
-              ],
-            ),
+          AnimatedBuilder(
+            animation: _tabController,
+            builder: (context, _) {
+              switch (_tabController.index) {
+                case 0:
+                  return _buildPersonalInfoTab(isDark);
+                case 1:
+                  return _buildFamilyGuardianTab(isDark);
+                case 2:
+                  return _buildContactInfoTab(isDark);
+                case 3:
+                  return _buildDocumentsTab(isDark);
+                case 4:
+                  return _buildPreferencesTab(isDark);
+                case 5:
+                  return _buildActivityLogTab(isDark);
+                default:
+                  return _buildPersonalInfoTab(isDark);
+              }
+            },
           ),
         ],
       ),
@@ -2972,8 +3047,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2990,6 +3068,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 ],
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   if (_isUploadingDocument)
                     Padding(
@@ -3227,7 +3306,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           _buildDropdownField(
             isDark,
             'Visual Mode',
-            _selectedTheme,
+            normalizeVisualMode(
+                ref.watch(userAppearanceProvider).themeMode ?? _selectedTheme),
             ['Light', 'Dark', 'System Mode'],
             (val) {
               if (val != null) {
@@ -3238,69 +3318,166 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             },
             alwaysEnabled: true,
           ),
-          const SizedBox(height: 14),
-          Text(
-            'Primary Color Theme',
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              Colors.indigo,
-              Colors.blue,
-              Colors.green,
-              Colors.teal,
-              Colors.orange,
-              Colors.purple,
-            ].map((c) {
-              final hex =
-                  '#${c.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
-              final isSel = _selectedPrimaryColor.toUpperCase() == hex;
-              return GestureDetector(
-                onTap: () {
-                  setState(() => _selectedPrimaryColor = hex);
-                  ref
-                      .read(userAppearanceProvider.notifier)
-                      .setPrimaryColor(hex);
-                  _updateQuickPreferences(primaryColor: hex);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: BoxShape.circle,
-                    border: isSel
-                        ? Border.all(
-                            color:
-                                isDark ? Colors.white : const Color(0xFF0F172A),
-                            width: 2.5,
-                          )
-                        : null,
-                    boxShadow: isSel
-                        ? [
-                            BoxShadow(
-                              color: c.withValues(alpha: 0.45),
-                              blurRadius: 8,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: isSel
-                      ? const Icon(Icons.check_rounded,
-                          size: 16, color: Colors.white)
-                      : null,
-                ),
+          const SizedBox(height: 16),
+          Builder(
+            builder: (ctx) {
+              final activeHex = normalizeHexColor(
+                      ref.watch(userAppearanceProvider).primaryColorHex) ??
+                  normalizeHexColor(_selectedPrimaryColor) ??
+                  '#10B981';
+              final activeRgb = parseHexColor(activeHex)?.toARGB32();
+              final presets = <({String name, Color color})>[
+                (name: 'Emerald', color: const Color(0xFF10B981)),
+                (name: 'Indigo', color: Colors.indigo),
+                (name: 'Blue', color: Colors.blue),
+                (name: 'Green', color: Colors.green),
+                (name: 'Teal', color: Colors.teal),
+                (name: 'Amber', color: Colors.orange),
+                (name: 'Purple', color: Colors.purple),
+                (name: 'Rose', color: const Color(0xFFE11D48)),
+              ];
+              final hasPresetMatch =
+                  presets.any((p) => p.color.toARGB32() == activeRgb);
+              if (!hasPresetMatch && parseHexColor(activeHex) != null) {
+                presets.add((name: 'Custom', color: parseHexColor(activeHex)!));
+              }
+              final activeEntry = presets.firstWhere(
+                (p) => p.color.toARGB32() == activeRgb,
+                orElse: () => presets.first,
               );
-            }).toList(),
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Primary Color Theme',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF475569),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: activeEntry.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: activeEntry.color.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Text(
+                          'Active: ${activeEntry.name} ($activeHex)',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: activeEntry.color,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 12,
+                    children: presets.map((entry) {
+                      final hex = normalizeHexColor(
+                            '#${entry.color.toARGB32().toRadixString(16).substring(2)}',
+                          ) ??
+                          '#10B981';
+                      final isSel = activeRgb != null
+                          ? entry.color.toARGB32() == activeRgb
+                          : _selectedPrimaryColor.toUpperCase() == hex;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() => _selectedPrimaryColor = hex);
+                          ref
+                              .read(userAppearanceProvider.notifier)
+                              .setPrimaryColor(hex);
+                          _updateQuickPreferences(primaryColor: hex);
+                        },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.all(2.5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: isSel
+                                    ? Border.all(
+                                        color: entry.color,
+                                        width: 2.5,
+                                      )
+                                    : Border.all(
+                                        color: Colors.transparent,
+                                        width: 2.5,
+                                      ),
+                                boxShadow: isSel
+                                    ? [
+                                        BoxShadow(
+                                          color: entry.color
+                                              .withValues(alpha: 0.40),
+                                          blurRadius: 10,
+                                          spreadRadius: 1,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: entry.color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : Colors.white,
+                                    width: isSel ? 2.0 : 1.0,
+                                  ),
+                                ),
+                                child: isSel
+                                    ? const Icon(
+                                        Icons.check_rounded,
+                                        size: 18,
+                                        color: Colors.white,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              entry.name,
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: isSel
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: isSel
+                                    ? entry.color
+                                    : (isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 24),
           Divider(
@@ -3425,7 +3602,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           ),
         ),
         const Divider(height: 1),
-        Expanded(
+        SizedBox(
+          height: 440,
           child: filteredLogs.isEmpty
               ? Center(
                   child: Column(
@@ -3492,6 +3670,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           timeStr,
                           style: GoogleFonts.inter(
@@ -3828,8 +4007,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Member Since',
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              Expanded(
+                child: Text('Member Since',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              ),
+              const SizedBox(width: 8),
               Text(joiningDate,
                   style: GoogleFonts.inter(
                       fontSize: 11, fontWeight: FontWeight.bold)),
@@ -3839,8 +4023,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Account Role',
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              Expanded(
+                child: Text('Account Role',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
@@ -3902,16 +4091,23 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Icon(icon,
-                size: 14,
-                color: isVerified ? const Color(0xFF10B981) : Colors.grey),
-            const SizedBox(width: 6),
-            Text(label,
-                style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
-          ],
+        Expanded(
+          child: Row(
+            children: [
+              Icon(icon,
+                  size: 14,
+                  color: isVerified ? const Color(0xFF10B981) : Colors.grey),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 11, color: Colors.grey)),
+              ),
+            ],
+          ),
         ),
+        const SizedBox(width: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
@@ -3980,24 +4176,31 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Two-Factor Authentication',
-                      style: GoogleFonts.inter(
-                          fontSize: 12, fontWeight: FontWeight.bold)),
-                  Text(
-                    twoFactorEnabled
-                        ? 'TOTP Enabled (Authenticator App)'
-                        : 'Disabled',
-                    style: TextStyle(
-                        color: twoFactorEnabled
-                            ? const Color(0xFF10B981)
-                            : Colors.grey,
-                        fontSize: 11),
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Two-Factor Authentication',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                            fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text(
+                      twoFactorEnabled
+                          ? 'TOTP Enabled (Authenticator App)'
+                          : 'Disabled',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: twoFactorEnabled
+                              ? const Color(0xFF10B981)
+                              : Colors.grey,
+                          fontSize: 11),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Switch(
                 value: twoFactorEnabled,
                 onChanged: (enabled) {
@@ -4260,18 +4463,25 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Recent Account Activity',
-                style: GoogleFonts.outfit(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  'Recent Account Activity',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: () {
                   final rawRole = _profile['role']?.toString().toLowerCase();
-                  if (rawRole == 'super_admin' || rawRole == 'admin') {
+                  if (ApiService.isPlatformMode || rawRole == 'platform_owner') {
+                    context.go('/platform/audit-logs');
+                  } else if (rawRole == 'super_admin' || rawRole == 'admin') {
                     context.go(
                         '/admin/audit-log?search=${_profile['email'] ?? ''}');
                   } else {
@@ -4298,56 +4508,68 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       style: TextStyle(color: Colors.grey))),
             )
           else
-            Table(
-              columnWidths: const {
-                0: FlexColumnWidth(2),
-                1: FlexColumnWidth(3),
-                2: FlexColumnWidth(2),
-                3: FlexColumnWidth(2),
-                4: FlexColumnWidth(3),
-              },
-              children: [
-                TableRow(
-                  decoration: BoxDecoration(
-                    border: Border(
-                        bottom: BorderSide(
-                            color: isDark
-                                ? Colors.white10
-                                : const Color(0xFFE2E8F0))),
-                  ),
-                  children: [
-                    _buildTableHeader(isDark, 'Activity'),
-                    _buildTableHeader(isDark, 'Description'),
-                    _buildTableHeader(isDark, 'IP Address'),
-                    _buildTableHeader(isDark, 'Status'),
-                    _buildTableHeader(isDark, 'Date & Time'),
-                  ],
-                ),
-                ..._logs.take(6).map((log) {
-                  final dateStr = log['created_at'] != null
-                      ? DateFormat('MMM dd, yyyy hh:mm a')
-                          .format(DateTime.parse(log['created_at']).toLocal())
-                      : '';
-
-                  return TableRow(
-                    decoration: BoxDecoration(
-                      border: Border(
-                          bottom: BorderSide(
-                              color: isDark
-                                  ? Colors.white10
-                                  : const Color(0xFFF1F5F9))),
+            LayoutBuilder(
+              builder: (context, tableBox) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: tableBox.maxWidth < 720 ? 720 : tableBox.maxWidth,
                     ),
-                    children: [
-                      _buildTableCell(isDark, log['event_type'] ?? 'Log',
-                          isBold: true),
-                      _buildTableCell(isDark, log['action'] ?? ''),
-                      _buildTableCell(isDark, log['ip_address'] ?? '127.0.0.1'),
-                      _buildTableCell(isDark, log['status'] ?? 'Success'),
-                      _buildTableCell(isDark, dateStr),
-                    ],
-                  );
-                }),
-              ],
+                    child: Table(
+                      columnWidths: const {
+                        0: FlexColumnWidth(2),
+                        1: FlexColumnWidth(3),
+                        2: FlexColumnWidth(2),
+                        3: FlexColumnWidth(2),
+                        4: FlexColumnWidth(3),
+                      },
+                      children: [
+                        TableRow(
+                          decoration: BoxDecoration(
+                            border: Border(
+                                bottom: BorderSide(
+                                    color: isDark
+                                        ? Colors.white10
+                                        : const Color(0xFFE2E8F0))),
+                          ),
+                          children: [
+                            _buildTableHeader(isDark, 'Activity'),
+                            _buildTableHeader(isDark, 'Description'),
+                            _buildTableHeader(isDark, 'IP Address'),
+                            _buildTableHeader(isDark, 'Status'),
+                            _buildTableHeader(isDark, 'Date & Time'),
+                          ],
+                        ),
+                        ..._logs.take(6).map((log) {
+                          final dateStr = log['created_at'] != null
+                              ? DateFormat('MMM dd, yyyy hh:mm a')
+                                  .format(DateTime.parse(log['created_at']).toLocal())
+                              : '';
+
+                          return TableRow(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                  bottom: BorderSide(
+                                      color: isDark
+                                          ? Colors.white10
+                                          : const Color(0xFFF1F5F9))),
+                            ),
+                            children: [
+                              _buildTableCell(isDark, log['event_type'] ?? 'Log',
+                                  isBold: true),
+                              _buildTableCell(isDark, log['action'] ?? ''),
+                              _buildTableCell(isDark, log['ip_address'] ?? '127.0.0.1'),
+                              _buildTableCell(isDark, log['status'] ?? 'Success'),
+                              _buildTableCell(isDark, dateStr),
+                            ],
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
         ],
       ),
@@ -4356,7 +4578,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Widget _buildTableHeader(bool isDark, String text) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 12.0),
       child: Text(
         text,
         style: GoogleFonts.inter(
@@ -4370,7 +4592,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Widget _buildTableCell(bool isDark, String text, {bool isBold = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 12.0),
       child: Text(
         text,
         style: GoogleFonts.inter(

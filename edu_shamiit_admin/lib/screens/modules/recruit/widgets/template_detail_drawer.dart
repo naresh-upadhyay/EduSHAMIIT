@@ -238,7 +238,8 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer>
           ),
         ],
       ),
-      child: Column(
+      child: SafeArea(
+        child: Column(
         children: [
           // Header
           Container(
@@ -535,6 +536,7 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer>
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../../providers/auth_provider.dart';
 import '../../../models/device_management_models.dart';
 import '../../../providers/device_management_provider.dart';
 
@@ -541,7 +542,11 @@ class _DeviceLiveControlSubviewState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildTreeRootNode(hierarchy?.name ?? 'Greenwood High School', isDark),
+                  _buildTreeRootNode(
+                      hierarchy?.name ??
+                          (ref.watch(authProvider).userData?['school_name']?.toString() ??
+                              'My Institute'),
+                      isDark),
                   Padding(
                     padding: const EdgeInsets.only(left: 10),
                     child: Column(

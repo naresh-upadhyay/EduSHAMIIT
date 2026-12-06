@@ -305,6 +305,7 @@ class _TopicPerformanceTabState extends State<TopicPerformanceTab> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
+              showCheckboxColumn: false,
               headingRowHeight: 38,
               dataRowMinHeight: 44,
               dataRowMaxHeight: 54,

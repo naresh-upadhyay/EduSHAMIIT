@@ -9,6 +9,19 @@ class PaymentManagementApiService {
 
   final ApiService _api = ApiService();
 
+  static String _currentMonthStr() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
+
+  static List<String> _recentMonths() {
+    final now = DateTime.now();
+    return List.generate(12, (i) {
+      final d = DateTime(now.year, now.month - i, 1);
+      return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+    });
+  }
+
   // =========================================================================
   // METADATA & LOOKUPS API
   // =========================================================================
@@ -33,7 +46,7 @@ class PaymentManagementApiService {
     } catch (_) {}
     return {
       'classes': ['All Classes', 'Class 9', 'Class 10', 'Class 11', 'Class 12'],
-      'academic_years': ['2026 - 2027', '2025 - 2026', '2024 - 2025'],
+      'academic_years': ['2026-27', '2025-26', '2024-25'],
       'fee_types': ['Tuition Fee', 'Lab Fee', 'Library Fee', 'Exam Fee', 'Transport Fee'],
       'payment_modes': ['UPI', 'Net Banking', 'Cash Counter', 'Cheque/DD', 'POS Debit/Credit Card'],
     };
@@ -57,7 +70,7 @@ class PaymentManagementApiService {
     return {
       'departments': ['Academic & Teaching', 'Administration', 'Finance & Accounts', 'Hostel Staff', 'IT & Support'],
       'roles': ['teacher', 'admin', 'accountant', 'hostel_warden', 'driver'],
-      'available_months': ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08'],
+      'available_months': _recentMonths(),
       'payment_modes': ['Direct Bank Transfer (NEFT/RTGS)', 'Company Cheque', 'Cash Disbursal', 'UPI Payment'],
     };
   }
@@ -87,7 +100,7 @@ class PaymentManagementApiService {
   }
 
   Future<Map<String, dynamic>> getStudentFeeRoster({
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String search = '',
     String? className,
     String? status,
@@ -554,7 +567,7 @@ class PaymentManagementApiService {
   }
 
   Future<Map<String, dynamic>> getStaffSalaryRoster({
-    String monthStr = '2026-10',
+    String? monthStr,
     String search = '',
     String? department,
     String? role,
@@ -566,7 +579,7 @@ class PaymentManagementApiService {
   }) async {
     try {
       final query = <String, dynamic>{
-        'month_str': monthStr,
+        'month_str': monthStr ?? _currentMonthStr(),
         'search': search,
         'page': page,
         'page_size': pageSize,
@@ -628,14 +641,14 @@ class PaymentManagementApiService {
 
   Future<List<Map<String, dynamic>>> searchAllStaffForPayroll({
     String search = '',
-    String monthStr = '2026-10',
+    String? monthStr,
   }) async {
     try {
       final res = await _api.get(
         '/v1/payment-management/staff-salary/search-all',
         query: {
           'search': search,
-          'month_str': monthStr,
+          'month_str': monthStr ?? _currentMonthStr(),
         },
         useCache: false,
       );
@@ -676,7 +689,7 @@ class PaymentManagementApiService {
       final res = await _api.post(
         '/v1/payment-management/staff-salary/auto-payroll-run',
         {
-          'month_str': monthStr,
+          'month_str': monthStr.trim().isEmpty ? _currentMonthStr() : monthStr,
           'payment_mode': paymentMode,
           'send_email_notifications': sendEmail,
           if (notifyChannels != null) 'notify_channels': notifyChannels,
@@ -1263,7 +1276,7 @@ class PaymentManagementApiService {
   Future<Map<String, dynamic>> createBatchCohortSchedules({
     required String targetClass,
     String targetSection = 'All Sections',
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     bool autoDeductAdvanceCredit = true,
     bool sendParentEmail = true,
   }) async {
@@ -1383,7 +1396,7 @@ class PaymentManagementApiService {
   Future<List<Map<String, dynamic>>> getCohortMatchingFeeStructures({
     required String classGrade,
     required String sectionName,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
   }) async {
     try {
       final encClass = Uri.encodeComponent(classGrade);
@@ -1407,7 +1420,7 @@ class PaymentManagementApiService {
   Future<Map<String, dynamic>> getCohortDueFeeHeads({
     required String classGrade,
     required String sectionName,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     String? referenceDate,
   }) async {
     try {
@@ -1432,7 +1445,7 @@ class PaymentManagementApiService {
   Future<Map<String, dynamic>> bulkGenerateCohortDueHeads({
     required String targetClass,
     required String targetSection,
-    String academicYear = '2026 - 2027',
+    String academicYear = '2026-27',
     List<String>? selectedHeadIds,
     bool autoDeductAdvanceCredit = true,
     bool sendParentEmail = true,

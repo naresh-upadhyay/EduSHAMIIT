@@ -18,7 +18,7 @@ class RequestHeaderBar extends ConsumerWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 28 : 16,
-        vertical: 18,
+        vertical: 16,
       ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
@@ -28,47 +28,40 @@ class RequestHeaderBar extends ConsumerWidget {
           ),
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 1. Title & Subtitle (Left)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Requests',
-                  style: TextStyle(
-                    fontSize: isDesktop ? 24 : 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stackHeader = constraints.maxWidth < 680;
+          final titleBlock = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Requests',
+                style: TextStyle(
+                  fontSize: isDesktop ? 24 : 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'View and manage all library requests raised by members.',
-                  style: TextStyle(
-                    fontSize: isDesktop ? 13 : 12,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'View and manage all library requests raised by members.',
+                style: TextStyle(
+                  fontSize: isDesktop ? 13 : 12,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 ),
-              ],
-            ),
-          ),
+                maxLines: stackHeader ? 2 : 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          );
 
-          const SizedBox(width: 16),
-
-          // 2. Action Buttons (Right)
-          Wrap(
+          final actionsWrap = Wrap(
             spacing: 10,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // + New Request Primary Button
               ElevatedButton.icon(
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text(
@@ -76,7 +69,7 @@ class RequestHeaderBar extends ConsumerWidget {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary, // Royal Purple/Indigo consistent with ERP
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: EdgeInsets.symmetric(
@@ -92,8 +85,6 @@ class RequestHeaderBar extends ConsumerWidget {
                   );
                 },
               ),
-
-              // More Actions Dropdown
               PopupMenuButton<String>(
                 tooltip: 'More Actions',
                 onSelected: (val) async {
@@ -178,8 +169,28 @@ class RequestHeaderBar extends ConsumerWidget {
                 ),
               ),
             ],
-          ),
-        ],
+          );
+
+          if (stackHeader) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                titleBlock,
+                const SizedBox(height: 12),
+                actionsWrap,
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: titleBlock),
+              const SizedBox(width: 16),
+              actionsWrap,
+            ],
+          );
+        },
       ),
     );
   }

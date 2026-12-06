@@ -38,7 +38,8 @@ class FinanceTab extends StatelessWidget {
               _buildAccountTile(context,
                   title: 'Tuition Fee Account',
                   balance: '₹45,12,050',
-                  growth: '+12.4% vs last term'),
+                  growth: '+12.4% vs last term',
+                  expand: isWide),
               if (!isWide)
                 const SizedBox(height: 16)
               else
@@ -46,7 +47,8 @@ class FinanceTab extends StatelessWidget {
               _buildAccountTile(context,
                   title: 'Transport Account',
                   balance: '₹8,52,400',
-                  growth: '98% paid by students'),
+                  growth: '98% paid by students',
+                  expand: isWide),
               if (!isWide)
                 const SizedBox(height: 16)
               else
@@ -54,13 +56,17 @@ class FinanceTab extends StatelessWidget {
               _buildAccountTile(context,
                   title: 'Miscellaneous Receipts',
                   balance: '₹1,90,500',
-                  growth: 'Includes library penalties'),
+                  growth: 'Includes library penalties',
+                  expand: isWide),
             ];
 
             if (isWide) {
               return Row(children: children);
             } else {
-              return Column(children: children);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              );
             }
           }),
           const SizedBox(height: 32),
@@ -173,7 +179,8 @@ class FinanceTab extends StatelessWidget {
   Widget _buildAccountTile(BuildContext context,
       {required String title,
       required String balance,
-      required String growth}) {
+      required String growth,
+      bool expand = true}) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -238,7 +245,7 @@ class FinanceTab extends StatelessWidget {
       ),
     );
 
-    return Expanded(child: tileContent);
+    return expand ? Expanded(child: tileContent) : tileContent;
   }
 
   TableRow _buildTableHeader(BuildContext context) {

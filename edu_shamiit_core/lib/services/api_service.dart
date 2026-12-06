@@ -11,6 +11,57 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
+  /// Set to true while inside /platform/* console so shared ERP screens
+  /// route automatically to isolated /api/platform/compat/* SP endpoints.
+  static bool isPlatformMode = false;
+  static Map<String, dynamic>? platformUser;
+
+  static String rewriteEndpoint(String endpoint) {
+    if (!isPlatformMode) return endpoint;
+    if (endpoint.startsWith('/platform/') || endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
+      return endpoint;
+    }
+    const mappings = <List<String>>[
+      ['/admin/schools/infra', '/platform/compat/admin-schools/infra'],
+      ['/admin/schools/gateway', '/platform/compat/admin-schools/gateway'],
+      ['/admin/schools/my-profile', '/platform/compat/admin-schools/my-profile'],
+      ['/admin/schools/plans', '/platform/compat/admin-schools/plans'],
+      ['/admin/schools/mail-subscriptions', '/platform/compat/admin-schools/mail-subscriptions'],
+      ['/admin/schools/roles', '/platform/compat/admin-schools/roles'],
+      ['/admin/schools/modules/all', '/platform/compat/admin-schools/modules/all'],
+      ['/admin/schools', '/platform/compat/admin-schools'],
+      ['/admin/audit-logs', '/platform/compat/admin-audit-logs'],
+      ['/admin/system-alerts', '/platform/compat/admin-system-alerts'],
+      ['/admin/vault', '/platform/compat/admin-vault'],
+      ['/admin/announcements', '/platform/compat/admin-announcements'],
+      ['/admin/system-config', '/platform/compat/admin-system-config'],
+      ['/auth/users', '/platform/compat/auth/users'],
+      ['/auth/register', '/platform/compat/auth/register'],
+      ['/auth/bulk-update', '/platform/compat/auth/bulk-update'],
+      ['/auth/bulk-delete', '/platform/compat/auth/bulk-delete'],
+      ['/auth/user/', '/platform/compat/auth/user/'],
+      ['/auth/my-institute', '/platform/compat/auth/my-institute'],
+      ['/v1/work', '/platform/compat/v1-work'],
+      ['/v1/lookups', '/platform/compat/v1-lookups'],
+      ['/lookups', '/platform/compat/lookups'],
+      ['/calendars', '/platform/compat/calendars'],
+      ['/schedules', '/platform/compat/schedules'],
+      ['/calendar/', '/platform/compat/calendar/'],
+      ['/messages', '/platform/compat/messages'],
+      ['/groups', '/platform/compat/groups'],
+      ['/users/search', '/platform/compat/users/search'],
+      ['/users/blocked', '/platform/compat/users/blocked'],
+      ['/user/change-password', '/platform/compat/user/change-password'],
+      ['/chat/', '/platform/compat/chat/'],
+    ];
+    for (final m in mappings) {
+      if (endpoint == m[0] || endpoint.startsWith('${m[0]}/') || endpoint.startsWith('${m[0]}?') || m[0].endsWith('/') && endpoint.startsWith(m[0])) {
+        return '${m[1]}${endpoint.substring(m[0].length)}';
+      }
+    }
+    return endpoint;
+  }
+
   final http.Client _client = InterceptorClient();
   
   /// Global callback for 401 Unauthorized responses
@@ -19,13 +70,23 @@ class ApiService {
   /// Get headers with authorization and tenant context
   Future<Map<String, String>> get _headers async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    final schoolId = prefs.getString('selected_school_id') ?? prefs.getString('school_id');
+    final platformToken = prefs.getString('platform_auth_token');
+    final token = isPlatformMode
+        ? (platformToken ?? prefs.getString('auth_token'))
+        : (prefs.getString('auth_token') ?? platformToken);
+    final supportSessionId = prefs.getString('active_support_session_id');
+    final schoolId = isPlatformMode
+        ? null
+        : (prefs.getString('school_id') ??
+            prefs.getString('current_school_id') ??
+            prefs.getString('selected_school_id'));
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
+      if (!isPlatformMode && supportSessionId != null && supportSessionId.isNotEmpty)
+        'X-Support-Session-Id': supportSessionId,
     };
   }
 
@@ -40,14 +101,17 @@ class ApiService {
   /// GET request
   Future<Map<String, dynamic>> get(String endpoint,
       {Map<String, dynamic>? query, bool useCache = true}) async {
+    final target = rewriteEndpoint(endpoint);
     final prefs = await SharedPreferences.getInstance();
-    final scope = '${prefs.getString('selected_school_id') ?? prefs.getString('school_id') ?? ''}:${prefs.getString('auth_token') ?? ''}';
-    final cacheKey = '$scope|$endpoint${query?.toString() ?? ''}';
+    final scope = isPlatformMode
+        ? 'platform:${prefs.getString('platform_auth_token') ?? ''}'
+        : '${prefs.getString('school_id') ?? prefs.getString('current_school_id') ?? prefs.getString('selected_school_id') ?? ''}:${prefs.getString('auth_token') ?? ''}';
+    final cacheKey = '$scope|$target${query?.toString() ?? ''}';
     
     // Return cached data immediately if available
     if (useCache && _cache.containsKey(cacheKey)) {
       // Fetch in background to update cache (stale-while-revalidate) without unhandled errors
-      _fetchAndCache(endpoint, query, cacheKey).catchError((_) => <String, dynamic>{});
+      _fetchAndCache(target, query, cacheKey).catchError((_) => <String, dynamic>{});
       return _cache[cacheKey];
     }
 
@@ -57,7 +121,7 @@ class ApiService {
       return existing;
     }
 
-    final future = _fetchAndCache(endpoint, query, cacheKey);
+    final future = _fetchAndCache(target, query, cacheKey);
     _inFlightGets[cacheKey] = future;
     try {
       return await future;
@@ -68,7 +132,7 @@ class ApiService {
 
   Future<Map<String, dynamic>> _fetchAndCache(String endpoint, Map<String, dynamic>? query, String cacheKey) async {
     try {
-      var uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      var uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       if (query != null && query.isNotEmpty) {
         final Map<String, String> mergedParams = {...uri.queryParameters};
         query.forEach((key, value) {
@@ -97,7 +161,7 @@ class ApiService {
   /// GET raw string (e.g. for CSV/text downloads)
   Future<String> getString(String endpoint, {Map<String, dynamic>? query}) async {
     try {
-      var uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      var uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       if (query != null && query.isNotEmpty) {
         final Map<String, String> mergedParams = {...uri.queryParameters};
         query.forEach((key, value) {
@@ -127,7 +191,7 @@ class ApiService {
   /// POST request returning raw bytes (e.g. for ZIP/PDF binary downloads)
   Future<List<int>> postBytes(String endpoint, Map<String, dynamic> data) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final response = await _client
           .post(
             uri,
@@ -153,7 +217,7 @@ class ApiService {
   Future<List<int>> getBytes(String endpoint,
       {Map<String, dynamic>? query, Map<String, String>? extraHeaders}) async {
     try {
-      var uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      var uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       if (query != null && query.isNotEmpty) {
         final Map<String, String> mergedParams = {...uri.queryParameters};
         query.forEach((key, value) {
@@ -193,7 +257,7 @@ class ApiService {
       String endpoint, Map<String, dynamic> data,
       {Map<String, String>? extraHeaders}) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final headers = await _headers;
       if (extraHeaders != null) {
         headers.addAll(extraHeaders);
@@ -217,7 +281,7 @@ class ApiService {
   /// POST request returning raw response body string (e.g. CSV export)
   Future<String> postRaw(String endpoint, Map<String, dynamic> data) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final response = await _client
           .post(uri, headers: await _headers, body: jsonEncode(data))
           .timeout(AppConfig.apiTimeout);
@@ -239,7 +303,7 @@ class ApiService {
   Future<Map<String, dynamic>> put(
       String endpoint, Map<String, dynamic> data) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final response = await _client
           .put(
             uri,
@@ -260,7 +324,7 @@ class ApiService {
   Future<Map<String, dynamic>> patch(
       String endpoint, Map<String, dynamic> data) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final response = await _client
           .patch(
             uri,
@@ -280,7 +344,7 @@ class ApiService {
   /// DELETE request
   Future<Map<String, dynamic>> delete(String endpoint) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final response = await _client
           .delete(uri, headers: await _headers)
           .timeout(AppConfig.apiTimeout);
@@ -293,11 +357,23 @@ class ApiService {
     }
   }
 
+  static dynamic _deepNormalizeJson(dynamic value) {
+    if (value is Map) {
+      return value.map<String, dynamic>(
+        (k, v) => MapEntry(k.toString(), _deepNormalizeJson(v)),
+      );
+    }
+    if (value is List) {
+      return value.map(_deepNormalizeJson).toList();
+    }
+    return value;
+  }
+
   /// Handle HTTP response
   Map<String, dynamic> _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return {};
-      final dynamic decoded = jsonDecode(response.body);
+      final dynamic decoded = _deepNormalizeJson(jsonDecode(response.body));
       if (decoded is Map<String, dynamic>) {
         return decoded;
       } else if (decoded is Map) {
@@ -336,9 +412,11 @@ class ApiService {
   Future<Map<String, dynamic>> multipartPost(
       String endpoint, File file, String fieldName, {Map<String, String>? fields}) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
+      final token = isPlatformMode
+          ? (prefs.getString('platform_auth_token') ?? prefs.getString('auth_token'))
+          : (prefs.getString('auth_token') ?? prefs.getString('platform_auth_token'));
 
       final request = http.MultipartRequest('POST', uri);
       if (token != null) {
@@ -365,9 +443,11 @@ class ApiService {
       String endpoint, List<int> bytes, String filename, String fieldName,
       {Map<String, String>? fields, Map<String, String>? extraHeaders, Duration? timeout}) async {
     try {
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}${rewriteEndpoint(endpoint)}');
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
+      final token = isPlatformMode
+          ? (prefs.getString('platform_auth_token') ?? prefs.getString('auth_token'))
+          : (prefs.getString('auth_token') ?? prefs.getString('platform_auth_token'));
 
       final request = http.MultipartRequest('POST', uri);
       if (token != null) {

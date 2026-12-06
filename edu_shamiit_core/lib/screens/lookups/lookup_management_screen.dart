@@ -28,6 +28,7 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Top Header Bar
             const LookupHeaderBar(),
@@ -266,7 +267,7 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
 
   Widget _buildEmptyKeysState(BuildContext context, bool isDark) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

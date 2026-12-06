@@ -8,8 +8,11 @@ import 'package:edu_shamiit_academic/core/utils/download_helper_stub.dart'
 import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1133,9 +1136,8 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
               PointerDeviceKind.trackpad,
             },
           ),
-          child: Scrollbar(
+          child: DesktopHorizontalScrollbar(
             controller: _gridScrollCtrl,
-            thumbVisibility: true,
             trackVisibility: true,
             child: SingleChildScrollView(
               controller: _gridScrollCtrl,
@@ -1724,105 +1726,26 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
     required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
               color: isDark ? StudentColors.darkBorder : StudentColors.border),
         ),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 10,
-        children: [
-          Text(
-            'Showing $startIdx to $endIdx of $totalItems applications',
-            style: TextStyle(
-                fontSize: 12,
-                color:
-                    isDark ? StudentColors.darkText2 : StudentColors.text2),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Rows:',
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? StudentColors.darkText2
-                          : StudentColors.text2)),
-              const SizedBox(width: 6),
-              DropdownButtonHideUnderline(
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: [10, 25, 50].contains(_pageSize) ? _pageSize : 10,
-                  isDense: true,
-                  dropdownColor:
-                      isDark ? StudentColors.darkSurface : Colors.white,
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? Colors.white : StudentColors.text),
-                  items: const [
-                    DropdownMenuItem(value: 10, child: Text('10')),
-                    DropdownMenuItem(value: 25, child: Text('25')),
-                    DropdownMenuItem(value: 50, child: Text('50')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() {
-                        _pageSize = v;
-                        _page = 1;
-                      });
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                onPressed: currentPage > 1
-                    ? () => setState(() => _page = currentPage - 1)
-                    : null,
-              ),
-              for (int p = 1; p <= totalPages; p++)
-                if (p == 1 ||
-                    p == totalPages ||
-                    (p - currentPage).abs() <= 1)
-                  InkWell(
-                    onTap: () => setState(() => _page = p),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 9, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: p == currentPage ? primary : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '$p',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: p == currentPage
-                              ? Colors.white
-                              : (isDark
-                                  ? StudentColors.darkText2
-                                  : StudentColors.text2),
-                        ),
-                      ),
-                    ),
-                  ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                onPressed: currentPage < totalPages
-                    ? () => setState(() => _page = currentPage + 1)
-                    : null,
-              ),
-            ],
-          ),
-        ],
+      child: AppPaginationBar(
+        currentPage: currentPage,
+        totalItems: totalItems,
+        pageSize: [10, 25, 50].contains(_pageSize) ? _pageSize : 10,
+        currentItemCount:
+            totalItems == 0 ? 0 : (endIdx - startIdx + 1).clamp(0, totalItems),
+        pageSizes: const [10, 25, 50],
+        itemLabel: 'applications',
+        showContainer: false,
+        onPageChanged: (p) => setState(() => _page = p),
+        onPageSizeChanged: (v) => setState(() {
+          _pageSize = v;
+          _page = 1;
+        }),
       ),
     );
   }
@@ -2400,7 +2323,6 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
   Widget build(BuildContext context) {
     final state = ref.watch(leaveProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
 
     final typeOptions = state.leaveTypes.isNotEmpty
         ? state.leaveTypes.map((t) => t.name).toList()
@@ -2416,18 +2338,12 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
     final selectedBal =
         matchedBalance.isNotEmpty ? matchedBalance.first : null;
 
-    return Center(
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: 560,
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
-        ),
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: isDark ? StudentColors.darkSurface : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: EdgeInsets.fromLTRB(22, 16, 22, 22 + bottom),
+    return AppModalSheetWrapper(
+      maxWidth: 560,
+      backgroundColor: isDark ? StudentColors.darkSurface : Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

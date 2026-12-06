@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import '../../../../core/file_download_helper.dart';
 import 'stage_details_dialog.dart';
 import 'job_openings_list_dialog.dart';
@@ -135,14 +136,17 @@ class _RecruitmentAnalyticsReportDialogState
         ? ((totalHired / totalVacancies) * 100).clamp(0.0, 100.0)
         : 100.0;
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 1000),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       child: Container(
-        width: math.min(960.0, MediaQuery.sizeOf(context).width - 32),
-        height: math.min(720.0, MediaQuery.sizeOf(context).height * 0.88),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 28),
+        width: math.min(960.0, mqSize.width - 24),
+        height: math.min(720.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88)),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

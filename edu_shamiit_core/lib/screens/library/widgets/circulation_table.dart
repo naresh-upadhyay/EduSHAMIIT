@@ -1,8 +1,9 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import '../models/circulation_models.dart';
 import '../providers/circulation_provider.dart';
 import 'dialogs/quick_return_dialog.dart';
@@ -184,9 +185,8 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                     ? constraints.maxWidth
                     : minTableWidth;
 
-                return Scrollbar(
+                return DesktopHorizontalScrollbar(
                   controller: _horizontalScrollCtrl,
-                  thumbVisibility: true,
                   child: SingleChildScrollView(
                     controller: _horizontalScrollCtrl,
                     scrollDirection: Axis.horizontal,
@@ -252,10 +252,21 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
           SizedBox(
             width: 28,
             child: Checkbox(
-              value:
-                  state.selectedBorrowIds.length == state.transactions.length &&
-                      state.transactions.isNotEmpty,
-              onChanged: (val) => notifier.selectAll(val ?? false),
+              tristate: true,
+              value: state.transactions.isNotEmpty &&
+                      state.transactions
+                          .every((t) => state.selectedBorrowIds.contains(t.id))
+                  ? true
+                  : (state.transactions
+                          .any((t) => state.selectedBorrowIds.contains(t.id))
+                      ? null
+                      : false),
+              onChanged: (_) {
+                final allSel = state.transactions.isNotEmpty &&
+                    state.transactions
+                        .every((t) => state.selectedBorrowIds.contains(t.id));
+                notifier.selectAll(!allSel);
+              },
             ),
           ),
           const SizedBox(width: 8),
@@ -1085,90 +1096,16 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
     CirculationNotifier notifier,
     bool isDark,
   ) {
-    final start = state.totalTransactions == 0
-        ? 0
-        : (state.page - 1) * state.pageSize + 1;
-    final end = (state.page * state.pageSize).clamp(0, state.totalTransactions);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 10,
-        children: [
-          // "Showing X to Y of Z transactions"
-          Text(
-            'Showing $start to $end of ${state.totalTransactions} transactions',
-            style: TextStyle(
-                fontSize: 12,
-                color:
-                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-          ),
-
-          // Page size + Navigation controls
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Page size dropdown
-              Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF334155)
-                          : const Color(0xFFCBD5E1)),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: AppSearchableDropdown<int>.fromMenuItems(
-                    value: state.pageSize,
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                    items: const [10, 25, 50, 100]
-                        .map((size) => DropdownMenuItem(
-                            value: size, child: Text('$size per page')))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) notifier.setPageSize(val);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-
-              // Previous Button
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                onPressed: state.page > 1
-                    ? () => notifier.setPage(state.page - 1)
-                    : null,
-              ),
-
-              // Page indicator
-              Text(
-                '${state.page} / ${state.totalPages.clamp(1, 9999)}',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A)),
-              ),
-
-              // Next Button
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                onPressed: state.page < state.totalPages
-                    ? () => notifier.setPage(state.page + 1)
-                    : null,
-              ),
-            ],
-          ),
-        ],
-      ),
+    return AppPaginationBar(
+      currentPage: state.page,
+      totalItems: state.totalTransactions,
+      pageSize: state.pageSize,
+      currentItemCount: state.transactions.length,
+      itemLabel: 'transactions',
+      showContainer: false,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      onPageChanged: notifier.setPage,
+      onPageSizeChanged: notifier.setPageSize,
     );
   }
 

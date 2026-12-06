@@ -2177,16 +2177,23 @@ class _StudioContentLibraryV2ViewState
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
+          showCheckboxColumn: false,
           headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
           columns: [
             DataColumn(
               label: Checkbox(
-                value: allChecked,
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    _selectedIds.addAll(_items.map((e) => e['id'].toString()));
+                tristate: true,
+                value: allChecked
+                    ? true
+                    : (_items.any((e) => _selectedIds.contains(e['id'].toString()))
+                        ? null
+                        : false),
+                onChanged: (_) => setState(() {
+                  if (allChecked) {
+                    _selectedIds
+                        .removeAll(_items.map((e) => e['id'].toString()));
                   } else {
-                    _selectedIds.clear();
+                    _selectedIds.addAll(_items.map((e) => e['id'].toString()));
                   }
                 }),
               ),

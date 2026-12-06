@@ -312,7 +312,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Add / Edit Internal Note (Private)'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
@@ -367,7 +367,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Log Offline / Direct Enquiry'),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
@@ -507,19 +507,22 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Save Current Filter View'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: ctrl,
-                  decoration: const InputDecoration(
-                      labelText: 'View Name *', border: OutlineInputBorder())),
-              CheckboxListTile(
-                  title: const Text('Share with team'),
-                  value: shared,
-                  onChanged: (v) => setS(() => shared = v ?? false)),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: ctrl,
+                    decoration: const InputDecoration(
+                        labelText: 'View Name *', border: OutlineInputBorder())),
+                CheckboxListTile(
+                    title: const Text('Share with team'),
+                    value: shared,
+                    onChanged: (v) => setS(() => shared = v ?? false)),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1210,6 +1213,15 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       scrollDirection: Axis.horizontal,
       child: DataTable(
         showCheckboxColumn: true,
+        onSelectAll: (val) {
+          setState(() {
+            if (val == true) {
+              _selectedIds.addAll(_rows.map((r) => r.id));
+            } else {
+              _selectedIds.removeAll(_rows.map((r) => r.id));
+            }
+          });
+        },
         columnSpacing: 18,
         columns: [
           DataColumn(
@@ -1264,7 +1276,16 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               : 'U';
 
           return DataRow(
-            selected: isCurrent || checked,
+            selected: checked,
+            color: WidgetStateProperty.resolveWith<Color?>((states) {
+              if (isCurrent) {
+                return Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.08);
+              }
+              return null;
+            }),
             onSelectChanged: (val) {
               setState(() {
                 if (val == true) {
@@ -1367,60 +1388,26 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
   }
 
   Widget _buildPaginationBar() {
-    final totalPages = (_totalRows / _pageSize).ceil().clamp(1, 9999);
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        Text(
-            'Showing ${_rows.isEmpty ? 0 : ((_page - 1) * _pageSize + 1)}–${((_page - 1) * _pageSize + _rows.length)} of $_totalRows messages',
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Rows:', style: TextStyle(fontSize: 12)),
-            const SizedBox(width: 6),
-            DropdownButton<int>(
-              value: _pageSize,
-              items: const [10, 25, 50]
-                  .map((v) => DropdownMenuItem(value: v, child: Text('$v')))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) {
-                  setState(() {
-                    _pageSize = v;
-                    _page = 1;
-                  });
-                  _fetchInbox();
-                }
-              },
-            ),
-            IconButton(
-              icon: const Icon(Icons.chevron_left),
-              onPressed: _page > 1
-                  ? () {
-                      setState(() => _page -= 1);
-                      _fetchInbox();
-                    }
-                  : null,
-            ),
-            Text('Page $_page / $totalPages',
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            IconButton(
-              icon: const Icon(Icons.chevron_right),
-              onPressed: _page < totalPages
-                  ? () {
-                      setState(() => _page += 1);
-                      _fetchInbox();
-                    }
-                  : null,
-            ),
-          ],
-        ),
-      ],
+    return AppPaginationBar(
+      currentPage: _page,
+      totalItems: _totalRows,
+      pageSize: _pageSize,
+      currentItemCount: _rows.length,
+      pageSizes: const [10, 25, 50],
+      itemLabel: 'messages',
+      showContainer: false,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      onPageChanged: (page) {
+        setState(() => _page = page);
+        _fetchInbox();
+      },
+      onPageSizeChanged: (val) {
+        setState(() {
+          _pageSize = val;
+          _page = 1;
+        });
+        _fetchInbox();
+      },
     );
   }
 
@@ -1799,7 +1786,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               Text('Conversation Timeline',
                   style: GoogleFonts.outfit(
                       fontSize: 14.5, fontWeight: FontWeight.bold)),
-              DropdownButton<String>(
+              AppSearchableDropdown<String>.fromMenuItems(
                 value: _timelineFilter,
                 isDense: true,
                 items: const [

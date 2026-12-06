@@ -1,0 +1,308 @@
+"""
+Platform Identity, RBAC, Support Session & Tenant Isolation Dependencies
+========================================================================
+Provides strict server-side authorization separation between:
+  1. Platform Owner / Internal SaaS Staff (`get_platform_user`, `require_platform_permission`)
+  2. School ERP Members (`get_current_school`, `require_school_membership`, `require_school_permission`)
+  3. Controlled Support Sessions (`get_authorized_support_session`, `get_validated_tenant_context`)
+
+All database queries execute via PostgreSQL stored procedures (`call_sp` / `call_sp_tx`).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from typing import Any, Callable, Dict, Iterable, List, Optional
+
+from fastapi import Depends, HTTPException, Request
+from jose import JWTError, jwt
+
+from app.config import settings
+from app.services.db_pool import call_sp, call_sp_tx
+
+logger = logging.getLogger(__name__)
+
+
+def _is_valid_uuid(val: Optional[str]) -> bool:
+    if not val:
+        return False
+    try:
+        uuid.UUID(str(val).strip())
+        return True
+    except Exception:
+        return False
+
+
+def _extract_bearer_token(request: Request) -> str:
+    auth_header = request.headers.get("Authorization") or ""
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            return token
+    token_q = (request.query_params.get("token") or "").strip()
+    if token_q:
+        return token_q
+    raise HTTPException(status_code=401, detail="Not authenticated")
+
+
+def decode_jwt_payload(token: str) -> Dict[str, Any]:
+    jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
+    try:
+        payload = jwt.decode(
+            token,
+            jwt_secret,
+            algorithms=["HS256"],
+            options={"verify_aud": False},
+        )
+        if not payload.get("sub"):
+            raise HTTPException(status_code=401, detail="Invalid token: missing subject")
+        return payload
+    except JWTError as exc:
+        raise HTTPException(status_code=401, detail=f"Invalid or expired token: {exc}")
+
+
+async def get_platform_user(request: Request) -> Dict[str, Any]:
+    """
+    Resolve and verify an active Platform User from JWT + PostgreSQL identity store.
+    Never trusts frontend-provided role names or permissions.
+    """
+    cached = getattr(request.state, "_platform_user", None)
+    if cached is not None:
+        return cached
+
+    token = _extract_bearer_token(request)
+    payload = decode_jwt_payload(token)
+    user_id = str(payload["sub"])
+    token_jti = payload.get("jti")
+
+    if not _is_valid_uuid(user_id):
+        raise HTTPException(status_code=401, detail="Invalid user identifier")
+
+    # Verify active platform user & unrevoked session in PostgreSQL
+    sess_check = await call_sp(
+        "fn_platform_verify_session_active",
+        "%s::UUID, %s",
+        (user_id, str(token_jti) if token_jti else None),
+    )
+    if not isinstance(sess_check, dict) or not sess_check.get("active"):
+        reason = (sess_check or {}).get("reason", "Platform session is inactive or revoked")
+        raise HTTPException(status_code=401, detail=reason)
+
+    # If MFA is pending on this token, deny regular platform API calls
+    if payload.get("mfa_pending") is True:
+        raise HTTPException(status_code=403, detail="MFA verification required before accessing platform APIs")
+
+    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+        raise HTTPException(status_code=403, detail="Platform administration privileges required")
+
+    if str(identity.get("status") or "").lower() != "active":
+        raise HTTPException(status_code=403, detail="Platform user account is disabled or suspended")
+
+    identity["token_jti"] = token_jti
+    identity["correlation_id"] = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
+    request.state._platform_user = identity
+    return identity
+
+
+def has_platform_permission(platform_user: Dict[str, Any], *keys: str) -> bool:
+    if not isinstance(platform_user, dict):
+        return False
+    if platform_user.get("is_platform_owner") is True:
+        return True
+    perms = set(platform_user.get("permissions") or [])
+    return any(k in perms for k in keys)
+
+
+def require_platform_permission(*keys: str) -> Callable:
+    async def _checker(
+        request: Request,
+        platform_user: Dict[str, Any] = Depends(get_platform_user),
+    ) -> Dict[str, Any]:
+        if keys and not has_platform_permission(platform_user, *keys):
+            await record_platform_audit(
+                actor=platform_user,
+                action="PERMISSION_DENIED",
+                resource="platform_api",
+                resource_id=request.url.path,
+                status="denied",
+                request=request,
+                metadata={"required_permissions": list(keys)},
+            )
+            raise HTTPException(
+                status_code=403,
+                detail=f"Missing required platform permission: {', '.join(keys)}",
+            )
+        return platform_user
+
+    return _checker
+
+
+def enforce_platform_school_scope(platform_user: Dict[str, Any], school_id: str) -> None:
+    """Ensure a scoped platform staff member can only access authorized schools."""
+    if not _is_valid_uuid(school_id):
+        raise HTTPException(status_code=400, detail="Invalid school_id UUID")
+    if platform_user.get("is_platform_owner") is True or platform_user.get("all_schools_scope") is True:
+        return
+    scoped = {str(s).lower() for s in (platform_user.get("scoped_school_ids") or [])}
+    if str(school_id).lower() not in scoped:
+        raise HTTPException(status_code=403, detail="Access denied: School outside your assigned platform scope")
+
+
+async def get_authorized_support_session(
+    request: Request,
+    platform_user: Dict[str, Any] = Depends(get_platform_user),
+) -> Dict[str, Any]:
+    """
+    Validate an active, unrevoked, unexpired support session from `X-Support-Session-Id`.
+    Never impersonates school user credentials; maintains platform actor identity.
+    """
+    sess_id = (request.headers.get("X-Support-Session-Id") or request.headers.get("x-support-session-id") or "").strip()
+    if not _is_valid_uuid(sess_id):
+        raise HTTPException(status_code=400, detail="Valid X-Support-Session-Id header is required")
+
+    res = await call_sp(
+        "fn_platform_validate_support_session",
+        "%s::UUID, %s::UUID",
+        (sess_id, platform_user["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("valid"):
+        raise HTTPException(status_code=403, detail=(res or {}).get("error", "Invalid or expired support session"))
+    return res
+
+
+async def get_current_school(request: Request) -> str:
+    """Resolve current validated school_id from authenticated user or active support session."""
+    from app.middleware.auth import get_current_user, resolve_school_id
+
+    user = await get_current_user(request)
+    header_school = (request.headers.get("X-School-Id") or request.headers.get("x-school-id") or "").strip() or None
+    return resolve_school_id(user, explicit_school_id=header_school)
+
+
+async def require_school_membership(
+    request: Request,
+    school_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Verify the caller belongs to the target school (or holds an active support session for it)."""
+    from app.middleware.auth import get_current_user
+
+    user = await get_current_user(request)
+    target = school_id or (request.headers.get("X-School-Id") or "").strip() or user.get("effective_school_id") or user.get("school_id")
+    if not _is_valid_uuid(target):
+        raise HTTPException(status_code=403, detail="Valid school membership is required")
+
+    # If support session header is present, validate it strictly
+    support_sess_id = (request.headers.get("X-Support-Session-Id") or "").strip()
+    if support_sess_id:
+        p_user = await get_platform_user(request)
+        sess = await get_authorized_support_session(request, p_user)
+        if str(sess["school_id"]).lower() != str(target).lower():
+            raise HTTPException(status_code=403, detail="Support session is not authorized for this school")
+        return {
+            "actor_type": "support_session",
+            "actor_id": p_user["id"],
+            "school_id": str(sess["school_id"]),
+            "support_session_id": str(sess["session_id"]),
+            "support_permissions": sess.get("support_permissions") or [],
+            "mapped_school_keys": sess.get("mapped_school_keys") or [],
+            "user": user,
+        }
+
+    home_school = str(user.get("home_school_id") or user.get("school_id") or "")
+    if home_school.lower() != str(target).lower():
+        raise HTTPException(status_code=403, detail="Access denied: You are not a member of this school")
+
+    return {
+        "actor_type": "school_user",
+        "actor_id": user.get("id"),
+        "school_id": home_school,
+        "support_session_id": None,
+        "user": user,
+    }
+
+
+def require_school_permission(*keys: str) -> Callable:
+    from app.services.rbac_service import has_permission
+
+    async def _checker(ctx: Dict[str, Any] = Depends(require_school_membership)) -> Dict[str, Any]:
+        if ctx["actor_type"] == "support_session":
+            mapped = set(ctx.get("mapped_school_keys") or [])
+            sup_perms = set(ctx.get("support_permissions") or [])
+            if keys and not any(k in mapped or k in sup_perms for k in keys):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Support session does not include permission for this operation",
+                )
+            return ctx
+
+        user = ctx["user"]
+        if keys and not has_permission(user, *keys):
+            raise HTTPException(status_code=403, detail="Insufficient school permissions")
+        return ctx
+
+    return _checker
+
+
+async def get_validated_tenant_context(request: Request) -> Dict[str, Any]:
+    """Canonical validated tenant context dependency for routes."""
+    return await require_school_membership(request)
+
+
+async def record_platform_audit(
+    actor: Optional[Dict[str, Any]],
+    action: str,
+    resource: str,
+    resource_id: Optional[str] = None,
+    target_school_id: Optional[str] = None,
+    target_user_id: Optional[str] = None,
+    support_session_id: Optional[str] = None,
+    reason: Optional[str] = None,
+    status: str = "success",
+    request: Optional[Request] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+) -> None:
+    try:
+        actor_id = actor.get("id") if isinstance(actor, dict) else None
+        actor_email = actor.get("email") if isinstance(actor, dict) else None
+        actor_name = actor.get("full_name") if isinstance(actor, dict) else None
+        actor_type = "platform_user" if actor else "system"
+        corr_id = (
+            actor.get("correlation_id")
+            if isinstance(actor, dict) and actor.get("correlation_id")
+            else (request.headers.get("X-Correlation-Id") if request else str(uuid.uuid4()))
+        )
+        ip = None
+        ua = None
+        if request:
+            ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else None)
+            if ip and "," in ip:
+                ip = ip.split(",")[0].strip()
+            ua = request.headers.get("user-agent")
+
+        await call_sp(
+            "fn_platform_record_audit",
+            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB",
+            (
+                actor_id if _is_valid_uuid(actor_id) else None,
+                actor_type,
+                actor_email,
+                actor_name,
+                target_school_id if _is_valid_uuid(target_school_id) else None,
+                target_user_id if _is_valid_uuid(target_user_id) else None,
+                action,
+                resource,
+                str(resource_id) if resource_id is not None else None,
+                support_session_id if _is_valid_uuid(support_session_id) else None,
+                reason,
+                corr_id,
+                ip,
+                ua,
+                status,
+                json.dumps(metadata or {}, default=str),
+            ),
+        )
+    except Exception as exc:
+        logger.warning(f"[PlatformAudit] Failed to record audit event {action}: {exc}")

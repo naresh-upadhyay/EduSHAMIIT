@@ -387,7 +387,7 @@ class NoticeTableView extends ConsumerWidget {
                               ),
                               // Actions
                               const SizedBox(
-                                width: 90,
+                                width: 112,
                                 child: Text(
                                   'Actions',
                                   style: TextStyle(
@@ -905,7 +905,7 @@ class NoticeTableView extends ConsumerWidget {
 
                                       // Actions
                                       SizedBox(
-                                        width: 90,
+                                        width: 112,
                                         child: Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
@@ -931,6 +931,9 @@ class NoticeTableView extends ConsumerWidget {
                                                         horizontal: 10,
                                                         vertical: 4),
                                                 minimumSize: const Size(48, 28),
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
                                                 side: BorderSide(
                                                   color: isDark
                                                       ? const Color(0xFF334155)
@@ -951,6 +954,7 @@ class NoticeTableView extends ConsumerWidget {
 
                                             // Popup Menu Action
                                             PopupMenuButton<String>(
+                                              padding: EdgeInsets.zero,
                                               icon: Icon(
                                                   Icons.more_vert_rounded,
                                                   size: 18,

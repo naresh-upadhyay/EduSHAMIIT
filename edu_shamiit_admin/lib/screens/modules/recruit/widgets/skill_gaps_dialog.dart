@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'create_training_dialog.dart';
 
@@ -141,7 +142,7 @@ class _SkillGapsDialogState extends State<SkillGapsDialog> {
           'target_audience': dept,
           'capacity': count > 20 ? count + 10 : 30,
           'trainer_name': 'Internal HR Trainer',
-          'provider_name': 'Greenfield Learning Academy',
+          'provider_name': 'Internal Training Wing',
           'mode': 'Offline',
           'duration_hours': 2,
           'duration_display': '2 Hours',
@@ -174,13 +175,16 @@ class _SkillGapsDialogState extends State<SkillGapsDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 800),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: math.min(760.0, MediaQuery.sizeOf(context).width - 32),
-        height: math.min(600.0, MediaQuery.sizeOf(context).height * 0.88),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
+        width: math.min(760.0, mqSize.width - 24),
+        height: math.min(600.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88)),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,
           borderRadius: BorderRadius.circular(16),

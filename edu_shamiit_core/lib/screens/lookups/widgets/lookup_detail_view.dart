@@ -160,178 +160,186 @@ class LookupDetailView extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Icon Box
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: iconColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        _getIconData(lookupKey.icon),
-                        size: 26,
-                        color: iconColor,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-
-                    // Title & Metadata
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                lookupKey.keyName,
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-
-                              // Status Badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: lookupKey.isActive
-                                      ? const Color(0xFF10B981)
-                                          .withValues(alpha: 0.12)
-                                      : (isDark
-                                          ? const Color(0xFF334155)
-                                          : const Color(0xFFF1F5F9)),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  lookupKey.isActive ? 'Active' : 'Inactive',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: lookupKey.isActive
-                                        ? const Color(0xFF10B981)
-                                        : (isDark
-                                            ? const Color(0xFF94A3B8)
-                                            : const Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Key Type Badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: lookupKey.isSystem
-                                      ? Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.12)
-                                      : const Color(0xFF0EA5E9)
-                                          .withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  lookupKey.isSystem
-                                      ? 'System Key'
-                                      : 'Custom Key',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: lookupKey.isSystem
-                                        ? Theme.of(context).colorScheme.primary
-                                        : const Color(0xFF0EA5E9),
-                                  ),
-                                ),
-                              ),
-                            ],
+                Builder(
+                  builder: (ctx) {
+                    final isNarrow = MediaQuery.sizeOf(ctx).width < 600;
+                    final mainHeader = Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Icon Box
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: iconColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          const SizedBox(height: 6),
+                          child: Icon(
+                            _getIconData(lookupKey.icon),
+                            size: 26,
+                            color: iconColor,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
 
-                          // Code Row + Creator info
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                        // Title & Metadata
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    'Code: ',
+                                    lookupKey.keyName,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
                                       color: isDark
-                                          ? const Color(0xFF64748B)
-                                          : const Color(0xFF94A3B8),
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                     ),
                                   ),
-                                  Text(
-                                    lookupKey.keyCode,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      fontFamily: 'monospace',
-                                      color: isDark
-                                          ? const Color(0xFFCBD5E1)
-                                          : const Color(0xFF334155),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.copy_rounded,
-                                        size: 13),
+
+                                  // Status Badge
+                                  Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 4),
-                                    constraints: const BoxConstraints(),
-                                    tooltip: 'Copy Code',
-                                    onPressed: () {
-                                      Clipboard.setData(ClipboardData(
-                                          text: lookupKey.keyCode));
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                            content: Text(
-                                                'Copied ${lookupKey.keyCode}')),
-                                      );
-                                    },
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: lookupKey.isActive
+                                          ? const Color(0xFF10B981)
+                                              .withValues(alpha: 0.12)
+                                          : (isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFF1F5F9)),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      lookupKey.isActive ? 'Active' : 'Inactive',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: lookupKey.isActive
+                                            ? const Color(0xFF10B981)
+                                            : (isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B)),
+                                      ),
+                                    ),
+                                  ),
+
+                                  // Key Type Badge
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: lookupKey.isSystem
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                              .withValues(alpha: 0.12)
+                                          : const Color(0xFF0EA5E9)
+                                              .withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      lookupKey.isSystem
+                                          ? 'System Key'
+                                          : 'Custom Key',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: lookupKey.isSystem
+                                            ? Theme.of(context).colorScheme.primary
+                                            : const Color(0xFF0EA5E9),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-                              Text(
-                                '• Created by ${lookupKey.creatorName}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
-                                ),
-                              ),
-                              Text(
-                                '• ${_formatDate(lookupKey.createdAt)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
-                                ),
+                              const SizedBox(height: 6),
+
+                              // Code Row + Creator info
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Code: ',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? const Color(0xFF64748B)
+                                              : const Color(0xFF94A3B8),
+                                        ),
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          lookupKey.keyCode,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            fontFamily: 'monospace',
+                                            color: isDark
+                                                ? const Color(0xFFCBD5E1)
+                                                : const Color(0xFF334155),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.copy_rounded,
+                                            size: 13),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 4),
+                                        constraints: const BoxConstraints(),
+                                        tooltip: 'Copy Code',
+                                        onPressed: () {
+                                          Clipboard.setData(ClipboardData(
+                                              text: lookupKey.keyCode));
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                                content: Text(
+                                                    'Copied ${lookupKey.keyCode}')),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    '• Created by ${lookupKey.creatorName}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                  Text(
+                                    '• ${_formatDate(lookupKey.createdAt)}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-
-                    // Top Action Buttons
-                    Row(
+                        ),
+                      ],
+                    );
+                    final actionsRow = Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (lookupKey.isOwner) ...[
@@ -456,8 +464,27 @@ class LookupDetailView extends ConsumerWidget {
                           ],
                         ),
                       ],
-                    ),
-                  ],
+                    );
+
+                    if (isNarrow) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          mainHeader,
+                          const SizedBox(height: 10),
+                          actionsRow,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: mainHeader),
+                        const SizedBox(width: 12),
+                        actionsRow,
+                      ],
+                    );
+                  },
                 ),
                 if (lookupKey.description.isNotEmpty) ...[
                   const SizedBox(height: 12),

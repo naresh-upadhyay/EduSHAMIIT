@@ -1273,6 +1273,9 @@ class WorkApiService {
     try {
       if (forceRefresh) invalidateCache();
       final res = await _api.get('/v1/work/items/$itemId', useCache: !forceRefresh);
+      if (res['id'] == null && res['item'] is Map) {
+        return Map<String, dynamic>.from(res['item'] as Map);
+      }
       return res;
     } catch (_) {
       return {};

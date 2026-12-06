@@ -650,7 +650,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              'Today, 26 May 2024',
+              'Today, ${DateFormat('dd MMM yyyy').format(DateTime.now())}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(
@@ -2630,60 +2630,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildPaginationBar(int total) {
-    final maxPage = (total / _pageSize).ceil();
-    return Padding(
+    return AppPaginationBar(
+      currentPage: _currentPage,
+      totalItems: total,
+      pageSize: _pageSize,
+      pageSizes: const [5, 10, 20, 50],
+      itemLabel: 'vehicles',
+      showContainer: false,
+      surfaceColor: _cardBg,
       padding: const EdgeInsets.all(12),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            Text(
-              total == 0
-                  ? 'Showing 0 vehicles'
-                  : 'Showing ${min((_currentPage - 1) * _pageSize + 1, total)} to ${min(_currentPage * _pageSize, total)} of $total vehicles',
-              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: _currentPage > 1
-                      ? () => setState(() => _currentPage--)
-                      : null,
-                ),
-                Text('$_currentPage / ${max(1, maxPage)}',
-                    style: GoogleFonts.inter(
-                        fontSize: 12, fontWeight: FontWeight.bold)),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: _currentPage < maxPage
-                      ? () => setState(() => _currentPage++)
-                      : null,
-                ),
-                const SizedBox(width: 8),
-                AppSearchableDropdown<int>.fromMenuItems(
-                  value: _pageSize,
-                  items: [5, 10, 20, 50]
-                      .map((s) =>
-                          DropdownMenuItem(value: s, child: Text('$s / page')))
-                      .toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _pageSize = val ?? 10;
-                      _currentPage = 1;
-                    });
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      onPageChanged: (page) => setState(() => _currentPage = page),
+      onPageSizeChanged: (val) => setState(() {
+        _pageSize = val;
+        _currentPage = 1;
+      }),
     );
   }
 
@@ -3012,11 +2972,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             _buildDetailRow('Emergency SOS Button',
                 v['panic_button'] ?? 'Installed & Working'),
             _buildDetailRow(
-                'First Aid Kit Expiry', v['first_aid_expiry'] ?? '12 Dec 2026'),
+                'First Aid Kit Expiry', v['first_aid_expiry'] ?? 'Not recorded'),
             _buildDetailRow('Fire Extinguisher Expiry',
-                v['fire_extinguisher_expiry'] ?? '15 Jan 2027'),
+                v['fire_extinguisher_expiry'] ?? 'Not recorded'),
             _buildDetailRow(
-                'Last Serviced Date', v['last_serviced_date'] ?? '10 May 2024'),
+                'Last Serviced Date', v['last_serviced_date'] ?? 'Not recorded'),
             _buildDetailRow('Ownership', v['ownership_type'] ?? 'School Owned'),
             const SizedBox(height: 16),
             Container(
@@ -3446,42 +3406,47 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   void _showStatusPickerModal(dynamic item, dynamic vehicle) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Change Maintenance Status',
-                  style: GoogleFonts.inter(
-                      fontSize: 14, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(Icons.check_circle_outline, color: _green),
-                title: const Text('Completed'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _updateMaintenanceStatus(item, vehicle, 'Completed');
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.autorenew, color: _blue),
-                title: const Text('In Progress'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _updateMaintenanceStatus(item, vehicle, 'In Progress');
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.schedule, color: _orange),
-                title: const Text('Scheduled'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _updateMaintenanceStatus(item, vehicle, 'Scheduled');
-                },
-              ),
-            ],
+        return AppModalSheetWrapper(
+          backgroundColor: _cardBg,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Change Maintenance Status',
+                    style: GoogleFonts.inter(
+                        fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: const Icon(Icons.check_circle_outline, color: _green),
+                  title: const Text('Completed'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _updateMaintenanceStatus(item, vehicle, 'Completed');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.autorenew, color: _blue),
+                  title: const Text('In Progress'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _updateMaintenanceStatus(item, vehicle, 'In Progress');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.schedule, color: _orange),
+                  title: const Text('Scheduled'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _updateMaintenanceStatus(item, vehicle, 'Scheduled');
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -3504,8 +3469,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           builder: (context, setDialogState) {
             return AlertDialog(
               scrollable: true,
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 490),
               title: Text('Edit Service Record',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
@@ -3628,6 +3592,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text('Delete Maintenance Log',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: Text(
@@ -3841,6 +3806,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         String? selectedDriverPhone = v['driver_phone']?.toString();
         bool initialized = false;
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
           title: Text(
               'Assign Driver to ${v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle'}',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
@@ -3882,7 +3848,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               }
               return StatefulBuilder(
                 builder: (context, setDialogState) {
-                  return DropdownButtonFormField<String?>(
+                  return AppSearchableDropdownFormField<String?>.fromMenuItems(
                     initialValue: selectedDriverId,
                     decoration:
                         const InputDecoration(labelText: 'Select Driver'),
@@ -3969,6 +3935,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         String? selectedRouteName = v['route_name']?.toString();
         bool initialized = false;
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
           title: Text(
               'Assign Route to ${v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle'}',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
@@ -4005,7 +3972,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               }
               return StatefulBuilder(
                 builder: (context, setDialogState) {
-                  return DropdownButtonFormField<String?>(
+                  return AppSearchableDropdownFormField<String?>.fromMenuItems(
                     initialValue: selectedRouteId,
                     decoration:
                         const InputDecoration(labelText: 'Select Route'),
@@ -4103,8 +4070,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           builder: (context, setDialogState) {
             return AlertDialog(
               scrollable: true,
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 490),
               title: Text('Add Service Record – ${v['registration_no']}',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
@@ -4629,67 +4595,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildCategoryPaginationBar(int total) {
-    final maxPage = (total / _categoryPageSize).ceil();
-    return Padding(
+    return AppPaginationBar(
+      currentPage: _categoryCurrentPage,
+      totalItems: total,
+      pageSize: _categoryPageSize,
+      pageSizes: const [5, 10, 20, 50],
+      itemLabel: 'categories',
+      showContainer: false,
+      surfaceColor: _cardBg,
       padding: const EdgeInsets.all(12),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            Text(
-              total == 0
-                  ? 'Showing 0 categories'
-                  : 'Showing ${min((_categoryCurrentPage - 1) * _categoryPageSize + 1, total)} to ${min(_categoryCurrentPage * _categoryPageSize, total)} of $total categories',
-              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: Icon(Icons.chevron_left, color: _textSecondary),
-                  onPressed: _categoryCurrentPage > 1
-                      ? () => setState(() => _categoryCurrentPage--)
-                      : null,
-                ),
-                Text('$_categoryCurrentPage / ${max(1, maxPage)}',
-                    style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: _textPrimary)),
-                IconButton(
-                  icon: Icon(Icons.chevron_right, color: _textSecondary),
-                  onPressed: _categoryCurrentPage < maxPage
-                      ? () => setState(() => _categoryCurrentPage++)
-                      : null,
-                ),
-                const SizedBox(width: 8),
-                AppSearchableDropdown<int>.fromMenuItems(
-                  value: _categoryPageSize,
-                  dropdownColor: _cardBg,
-                  style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                  items: [5, 10, 20, 50]
-                      .map((s) => DropdownMenuItem(
-                          value: s,
-                          child: Text('$s / page',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12, color: _textPrimary))))
-                      .toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _categoryPageSize = val ?? 10;
-                      _categoryCurrentPage = 1;
-                    });
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      onPageChanged: (page) => setState(() => _categoryCurrentPage = page),
+      onPageSizeChanged: (val) => setState(() {
+        _categoryPageSize = val;
+        _categoryCurrentPage = 1;
+      }),
     );
   }
 
@@ -5618,133 +5537,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         ),
 
         // Pagination footer
-        Padding(
+        AppPaginationBar(
+          currentPage: _docCurrentPage,
+          totalItems: total,
+          pageSize: _docPageSize,
+          pageSizes: const [5, 10, 20, 50],
+          itemLabel: 'documents',
+          showContainer: false,
+          surfaceColor: _cardBg,
+          accentColor: _accent,
           padding: const EdgeInsets.all(14),
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                Text(
-                  'Showing ${total == 0 ? 0 : startIdx + 1} to $endIdx of $total documents',
-                  style:
-                      GoogleFonts.inter(fontSize: 12.5, color: _textSecondary),
-                ),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 4,
-                  runSpacing: 6,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left),
-                      onPressed: _docCurrentPage > 1
-                          ? () => setState(() => _docCurrentPage--)
-                          : null,
-                    ),
-                    ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
-                      final p = i + 1;
-                      final isCurrent = p == _docCurrentPage;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: InkWell(
-                          onTap: () => setState(() => _docCurrentPage = p),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: isCurrent ? _accent : Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                              border:
-                                  isCurrent ? null : Border.all(color: _border),
-                            ),
-                            child: Text(
-                              '$p',
-                              style: GoogleFonts.inter(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: isCurrent ? Colors.white : _textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    if (totalPages > 5) ...[
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: Text('...'),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: InkWell(
-                          onTap: () =>
-                              setState(() => _docCurrentPage = totalPages),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: _docCurrentPage == totalPages
-                                  ? _accent
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                              border: _docCurrentPage == totalPages
-                                  ? null
-                                  : Border.all(color: _border),
-                            ),
-                            child: Text(
-                              '$totalPages',
-                              style: GoogleFonts.inter(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: _docCurrentPage == totalPages
-                                    ? Colors.white
-                                    : _textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right),
-                      onPressed: _docCurrentPage < totalPages
-                          ? () => setState(() => _docCurrentPage++)
-                          : null,
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: _border),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: _docPageSize,
-                      style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          color: _textPrimary,
-                          fontWeight: FontWeight.bold),
-                      items: [5, 10, 20, 50].map((size) {
-                        return DropdownMenuItem(
-                            value: size, child: Text('$size / page'));
-                      }).toList(),
-                      onChanged: (val) {
-                        setState(() {
-                          _docPageSize = val!;
-                          _docCurrentPage = 1;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          onPageChanged: (page) => setState(() => _docCurrentPage = page),
+          onPageSizeChanged: (val) => setState(() {
+            _docPageSize = val;
+            _docCurrentPage = 1;
+          }),
         ),
       ],
     );
@@ -6246,6 +6053,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Delete Document'),
         content: const Text('Are you sure you want to delete this document?'),
         actions: [
@@ -6366,8 +6174,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             }
 
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 540),
               title: Text('Upload Document',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
@@ -6666,13 +6473,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 640),
               title: Text('Add New Vehicle',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: min(600.0, MediaQuery.sizeOf(context).width - 80),
-                height: min(620.0, MediaQuery.sizeOf(context).height * 0.72),
+                height: (MediaQuery.sizeOf(context).height -
+                        MediaQuery.viewInsetsOf(context).bottom -
+                        160)
+                    .clamp(220.0, 620.0),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.hardEdge,
@@ -7296,13 +7105,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 640),
               title: Text('Edit Vehicle',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: min(600.0, MediaQuery.sizeOf(context).width - 80),
-                height: min(620.0, MediaQuery.sizeOf(context).height * 0.72),
+                height: (MediaQuery.sizeOf(context).height -
+                        MediaQuery.viewInsetsOf(context).bottom -
+                        160)
+                    .clamp(220.0, 620.0),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
                   clipBehavior: Clip.hardEdge,
@@ -7844,6 +7655,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text('Delete Vehicle',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: Text(
@@ -7898,8 +7710,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 540),
               title: Text('Add New Category',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
@@ -8091,8 +7902,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 540),
               title: Text('Edit Category',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
@@ -8270,6 +8080,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         context: context,
         builder: (ctx) {
           return AlertDialog(
+            insetPadding: const ResponsiveInsetPadding(),
             title: Text('Cannot Delete Category',
                 style: GoogleFonts.inter(
                     fontWeight: FontWeight.bold, color: _red)),
@@ -8296,6 +8107,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text('Delete Category',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: Text(
@@ -8381,8 +8193,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           String? selectedVehicleId =
               _vehicles.isNotEmpty ? _vehicles.first['id']?.toString() : null;
           return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            insetPadding: const ResponsiveInsetPadding(),
             backgroundColor: _cardBg,
             title: Text('Fuel Logs & Cost Tracker',
                 style: GoogleFonts.inter(
@@ -8400,7 +8211,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       children: [
                         SizedBox(
                           width: 150,
-                          child: DropdownButtonFormField<String>(
+                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: selectedVehicleId,
                             isExpanded: true,
                             decoration: const InputDecoration(
@@ -8419,7 +8230,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         ),
                         SizedBox(
                           width: 105,
-                          child: DropdownButtonFormField<String>(
+                          child: AppSearchableDropdownFormField<String>.fromMenuItems(
                             initialValue: fuelType,
                             isExpanded: true,
                             decoration: const InputDecoration(

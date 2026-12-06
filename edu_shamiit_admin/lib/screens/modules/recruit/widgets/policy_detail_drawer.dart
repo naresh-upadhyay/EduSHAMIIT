@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'request_acknowledgement_dialog.dart';
 import 'create_policy_dialog.dart';
 import 'policy_acknowledgement_dialog.dart';
@@ -112,29 +113,32 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Reject Policy Revision'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                  'Please provide a mandatory reason for rejecting this policy revision:'),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: reasonController,
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Rejection reason is required'
-                    : null,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Rejection Reason *',
-                  hintText:
-                      'e.g. Needs updated biohazard laboratory protocols...',
-                  border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                    'Please provide a mandatory reason for rejecting this policy revision:'),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: reasonController,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Rejection reason is required'
+                      : null,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Rejection Reason *',
+                    hintText:
+                        'e.g. Needs updated biohazard laboratory protocols...',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         actions: [
@@ -181,6 +185,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 560),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
@@ -198,8 +203,10 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                     color: Theme.of(context).colorScheme.primary, size: 20),
               ),
               const SizedBox(width: 10),
-              const Text('Submit Policy for Review',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Expanded(
+                child: Text('Submit Policy for Review',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
             ],
           ),
           content: SizedBox(
@@ -308,8 +315,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
           scrollable: true,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
           title: const Text('Create New Policy Version'),
           content: Form(
             key: formKey,
@@ -542,11 +548,12 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
     return Container(
       width: math.min(680.0, MediaQuery.sizeOf(context).width),
       color: isDark ? const Color(0xFF13182C) : Colors.white,
-      child: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? Center(child: Text('Error: $_errorMessage'))
-              : Column(
+      child: SafeArea(
+        child: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+                ? Center(child: Text('Error: $_errorMessage'))
+                : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Top Drawer Header
@@ -673,6 +680,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                     ),
                   ],
                 ),
+      ),
     );
   }
 

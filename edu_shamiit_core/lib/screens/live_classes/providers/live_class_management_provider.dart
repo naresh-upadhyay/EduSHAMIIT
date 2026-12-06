@@ -150,7 +150,7 @@ class LiveClassState {
   final MyClassItem? selectedMyClass;
   final MyClassDetails? selectedMyClassDetails;
   final String myClassesDateFilter; // 'Today', 'This Week', 'This Month'
-  final String myClassesSessionFilter; // e.g. '2026 - 2027'
+  final String myClassesSessionFilter; // e.g. '2026-27'
   final String? myClassesClassFilter;
   final String? myClassesSectionFilter;
   final String? myClassesSubjectFilter;
@@ -226,7 +226,7 @@ class LiveClassState {
     this.selectedMyClass,
     this.selectedMyClassDetails,
     this.myClassesDateFilter = 'Today',
-    this.myClassesSessionFilter = '2026 - 2027',
+    this.myClassesSessionFilter = '2026-27',
     this.myClassesClassFilter,
     this.myClassesSectionFilter,
     this.myClassesSubjectFilter,

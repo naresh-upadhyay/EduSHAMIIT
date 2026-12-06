@@ -903,8 +903,9 @@ class _DeviceTypesProfilesSubviewState
                         notifier,
                         isDark,
                         primaryColor,
-                        _selectedTypeIds.isNotEmpty &&
-                            _selectedTypeIds.length == types.length),
+                        types.isNotEmpty &&
+                            types.every((dt) => _selectedTypeIds.contains(dt.id)),
+                        types.any((dt) => _selectedTypeIds.contains(dt.id))),
                     ...types.map((dt) {
                       final isRowActive = dt.id == selectedId;
                       final isChecked = _selectedTypeIds.contains(dt.id);
@@ -929,6 +930,7 @@ class _DeviceTypesProfilesSubviewState
     bool isDark,
     Color primaryColor,
     bool isAllSelected,
+    bool hasSomeSelected,
   ) {
     return Container(
       height: 42,
@@ -948,19 +950,18 @@ class _DeviceTypesProfilesSubviewState
           SizedBox(
             width: 32,
             child: Checkbox(
-              value: isAllSelected,
-              tristate: _selectedTypeIds.isNotEmpty &&
-                  _selectedTypeIds.length < state.deviceTypesList.length,
+              value: isAllSelected ? true : (hasSomeSelected ? null : false),
+              tristate: true,
               activeColor: primaryColor,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(4)),
-              onChanged: (val) {
+              onChanged: (_) {
                 setState(() {
-                  if (val == true) {
+                  if (isAllSelected) {
+                    _selectedTypeIds.clear();
+                  } else {
                     _selectedTypeIds
                         .addAll(state.deviceTypesList.map((t) => t.id));
-                  } else {
-                    _selectedTypeIds.clear();
                   }
                 });
               },

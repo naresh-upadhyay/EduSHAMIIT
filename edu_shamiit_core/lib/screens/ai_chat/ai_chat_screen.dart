@@ -19,6 +19,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../providers/ai_chat_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/role_provider.dart';
+import '../../services/api_service.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../services/voice_recorder_service.dart';
@@ -358,14 +359,18 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               children: [
                 Row(
                   children: [
-                    Text(
-                      'AI Assistant',
-                      style: TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                        color: _textPrimary,
-                        letterSpacing: -0.2,
+                    Flexible(
+                      child: Text(
+                        'AI Assistant',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppFonts.heading,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          color: _textPrimary,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -395,7 +400,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Get instant answers, generate reports, and simplify your school management tasks with AI.',
+                  widget.launchedFrom == 'platform' || ApiService.isPlatformMode
+                      ? 'Get instant answers, generate platform insights, and manage your SaaS ecosystem with AI.'
+                      : 'Get instant answers, generate reports, and simplify your school management tasks with AI.',
                   style: TextStyle(
                     fontFamily: AppFonts.body,
                     fontSize: 12,
@@ -477,16 +484,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
           // Header: "Recent Conversations"
           Row(
             children: [
-              Text(
-                'Recent Conversations',
-                style: TextStyle(
-                  fontFamily: AppFonts.heading,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
+              Expanded(
+                child: Text(
+                  'Recent Conversations',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               if (chatState.isArchivedView)
                 GestureDetector(
                   onTap: () => ref
@@ -1140,8 +1151,9 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
             Builder(
               builder: (ctx) {
                 final authState = ref.watch(authProvider);
+                final effectiveUser = ApiService.isPlatformMode ? ApiService.platformUser : authState.userData;
                 final name =
-                    (authState.userData?['full_name'] as String? ?? '').trim();
+                    (effectiveUser?['full_name'] as String? ?? '').trim();
                 final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
                 return Container(
                   width: 32,
@@ -1683,11 +1695,14 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
       {bool isDrawer = false}) {
     final authState = ref.watch(authProvider);
     final roleState = ref.watch(roleProvider);
+    final effectiveUser = ApiService.isPlatformMode ? ApiService.platformUser : authState.userData;
     final userFullName =
-        (authState.userData?['full_name'] as String? ?? '').trim();
-    final userRoleName = roleState.role != UserRole.unknown
-        ? roleState.role.value.toUpperCase()
-        : 'Admin';
+        (effectiveUser?['full_name'] as String? ?? '').trim();
+    final userRoleName = ApiService.isPlatformMode
+        ? 'Platform Owner'
+        : (roleState.role != UserRole.unknown
+            ? roleState.role.value.toUpperCase()
+            : 'Admin');
     final greetingTitle = userFullName.isNotEmpty
         ? 'Hello $userFullName!'
         : 'Hello $userRoleName!';
@@ -1736,7 +1751,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          "I'm your EduSHAMIIT AI Assistant. I can help you with reports, queries, student information and more.",
+                          widget.launchedFrom == 'platform' ||
+                                  ApiService.isPlatformMode
+                              ? "I'm your EduSHAMIIT Cloud AI Copilot. I can help you with SaaS telemetry, billing insights, compliance, and operations."
+                              : "I'm your EduSHAMIIT AI Assistant. I can help you with reports, queries, student information and more.",
                           style: TextStyle(
                               fontSize: 11.5, color: _textMuted, height: 1.4),
                         ),
@@ -1834,16 +1852,20 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
               children: [
                 const Icon(Icons.auto_awesome, color: _primaryBlue, size: 16),
                 const SizedBox(width: 6),
-                Text(
-                  'Suggested Questions',
-                  style: TextStyle(
-                    fontFamily: AppFonts.heading,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: _textPrimary,
+                Expanded(
+                  child: Text(
+                    'Suggested Questions',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppFonts.heading,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () =>
                       _showAllSuggestedQuestions(chatState.suggestedQuestions),
@@ -2195,8 +2217,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
   // ─────────────────────────────────────────────────────────
 
   Widget _buildInputBar(AiChatState chatState) {
+    final mq = MediaQuery.of(context);
+    final bottomSafe = mq.viewInsets.bottom > 0 ? 0.0 : mq.padding.bottom;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 12 + bottomSafe),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border(top: BorderSide(color: _borderCol)),
@@ -2231,7 +2255,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => _sendTextOrImageOrDocument(),
                     decoration: InputDecoration(
-                      hintText: 'Ask me anything about your school...',
+                      hintText: widget.launchedFrom == 'platform' ||
+                              ApiService.isPlatformMode
+                          ? 'Ask me anything about your SaaS platform...'
+                          : 'Ask me anything about your school...',
                       hintStyle: TextStyle(fontSize: 13, color: _textMuted),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
@@ -3088,63 +3115,76 @@ class _ScratchpadCardState extends State<_ScratchpadCard>
                     },
                   ),
                   const SizedBox(width: 8),
-                  // Title
-                  Text(
-                    'Thought Process',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: widget.isDark
-                          ? const Color(0xFF93C5FD)
-                          : const Color(0xFF1D4ED8),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Live Stage Pill
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isStreaming
-                          ? const Color(0xFF3B82F6).withValues(alpha: 0.12)
-                          : const Color(0xFF10B981).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (isStreaming) ...[
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF3B82F6),
-                              shape: BoxShape.circle,
-                            ),
+                        Text(
+                          'Thought Process',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: widget.isDark
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFF1D4ED8),
                           ),
-                          const SizedBox(width: 5),
-                          Text(
-                            _currentStageLabel(steps),
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF3B82F6),
-                            ),
+                        ),
+                        // Live Stage Pill
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isStreaming
+                                ? const Color(0xFF3B82F6).withValues(alpha: 0.12)
+                                : const Color(0xFF10B981).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                        ] else ...[
-                          Text(
-                            '${steps.length} steps completed',
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF10B981),
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isStreaming) ...[
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF3B82F6),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    _currentStageLabel(steps),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF3B82F6),
+                                    ),
+                                  ),
+                                ),
+                              ] else ...[
+                                Flexible(
+                                  child: Text(
+                                    '${steps.length} steps completed',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF10B981),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
                   // Chevron Icon
                   Icon(
                     _expanded

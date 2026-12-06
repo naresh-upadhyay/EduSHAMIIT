@@ -490,7 +490,7 @@ class _VehicleLiveDashboardScreenState
         color: _cardBg,
       ),
       child: DropdownButtonHideUnderline(
-        child: DropdownButton<String?>(
+        child: AppSearchableDropdown<String?>.fromMenuItems(
           value: validSelected,
           dropdownColor: _cardBg,
           icon: Icon(Icons.keyboard_arrow_down_rounded,
@@ -1821,15 +1821,18 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         backgroundColor: _cardBg,
         title: Text(alert['title']?.toString() ?? 'Resolve Alert',
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
-        content: Text(
-          alert['message']?.toString().isNotEmpty == true
-              ? alert['message'].toString()
-              : 'Mark this transport alert as resolved?',
-          style: GoogleFonts.inter(color: _textSecondary, fontSize: 13),
+        content: SingleChildScrollView(
+          child: Text(
+            alert['message']?.toString().isNotEmpty == true
+                ? alert['message'].toString()
+                : 'Mark this transport alert as resolved?',
+            style: GoogleFonts.inter(color: _textSecondary, fontSize: 13),
+          ),
         ),
         actions: [
           TextButton(
@@ -1852,13 +1855,19 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
         backgroundColor: _cardBg,
         title: Text('Live Alerts (${_filteredAlerts.length})',
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
         content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 380),
+          constraints: BoxConstraints(
+            maxWidth: 480,
+            maxHeight: (MediaQuery.sizeOf(ctx).height -
+                    MediaQuery.viewInsetsOf(ctx).bottom -
+                    160)
+                .clamp(180.0, 380.0),
+          ),
           child: SizedBox(
             width: double.maxFinite,
             child: _filteredAlerts.isEmpty
@@ -1900,13 +1909,19 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(maxWidth: 560),
         backgroundColor: _cardBg,
         title: Text("Today's Trips (${_filteredTrips.length})",
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
         content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 400),
+          constraints: BoxConstraints(
+            maxWidth: 520,
+            maxHeight: (MediaQuery.sizeOf(ctx).height -
+                    MediaQuery.viewInsetsOf(ctx).bottom -
+                    160)
+                .clamp(180.0, 400.0),
+          ),
           child: SizedBox(
             width: double.maxFinite,
             child: _filteredTrips.isEmpty
@@ -1952,13 +1967,19 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
         backgroundColor: _cardBg,
         title: Text('Students On Board ($_studentsOnBoard)',
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
         content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440, maxHeight: 360),
+          constraints: BoxConstraints(
+            maxWidth: 440,
+            maxHeight: (MediaQuery.sizeOf(ctx).height -
+                    MediaQuery.viewInsetsOf(ctx).bottom -
+                    160)
+                .clamp(180.0, 360.0),
+          ),
           child: SizedBox(
             width: double.maxFinite,
             child: activeWithStudents.isEmpty
@@ -2005,24 +2026,27 @@ class _VehicleLiveDashboardScreenState
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         backgroundColor: _cardBg,
         title: Text(
             v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle Telemetry',
             style: GoogleFonts.inter(
                 fontWeight: FontWeight.w700, color: _textPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _popupRow('Status', _statusLabel(v['live_status'])),
-            _popupRow('Model', v['make_model']?.toString() ?? '—'),
-            _popupRow('Route', v['route_name']?.toString() ?? '—'),
-            _popupRow('Driver', v['driver_name']?.toString() ?? '—'),
-            _popupRow('Students', '${v['students_on_board'] ?? 0}'),
-            _popupRow('Latitude', '${loc?['latitude'] ?? 'No GPS'}'),
-            _popupRow('Longitude', '${loc?['longitude'] ?? 'No GPS'}'),
-            _popupRow('Last Ping', _fmtTime(loc?['recorded_at']?.toString())),
-          ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _popupRow('Status', _statusLabel(v['live_status'])),
+              _popupRow('Model', v['make_model']?.toString() ?? '—'),
+              _popupRow('Route', v['route_name']?.toString() ?? '—'),
+              _popupRow('Driver', v['driver_name']?.toString() ?? '—'),
+              _popupRow('Students', '${v['students_on_board'] ?? 0}'),
+              _popupRow('Latitude', '${loc?['latitude'] ?? 'No GPS'}'),
+              _popupRow('Longitude', '${loc?['longitude'] ?? 'No GPS'}'),
+              _popupRow('Last Ping', _fmtTime(loc?['recorded_at']?.toString())),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -2385,13 +2409,15 @@ class _VehicleLiveDashboardScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: _cardBg,
           title: Text('Broadcast Transport Notification',
               style: GoogleFonts.inter(
                   fontWeight: FontWeight.w700, color: _textPrimary)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               TextField(
                   controller: titleCtrl,
                   decoration: const InputDecoration(
@@ -2403,7 +2429,7 @@ class _VehicleLiveDashboardScreenState
                   decoration: const InputDecoration(
                       labelText: 'Message', border: OutlineInputBorder())),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              AppSearchableDropdownFormField<String>.fromMenuItems(
                 initialValue: severity,
                 decoration: const InputDecoration(
                     labelText: 'Severity', border: OutlineInputBorder()),
@@ -2415,6 +2441,7 @@ class _VehicleLiveDashboardScreenState
                 onChanged: (v) => setDlgState(() => severity = v ?? 'info'),
               ),
             ],
+          ),
           ),
           actions: [
             TextButton(
@@ -2462,6 +2489,7 @@ class _VehicleLiveDashboardScreenState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: _cardBg,
           title: Text('Schedule New Trip',
               style: GoogleFonts.inter(
@@ -2469,37 +2497,40 @@ class _VehicleLiveDashboardScreenState
           content: _routes.isEmpty
               ? const Text(
                   'No routes found. Create a route first in Route Management.')
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: routeId,
-                      decoration: const InputDecoration(
-                          labelText: 'Route', border: OutlineInputBorder()),
-                      items: _routes
-                          .map((r) => DropdownMenuItem<String>(
-                                value: r['id']?.toString(),
-                                child: Text(
-                                    r['route_name']?.toString() ?? 'Route'),
-                              ))
-                          .toList(),
-                      onChanged: (v) => setDlgState(() => routeId = v),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: tripType,
-                      decoration: const InputDecoration(
-                          labelText: 'Trip Type', border: OutlineInputBorder()),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'pickup', child: Text('Morning Pickup')),
-                        DropdownMenuItem(
-                            value: 'drop', child: Text('Afternoon Drop')),
-                      ],
-                      onChanged: (v) =>
-                          setDlgState(() => tripType = v ?? 'pickup'),
-                    ),
-                  ],
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: routeId,
+                        decoration: const InputDecoration(
+                            labelText: 'Route', border: OutlineInputBorder()),
+                        items: _routes
+                            .map((r) => DropdownMenuItem<String>(
+                                  value: r['id']?.toString(),
+                                  child: Text(
+                                      r['route_name']?.toString() ?? 'Route'),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setDlgState(() => routeId = v),
+                      ),
+                      const SizedBox(height: 12),
+                      AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: tripType,
+                        decoration: const InputDecoration(
+                            labelText: 'Trip Type',
+                            border: OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'pickup', child: Text('Morning Pickup')),
+                          DropdownMenuItem(
+                              value: 'drop', child: Text('Afternoon Drop')),
+                        ],
+                        onChanged: (v) =>
+                            setDlgState(() => tripType = v ?? 'pickup'),
+                      ),
+                    ],
+                  ),
                 ),
           actions: [
             TextButton(

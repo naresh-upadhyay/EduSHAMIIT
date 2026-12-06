@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 
@@ -89,6 +90,7 @@ class _CertificatesDialogState extends State<CertificatesDialog> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Text('Revoke Certificate'),
         content: Text('Are you sure you want to revoke certificate $certNo? This will mark the certificate as EXPIRED.'),
         actions: [
@@ -129,15 +131,17 @@ class _CertificatesDialogState extends State<CertificatesDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final dialogWidth = math.min(1100.0, screenWidth - 32);
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final screenWidth = mqSize.width;
+    final dialogWidth = math.min(1100.0, screenWidth - 24);
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 1120),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: dialogWidth,
-        height: math.min(680.0, MediaQuery.sizeOf(context).height * 0.88),
+        height: math.min(680.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88)),
         padding: EdgeInsets.all(screenWidth < 520 ? 16 : 24),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF13182C) : Colors.white,

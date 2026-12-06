@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/hostel_leave_outing_models.dart';
 import 'scannable_hostel_qr_widget.dart';
 import '../../../../utils/js_helper.dart';
@@ -265,7 +267,11 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                               Text(
                                 _isThermal
                                     ? 'POS Thermal Gate Pass (80mm)'
-                                    : 'Greenwood High International School',
+                                    : (ProviderScope.containerOf(context, listen: false)
+                                            .read(authProvider)
+                                            .userData?['school_name']
+                                            ?.toString() ??
+                                        'EduSHAMIIT Institute'),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   color: isDark

@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -3343,11 +3344,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     int totalPages,
     bool isDark,
   ) {
-    final from = totalCount == 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
-    final to = (currentPage * rowsPerPage).clamp(0, totalCount);
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
@@ -3355,128 +3352,17 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           ),
         ),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 10,
-        children: [
-          // Left: Showing X – Y of Z & Rows per page
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              Text(
-                'Showing $from – $to of $totalCount members',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Rows per page:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: rowsPerPage,
-                      dropdownColor:
-                          isDark ? const Color(0xFF13182C) : Colors.white,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                      items: [5, 10, 20, 50].map((n) {
-                        return DropdownMenuItem<int>(
-                          value: n,
-                          child: Text('$n'),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          ref
-                              .read(workSprintCapacityProvider.notifier)
-                              .setRowsPerPage(val);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          // Right: Page navigation buttons
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.first_page_rounded, size: 18),
-                tooltip: 'First Page',
-                onPressed: currentPage > 1
-                    ? () =>
-                        ref.read(workSprintCapacityProvider.notifier).setPage(1)
-                    : null,
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                tooltip: 'Previous Page',
-                onPressed: currentPage > 1
-                    ? () => ref
-                        .read(workSprintCapacityProvider.notifier)
-                        .setPage(currentPage - 1)
-                    : null,
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'Page $currentPage of ${totalPages < 1 ? 1 : totalPages}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                tooltip: 'Next Page',
-                onPressed: currentPage < totalPages
-                    ? () => ref
-                        .read(workSprintCapacityProvider.notifier)
-                        .setPage(currentPage + 1)
-                    : null,
-              ),
-              IconButton(
-                icon: const Icon(Icons.last_page_rounded, size: 18),
-                tooltip: 'Last Page',
-                onPressed: currentPage < totalPages
-                    ? () => ref
-                        .read(workSprintCapacityProvider.notifier)
-                        .setPage(totalPages)
-                    : null,
-              ),
-            ],
-          ),
-        ],
+      child: AppPaginationBar(
+        currentPage: currentPage,
+        totalItems: totalCount,
+        pageSize: rowsPerPage,
+        pageSizes: const [5, 10, 20, 50],
+        itemLabel: 'members',
+        showContainer: false,
+        onPageChanged: (p) =>
+            ref.read(workSprintCapacityProvider.notifier).setPage(p),
+        onPageSizeChanged: (val) =>
+            ref.read(workSprintCapacityProvider.notifier).setRowsPerPage(val),
       ),
     );
   }

@@ -22,7 +22,7 @@ import re
 import asyncio
 import psycopg2
 import psycopg2.extras
-from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id, is_cross_institution_caller
 
 logger = logging.getLogger(__name__)
 from app.services.bulk_spreadsheet import (
@@ -309,16 +309,16 @@ async def login(request: LoginRequest, raw_req: Request):
         # profile.data is a dict (due to maybe_single in aexecute)
         p = profile.data
 
-        # Check school subscription status
+        # Check school subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
         role_lower = p.get("role", "").lower()
         school_id = p.get("school_id")
-        if school_id and role_lower != "super_admin":
+        if school_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
             school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
             if school_res.data:
                 school_status = school_res.data.get("subscription_status")
                 if school_status:
                     status_lower = school_status.lower()
-                    if status_lower in ("new", "expired"):
+                    if status_lower in ("new", "expired", "suspended", "cancelled"):
                         raise HTTPException(
                             status_code=403,
                             detail=f"Access denied: School subscription is {status_lower}."
@@ -507,17 +507,29 @@ async def register(request: RegisterRequest):
         if existing.data:
             raise Exception("Email already exists")
 
-        # Except superadmin, check that school is present and not suspended
-        is_superadmin = request.role.lower() == "super_admin"
-        
-        if not is_superadmin:
-            if not school_id:
-                raise Exception("School/Institution is required for non-superadmin roles")
-            school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
-            if not school_res.data:
-                raise Exception("The specified school/institute does not exist")
-            if school_res.data.get("subscription_status") == "suspended":
-                raise Exception("Cannot create user: The school/institute is suspended")
+        # Prevent privilege escalation to platform roles via school registration endpoint
+        is_superadmin = request.role.lower() in ("super_admin", "superadmin", "platform_owner")
+        if is_superadmin:
+            raise HTTPException(
+                status_code=403,
+                detail="Platform roles cannot be created through school registration.",
+            )
+
+        if not school_id:
+            raise Exception("School/Institution is required for non-superadmin roles")
+        school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
+        if not school_res.data:
+            raise Exception("The specified school/institute does not exist")
+        if (school_res.data.get("subscription_status") or "").lower() in ("suspended", "expired", "cancelled"):
+            raise Exception("Cannot create user: The school/institute subscription is inactive or suspended")
+
+        # Enforce subscription student / teacher / user quotas on backend
+        from app.services.subscription_service import ensure_quota_available
+        await ensure_quota_available(school_id, "limit.max_users", 1)
+        if request.role.lower() == "student":
+            await ensure_quota_available(school_id, "limit.max_students", 1)
+        elif request.role.lower() == "teacher":
+            await ensure_quota_available(school_id, "limit.max_teachers", 1)
 
         try:
             auth_response = await sb.auth().admin_create_user({
@@ -581,6 +593,8 @@ async def register(request: RegisterRequest):
             success=True,
             message="Registration successful"
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Registration failed: {str(e)}")
 
@@ -748,16 +762,16 @@ async def refresh_token(request: RefreshRequest):
 
         p = profile.data
 
-        # Check school subscription status
+        # Check school subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
         role_lower = p.get("role", "").lower()
         school_id = p.get("school_id")
-        if school_id and role_lower != "super_admin":
+        if school_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
             school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
             if school_res.data:
                 school_status = school_res.data.get("subscription_status")
                 if school_status:
                     status_lower = school_status.lower()
-                    if status_lower in ("new", "expired"):
+                    if status_lower in ("new", "expired", "suspended", "cancelled"):
                         raise HTTPException(
                             status_code=403,
                             detail=f"Access denied: School subscription is {status_lower}."
@@ -1572,10 +1586,12 @@ async def get_user_stats(
     user=Depends(get_current_user)
 ):
     try:
-        caller_role = user.get("role", "").lower()
+        is_cross_inst = is_cross_institution_caller(user)
         target_school_id = school_id
-        if caller_role != "super_admin":
-            target_school_id = user.get("school_id")
+        if not is_cross_inst:
+            target_school_id = resolve_school_id(user, None if (not school_id or school_id in ("All", "All Institutions")) else school_id)
+        elif target_school_id in ("All", "All Institutions"):
+            target_school_id = None
 
         try:
             from app.services.db_pool import call_sp
@@ -1710,12 +1726,10 @@ async def list_users(
         from app.services.rbac_service import has_permission
         if not (user.get("is_system_root") or has_permission(user, "users.screen.main.view", "users.screen.main.read", "staff_payroll.screen.staff_registry.view")):
             raise HTTPException(status_code=403, detail="Access denied: Insufficient permissions to list users")
-        effective_school_id = school_id
-        if not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
-            caller_school_id = user.get("effective_school_id") or user.get("school_id")
-            if not caller_school_id:
-                raise HTTPException(status_code=403, detail="Access denied: No school ID associated with your account")
-            effective_school_id = caller_school_id
+        is_cross_inst = is_cross_institution_caller(user)
+        effective_school_id = school_id if (school_id and school_id not in ("All", "All Institutions")) else None
+        if not is_cross_inst:
+            effective_school_id = resolve_school_id(user, effective_school_id)
 
         eff_role = role if (role and role != "All") else None
         eff_search = (q or search or "").strip() or None
@@ -1734,6 +1748,9 @@ async def list_users(
                 seen_user_emails = set()
                 unique_users = []
                 for u in sp_res["users"]:
+                    if not is_cross_institution_caller(user):
+                        if str(u.get("role") or "").lower() in ("super_admin", "superadmin", "platform_owner"):
+                            continue
                     uid = str(u.get("id") or "")
                     uemail = (u.get("email") or "").strip().lower()
                     if uid and uid in seen_user_ids:
@@ -1755,6 +1772,8 @@ async def list_users(
         query = sb.table("profiles").select("*, schools:schools!profiles_school_id_fkey(name, subscription_status)")
         if effective_school_id:
             query = query.eq("school_id", effective_school_id)
+        if not is_cross_institution_caller(user):
+            query = query.neq("role", "super_admin")
                 
         if eff_role:
             query = query.eq("role", eff_role)
@@ -1882,7 +1901,7 @@ async def update_user(
         # Permission check
         from app.services.rbac_service import has_permission
         caller_id = str(user.get("id") or "")
-        is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+        is_cross_inst = is_cross_institution_caller(user)
         is_admin_caller = bool(user.get("is_system_root")) or has_permission(user, "users.screen.main.update")
         if not is_admin_caller and str(real_profile_id) != caller_id:
             raise HTTPException(status_code=403, detail="Access denied: Missing permission to update other users")
@@ -2346,10 +2365,10 @@ async def get_my_permissions(
     user=Depends(get_current_user),
 ):
     """Return complete resolved effective permissions for the authenticated user (used by Admin/Academic/Driver apps)."""
-    from app.services.rbac_service import get_effective_permissions, has_permission
+    from app.services.rbac_service import get_effective_permissions
 
     target_school = user.get("effective_school_id") or user.get("school_id")
-    if school_id and (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+    if school_id and is_cross_institution_caller(user):
         target_school = school_id
     eff = await get_effective_permissions(
         user_id=user.get("id"),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1019,9 +1020,8 @@ class _StudentLeaveManagementTabState
                   PointerDeviceKind.trackpad,
                 },
               ),
-              child: Scrollbar(
+              child: DesktopHorizontalScrollbar(
                 controller: _requestsScrollCtrl,
-                thumbVisibility: true,
                 trackVisibility: true,
                 child: SingleChildScrollView(
                   controller: _requestsScrollCtrl,
@@ -1030,6 +1030,18 @@ class _StudentLeaveManagementTabState
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
                     child: DataTable(
                       showCheckboxColumn: true,
+                      onSelectAll: (val) {
+                        setState(() {
+                          if (val == true) {
+                            _selectedRequestIds
+                                .addAll(requests.map((req) => req.id));
+                          } else {
+                            _selectedRequestIds
+                                .removeAll(requests.map((req) => req.id));
+                            _selectAllAcrossPages = false;
+                          }
+                        });
+                      },
                       horizontalMargin: 12,
                       columnSpacing: 12,
                       headingRowHeight: 44,
@@ -1951,9 +1963,8 @@ class _StudentLeaveManagementTabState
               PointerDeviceKind.trackpad,
             },
           ),
-          child: Scrollbar(
+          child: DesktopHorizontalScrollbar(
             controller: _balancesScrollCtrl,
-            thumbVisibility: true,
             trackVisibility: true,
             child: SingleChildScrollView(
               controller: _balancesScrollCtrl,

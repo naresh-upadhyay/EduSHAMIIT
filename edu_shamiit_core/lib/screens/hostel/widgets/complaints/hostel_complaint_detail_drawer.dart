@@ -588,29 +588,14 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
       children: [
         _buildTimelineItem(
           title: 'Complaint raised',
-          subtitle: '12 May 2024, 10:30 AM by Rahul Sharma',
+          subtitle: 'Logged in hostel helpdesk',
           isCompleted: true,
           isLast: false,
           isDark: isDark,
         ),
         _buildTimelineItem(
-          title: 'Assigned to Mr. Ramesh',
-          subtitle: '12 May 2024, 11:00 AM by Hostel Administrator',
-          isCompleted: true,
-          isLast: false,
-          isDark: isDark,
-        ),
-        _buildTimelineItem(
-          title: 'In progress',
-          subtitle: '12 May 2024, 02:15 PM',
-          note: 'Ramesh: Spare part ordered, will fix by tomorrow.',
-          isCompleted: true,
-          isLast: false,
-          isDark: isDark,
-        ),
-        _buildTimelineItem(
-          title: 'Pending student confirmation',
-          subtitle: 'Awaiting confirmation after resolution',
+          title: 'Pending resolution',
+          subtitle: 'Awaiting detailed activity updates',
           isCompleted: false,
           isLast: true,
           isDark: isDark,

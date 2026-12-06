@@ -441,6 +441,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             final ok = await showDialog<bool>(
               context: ctx,
               builder: (rCtx) => AlertDialog(
+                insetPadding: const ResponsiveInsetPadding(),
                 title: Text(
                     'Mark Request as ${newStatus.replaceAll('_', ' ').toUpperCase()}'),
                 content: TextField(
@@ -492,8 +493,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           }
 
           return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            insetPadding: const ResponsiveInsetPadding(maxWidth: 600),
             title: Row(
               children: [
                 const Icon(Icons.swap_horiz_rounded, color: _accent),
@@ -1184,6 +1184,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Text('Delete Route',
             style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
         content: Text(
@@ -1278,6 +1279,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Text('Delete Stop',
             style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
         content: Text(
@@ -1615,16 +1617,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             }
 
             final mediaSize = MediaQuery.sizeOf(context);
+            final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
             final isMobileDlg = mediaSize.width < 800;
             final dialogWidth = isMobileDlg
                 ? mediaSize.width
                 : (mediaSize.width > 1200 ? 1100.0 : (mediaSize.width * 0.92));
-            final dialogHeight = isMobileDlg ? mediaSize.height * 0.92 : 720.0;
+            final availH = (mediaSize.height - kbBottom - 24).clamp(260.0, 900.0);
+            final dialogHeight = isMobileDlg
+                ? (kbBottom > 0 ? availH : mediaSize.height * 0.92)
+                : availH.clamp(280.0, 720.0);
 
             return Dialog(
               insetPadding: isMobileDlg
-                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 16)
-                  : const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                  ? EdgeInsets.symmetric(
+                      horizontal: 8, vertical: kbBottom > 0 ? 8 : 16)
+                  : const ResponsiveInsetPadding(maxWidth: 1120),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               clipBehavior: Clip.antiAlias,
@@ -3980,9 +3987,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                   fontSize: 12,
                   color: _textPrimary)),
           const SizedBox(height: 12),
-          Scrollbar(
+          DesktopHorizontalScrollbar(
             controller: _overviewTableScrollController,
-            thumbVisibility: true,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               controller: _overviewTableScrollController,
@@ -4769,90 +4775,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                 return 'Unassigned';
               }
 
-              final paginationFooter = Padding(
+              final paginationFooter = AppPaginationBar(
+                currentPage: _currentPage,
+                totalItems: total,
+                pageSize: _pageSize,
+                pageSizes: const [5, 8, 10, 15, 20, 50],
+                itemLabel: 'routes',
+                showContainer: false,
+                surfaceColor: _cardBg,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    Text(
-                        'Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total routes',
-                        style: GoogleFonts.inter(
-                            fontSize: 11, color: _textSecondary)),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Show',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, color: _textSecondary)),
-                        const SizedBox(width: 6),
-                        Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: _cardBg,
-                            border: Border.all(color: _border),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: AppSearchableDropdown<int>.fromMenuItems(
-                              value: _pageSize,
-                              dropdownColor: _cardBg,
-                              style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  color: _textPrimary,
-                                  fontWeight: FontWeight.bold),
-                              items: [5, 8, 10, 15, 20, 50].map((int val) {
-                                return DropdownMenuItem<int>(
-                                    value: val, child: Text('$val'));
-                              }).toList(),
-                              onChanged: (val) {
-                                setState(() {
-                                  _pageSize = val!;
-                                  _currentPage = 1;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text('entries',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, color: _textSecondary)),
-                      ],
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left, size: 18),
-                          onPressed: _currentPage > 1
-                              ? () => setState(() => _currentPage--)
-                              : null,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                            '$_currentPage / ${totalPages == 0 ? 1 : totalPages}',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right, size: 18),
-                          onPressed: _currentPage < totalPages
-                              ? () => setState(() => _currentPage++)
-                              : null,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                onPageChanged: (page) => setState(() => _currentPage = page),
+                onPageSizeChanged: (val) => setState(() {
+                  _pageSize = val;
+                  _currentPage = 1;
+                }),
               );
 
               final routesListCard = Container(
@@ -5003,9 +4940,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                       Expanded(
                         child: _isLoading
                             ? const Center(child: CircularProgressIndicator())
-                            : Scrollbar(
+                            : DesktopHorizontalScrollbar(
                                 controller: _routeTableScrollController,
-                                thumbVisibility: true,
                                 child: SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   controller: _routeTableScrollController,
@@ -6051,6 +5987,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             }
 
             return AlertDialog(
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 860),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               title: Row(
@@ -6069,21 +6006,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         size: 20),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    isEdit ? 'Edit Route Details' : 'Create New Route',
-                    style: GoogleFonts.inter(
-                        fontWeight: FontWeight.bold, fontSize: 18),
+                  Expanded(
+                    child: Text(
+                      isEdit ? 'Edit Route Details' : 'Create New Route',
+                      style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold, fontSize: 18),
+                    ),
                   ),
                 ],
               ),
               content: Builder(
                 builder: (context) {
-                  final screenWidth = MediaQuery.of(context).size.width;
+                  final screenWidth = MediaQuery.sizeOf(context).width;
+                  final screenHeight = MediaQuery.sizeOf(context).height;
+                  final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
                   final bool isMobile = screenWidth < 700;
 
                   return SizedBox(
                     width: isMobile ? screenWidth * 0.95 : 820,
-                    height: MediaQuery.of(context).size.height * 0.76,
+                    height: (screenHeight - kbBottom - 150)
+                        .clamp(220.0, screenHeight * 0.76),
                     child: Form(
                       key: formKey,
                       child: isMobile
@@ -8366,7 +8308,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                               tableConstraints.maxWidth > 1050
                                                   ? tableConstraints.maxWidth
                                                   : 1050;
-                                          return Scrollbar(
+                                          return DesktopHorizontalScrollbar(
                                             child: SingleChildScrollView(
                                               scrollDirection: Axis.horizontal,
                                               child: ConstrainedBox(
@@ -8660,99 +8602,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                         },
                                       )),
                         const Divider(height: 1),
-                        Container(
+                        AppPaginationBar(
+                          currentPage: _trackingCurrentPage,
+                          totalItems: total,
+                          pageSize: _trackingPageSize,
+                          pageSizes: const [4, 8, 10, 15, 20],
+                          itemLabel: 'buses',
+                          showContainer: false,
+                          surfaceColor: _inputBg,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(color: _inputBg),
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              Text(
-                                  'Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total buses',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 11, color: _textSecondary)),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text('Show',
-                                      style: GoogleFonts.inter(
-                                          fontSize: 11, color: _textSecondary)),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    height: 28,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6),
-                                    decoration: BoxDecoration(
-                                      color: _cardBg,
-                                      border: Border.all(color: _border),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: DropdownButtonHideUnderline(
-                                      child: AppSearchableDropdown<
-                                          int>.fromMenuItems(
-                                        value: _trackingPageSize,
-                                        dropdownColor: _cardBg,
-                                        style: GoogleFonts.inter(
-                                            fontSize: 11,
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.bold),
-                                        items:
-                                            [4, 8, 10, 15, 20].map((int val) {
-                                          return DropdownMenuItem<int>(
-                                              value: val, child: Text('$val'));
-                                        }).toList(),
-                                        onChanged: (val) {
-                                          setState(() {
-                                            _trackingPageSize = val!;
-                                            _trackingCurrentPage = 1;
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text('entries',
-                                      style: GoogleFonts.inter(
-                                          fontSize: 11, color: _textSecondary)),
-                                ],
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.chevron_left,
-                                        size: 18),
-                                    onPressed: _trackingCurrentPage > 1
-                                        ? () => setState(
-                                            () => _trackingCurrentPage--)
-                                        : null,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                      '$_trackingCurrentPage / ${totalPages == 0 ? 1 : totalPages}',
-                                      style: GoogleFonts.inter(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold)),
-                                  const SizedBox(width: 8),
-                                  IconButton(
-                                    icon: const Icon(Icons.chevron_right,
-                                        size: 18),
-                                    onPressed: _trackingCurrentPage < totalPages
-                                        ? () => setState(
-                                            () => _trackingCurrentPage++)
-                                        : null,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                          onPageChanged: (page) =>
+                              setState(() => _trackingCurrentPage = page),
+                          onPageSizeChanged: (val) => setState(() {
+                            _trackingPageSize = val;
+                            _trackingCurrentPage = 1;
+                          }),
                         ),
                       ],
                     ),
@@ -9636,15 +9501,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       context: context,
       builder: (context) {
         return Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 740),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           backgroundColor: _cardBg,
           child: Container(
             width: math.min(700.0, MediaQuery.sizeOf(context).width - 32),
             constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+              maxHeight: (MediaQuery.sizeOf(context).height -
+                      MediaQuery.viewInsetsOf(context).bottom -
+                      24)
+                  .clamp(260.0, MediaQuery.sizeOf(context).height * 0.85),
+            ),
             padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -9971,7 +9839,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             builder: (context, constraints) {
               final double tableWidth =
                   constraints.maxWidth > 1250 ? constraints.maxWidth : 1250;
-              return Scrollbar(
+              return DesktopHorizontalScrollbar(
                 controller: _reportsTableScrollController,
                 child: SingleChildScrollView(
                   controller: _reportsTableScrollController,
@@ -10133,96 +10001,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
           const Divider(height: 1),
           // Pagination Row
-          Container(
+          AppPaginationBar(
+            currentPage: _reportsTableCurrentPage,
+            totalItems: total,
+            pageSize: _reportsTablePageSize,
+            pageSizes: const [5, 8, 10, 20, 50],
+            itemLabel: 'routes',
+            showContainer: false,
+            surfaceColor: _inputBg,
+            accentColor: _accent,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            color: _inputBg,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Text(
-                    'Showing ${total == 0 ? 0 : startIndex + 1} to $endIndex of $total routes',
-                    style:
-                        GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: _cardBg,
-                        border: Border.all(color: _border),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: AppSearchableDropdown<int>.fromMenuItems(
-                          value: _reportsTablePageSize,
-                          dropdownColor: _cardBg,
-                          isDense: true,
-                          icon: Icon(Icons.arrow_drop_down,
-                              size: 16, color: _textSecondary),
-                          items: [5, 8, 10, 20, 50].map((size) {
-                            return DropdownMenuItem<int>(
-                              value: size,
-                              child: Text('$size / page',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 11, color: _textPrimary)),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() {
-                                _reportsTablePageSize = val;
-                                _reportsTableCurrentPage = 1;
-                              });
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left, size: 16),
-                          padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 30, minHeight: 30),
-                          onPressed: _reportsTableCurrentPage > 1
-                              ? () => setState(() => _reportsTableCurrentPage--)
-                              : null,
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                              color: _accent,
-                              borderRadius: BorderRadius.circular(4)),
-                          child: Text('$_reportsTableCurrentPage',
-                              style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white)),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right, size: 16),
-                          padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 30, minHeight: 30),
-                          onPressed: _reportsTableCurrentPage < totalPages
-                              ? () => setState(() => _reportsTableCurrentPage++)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
+            onPageChanged: (page) =>
+                setState(() => _reportsTableCurrentPage = page),
+            onPageSizeChanged: (val) => setState(() {
+              _reportsTablePageSize = val;
+              _reportsTableCurrentPage = 1;
+            }),
           ),
         ],
       ),
@@ -10849,92 +10643,22 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
               final isMobile = constraints.maxWidth < 768;
               final isNarrow = constraints.maxWidth < 1150;
 
-              final stopsPaginationFooter = Container(
+              final stopsPaginationFooter = AppPaginationBar(
+                currentPage: _stopsCurrentPage,
+                totalItems: total,
+                pageSize: _stopsPageSize,
+                pageSizes: const [5, 10, 15, 20, 50],
+                itemLabel: 'stops',
+                showContainer: false,
+                surfaceColor: _cardBg,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    Text(
-                        'Showing ${total > 0 ? startIdx + 1 : 0} to $endIdx of $total stops',
-                        style: GoogleFonts.inter(
-                            fontSize: 11, color: _textSecondary)),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Show',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, color: _textSecondary)),
-                        const SizedBox(width: 6),
-                        Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: _cardBg,
-                            border: Border.all(color: _border),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: AppSearchableDropdown<int>.fromMenuItems(
-                              value: _stopsPageSize,
-                              dropdownColor: _cardBg,
-                              style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  color: _textPrimary,
-                                  fontWeight: FontWeight.bold),
-                              items: [5, 10, 15, 20, 50].map((int val) {
-                                return DropdownMenuItem<int>(
-                                  value: val,
-                                  child: Text('$val'),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                setState(() {
-                                  _stopsPageSize = val!;
-                                  _stopsCurrentPage = 1;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text('entries',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, color: _textSecondary)),
-                      ],
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left, size: 18),
-                          onPressed: _stopsCurrentPage > 1
-                              ? () => setState(() => _stopsCurrentPage--)
-                              : null,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                            '$_stopsCurrentPage / ${totalPages == 0 ? 1 : totalPages}',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right, size: 18),
-                          onPressed: _stopsCurrentPage < totalPages
-                              ? () => setState(() => _stopsCurrentPage++)
-                              : null,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                onPageChanged: (page) =>
+                    setState(() => _stopsCurrentPage = page),
+                onPageSizeChanged: (val) => setState(() {
+                  _stopsPageSize = val;
+                  _stopsCurrentPage = 1;
+                }),
               );
 
               final mobileStopsList = Container(
@@ -11159,9 +10883,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                     Expanded(
                       child: _isLoadingStopsTab
                           ? const Center(child: CircularProgressIndicator())
-                          : Scrollbar(
+                          : DesktopHorizontalScrollbar(
                               controller: _stopsTableScrollController,
-                              thumbVisibility: true,
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 controller: _stopsTableScrollController,
@@ -12591,7 +12314,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                           fontSize: 13, color: _textSecondary)),
                 )
               else ...[
-                Scrollbar(
+                DesktopHorizontalScrollbar(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: ConstrainedBox(
@@ -12806,86 +12529,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                 ),
                 const SizedBox(height: 12),
                 // Pagination Bar
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    Text(
-                      'Showing ${totalPassengers > 0 ? startIdx + 1 : 0} to $endIdx of $totalPassengers passengers',
-                      style: GoogleFonts.inter(
-                          fontSize: 11, color: _textSecondary),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Rows per page:',
-                            style: GoogleFonts.inter(
-                                fontSize: 11, color: _textSecondary)),
-                        const SizedBox(width: 6),
-                        Container(
-                          height: 28,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: _cardBg,
-                            border: Border.all(color: _border),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: AppSearchableDropdown<int>.fromMenuItems(
-                              value: _saPageSize,
-                              dropdownColor: _cardBg,
-                              style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  color: _textPrimary,
-                                  fontWeight: FontWeight.w600),
-                              items: [5, 10, 20, 50].map((size) {
-                                return DropdownMenuItem<int>(
-                                  value: size,
-                                  child: Text('$size'),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() {
-                                    _saPageSize = val;
-                                    _saCurrentPage = 1;
-                                  });
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        IconButton(
-                          icon:
-                              const Icon(Icons.chevron_left_rounded, size: 18),
-                          onPressed: _saCurrentPage > 1
-                              ? () => setState(() => _saCurrentPage--)
-                              : null,
-                          padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 28, minHeight: 28),
-                        ),
-                        Text('Page $_saCurrentPage of $totalPages',
-                            style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: _textPrimary)),
-                        IconButton(
-                          icon:
-                              const Icon(Icons.chevron_right_rounded, size: 18),
-                          onPressed: _saCurrentPage < totalPages
-                              ? () => setState(() => _saCurrentPage++)
-                              : null,
-                          padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 28, minHeight: 28),
-                        ),
-                      ],
-                    ),
-                  ],
+                AppPaginationBar(
+                  currentPage: _saCurrentPage,
+                  totalItems: totalPassengers,
+                  pageSize: _saPageSize,
+                  pageSizes: const [5, 10, 20, 50],
+                  itemLabel: 'passengers',
+                  showContainer: false,
+                  surfaceColor: _cardBg,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  onPageChanged: (page) =>
+                      setState(() => _saCurrentPage = page),
+                  onPageSizeChanged: (val) => setState(() {
+                    _saPageSize = val;
+                    _saCurrentPage = 1;
+                  }),
                 ),
               ],
               const SizedBox(height: 16),
@@ -13528,7 +13186,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Row(
           children: [

@@ -30,7 +30,7 @@ class HostelKPIs {
     this.availablePercentage = 0.0,
     this.maintenanceRooms = 0,
     this.equipmentFaults = 0,
-    this.academicYear = '2024 - 2025',
+    this.academicYear = '2024-25',
   });
 
   factory HostelKPIs.fromJson(Map<String, dynamic> json) {
@@ -49,7 +49,7 @@ class HostelKPIs {
       availablePercentage: (json['available_percentage'] as num?)?.toDouble() ?? 0.0,
       maintenanceRooms: json['maintenance_rooms'] as int? ?? 0,
       equipmentFaults: json['equipment_faults'] as int? ?? 0,
-      academicYear: json['academic_year'] as String? ?? '2024 - 2025',
+      academicYear: json['academic_year'] as String? ?? '2024-25',
     );
   }
 }
@@ -665,7 +665,7 @@ class HostelStudentsKPIs {
     this.newAdmissionsMonth = 24,
     this.pendingDuesCount = 12,
     this.currentlyOutCount = 8,
-    this.academicYear = '2024 - 2025',
+    this.academicYear = '2024-25',
   });
 
   factory HostelStudentsKPIs.fromJson(Map<String, dynamic> json) {
@@ -679,7 +679,7 @@ class HostelStudentsKPIs {
       newAdmissionsMonth: json['new_admissions_month'] as int? ?? 0,
       pendingDuesCount: json['pending_dues_count'] as int? ?? 0,
       currentlyOutCount: json['currently_out_count'] as int? ?? 0,
-      academicYear: json['academic_year'] as String? ?? '2024 - 2025',
+      academicYear: json['academic_year'] as String? ?? '2024-25',
     );
   }
 }
@@ -1242,7 +1242,7 @@ class HostelStaffKPIs {
     this.supportCount = 0,
     this.onLeaveCount = 0,
     this.pendingAssignmentsCount = 0,
-    this.academicYear = '2026 - 2027',
+    this.academicYear = '2026-27',
   });
 
   factory HostelStaffKPIs.fromJson(Map<String, dynamic> json) {
@@ -1258,7 +1258,7 @@ class HostelStaffKPIs {
       supportCount: (data['support_count'] as num?)?.toInt() ?? 0,
       onLeaveCount: (data['on_leave_count'] as num?)?.toInt() ?? 0,
       pendingAssignmentsCount: ((data['pending_assignments_count'] ?? data['pending_count']) as num?)?.toInt() ?? 0,
-      academicYear: data['academic_year'] as String? ?? '2026 - 2027',
+      academicYear: data['academic_year'] as String? ?? '2026-27',
     );
   }
 }

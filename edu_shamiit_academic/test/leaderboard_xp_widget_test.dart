@@ -376,8 +376,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Showing 1 to 10 of 120 records'), findsOneWidget);
-    expect(find.text('Records per page:'), findsOneWidget);
+    expect(find.text('Showing 1–10 of 120 records'), findsOneWidget);
+    expect(find.text('Per page:'), findsOneWidget);
     expect(find.text('Clear Filters'), findsOneWidget);
 
     await tester.tap(find.byType(XpIconPickerField));

@@ -1233,17 +1233,25 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
+                showCheckboxColumn: false,
                 headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                 columns: [
                   DataColumn(
                     label: Checkbox(
-                      value: allChecked,
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
+                      tristate: true,
+                      value: allChecked
+                          ? true
+                          : (issues.any((e) =>
+                                  _selectedIssueIds.contains(e['id'].toString()))
+                              ? null
+                              : false),
+                      onChanged: (_) => setState(() {
+                        if (allChecked) {
+                          _selectedIssueIds
+                              .removeAll(issues.map((e) => e['id'].toString()));
+                        } else {
                           _selectedIssueIds
                               .addAll(issues.map((e) => e['id'].toString()));
-                        } else {
-                          _selectedIssueIds.clear();
                         }
                       }),
                     ),

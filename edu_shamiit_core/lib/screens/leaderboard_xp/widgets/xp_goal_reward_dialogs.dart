@@ -88,7 +88,7 @@ class _CreateGoalDialogState extends State<CreateGoalDialog> {
               : widget.initialRecipientType;
       final cats = widget.options.lookup('GOAL_CATEGORY');
       if (cats.isNotEmpty) _categoryCode = cats.first.code;
-      final years = widget.options.lookup('FINANCIAL_YEAR');
+      final years = widget.options.lookup('ACADEMIC_YEAR');
       if (years.isNotEmpty) _financialYear = years.first.label;
     }
   }
@@ -165,7 +165,7 @@ class _CreateGoalDialogState extends State<CreateGoalDialog> {
     final c = XpThemeColors.of(context);
     final cats = widget.options.lookup('GOAL_CATEGORY');
     final rTypes = widget.options.lookup('RECIPIENT_TYPE');
-    final financialYears = widget.options.lookup('FINANCIAL_YEAR');
+    final financialYears = widget.options.lookup('ACADEMIC_YEAR');
     final statuses = widget.options.lookup('GOAL_STATUS');
     final isEdit = widget.existingGoal != null;
 

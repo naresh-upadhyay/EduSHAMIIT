@@ -222,92 +222,170 @@ class _LmsVideoLessonPlayerState extends State<LmsVideoLessonPlayer> {
             ),
           // Lesson title & interactive frame overlay matching Screenshot 2
           if (_webVideoViewType == null)
-            Padding(
-              padding: EdgeInsets.all(fullscreen ? 36 : 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
+            LayoutBuilder(
+              builder: (context, canvasBox) {
+                final isCompactCanvas = !fullscreen && canvasBox.maxWidth < 520;
+                return Padding(
+                  padding: EdgeInsets.all(
+                      fullscreen ? 36 : (isCompactCanvas ? 8 : 20)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Text(
-                          widget.lesson['title']?.toString() ?? 'Video Lesson',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: fullscreen ? 24 : 17),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(8)),
-                        child: Text(_quality, style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
-                      ),
-                    ],
-                  ),
-                  if (activeFrame != null)
-                    Row(
-                      children: [
-                        if (thumbUrl.isNotEmpty && MediaQuery.of(context).size.width >= 600) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: SizedBox(
-                              width: fullscreen ? 260 : 180,
-                              height: fullscreen ? 165 : 112,
-                              child: Image.network(thumbUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.lesson['title']?.toString() ?? 'Video Lesson',
+                              maxLines: isCompactCanvas ? 1 : 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: fullscreen
+                                    ? 24
+                                    : (isCompactCanvas ? 13 : 17),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 18),
-                        ],
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.48),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: Colors.white24),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isCompactCanvas ? 7 : 9,
+                              vertical: isCompactCanvas ? 2 : 4,
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
+                            decoration: BoxDecoration(
+                                color: Colors.white12,
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              _quality,
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: isCompactCanvas ? 10 : 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (activeFrame != null)
+                        Flexible(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                                vertical: isCompactCanvas ? 4 : 8),
+                            child: Row(
                               children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.check_circle_rounded, color: Color(0xFF22C55E), size: 18),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        activeFrame['title']?.toString() ?? '',
-                                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: fullscreen ? 20 : 15.5),
+                                if (thumbUrl.isNotEmpty &&
+                                    MediaQuery.of(context).size.width >= 600) ...[
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: SizedBox(
+                                      width: fullscreen ? 260 : 180,
+                                      height: fullscreen ? 165 : 112,
+                                      child: Image.network(thumbUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const SizedBox.shrink()),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 18),
+                                ],
+                                Expanded(
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isCompactCanvas ? 9 : 14,
+                                      vertical: isCompactCanvas ? 6 : 14,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.48),
+                                      borderRadius: BorderRadius.circular(
+                                          isCompactCanvas ? 10 : 14),
+                                      border: Border.all(color: Colors.white24),
+                                    ),
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Icon(Icons.check_circle_rounded,
+                                                  color: const Color(0xFF22C55E),
+                                                  size: isCompactCanvas ? 14 : 18),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  activeFrame['title']?.toString() ??
+                                                      '',
+                                                  maxLines: isCompactCanvas ? 1 : 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: fullscreen
+                                                        ? 20
+                                                        : (isCompactCanvas
+                                                            ? 12.5
+                                                            : 15.5),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: isCompactCanvas ? 2 : 6),
+                                          Text(
+                                            activeFrame['subtitle']?.toString() ??
+                                                '',
+                                            maxLines: isCompactCanvas ? 2 : 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.9),
+                                              fontSize: fullscreen
+                                                  ? 16
+                                                  : (isCompactCanvas ? 11 : 13),
+                                              height: 1.25,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  activeFrame['subtitle']?.toString() ?? '',
-                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: fullscreen ? 16 : 13, height: 1.35),
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  if (_showCaptions && activeCaption != null)
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
-                        child: Text(
-                          activeCaption,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                ],
-              ),
+                      if (_showCaptions && activeCaption != null)
+                        Center(
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isCompactCanvas ? 8 : 12,
+                              vertical: isCompactCanvas ? 3 : 6,
+                            ),
+                            decoration: BoxDecoration(
+                                color: Colors.black87,
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              activeCaption,
+                              maxLines: isCompactCanvas ? 1 : 3,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: isCompactCanvas ? 10.5 : 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                    ],
+                  ),
+                );
+              },
             ),
         ],
       ),

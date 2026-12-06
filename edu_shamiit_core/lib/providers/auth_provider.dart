@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'role_provider.dart';
 import 'permission_provider.dart';
+import 'user_appearance_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/services/cache_service.dart';
@@ -106,10 +107,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
           userData: userData,
         );
         ref.read(roleProvider.notifier).setRole(role);
+        if (userData != null) {
+          await ref.read(userAppearanceProvider.notifier).syncFromProfile(userData);
+        }
         // Hydrate dynamic RBAC permissions (instant cache first, then background refresh)
         final permNotifier = ref.read(permissionProvider.notifier);
         await permNotifier.loadFromCache(userId: userData?['id']?.toString());
         permNotifier.fetchPermissions(silent: true);
+        _hydrateMyInstitute();
         // Initialize CallService for incoming call listener via callback
         final userId = userData?['id'] as String? ?? '';
         if (userId.isNotEmpty) {
@@ -188,6 +193,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
         // Sync role provider using the provider's own Ref (never disposed)
         ref.read(roleProvider.notifier).setRole(role);
+        await ref.read(userAppearanceProvider.notifier).syncFromProfile(user);
         await ref.read(permissionProvider.notifier).fetchPermissions();
 
         state = AuthState(
@@ -197,6 +203,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           token: token,
           userData: user,
         );
+        _hydrateMyInstitute();
         // Initialize CallService so incoming calls work from this login via callback
         final userId = user['id'] as String? ?? '';
         if (userId.isNotEmpty) {
@@ -255,6 +262,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
 
         ref.read(roleProvider.notifier).setRole(role);
+        await ref.read(userAppearanceProvider.notifier).syncFromProfile(user);
         await ref.read(permissionProvider.notifier).fetchPermissions();
 
         state = AuthState(
@@ -264,6 +272,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           token: token,
           userData: user,
         );
+        _hydrateMyInstitute();
 
         final userId = user['id'] as String? ?? '';
         if (userId.isNotEmpty) {
@@ -316,6 +325,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState();
   }
 
+  Future<void> _hydrateMyInstitute() async {
+    try {
+      final res = await ApiService().get('/auth/my-institute', useCache: false);
+      final data = res['data'];
+      if (res['success'] == true && data is Map) {
+        final instName = data['name']?.toString().trim() ?? '';
+        final instAddr = data['address']?.toString().trim() ?? '';
+        final instPhone = data['phone']?.toString().trim() ?? '';
+        final instEmail = data['owner_email']?.toString().trim() ?? '';
+        if (instName.isNotEmpty) {
+          await updateUserData({
+            'school_name': instName,
+            if (instAddr.isNotEmpty) 'school_address': instAddr,
+            if (instPhone.isNotEmpty) 'school_phone': instPhone,
+            if (instEmail.isNotEmpty) 'school_email': instEmail,
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _saveSession({
     required String token,
     required UserRole role,
@@ -324,10 +354,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? supabaseRefreshToken,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('selected_school_id');
     await prefs.setString('auth_token', token);
     await prefs.setString('user_role', role.value);
     await prefs.setString('user_data', jsonEncode(userData));
     await prefs.setString('user_name', userData['full_name'] as String? ?? '');
+    if (userData.containsKey('preferred_theme') ||
+        userData.containsKey('preferred_primary_color')) {
+      await ref.read(userAppearanceProvider.notifier).syncFromProfile(userData);
+    }
     final schoolId = (userData['school_id'] ?? userData['effective_school_id'] ?? '').toString();
     if (schoolId.isNotEmpty) {
       await prefs.setString('school_id', schoolId);

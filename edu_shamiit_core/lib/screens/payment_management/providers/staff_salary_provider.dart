@@ -5,7 +5,7 @@ import '../services/payment_management_api_service.dart';
 import 'package:edu_shamiit_core/utils/js_helper.dart';
 
 class StaffSalaryState {
-  final String selectedMonthStr; // e.g. '2026-10'
+  final String selectedMonthStr; // e.g. current 'YYYY-MM'
   final List<String> availableMonths;
   final List<String> departmentsList;
   final List<String> rolesList;
@@ -65,8 +65,8 @@ class StaffSalaryState {
   final bool advancesSortAscending;
 
   const StaffSalaryState({
-    this.selectedMonthStr = '2026-10',
-    this.availableMonths = const ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08'],
+    this.selectedMonthStr = '',
+    this.availableMonths = const [],
     this.departmentsList = const ['All Departments', 'Academic & Teaching', 'Administration', 'Finance & Accounts', 'Hostel Staff', 'IT & Support'],
     this.rolesList = const ['All Roles', 'teacher', 'admin', 'accountant', 'hostel_warden', 'driver'],
     required this.kpis,
@@ -229,7 +229,25 @@ class StaffSalaryNotifier extends StateNotifier<StaffSalaryState> {
   final PaymentManagementApiService _service = PaymentManagementApiService.instance;
   Timer? _debounceTimer;
 
-  StaffSalaryNotifier() : super(StaffSalaryState(kpis: StaffSalaryKPIs())) {
+  static String _currentMonthStr() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
+
+  static List<String> _recentMonthsList() {
+    final now = DateTime.now();
+    return List.generate(12, (i) {
+      final d = DateTime(now.year, now.month - i, 1);
+      return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+    });
+  }
+
+  StaffSalaryNotifier()
+      : super(StaffSalaryState(
+          selectedMonthStr: _currentMonthStr(),
+          availableMonths: _recentMonthsList(),
+          kpis: StaffSalaryKPIs(),
+        )) {
     loadAllData();
   }
 
@@ -299,6 +317,9 @@ class StaffSalaryNotifier extends StateNotifier<StaffSalaryState> {
       departmentsList: depts,
       rolesList: roles,
       availableMonths: rawMonths.isNotEmpty ? rawMonths : state.availableMonths,
+      selectedMonthStr: (state.selectedMonthStr.isEmpty && rawMonths.isNotEmpty)
+          ? rawMonths.first
+          : state.selectedMonthStr,
     );
   }
 

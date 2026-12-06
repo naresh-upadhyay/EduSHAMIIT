@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class CreateJobDialog extends StatefulWidget {
@@ -185,13 +186,15 @@ class _CreateJobDialogState extends State<CreateJobDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 840),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
-        width: min(800.0, MediaQuery.sizeOf(context).width - 32),
-        height: min(700.0, MediaQuery.sizeOf(context).height * 0.88),
-        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 520 ? 16 : 24),
+        width: min(800.0, mqSize.width - 24),
+        height: min(700.0, (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88)),
+        padding: EdgeInsets.all(mqSize.width < 520 ? 16 : 24),
         child: Form(
           key: _formKey,
           child: Column(

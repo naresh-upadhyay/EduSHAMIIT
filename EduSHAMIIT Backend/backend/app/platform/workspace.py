@@ -1,0 +1,637 @@
+"""
+Platform Owner Workspace Endpoints
+==================================
+Dedicated SP-driven endpoints for Platform Profile & Appearance Preferences,
+Work Management, Encrypted Vault Secrets, Calendar, Announcements,
+Direct Messaging, and Platform AI Assistant.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
+
+from app.config import settings
+from app.core.platform_security import (
+    get_platform_user,
+    record_platform_audit,
+    require_platform_permission,
+)
+from app.services.db_pool import call_sp
+
+router = APIRouter(tags=["Platform Workspace"])
+
+
+def _vault_enc_key() -> str:
+    return (settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET or "edushamiit_platform_vault_key")[:64]
+
+
+# ---- Schemas ----
+class PlatformProfileUpdateRequest(BaseModel):
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    department: Optional[str] = None
+    designation: Optional[str] = None
+    bio: Optional[str] = None
+    timezone: Optional[str] = None
+    language: Optional[str] = None
+    preferred_theme: Optional[str] = None
+    preferred_primary_color: Optional[str] = None
+
+
+class WorkItemUpsertRequest(BaseModel):
+    item_id: Optional[str] = None
+    title: str
+    description: Optional[str] = None
+    item_type: str = "task"
+    status: str = "todo"
+    priority: str = "medium"
+    assignee_id: Optional[str] = None
+    target_school_id: Optional[str] = None
+    due_date: Optional[str] = None
+    story_points: int = 2
+
+
+class VaultSecretUpsertRequest(BaseModel):
+    secret_name: str
+    secret_value: Optional[str] = None
+    secret_path: str = "platform/prod"
+    secret_type: str = "api_key"
+    environment: str = "production"
+    description: Optional[str] = None
+
+
+class CalendarEventUpsertRequest(BaseModel):
+    title: str
+    description: Optional[str] = None
+    event_type: str = "operations"
+    status: str = "scheduled"
+    start_at: str
+    end_at: str
+    all_day: bool = False
+    target_school_id: Optional[str] = None
+    location: Optional[str] = None
+    meeting_url: Optional[str] = None
+    color_hex: str = "#10B981"
+
+
+class AnnouncementUpsertRequest(BaseModel):
+    title: str
+    body: str
+    category: str = "platform_update"
+    priority: str = "normal"
+    status: str = "published"
+    target_scope: str = "all_schools"
+    target_school_ids: List[str] = []
+    scheduled_at: Optional[str] = None
+    expires_at: Optional[str] = None
+
+
+class MessageThreadCreateRequest(BaseModel):
+    participant_ids: List[str]
+    title: Optional[str] = None
+    initial_message: Optional[str] = None
+
+
+class MessageSendRequest(BaseModel):
+    content: str
+
+
+class AiChatSendRequest(BaseModel):
+    conversation_id: Optional[str] = None
+    message: str
+    title: Optional[str] = None
+
+
+# ============================================================================
+# PROFILE & APPEARANCE PREFERENCES
+# ============================================================================
+@router.put("/profile")
+async def update_my_platform_profile(
+    body: PlatformProfileUpdateRequest,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp(
+        "fn_platform_update_profile",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s",
+        (
+            actor["id"],
+            body.full_name,
+            body.phone,
+            body.department,
+            body.designation,
+            body.bio,
+            body.timezone,
+            body.language,
+            body.preferred_theme,
+            body.preferred_primary_color,
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Profile update failed"))
+    await record_platform_audit(actor, "PLATFORM_PROFILE_UPDATED", "platform_users", actor["id"], request=request)
+    return {"success": True, "data": res.get("identity")}
+
+
+# ============================================================================
+# WORK MANAGEMENT
+# ============================================================================
+@router.get("/work")
+async def list_platform_work(
+    search: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    item_type: Optional[str] = Query(None),
+    assignee_id: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+    _: dict = Depends(get_platform_user),
+):
+    data = await call_sp(
+        "fn_platform_list_work_items",
+        "%s, %s, %s, %s, %s::UUID, %s::INT, %s::INT",
+        (search, status, priority, item_type, assignee_id, page, page_size),
+    )
+    return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
+
+
+@router.post("/work")
+async def create_platform_work_item(
+    body: WorkItemUpsertRequest,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp(
+        "fn_platform_upsert_work_item",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID",
+        (
+            body.item_id,
+            body.title,
+            body.description,
+            body.item_type,
+            body.status,
+            body.priority,
+            body.assignee_id,
+            body.target_school_id,
+            body.due_date,
+            body.story_points,
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save work item"))
+    await record_platform_audit(actor, "WORK_ITEM_CREATED", "platform_work_items", str(res.get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.put("/work/{item_id}")
+async def update_platform_work_item(
+    item_id: str,
+    body: WorkItemUpsertRequest,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp(
+        "fn_platform_upsert_work_item",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID",
+        (
+            item_id,
+            body.title,
+            body.description,
+            body.item_type,
+            body.status,
+            body.priority,
+            body.assignee_id,
+            body.target_school_id,
+            body.due_date,
+            body.story_points,
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update work item"))
+    await record_platform_audit(actor, "WORK_ITEM_UPDATED", "platform_work_items", item_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/work/{item_id}")
+async def delete_platform_work_item(
+    item_id: str,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp("fn_platform_delete_work_item", "%s::UUID", (item_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Work item not found"))
+    await record_platform_audit(actor, "WORK_ITEM_DELETED", "platform_work_items", item_id, request=request)
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# ENCRYPTED VAULT SECRETS
+# ============================================================================
+@router.get("/vault/secrets")
+async def list_platform_vault_secrets(
+    search: Optional[str] = Query(None),
+    secret_type: Optional[str] = Query(None),
+    environment: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+    _: dict = Depends(require_platform_permission("platform.security.read")),
+):
+    data = await call_sp(
+        "fn_platform_list_vault_secrets",
+        "%s, %s, %s, %s, %s::INT, %s::INT",
+        (search, secret_type, environment, status, page, page_size),
+    )
+    return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
+
+
+@router.post("/vault/secrets")
+async def create_platform_vault_secret(
+    body: VaultSecretUpsertRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_vault_secret",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID",
+        (
+            None,
+            body.secret_name,
+            body.secret_value,
+            body.secret_path,
+            body.secret_type,
+            body.environment,
+            body.description,
+            _vault_enc_key(),
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to store vault secret"))
+    await record_platform_audit(actor, "VAULT_SECRET_CREATED", "platform_vault_secrets", str(res.get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.put("/vault/secrets/{secret_id}")
+async def rotate_platform_vault_secret(
+    secret_id: str,
+    body: VaultSecretUpsertRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_vault_secret",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID",
+        (
+            secret_id,
+            body.secret_name,
+            body.secret_value,
+            body.secret_path,
+            body.secret_type,
+            body.environment,
+            body.description,
+            _vault_enc_key(),
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to rotate secret"))
+    await record_platform_audit(actor, "VAULT_SECRET_UPDATED", "platform_vault_secrets", secret_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.get("/vault/secrets/{secret_id}/reveal")
+async def reveal_platform_vault_secret(
+    secret_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    res = await call_sp(
+        "fn_platform_reveal_vault_secret",
+        "%s::UUID, %s, %s::UUID",
+        (secret_id, _vault_enc_key(), actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Secret not found"))
+    await record_platform_audit(actor, "VAULT_SECRET_REVEALED", "platform_vault_secrets", secret_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/vault/secrets/{secret_id}")
+async def delete_platform_vault_secret(
+    secret_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID", (secret_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Secret not found"))
+    await record_platform_audit(actor, "VAULT_SECRET_DELETED", "platform_vault_secrets", secret_id, request=request)
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# PLATFORM CALENDAR
+# ============================================================================
+@router.get("/calendar")
+async def list_platform_calendar_events(
+    start_at: Optional[str] = Query(None),
+    end_at: Optional[str] = Query(None),
+    event_type: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    _: dict = Depends(get_platform_user),
+):
+    items = await call_sp(
+        "fn_platform_list_calendar_events",
+        "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s",
+        (start_at, end_at, event_type, search),
+    )
+    return {"success": True, "data": items if isinstance(items, list) else []}
+
+
+@router.post("/calendar")
+async def create_platform_calendar_event(
+    body: CalendarEventUpsertRequest,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp(
+        "fn_platform_upsert_calendar_event",
+        "%s::UUID, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN, %s::UUID, %s, %s, %s, %s::UUID",
+        (
+            None,
+            body.title,
+            body.description,
+            body.event_type,
+            body.status,
+            body.start_at,
+            body.end_at,
+            body.all_day,
+            body.target_school_id,
+            body.location,
+            body.meeting_url,
+            body.color_hex,
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save event"))
+    await record_platform_audit(actor, "CALENDAR_EVENT_CREATED", "platform_calendar_events", str(res.get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.put("/calendar/{event_id}")
+async def update_platform_calendar_event(
+    event_id: str,
+    body: CalendarEventUpsertRequest,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp(
+        "fn_platform_upsert_calendar_event",
+        "%s::UUID, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN, %s::UUID, %s, %s, %s, %s::UUID",
+        (
+            event_id,
+            body.title,
+            body.description,
+            body.event_type,
+            body.status,
+            body.start_at,
+            body.end_at,
+            body.all_day,
+            body.target_school_id,
+            body.location,
+            body.meeting_url,
+            body.color_hex,
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update event"))
+    await record_platform_audit(actor, "CALENDAR_EVENT_UPDATED", "platform_calendar_events", event_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/calendar/{event_id}")
+async def delete_platform_calendar_event(
+    event_id: str,
+    request: Request,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp("fn_platform_delete_calendar_event", "%s::UUID", (event_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Event not found"))
+    await record_platform_audit(actor, "CALENDAR_EVENT_DELETED", "platform_calendar_events", event_id, request=request)
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# PLATFORM ANNOUNCEMENTS
+# ============================================================================
+@router.get("/announcements")
+async def list_platform_announcements(
+    search: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+    _: dict = Depends(require_platform_permission("platform.notifications.read")),
+):
+    data = await call_sp(
+        "fn_platform_list_announcements",
+        "%s, %s, %s, %s, %s::INT, %s::INT",
+        (search, category, priority, status, page, page_size),
+    )
+    return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
+
+
+@router.post("/announcements")
+async def create_platform_announcement(
+    body: AnnouncementUpsertRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_announcement",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID",
+        (
+            None,
+            body.title,
+            body.body,
+            body.category,
+            body.priority,
+            body.status,
+            body.target_scope,
+            body.target_school_ids,
+            body.scheduled_at,
+            body.expires_at,
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to publish announcement"))
+    await record_platform_audit(actor, "ANNOUNCEMENT_CREATED", "platform_announcements", str(res.get("id")), request=request)
+    return {"success": True, "data": res}
+
+
+@router.put("/announcements/{ann_id}")
+async def update_platform_announcement(
+    ann_id: str,
+    body: AnnouncementUpsertRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+):
+    res = await call_sp(
+        "fn_platform_upsert_announcement",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID",
+        (
+            ann_id,
+            body.title,
+            body.body,
+            body.category,
+            body.priority,
+            body.status,
+            body.target_scope,
+            body.target_school_ids,
+            body.scheduled_at,
+            body.expires_at,
+            actor["id"],
+        ),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update announcement"))
+    await record_platform_audit(actor, "ANNOUNCEMENT_UPDATED", "platform_announcements", ann_id, request=request)
+    return {"success": True, "data": res}
+
+
+@router.delete("/announcements/{ann_id}")
+async def delete_platform_announcement(
+    ann_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+):
+    res = await call_sp("fn_platform_delete_announcement", "%s::UUID", (ann_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Announcement not found"))
+    await record_platform_audit(actor, "ANNOUNCEMENT_DELETED", "platform_announcements", ann_id, request=request)
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# PLATFORM DIRECT MESSAGING
+# ============================================================================
+@router.get("/messages/threads")
+async def list_platform_message_threads(actor: dict = Depends(get_platform_user)):
+    threads = await call_sp("fn_platform_list_message_threads", "%s::UUID", (actor["id"],))
+    return {"success": True, "data": threads if isinstance(threads, list) else []}
+
+
+@router.post("/messages/threads")
+async def create_platform_message_thread(
+    body: MessageThreadCreateRequest,
+    actor: dict = Depends(get_platform_user),
+):
+    res = await call_sp(
+        "fn_platform_create_message_thread",
+        "%s::UUID, %s::UUID[], %s, %s",
+        (actor["id"], body.participant_ids, body.title, body.initial_message),
+    )
+    return {"success": True, "data": res}
+
+
+@router.get("/messages/threads/{thread_id}")
+async def get_platform_thread_messages(thread_id: str, actor: dict = Depends(get_platform_user)):
+    res = await call_sp("fn_platform_get_thread_messages", "%s::UUID, %s::UUID", (thread_id, actor["id"]))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=403, detail=(res or {}).get("error", "Access denied"))
+    return {"success": True, "data": res.get("messages") or []}
+
+
+@router.post("/messages/threads/{thread_id}/send")
+async def send_platform_thread_message(
+    thread_id: str,
+    body: MessageSendRequest,
+    actor: dict = Depends(get_platform_user),
+):
+    if not body.content.strip():
+        raise HTTPException(status_code=400, detail="Message content cannot be empty")
+    res = await call_sp("fn_platform_send_message", "%s::UUID, %s::UUID, %s", (thread_id, actor["id"], body.content))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=403, detail=(res or {}).get("error", "Failed to send message"))
+    return {"success": True, "data": res}
+
+
+# ============================================================================
+# PLATFORM AI INTELLIGENCE CHAT
+# ============================================================================
+@router.get("/ai-chat/conversations")
+async def list_platform_ai_conversations(actor: dict = Depends(get_platform_user)):
+    items = await call_sp("fn_platform_list_ai_conversations", "%s::UUID", (actor["id"],))
+    return {"success": True, "data": items if isinstance(items, list) else []}
+
+
+@router.get("/ai-chat/conversations/{conversation_id}")
+async def get_platform_ai_messages(conversation_id: str, actor: dict = Depends(get_platform_user)):
+    res = await call_sp("fn_platform_get_ai_messages", "%s::UUID, %s::UUID", (conversation_id, actor["id"]))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Conversation not found"))
+    return {"success": True, "data": res.get("messages") or []}
+
+
+@router.delete("/ai-chat/conversations/{conversation_id}")
+async def delete_platform_ai_conversation(conversation_id: str, actor: dict = Depends(get_platform_user)):
+    res = await call_sp("fn_platform_delete_ai_conversation", "%s::UUID, %s::UUID", (conversation_id, actor["id"]))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Conversation not found"))
+    return {"success": True, "data": res}
+
+
+@router.post("/ai-chat/send")
+async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depends(get_platform_user)):
+    prompt = body.message.strip()
+    if not prompt:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+
+    # Fetch live SaaS summary via stored procedure (zero school student PII)
+    summary: Dict[str, Any] = await call_sp("fn_platform_get_dashboard_summary", "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ", (30, None, None)) or {}
+    kpis = summary.get("kpis") or {}
+
+    reply_text = (
+        f"EduSHAMIIT Platform Intelligence Report (Live Telemetry):\n"
+        f"- Registered Schools: {kpis.get('total_schools', 0)} (Active: {kpis.get('active_schools', 0)}, Trial: {kpis.get('trial_schools', 0)}, Suspended: {kpis.get('suspended_schools', 0)})\n"
+        f"- Monthly Recurring Revenue (MRR): ₹{kpis.get('mrr', 0)} | Open Tickets: {kpis.get('open_tickets', 0)} | Active Support Sessions: {kpis.get('active_support_sessions', 0)}\n\n"
+        f"Regarding your query (\"{prompt}\"): All tenant boundaries remain strictly enforced. Use School Directory for status changes, "
+        f"Support Sessions for time-bound audited school troubleshooting, and Subscriptions & Billing to review plan quotas or payment webhooks."
+    )
+
+    saved = await call_sp(
+        "fn_platform_save_ai_turn",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s::JSONB",
+        (
+            body.conversation_id,
+            actor["id"],
+            body.title,
+            prompt,
+            reply_text,
+            json.dumps({"kpis": kpis}),
+        ),
+    )
+    if not isinstance(saved, dict) or not saved.get("success"):
+        raise HTTPException(status_code=400, detail=(saved or {}).get("error", "Failed to save conversation"))
+
+    return {
+        "success": True,
+        "data": {
+            "conversation_id": saved.get("conversation_id"),
+            "reply": reply_text,
+            "telemetry": kpis,
+        },
+    }

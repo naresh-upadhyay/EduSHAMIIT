@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../providers/role_provider.dart';
 import '../services/api_service.dart';
+import '../theme/responsive_dialog_padding.dart';
 import '../utils/download_helper.dart';
 
 class BulkTransferEntityConfig {
@@ -324,9 +325,15 @@ class _BulkDataTransferDialogState
     return Dialog(
       backgroundColor: cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 780),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 720),
+        constraints: BoxConstraints(
+          maxWidth: 760,
+          maxHeight: (MediaQuery.sizeOf(context).height -
+                  MediaQuery.viewInsetsOf(context).bottom -
+                  24)
+              .clamp(260.0, 720.0),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

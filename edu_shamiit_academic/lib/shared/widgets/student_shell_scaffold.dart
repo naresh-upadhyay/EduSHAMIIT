@@ -5,7 +5,6 @@ import 'package:edu_shamiit_academic/app_router.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/constants/app_gradients.dart';
-import 'package:edu_shamiit_academic/shared/widgets/student_bottom_nav.dart';
 import 'package:edu_shamiit_core/widgets/ai_fab.dart';
 import 'package:edu_shamiit_core/widgets/in_app_notification_overlay.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
@@ -314,11 +313,11 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
 
     final Widget shell = Scaffold(
       key: _scaffoldKey,
+      resizeToAvoidBottomInset: false,
       drawer: drawerWidget,
       drawerEdgeDragWidth: 52,
       drawerEnableOpenDragGesture: true,
       body: bodyContent,
-      bottomNavigationBar: isDesktop ? null : StudentBottomNav(currentLocation: currentLoc),
       floatingActionButton: (isAiChat || isMessaging || isExam || isLiveRoom)
           ? null
           : AiFab(

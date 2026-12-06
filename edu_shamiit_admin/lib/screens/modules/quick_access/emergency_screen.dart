@@ -151,6 +151,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         backgroundColor: _cardBg,
         title: Row(
           children: [
@@ -282,6 +283,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         backgroundColor: _cardBg,
         title: Text('Add Emergency Contact', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _textPrimary)),
         content: SingleChildScrollView(
@@ -384,6 +386,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           backgroundColor: _cardBg,
           title: Row(
             children: [

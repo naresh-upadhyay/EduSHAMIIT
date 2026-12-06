@@ -532,7 +532,9 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
       return const SizedBox.shrink();
     }
 
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final viewPadding = MediaQuery.paddingOf(context);
     final isMobile = size.width < 600;
     final primaryHex = (_widgetCfg['primary_color']?.toString() ?? '#4F46E5').replaceAll('#', '');
     final primary = Color(int.tryParse('FF$primaryHex', radix: 16) ?? 0xFF4F46E5);
@@ -541,8 +543,12 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
       return _buildFloatingLauncher(primary);
     }
 
+    final availableHeight =
+        (size.height - viewInsets.bottom - viewPadding.top - viewPadding.bottom - 36)
+            .clamp(220.0, size.height);
     final panelWidth = (isMobile ? size.width - 24 : 400.0).clamp(280.0, size.width - 24);
-    final panelHeight = (isMobile ? size.height * 0.78 : 600.0).clamp(300.0, size.height - 40);
+    final targetHeight = isMobile ? size.height * 0.78 : 600.0;
+    final panelHeight = targetHeight.clamp(220.0, availableHeight);
 
     return Material(
       color: Colors.transparent,

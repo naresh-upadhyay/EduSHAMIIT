@@ -1,4 +1,5 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:async';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -389,15 +390,16 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
+            return AppModalSheetWrapper(
+              backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -563,6 +565,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   ),
                 ],
               ),
+            ),
             );
           },
         );
@@ -2150,6 +2153,8 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                             await showDialog<bool>(
                                           context: context,
                                           builder: (ctx) => AlertDialog(
+                                            insetPadding:
+                                                const ResponsiveInsetPadding(),
                                             title: const Text(
                                                 'Delete Job Opening?'),
                                             content: Text(
@@ -2322,110 +2327,24 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
         const SizedBox(height: 12),
 
         // Pagination row
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                filtered.isEmpty
-                    ? 'Showing 0 of 0 job openings'
-                    : 'Showing ${startIndex + 1} to ${startIndex + paged.length} of ${filtered.length} job openings',
-                style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                    fontWeight: FontWeight.w500),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Records Per Page Dropdown
-                Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: _jobPageSize,
-                      isDense: true,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF1E293B),
-                          fontWeight: FontWeight.w600),
-                      items: const [
-                        DropdownMenuItem(value: 5, child: Text('5 per page')),
-                        DropdownMenuItem(value: 10, child: Text('10 per page')),
-                        DropdownMenuItem(value: 20, child: Text('20 per page')),
-                        DropdownMenuItem(value: 50, child: Text('50 per page')),
-                      ],
-                      onChanged: (newSize) {
-                        if (newSize != null && newSize != _jobPageSize) {
-                          setState(() {
-                            _jobPageSize = newSize;
-                            _jobCurrentPage = 1;
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Navigation Controls
-                IconButton(
-                  icon: const Icon(Icons.first_page_rounded, size: 18),
-                  tooltip: 'First Page',
-                  onPressed: _jobCurrentPage > 1
-                      ? () => setState(() => _jobCurrentPage = 1)
-                      : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_left_rounded, size: 20),
-                  tooltip: 'Previous Page',
-                  onPressed: _jobCurrentPage > 1
-                      ? () => setState(() => _jobCurrentPage--)
-                      : null,
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '$_jobCurrentPage of $totalPages',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.primary),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right_rounded, size: 20),
-                  tooltip: 'Next Page',
-                  onPressed: _jobCurrentPage < totalPages
-                      ? () => setState(() => _jobCurrentPage++)
-                      : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.last_page_rounded, size: 18),
-                  tooltip: 'Last Page',
-                  onPressed: _jobCurrentPage < totalPages
-                      ? () => setState(() => _jobCurrentPage = totalPages)
-                      : null,
-                ),
-              ],
-            ),
-          ],
+        AppPaginationBar(
+          currentPage: _jobCurrentPage,
+          totalItems: filtered.length,
+          pageSize: _jobPageSize,
+          currentItemCount: paged.length,
+          pageSizes: const [5, 10, 20, 50],
+          itemLabel: 'job openings',
+          showContainer: false,
+          padding: EdgeInsets.zero,
+          onPageChanged: (page) => setState(() => _jobCurrentPage = page),
+          onPageSizeChanged: (newSize) {
+            if (newSize != _jobPageSize) {
+              setState(() {
+                _jobPageSize = newSize;
+                _jobCurrentPage = 1;
+              });
+            }
+          },
         ),
       ],
     );
@@ -3121,60 +3040,15 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
           );
         }),
 
-        // Optimum pagination controls if more than _interviewPageSize items
         if (filteredList.length > _interviewPageSize) ...[
           const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Showing ${startIndex + 1}-$endIndex of ${filteredList.length}',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                    tooltip: 'Previous',
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    onPressed: _interviewPage > 1
-                        ? () => setState(() => _interviewPage--)
-                        : null,
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '$_interviewPage / $totalPages',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                    tooltip: 'Next',
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
-                    onPressed: _interviewPage < totalPages
-                        ? () => setState(() => _interviewPage++)
-                        : null,
-                  ),
-                ],
-              ),
-            ],
+          AppPaginationBar(
+            currentPage: _interviewPage,
+            totalItems: filteredList.length,
+            pageSize: _interviewPageSize,
+            showContainer: false,
+            padding: EdgeInsets.zero,
+            onPageChanged: (page) => setState(() => _interviewPage = page),
           ),
         ],
       ],

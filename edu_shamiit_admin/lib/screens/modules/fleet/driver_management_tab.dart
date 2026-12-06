@@ -2726,8 +2726,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 460),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
@@ -4245,7 +4244,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   'Defensive Driving Techniques',
                   'Safety',
                   'Road Safety Academy',
-                  '25 May 2024',
+                  DateFormat('dd MMM yyyy')
+                      .format(DateTime.now().add(const Duration(days: 7))),
                   '09:00 AM - 05:00 PM',
                   12,
                 ),
@@ -4254,7 +4254,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   'Advanced First Aid',
                   'Medical',
                   'Red Cross Society',
-                  '05 Jun 2024',
+                  DateFormat('dd MMM yyyy')
+                      .format(DateTime.now().add(const Duration(days: 14))),
                   '10:00 AM - 04:00 PM',
                   8,
                 ),
@@ -4263,7 +4264,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   'Eco-Driving Seminar',
                   'Awareness',
                   'Green Earth Foundation',
-                  '12 Jun 2024',
+                  DateFormat('dd MMM yyyy')
+                      .format(DateTime.now().add(const Duration(days: 21))),
                   '11:00 AM - 01:00 PM',
                   15,
                 ),
@@ -5139,8 +5141,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 540),
               title: Text(
                   isEdit ? 'Edit Training Record' : 'Add Training Record',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
@@ -5396,6 +5397,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Remove Training Record',
               style: TextStyle(fontWeight: FontWeight.bold)),
           content: const Text(
@@ -6394,8 +6396,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 540),
               title: Text(
                   isEdit ? 'Edit Violation Record' : 'Log New Violation',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
@@ -6629,6 +6630,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Remove Violation Record',
               style: TextStyle(fontWeight: FontWeight.bold)),
           content: const Text(
@@ -6680,76 +6682,18 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     Function(int) onPageChanged,
     Function(int) onPageSizeChanged,
   ) {
-    return Padding(
+    return AppPaginationBar(
+      currentPage: currentPage,
+      totalItems: totalCount,
+      pageSize: pageSize,
+      currentItemCount: paginatedLength,
+      pageSizes: const [5, 10, 20, 50],
+      itemLabel: 'records',
+      showContainer: false,
+      surfaceColor: _cardBg,
       padding: const EdgeInsets.all(14),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            Text(
-              totalCount == 0
-                  ? 'Showing 0 records'
-                  : 'Showing ${startIndex + 1} to ${startIndex + paginatedLength > totalCount ? totalCount : startIndex + paginatedLength} of $totalCount records',
-              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-            ),
-            Wrap(
-              spacing: 4,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                      border: Border.all(color: _border),
-                      borderRadius: BorderRadius.circular(6)),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<int>.fromMenuItems(
-                      value: pageSize,
-                      dropdownColor: _cardBg,
-                      style:
-                          GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                      items: [5, 10, 20, 50].map((size) {
-                        return DropdownMenuItem<int>(
-                          value: size,
-                          child: Text('$size / page',
-                              style: GoogleFonts.inter(
-                                  fontSize: 12, color: _textPrimary)),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) onPageSizeChanged(val);
-                      },
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_left, size: 20),
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(6),
-                  onPressed: currentPage > 1
-                      ? () => onPageChanged(currentPage - 1)
-                      : null,
-                ),
-                Text('$currentPage',
-                    style: GoogleFonts.inter(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right, size: 20),
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(6),
-                  onPressed: startIndex + paginatedLength < totalCount
-                      ? () => onPageChanged(currentPage + 1)
-                      : null,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+      onPageChanged: onPageChanged,
+      onPageSizeChanged: onPageSizeChanged,
     );
   }
 
@@ -6770,13 +6714,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 'Selected Driver');
 
         return Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 880),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
             width: math.min(850.0, MediaQuery.sizeOf(ctx).width - 32),
-            height: math.min(600.0, MediaQuery.sizeOf(ctx).height * 0.85),
+            height: (MediaQuery.sizeOf(ctx).height -
+                    MediaQuery.viewInsetsOf(ctx).bottom -
+                    24)
+                .clamp(260.0, 600.0),
             padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -7029,8 +6975,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 560),
               title: Text(
                   isEdit ? 'Edit Document' : 'Upload / Add Driver Document',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
@@ -7341,6 +7286,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Delete Document',
               style: TextStyle(fontWeight: FontWeight.bold)),
           content: Text(
@@ -7434,8 +7380,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 560),
               title: Text(
                   isEdit
                       ? 'Edit Performance Score'
@@ -7647,6 +7592,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Text('Delete Performance Record',
               style: TextStyle(fontWeight: FontWeight.bold)),
           content: const Text(
@@ -7741,8 +7687,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 440),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
@@ -7825,13 +7770,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 640),
               title: Text(isEdit ? 'Edit Driver Details' : 'Add New Driver',
                   style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: math.min(600.0, MediaQuery.sizeOf(context).width - 80),
-                height: math.min(520.0, MediaQuery.sizeOf(context).height * 0.72),
+                height: (MediaQuery.sizeOf(context).height -
+                        MediaQuery.viewInsetsOf(context).bottom -
+                        160)
+                    .clamp(200.0, 520.0),
                 child: Form(
                   key: formKey,
                   child: ListView(
@@ -8158,6 +8105,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: Text('Delete Driver',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: Text(

@@ -6,6 +6,7 @@ import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
@@ -912,6 +913,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
@@ -1994,20 +1996,23 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Container(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 16,
-                      offset: Offset(0, 4))
-                ],
-              ),
-              child: Column(
+            return AppModalSheetWrapper(
+              backgroundColor: Colors.transparent,
+              child: SingleChildScrollView(
+                child: Container(
+                  margin: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 16,
+                          offset: Offset(0, 4))
+                    ],
+                  ),
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2206,6 +2211,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   ),
                 ],
               ),
+            ),
+            ),
             );
           },
         );
@@ -2778,6 +2785,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2790,9 +2798,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         ),
         content: SizedBox(
           width: 350,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               if (stopStudents.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20.0),
@@ -2873,6 +2882,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 ),
               ],
             ],
+            ),
           ),
         ),
         actions: [
@@ -3090,6 +3100,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const ResponsiveInsetPadding(),
         title: const Row(
           children: [
             Icon(Icons.directions_bus_rounded, color: Color(0xFF4F46E5)),
@@ -3172,6 +3183,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           title: const Row(
             children: [
               Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF4F46E5)),
@@ -3188,10 +3200,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           ),
           content: SizedBox(
             width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 TextField(
                   controller: tokenCtrl,
                   maxLines: 3,
@@ -3294,6 +3307,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   ),
                 ],
               ],
+            ),
             ),
           ),
           actions: [
@@ -3584,6 +3598,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
+            insetPadding: const ResponsiveInsetPadding(),
             title: const Row(
               children: [
                 Icon(Icons.warning, color: Colors.red),
@@ -3922,7 +3937,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               ),
             )
           : SafeArea(
-              bottom: false,
+              top: !hasShellTopBar(context),
+              bottom: true,
               child: Column(
                 children: [
                   _buildHeader(driverName, avatarUrl),
@@ -7479,13 +7495,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           Row(
             children: [
               Checkbox(
-                value: _selectedStudents.values.where((v) => v).length ==
-                        pickableInTab.length &&
-                    pickableInTab.isNotEmpty,
-                onChanged: (val) {
+                tristate: true,
+                value: pickableInTab.isNotEmpty &&
+                        pickableInTab
+                            .every((s) => _selectedStudents[s['id']] == true)
+                    ? true
+                    : (pickableInTab
+                            .any((s) => _selectedStudents[s['id']] == true)
+                        ? null
+                        : false),
+                onChanged: (_) {
+                  final allSel = pickableInTab.isNotEmpty &&
+                      pickableInTab
+                          .every((s) => _selectedStudents[s['id']] == true);
                   setState(() {
                     for (var s in pickableInTab) {
-                      _selectedStudents[s['id']] = val ?? false;
+                      _selectedStudents[s['id']] = !allSel;
                     }
                   });
                 },

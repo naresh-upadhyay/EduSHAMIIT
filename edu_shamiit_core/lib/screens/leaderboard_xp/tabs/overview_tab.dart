@@ -505,7 +505,7 @@ class _GlobalFilterBar extends StatelessWidget {
               Text('Global Filters:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary)),
             ],
           ),
-          if (state.options.institutions.isNotEmpty)
+          if (state.options.institutions.length > 1)
             XpFilterDropdown<String>(
               label: 'Institution',
               icon: Icons.domain_rounded,

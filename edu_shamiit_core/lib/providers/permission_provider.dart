@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import '../services/api_service.dart';
 
 /// Legacy permission key aliases so older code and newer 5-dimension keys resolve uniformly.
 const Map<String, List<String>> _kLegacyPermissionAliases = {
@@ -163,7 +164,8 @@ class PermissionState {
   }
 
   bool get hasCrossInstitutionAccess =>
-      isSystemRoot || canUseFeature('platform.feature.switch_institution');
+      ApiService.isPlatformMode &&
+      (isSystemRoot || canUseFeature('platform.feature.switch_institution'));
 
   /// Core permission check against canonical keys + legacy aliases.
   bool hasPermission(String permissionKey) {

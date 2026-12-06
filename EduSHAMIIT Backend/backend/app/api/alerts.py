@@ -8,7 +8,7 @@ from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_permission
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
 from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
 
@@ -139,8 +139,12 @@ async def get_system_alerts(
 
     user_id = str(user.get("id") or "")
     is_admin_view = _is_alerts_admin(user) and (scope or "").lower() != "personal"
-    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
-    eff_school = user.get("effective_school_id") or user.get("school_id")
+    is_cross_inst = is_cross_institution_caller(user)
+    eff_school = (
+        (user.get("effective_school_id") or user.get("school_id"))
+        if is_cross_inst
+        else resolve_school_id(user)
+    )
 
     try:
         base_clauses: List[str] = []
@@ -378,7 +382,7 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
         if request.title is not None or request.description is not None or request.priority is not None:
             raise HTTPException(status_code=403, detail="Only administrators can edit alert content or priority")
     else:
-        if not is_own and not is_school_broadcast and not bool(user.get("is_system_root")):
+        if not is_own and not is_school_broadcast and not is_cross_institution_caller(user):
             if eff_school and str(target.get("school_id") or "") != str(eff_school):
                 raise HTTPException(status_code=403, detail="Cross-institute alert modification is forbidden")
 
@@ -453,8 +457,8 @@ async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(get_current
     )
     params_base = (request.ids,) if is_admin else (request.ids, user_id)
 
-    if is_admin and eff_school and not bool(user.get("is_system_root")):
-        scope_sql += " AND (school_id IS NULL OR school_id = %s::uuid)"
+    if is_admin and eff_school and not is_cross_institution_caller(user):
+        scope_sql += " AND school_id = %s::uuid"
         params_base = params_base + (str(eff_school),)
 
     if request.action == "delete":

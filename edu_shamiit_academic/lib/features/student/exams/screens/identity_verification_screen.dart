@@ -7,6 +7,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/services/screen_share_service.dart';
 import 'package:edu_shamiit_core/utils/l10n.dart';
 import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
 
@@ -149,6 +150,10 @@ class _IdentityVerificationScreenState
       });
 
       // 1b. Screen share validation
+      final screenReady = await ScreenShareService.prepareForScreenShare();
+      if (!screenReady) {
+        throw Exception('Screen sharing permission denied.');
+      }
       final screenStream = await navigator.mediaDevices.getDisplayMedia({
         'video': true,
         'audio': false,
@@ -158,6 +163,7 @@ class _IdentityVerificationScreenState
           await track.stop();
         } catch (_) {}
       }
+      await ScreenShareService.stopService();
 
       setState(() {
         _screenChecked = true;
@@ -218,6 +224,7 @@ class _IdentityVerificationScreenState
             'Identity verification checks passed successfully! Proceed to instructions.';
       });
     } catch (e) {
+      await ScreenShareService.stopService();
       _stopLocalStream();
       _scannerController.stop();
       _stopWaveformSimulation();

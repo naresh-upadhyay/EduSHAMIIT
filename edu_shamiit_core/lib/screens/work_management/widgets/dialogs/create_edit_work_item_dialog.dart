@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -159,6 +160,20 @@ class _CreateEditWorkItemDialogState
   @override
   void initState() {
     super.initState();
+    if (ApiService.isPlatformMode) {
+      _types.removeWhere((t) => t == 'HOMEWORK' || t == 'ASSIGNMENT');
+      _categories = [
+        'Administration',
+        'Billing',
+        'Compliance',
+        'General',
+        'Infrastructure',
+        'Onboarding',
+        'Release',
+        'Security',
+        'Support',
+      ];
+    }
     final rawType =
         (widget.initialWorkType ?? widget.existingItem?.workType ?? 'TASK')
             .toUpperCase();
@@ -1526,7 +1541,10 @@ class _CreateEditWorkItemDialogState
           style: TextStyle(
               fontSize: 13, color: isDark ? Colors.white : Colors.black),
           decoration: _inputDecoration(
-              'e.g., Mathematics, Homework, Term-1', isDark,
+              ApiService.isPlatformMode
+                  ? 'e.g., Release, Infrastructure, Billing'
+                  : 'e.g., Mathematics, Homework, Term-1',
+              isDark,
               prefixIcon: Icons.local_offer_outlined),
         ),
       ],
@@ -1555,8 +1573,9 @@ class _CreateEditWorkItemDialogState
                   Icons.person_rounded, isDark),
               _buildModeSegment(
                   'ROLE', 'By Role / Group', Icons.badge_rounded, isDark),
-              _buildModeSegment('CLASS_SECTION', 'Class & Section',
-                  Icons.school_rounded, isDark),
+              if (!ApiService.isPlatformMode)
+                _buildModeSegment('CLASS_SECTION', 'Class & Section',
+                    Icons.school_rounded, isDark),
             ],
           ),
         ),
@@ -2021,7 +2040,9 @@ class _CreateEditWorkItemDialogState
           style: TextStyle(
               fontSize: 12, color: isDark ? Colors.white : Colors.black),
           decoration: _inputDecoration(
-            'Search any user by name, email, roll number...',
+            ApiService.isPlatformMode
+                ? 'Search platform staff by name or email...'
+                : 'Search any user by name, email, roll number...',
             isDark,
             prefixIcon: Icons.search_rounded,
           ),

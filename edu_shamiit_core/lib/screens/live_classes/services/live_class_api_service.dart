@@ -147,7 +147,7 @@ class LiveClassApiService {
     } catch (e) {
       debugPrint('[LiveClassApiService] Error fetching academic sessions: $e');
     }
-    return ['2024 - 2025', '2025 - 2026', '2026 - 2027', '2027 - 2028'];
+    return ['2024-25', '2025-26', '2026-27', '2027-28'];
   }
 
   /// Resolves the active Indian/academic financial year based on current system date (April to March)

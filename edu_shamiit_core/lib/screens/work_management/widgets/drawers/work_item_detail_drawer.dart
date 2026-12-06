@@ -122,7 +122,11 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
   WorkItemModel? get _effectiveItem {
     if (_fullDetail != null && _fullDetail!.isNotEmpty) {
       try {
-        return WorkItemModel.fromJson(_fullDetail!);
+        final raw = (_fullDetail!['id'] == null && _fullDetail!['item'] is Map)
+            ? Map<String, dynamic>.from(_fullDetail!['item'] as Map)
+            : _fullDetail!;
+        final parsed = WorkItemModel.fromJson(raw);
+        if (parsed.id.isNotEmpty) return parsed;
       } catch (_) {}
     }
     return widget.item;

@@ -172,7 +172,7 @@ class RaFilterOptions {
     }
 
     return RaFilterOptions(
-      financialYears: parseList(json['financial_years']),
+      financialYears: parseList(json['academic_years'] ?? json['financial_years']),
       terms: parseList(json['terms']),
       marksEntryModes: parseList(json['marks_entry_modes']),
       absentCodes: parseList(json['absent_codes']),

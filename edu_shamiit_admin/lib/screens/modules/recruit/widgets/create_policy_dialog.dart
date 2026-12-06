@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'searchable_reviewer_picker.dart';
 
@@ -313,6 +314,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 560),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
             children: [
@@ -534,11 +536,13 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
     final dialogWidth = math.min(880.0, size.width * 0.95);
-    final dialogHeight = math.min(740.0, size.height * 0.92);
+    final dialogHeight = math.min(740.0, (size.height - kbBottom - 24).clamp(260.0, size.height * 0.92));
 
     return Dialog(
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 900),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Container(
         width: dialogWidth,

@@ -2376,21 +2376,26 @@ class _DeviceIntegrationsGatewaysSubviewState
               columns: [
                 DataColumn(
                   label: Checkbox(
-                    value: _selectedGatewayIds.isEmpty
-                        ? false
-                        : (_selectedGatewayIds.length >=
-                                    _filteredGateways.length &&
-                                _filteredGateways.isNotEmpty
-                            ? true
-                            : null),
+                    value: _filteredGateways.isNotEmpty &&
+                            _filteredGateways.every(
+                                (g) => _selectedGatewayIds.contains(g.id))
+                        ? true
+                        : (_filteredGateways.any(
+                                (g) => _selectedGatewayIds.contains(g.id))
+                            ? null
+                            : false),
                     tristate: true,
-                    onChanged: (val) {
+                    onChanged: (_) {
+                      final allSel = _filteredGateways.isNotEmpty &&
+                          _filteredGateways
+                              .every((g) => _selectedGatewayIds.contains(g.id));
                       setState(() {
-                        if (val == true) {
+                        if (allSel) {
+                          _selectedGatewayIds
+                              .removeAll(_filteredGateways.map((g) => g.id));
+                        } else {
                           _selectedGatewayIds
                               .addAll(_filteredGateways.map((g) => g.id));
-                        } else {
-                          _selectedGatewayIds.clear();
                         }
                       });
                     },

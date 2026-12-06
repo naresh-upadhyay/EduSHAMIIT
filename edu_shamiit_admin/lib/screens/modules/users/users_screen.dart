@@ -156,17 +156,19 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       }
     }
     _fetchUsers();
-    _fetchSchools();
+    if (!ApiService.isPlatformMode) {
+      _fetchSchools();
+      _fetchAcademicClasses();
+    }
     _fetchRoles();
     _fetchDepartmentLookups();
-    _fetchAcademicClasses();
     _fetchStats();
   }
 
   Future<void> _fetchStats() async {
     try {
       String queryStr = '';
-      if (_selectedInstitution != 'All') {
+      if (ApiService.isPlatformMode && _selectedInstitution != 'All') {
         final school = _schools.firstWhere(
           (s) => s['name'] == _selectedInstitution,
           orElse: () => <String, dynamic>{},
@@ -206,7 +208,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       if (_selectedStatus != 'All') {
         queryParts.add('status=$_selectedStatus');
       }
-      if (_selectedInstitution != 'All') {
+      if (ApiService.isPlatformMode && _selectedInstitution != 'All') {
         final school = _schools.firstWhere(
           (s) => s['name'] == _selectedInstitution,
           orElse: () => <String, dynamic>{},
@@ -263,6 +265,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   }
 
   Future<void> _fetchSchools() async {
+    if (ApiService.isPlatformMode) return;
     try {
       if (ref.read(permissionProvider).hasCrossInstitutionAccess) {
         final res = await ApiService().get('/admin/schools', useCache: true);
@@ -645,7 +648,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Manage system users, roles, and access permissions across all institutions.',
+          ApiService.isPlatformMode
+              ? 'Manage platform staff, roles, and access permissions across EduSHAMIIT Cloud.'
+              : 'Manage system users, roles, and access permissions for your institution.',
           style: GoogleFonts.dmSans(color: textSecondary, fontSize: 13),
         ),
       ],
@@ -656,7 +661,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Container(
+        if (!ApiService.isPlatformMode && ref.read(permissionProvider).hasCrossInstitutionAccess)
+          Container(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           height: 38,
           decoration: BoxDecoration(
@@ -831,20 +837,23 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       ],
     );
 
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
-      runSpacing: 16,
-      children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: isMobile ? double.infinity : 420,
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isMobile ? double.infinity : 420,
+            ),
+            child: headerContent,
           ),
-          child: headerContent,
-        ),
-        actionsContent,
-      ],
+          actionsContent,
+        ],
+      ),
     );
   }
 
@@ -1374,24 +1383,34 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   : SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
+                        showCheckboxColumn: false,
                         horizontalMargin: 16,
                         columnSpacing: 24,
                         columns: [
                           DataColumn(
                             label: Checkbox(
+                              tristate: true,
                               value: paginatedUsers.isNotEmpty &&
-                                  paginatedUsers.every((u) =>
-                                      _selectedUserIds.contains(u['id'])),
-                              onChanged: (val) {
+                                      paginatedUsers.every((u) =>
+                                          _selectedUserIds.contains(u['id']))
+                                  ? true
+                                  : (paginatedUsers.any((u) =>
+                                          _selectedUserIds.contains(u['id']))
+                                      ? null
+                                      : false),
+                              onChanged: (_) {
+                                final allSel = paginatedUsers.isNotEmpty &&
+                                    paginatedUsers.every((u) =>
+                                        _selectedUserIds.contains(u['id']));
                                 setState(() {
-                                  if (val == true) {
+                                  if (allSel) {
                                     for (var u in paginatedUsers) {
-                                      if (u['id'] != null)
-                                        _selectedUserIds.add(u['id']);
+                                      _selectedUserIds.remove(u['id']);
                                     }
                                   } else {
                                     for (var u in paginatedUsers) {
-                                      _selectedUserIds.remove(u['id']);
+                                      if (u['id'] != null)
+                                        _selectedUserIds.add(u['id']);
                                     }
                                   }
                                 });
@@ -1400,7 +1419,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           ),
                           TextColumn('User', textSecondary, width: 220),
                           TextColumn('Role', textSecondary, width: 90),
-                          TextColumn('Institution', textSecondary, width: 160),
+                          if (!ApiService.isPlatformMode)
+                            TextColumn('Institution', textSecondary, width: 160),
                           TextColumn('Department', textSecondary, width: 90),
                           TextColumn('Reporting Manager', textSecondary,
                               width: 140),
@@ -1552,17 +1572,18 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                   ),
                                 ),
                               ),
-                              DataCell(
-                                SizedBox(
-                                  width: 160,
-                                  child: Text(
-                                    schoolName,
-                                    style: GoogleFonts.dmSans(
-                                        color: textSecondary, fontSize: 12),
-                                    overflow: TextOverflow.ellipsis,
+                              if (!ApiService.isPlatformMode)
+                                DataCell(
+                                  SizedBox(
+                                    width: 160,
+                                    child: Text(
+                                      schoolName,
+                                      style: GoogleFonts.dmSans(
+                                          color: textSecondary, fontSize: 12),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ),
-                              ),
                               DataCell(
                                 SizedBox(
                                   width: 90,
@@ -1810,210 +1831,22 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                       ),
                     ),
               const Divider(height: 1, color: Colors.white10),
-              Padding(
+              AppPaginationBar(
+                currentPage: displayPage,
+                totalItems: totalFiltered,
+                pageSize: _pageSize,
+                pageSizes: const [5, 10, 20, 50],
+                itemLabel: 'users',
+                showContainer: false,
+                surfaceColor: cardBg,
+                accentColor: accentColor,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                child: isMobile
-                    ? Column(
-                        children: [
-                          Text(
-                            'Showing ${totalFiltered == 0 ? 0 : startIndex + 1} to $endIndex of $totalFiltered users',
-                            style: GoogleFonts.dmSans(
-                                color: textSecondary, fontSize: 12),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.chevron_left, size: 16),
-                                color:
-                                    displayPage > 1 ? textPrimary : textMuted,
-                                onPressed: displayPage > 1
-                                    ? () => setState(
-                                        () => _currentPage = displayPage - 1)
-                                    : null,
-                              ),
-                              ...List.generate(maxPage, (index) {
-                                final pageNum = index + 1;
-                                final isCurrent = pageNum == displayPage;
-                                if (maxPage > 5 &&
-                                    (pageNum - displayPage).abs() > 2 &&
-                                    pageNum != 1 &&
-                                    pageNum != maxPage) {
-                                  if (pageNum == 2 || pageNum == maxPage - 1) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 4.0),
-                                      child: Text('...',
-                                          style: TextStyle(color: textMuted)),
-                                    );
-                                  }
-                                  return const SizedBox.shrink();
-                                }
-                                return InkWell(
-                                  onTap: () =>
-                                      setState(() => _currentPage = pageNum),
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(
-                                        horizontal: 4),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: isCurrent
-                                          ? accentColor
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      pageNum.toString(),
-                                      style: GoogleFonts.dmSans(
-                                        color: isCurrent
-                                            ? Colors.white
-                                            : textSecondary,
-                                        fontSize: 12,
-                                        fontWeight: isCurrent
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }),
-                              IconButton(
-                                icon: const Icon(Icons.chevron_right, size: 16),
-                                color: displayPage < maxPage
-                                    ? textPrimary
-                                    : textMuted,
-                                onPressed: displayPage < maxPage
-                                    ? () => setState(
-                                        () => _currentPage = displayPage + 1)
-                                    : null,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          AppSearchableDropdown<int>.fromMenuItems(
-                            value: _pageSize,
-                            dropdownColor: cardBg,
-                            style: TextStyle(color: textPrimary, fontSize: 12),
-                            underline: const SizedBox.shrink(),
-                            items: [5, 10, 20, 50].map((int val) {
-                              return DropdownMenuItem<int>(
-                                value: val,
-                                child: Text('$val / page'),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() {
-                                  _pageSize = val;
-                                  _currentPage = 1;
-                                });
-                              }
-                            },
-                          ),
-                        ],
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Showing ${totalFiltered == 0 ? 0 : startIndex + 1} to $endIndex of $totalFiltered users',
-                            style: GoogleFonts.dmSans(
-                                color: textSecondary, fontSize: 12),
-                          ),
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.chevron_left, size: 16),
-                                color:
-                                    displayPage > 1 ? textPrimary : textMuted,
-                                onPressed: displayPage > 1
-                                    ? () => setState(
-                                        () => _currentPage = displayPage - 1)
-                                    : null,
-                              ),
-                              ...List.generate(maxPage, (index) {
-                                final pageNum = index + 1;
-                                final isCurrent = pageNum == displayPage;
-                                if (maxPage > 5 &&
-                                    (pageNum - displayPage).abs() > 2 &&
-                                    pageNum != 1 &&
-                                    pageNum != maxPage) {
-                                  if (pageNum == 2 || pageNum == maxPage - 1) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 4.0),
-                                      child: Text('...',
-                                          style: TextStyle(color: textMuted)),
-                                    );
-                                  }
-                                  return const SizedBox.shrink();
-                                }
-                                return InkWell(
-                                  onTap: () =>
-                                      setState(() => _currentPage = pageNum),
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(
-                                        horizontal: 4),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: isCurrent
-                                          ? accentColor
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      pageNum.toString(),
-                                      style: GoogleFonts.dmSans(
-                                        color: isCurrent
-                                            ? Colors.white
-                                            : textSecondary,
-                                        fontSize: 12,
-                                        fontWeight: isCurrent
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }),
-                              IconButton(
-                                icon: const Icon(Icons.chevron_right, size: 16),
-                                color: displayPage < maxPage
-                                    ? textPrimary
-                                    : textMuted,
-                                onPressed: displayPage < maxPage
-                                    ? () => setState(
-                                        () => _currentPage = displayPage + 1)
-                                    : null,
-                              ),
-                            ],
-                          ),
-                          AppSearchableDropdown<int>.fromMenuItems(
-                            value: _pageSize,
-                            dropdownColor: cardBg,
-                            style: TextStyle(color: textPrimary, fontSize: 12),
-                            underline: const SizedBox.shrink(),
-                            items: [5, 10, 20, 50].map((int val) {
-                              return DropdownMenuItem<int>(
-                                value: val,
-                                child: Text('$val / page'),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() {
-                                  _pageSize = val;
-                                  _currentPage = 1;
-                                });
-                              }
-                            },
-                          ),
-                        ],
-                      ),
+                onPageChanged: (page) => setState(() => _currentPage = page),
+                onPageSizeChanged: (val) => setState(() {
+                  _pageSize = val;
+                  _currentPage = 1;
+                }),
               ),
             ],
           ),
@@ -2153,23 +1986,24 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             },
           ),
         ),
-        _buildDropdown(
-          'All Institutions',
-          _selectedInstitution,
-          schoolNames,
-          (val) {
-            setState(() {
-              _selectedInstitution = val;
-              _currentPage = 1;
-              _fetchUsers();
-              _fetchStats();
-            });
-          },
-          isDark,
-          cardBg,
-          borderColor,
-          textPrimary,
-        ),
+        if (!ApiService.isPlatformMode && ref.read(permissionProvider).hasCrossInstitutionAccess)
+          _buildDropdown(
+            'All Institutions',
+            _selectedInstitution,
+            schoolNames,
+            (val) {
+              setState(() {
+                _selectedInstitution = val;
+                _currentPage = 1;
+                _fetchUsers();
+                _fetchStats();
+              });
+            },
+            isDark,
+            cardBg,
+            borderColor,
+            textPrimary,
+          ),
         _buildDropdown(
           'All Roles',
           _selectedRole,
@@ -2332,19 +2166,20 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   borderRadius: BorderRadius.circular(6)),
             ),
           ),
-          ElevatedButton.icon(
-            onPressed: () => _showBulkChangeSchoolDialog(selectedItems),
-            icon: const Icon(Icons.business_outlined, size: 14),
-            label: const Text('Change School',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accentColor,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6)),
+          if (!ApiService.isPlatformMode)
+            ElevatedButton.icon(
+              onPressed: () => _showBulkChangeSchoolDialog(selectedItems),
+              icon: const Icon(Icons.business_outlined, size: 14),
+              label: const Text('Change School',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accentColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6)),
+              ),
             ),
-          ),
           ElevatedButton.icon(
             onPressed: () => _showBulkChangeRoleDialog(selectedItems),
             icon: const Icon(Icons.admin_panel_settings_outlined, size: 14),
@@ -2926,8 +2761,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
         return AlertDialog(
           backgroundColor: cardBg,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Row(
@@ -2983,8 +2817,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                       textSecondary, textPrimary),
                   _buildDetailItem('Email', email, textSecondary, textPrimary),
                   _buildDetailItem('Phone', phone, textSecondary, textPrimary),
-                  _buildDetailItem('School / Institution', schoolName,
-                      textSecondary, textPrimary),
+                  if (!ApiService.isPlatformMode)
+                    _buildDetailItem('School / Institution', schoolName,
+                        textSecondary, textPrimary),
                   _buildDetailItem(
                       'Department', dept, textSecondary, textPrimary),
                   _buildDetailItem(
@@ -3214,11 +3049,15 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   backgroundColor: cardBg,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16)),
-                  insetPadding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  insetPadding: const ResponsiveInsetPadding(maxWidth: 680),
                   child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxWidth: 640, maxHeight: 720),
+                    constraints: BoxConstraints(
+                      maxWidth: 640,
+                      maxHeight: (MediaQuery.sizeOf(context).height -
+                              MediaQuery.viewInsetsOf(context).bottom -
+                              24)
+                          .clamp(280.0, 720.0),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
@@ -4064,8 +3903,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             }
 
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
               title: Text(
@@ -4224,8 +4062,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       barrierDismissible: false,
       builder: (context) {
         return AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           title: Text(
             'Bulk Change Role (${selectedItems.length} users)',
@@ -4339,8 +4176,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           title: Text(
             'Confirm Bulk Delete',
@@ -4351,8 +4187,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 450),
-            child: SizedBox(
-              width: double.maxFinite,
+            child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -4541,8 +4376,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             }
 
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 680),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
               title: Row(
@@ -4922,8 +4756,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           title: Text(
             'Import Summary',
@@ -4933,7 +4766,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             constraints: const BoxConstraints(maxWidth: 450),
             child: SizedBox(
               width: double.maxFinite,
-              child: Column(
+              child: SingleChildScrollView(
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -5009,6 +4843,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             ),
           ),
           ),
+          ),
           actions: [
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -5027,7 +4862,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final emailController = TextEditingController();
     final passwordController = TextEditingController();
 
-    String selectedRole = 'student';
+    String selectedRole = ApiService.isPlatformMode
+        ? (_roleLabels.containsKey('platform_support')
+            ? 'platform_support'
+            : (_roleLabels.keys.isNotEmpty
+                ? _roleLabels.keys.first
+                : 'platform_support'))
+        : 'student';
     String? selectedSchoolId;
     String? selectedDepartment;
     String? selectedClassName;
@@ -5039,8 +4880,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            final showSchoolSelect = selectedRole != 'super_admin';
-            final showClassInput = selectedRole == 'student';
+            final showSchoolSelect =
+                !ApiService.isPlatformMode && selectedRole != 'super_admin';
+            final showClassInput =
+                !ApiService.isPlatformMode && selectedRole == 'student';
 
             // Find current school suspension state
             if (showSchoolSelect && selectedSchoolId != null) {
@@ -5076,8 +4919,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             ];
 
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
               title: Text(
@@ -5470,8 +5312,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             }
 
             return AlertDialog(
-              insetPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
               title: Text(
@@ -5880,6 +5721,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           title: Text(
             'Confirm Delete',

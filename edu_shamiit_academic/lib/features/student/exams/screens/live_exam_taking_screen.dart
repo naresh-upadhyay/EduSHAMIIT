@@ -10,6 +10,7 @@ import 'package:livekit_client/livekit_client.dart' as lk show ConnectionState;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/services/screen_share_service.dart';
 import 'package:edu_shamiit_academic/core/services/student_api_service.dart';
 import 'package:edu_shamiit_academic/core/utils/web_proctor_helper.dart';
 
@@ -361,6 +362,10 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
       );
 
       // 3. Screen share track
+      final screenReady = await ScreenShareService.prepareForScreenShare();
+      if (!screenReady) {
+        throw Exception('Screen sharing permission denied.');
+      }
       _screenTrack = await LocalVideoTrack.createScreenShareTrack(
         const ScreenShareCaptureOptions(
           params: VideoParametersPresets.screenShareH720FPS15,
@@ -368,6 +373,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
       );
 
       _screenTrack!.mediaStreamTrack.onEnded = () {
+        ScreenShareService.stopService();
         if (mounted) {
           setState(() {
             _proctorStreamsInitialized = false;
@@ -403,6 +409,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
         }
       });
     } catch (e) {
+      await ScreenShareService.stopService();
       if (mounted) {
         setState(() {
           _isInitializingStreams = false;
@@ -610,6 +617,7 @@ class _LiveExamTakingScreenState extends ConsumerState<LiveExamTakingScreen>
       } catch (_) {}
       _screenTrack = null;
     }
+    ScreenShareService.stopService();
     if (_proctorSignalingChannel != null) {
       try {
         Supabase.instance.client.removeChannel(_proctorSignalingChannel!);

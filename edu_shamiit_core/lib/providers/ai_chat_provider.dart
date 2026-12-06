@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../utils/sse_client.dart';
+import '../services/api_service.dart';
 
 // ═══════════════════════════════════════════════════════════
 //  Chat Message Model
@@ -276,8 +277,13 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
   }
 
   // ── Auth helper ────────────────────────────────────────────
+  String get _chatBase => ApiService.isPlatformMode ? '/platform/compat/chat' : '/chat';
+
   Future<String?> _token() async {
     final prefs = await SharedPreferences.getInstance();
+    if (ApiService.isPlatformMode) {
+      return prefs.getString('platform_auth_token') ?? prefs.getString(AppConfig.tokenStorageKey);
+    }
     return prefs.getString(AppConfig.tokenStorageKey);
   }
 
@@ -323,7 +329,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
           : 0;
 
       final uri = Uri.parse(
-          '${AppConfig.apiBaseUrl}/chat/history/$reqSessionId?limit=$limit&offset=$offset');
+          '${AppConfig.apiBaseUrl}$_chatBase/history/$reqSessionId?limit=$limit&offset=$offset');
       final resp = await http.get(uri, headers: _authHeaders(token))
           .timeout(AppConfig.apiTimeout);
 
@@ -384,7 +390,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final isArch = archived ?? state.isArchivedView;
       final q = search ?? state.searchQuery;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/sessions?search=${Uri.encodeComponent(q)}&archived=$isArch');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/sessions?search=${Uri.encodeComponent(q)}&archived=$isArch');
       final resp = await http.get(uri, headers: _authHeaders(token))
           .timeout(AppConfig.apiTimeout);
       if (resp.statusCode == 200) {
@@ -424,7 +430,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final token = await _token();
       if (token == null) return;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/suggestions');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/suggestions');
       final resp = await http.get(uri, headers: _authHeaders(token))
           .timeout(AppConfig.apiTimeout);
       if (resp.statusCode == 200) {
@@ -487,7 +493,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final token = await _token();
       if (token == null) return;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/conversations/$sessionId');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/conversations/$sessionId');
       final resp = await http.patch(
         uri,
         headers: _authHeaders(token),
@@ -511,7 +517,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final token = await _token();
       if (token == null) return;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/conversations/$sessionId');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/conversations/$sessionId');
       final resp = await http.patch(
         uri,
         headers: _authHeaders(token),
@@ -532,7 +538,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final token = await _token();
       if (token == null) return;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/conversations/$sessionId');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/conversations/$sessionId');
       final resp = await http.patch(
         uri,
         headers: _authHeaders(token),
@@ -562,7 +568,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       }).toList();
       state = state.copyWith(messages: msgs);
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/messages/${msg.id}/feedback');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/messages/${msg.id}/feedback');
       await http.post(
         uri,
         headers: _authHeaders(token),
@@ -603,7 +609,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final token = await _token();
       if (token == null) return;
 
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/session/$sessionId');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/session/$sessionId');
       final resp = await http.delete(uri, headers: _authHeaders(token))
           .timeout(AppConfig.apiTimeout);
 
@@ -797,7 +803,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
     try {
       final token = await _token();
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/message');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/message');
       final client = getSseClient();
 
       String accumulated = '';
@@ -950,7 +956,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
     try {
       final token = await _token();
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/image');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/image');
       final imageBytes = await imageFile.readAsBytes();
       String filename = imageFile.name;
       if (filename.isEmpty || filename == 'image') {
@@ -1026,7 +1032,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
     try {
       final token = await _token();
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/message');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/message');
       final client = getSseClient();
 
       final imageBytes = await imageFile.readAsBytes();
@@ -1223,7 +1229,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
       // ── Step 2: POST to /chat/voice/transcribe ─────────────
       final token = await _token();
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/voice/transcribe');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/voice/transcribe');
 
       final request = http.MultipartRequest('POST', uri)
         ..headers['Authorization'] = 'Bearer ${token ?? ''}'
@@ -1420,7 +1426,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
     try {
       final token = await _token();
-      final uri = Uri.parse('${AppConfig.apiBaseUrl}/chat/message');
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$_chatBase/message');
       final client = getSseClient();
 
       final Uint8List docBytes;
@@ -1582,7 +1588,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
         
         const int limit = 20;
         final uri = Uri.parse(
-            '${AppConfig.apiBaseUrl}/chat/history/$targetSessionId?limit=$limit&offset=0');
+            '${AppConfig.apiBaseUrl}$_chatBase/history/$targetSessionId?limit=$limit&offset=0');
         final resp = await http.get(uri, headers: _authHeaders(token))
             .timeout(const Duration(seconds: 10));
             

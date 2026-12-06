@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'stage_details_dialog.dart';
 import 'create_job_dialog.dart';
 
@@ -175,15 +176,16 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
     final draftCount =
         _jobs.where((j) => j['publishing_status'] == 'Draft').length;
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final mqSize = MediaQuery.sizeOf(context);
+    final kbBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final screenWidth = mqSize.width;
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-          horizontal: screenWidth < 600 ? 12 : 40, vertical: 24),
+      insetPadding: const ResponsiveInsetPadding(maxWidth: 1200),
       child: Container(
         width: screenWidth < 600 ? screenWidth - 24 : screenWidth * 0.90,
-        height: MediaQuery.sizeOf(context).height * 0.88,
+        height: (mqSize.height - kbBottom - 24).clamp(260.0, mqSize.height * 0.88),
         padding: EdgeInsets.all(screenWidth < 600 ? 16 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,8 +1,12 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
-import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'dart:math' as math;
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
+import 'package:edu_shamiit_core/utils/download_helper.dart';
+import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/role_provider.dart';
 import '../models/live_class_models.dart';
 import '../providers/live_class_management_provider.dart';
 import '../utils/live_class_theme.dart';
@@ -42,6 +46,10 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
 
   // Theme helper getters
   bool get isDark => Theme.of(context).brightness == Brightness.dark;
+  bool get _isStudentOrParent {
+    final role = ref.watch(authProvider).role;
+    return role == UserRole.student || role == UserRole.parent;
+  }
   Color get cardBg => isDark ? const Color(0xFF13182C) : Colors.white;
   Color get cardBorder =>
       isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
@@ -207,14 +215,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-          TextButton.icon(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _showEditDialog(item);
-            },
-            icon: const Icon(Icons.edit_outlined, size: 15),
-            label: const Text('Edit'),
-          ),
+          if (!_isStudentOrParent)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _showEditDialog(item);
+              },
+              icon: const Icon(Icons.edit_outlined, size: 15),
+              label: const Text('Edit'),
+            ),
           ElevatedButton.icon(
             onPressed: () {
               Navigator.pop(ctx);
@@ -1136,7 +1145,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           ),
           const SizedBox(height: 6),
 
-          if (_selectedIds.isNotEmpty)
+          if (_selectedIds.isNotEmpty && !_isStudentOrParent)
             Container(
               margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1252,9 +1261,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 final extraWidth = math.max(0.0, tableWidth - minTableWidth);
                 final titleWidth = 210.0 + extraWidth;
 
-                return Scrollbar(
+                return DesktopHorizontalScrollbar(
                   controller: _tableScrollController,
-                  thumbVisibility: true,
                   child: SingleChildScrollView(
                     controller: _tableScrollController,
                     scrollDirection: Axis.horizontal,
@@ -1581,12 +1589,13 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                                           'Share Recording',
                                                           style: TextStyle(
                                                               fontSize: 12))),
-                                                  const PopupMenuItem(
-                                                      value: 'edit',
-                                                      child: Text(
-                                                          'Edit Details',
-                                                          style: TextStyle(
-                                                              fontSize: 12))),
+                                                  if (!_isStudentOrParent)
+                                                    const PopupMenuItem(
+                                                        value: 'edit',
+                                                        child: Text(
+                                                            'Edit Details',
+                                                            style: TextStyle(
+                                                                fontSize: 12))),
                                                   const PopupMenuItem(
                                                       value: 'download',
                                                       child: Text(
@@ -1599,14 +1608,15 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                                           'View Details',
                                                           style: TextStyle(
                                                               fontSize: 12))),
-                                                  const PopupMenuItem(
-                                                      value: 'delete',
-                                                      child: Text(
-                                                          'Delete Recording',
-                                                          style: TextStyle(
-                                                              fontSize: 12,
-                                                              color:
-                                                                  Colors.red))),
+                                                  if (!_isStudentOrParent)
+                                                    const PopupMenuItem(
+                                                        value: 'delete',
+                                                        child: Text(
+                                                            'Delete Recording',
+                                                            style: TextStyle(
+                                                                fontSize: 12,
+                                                                color: Colors
+                                                                    .red))),
                                                 ],
                                               ),
                                             ),
@@ -1628,181 +1638,28 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             ),
           ],
 
-          // Pagination Footer (Responsive for Mobile / Tablet / Desktop)
-          LayoutBuilder(
-            builder: (context, footerConstraints) {
-              final isNarrow = footerConstraints.maxWidth < 680;
-
-              if (isNarrow) {
-                return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: cardBorder)),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Showing 1 - ${recordings.length} of ${state.recordingsTotalCount} recordings',
-                        style: TextStyle(fontSize: 11, color: textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _buildPageButton(
-                              '<',
-                              false,
-                              onTap: state.recordingsPage > 1
-                                  ? () => ref
-                                      .read(
-                                          liveClassManagementProvider.notifier)
-                                      .setRecordingsPage(
-                                          state.recordingsPage - 1)
-                                  : null,
-                            ),
-                            for (int p = 1;
-                                p <= math.min(state.recordingsTotalPages, 5);
-                                p++)
-                              _buildPageButton(
-                                '$p',
-                                p == state.recordingsPage,
-                                onTap: () => ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .setRecordingsPage(p),
-                              ),
-                            if (state.recordingsTotalPages > 5) ...[
-                              Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 4),
-                                  child: Text('...',
-                                      style: TextStyle(color: textSecondary))),
-                              _buildPageButton(
-                                '${state.recordingsTotalPages}',
-                                state.recordingsPage ==
-                                    state.recordingsTotalPages,
-                                onTap: () => ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .setRecordingsPage(
-                                        state.recordingsTotalPages),
-                              ),
-                            ],
-                            _buildPageButton(
-                              '>',
-                              false,
-                              onTap: state.recordingsPage <
-                                      state.recordingsTotalPages
-                                  ? () => ref
-                                      .read(
-                                          liveClassManagementProvider.notifier)
-                                      .setRecordingsPage(
-                                          state.recordingsPage + 1)
-                                  : null,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: cardBorder)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Showing 1 - ${recordings.length} of ${state.recordingsTotalCount} recordings',
-                      style: TextStyle(fontSize: 11, color: textSecondary),
-                    ),
-                    Row(
-                      children: [
-                        _buildPageButton(
-                          '<',
-                          false,
-                          onTap: state.recordingsPage > 1
-                              ? () => ref
-                                  .read(liveClassManagementProvider.notifier)
-                                  .setRecordingsPage(state.recordingsPage - 1)
-                              : null,
-                        ),
-                        for (int p = 1;
-                            p <= math.min(state.recordingsTotalPages, 5);
-                            p++)
-                          _buildPageButton(
-                            '$p',
-                            p == state.recordingsPage,
-                            onTap: () => ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setRecordingsPage(p),
-                          ),
-                        if (state.recordingsTotalPages > 5) ...[
-                          Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4),
-                              child: Text('...',
-                                  style: TextStyle(color: textSecondary))),
-                          _buildPageButton(
-                            '${state.recordingsTotalPages}',
-                            state.recordingsPage == state.recordingsTotalPages,
-                            onTap: () => ref
-                                .read(liveClassManagementProvider.notifier)
-                                .setRecordingsPage(state.recordingsTotalPages),
-                          ),
-                        ],
-                        _buildPageButton(
-                          '>',
-                          false,
-                          onTap: state.recordingsPage <
-                                  state.recordingsTotalPages
-                              ? () => ref
-                                  .read(liveClassManagementProvider.notifier)
-                                  .setRecordingsPage(state.recordingsPage + 1)
-                              : null,
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Text('Rows per page:',
-                            style:
-                                TextStyle(fontSize: 11, color: textSecondary)),
-                        const SizedBox(width: 6),
-                        DropdownButtonHideUnderline(
-                          child: DropdownButton<int>(
-                            value: state.recordingsPageSize,
-                            isDense: true,
-                            dropdownColor: cardBg,
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: textPrimary),
-                            items: const [8, 15, 25, 50]
-                                .map((n) => DropdownMenuItem<int>(
-                                    value: n, child: Text('$n')))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .setRecordingsPageSize(v);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
+          // Centralized Pagination Footer
+          Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: cardBorder)),
+            ),
+            child: AppPaginationBar(
+              currentPage: state.recordingsPage,
+              totalItems: state.recordingsTotalCount > 0
+                  ? state.recordingsTotalCount
+                  : recordings.length,
+              pageSize: state.recordingsPageSize,
+              currentItemCount: recordings.length,
+              pageSizes: const [8, 15, 25, 50],
+              itemLabel: 'recordings',
+              showContainer: false,
+              onPageChanged: (p) => ref
+                  .read(liveClassManagementProvider.notifier)
+                  .setRecordingsPage(p),
+              onPageSizeChanged: (v) => ref
+                  .read(liveClassManagementProvider.notifier)
+                  .setRecordingsPageSize(v),
+            ),
           ),
         ],
       ),
@@ -1902,35 +1759,6 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                   ))
               .toList(),
           onChanged: onChanged,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPageButton(String text, bool isActive, {VoidCallback? onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        width: 26,
-        height: 26,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          color:
-              isActive ? LiveClassTheme.primary(context) : Colors.transparent,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-              color: isActive ? LiveClassTheme.primary(context) : cardBorder),
-        ),
-        child: Center(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-              color: isActive ? Colors.white : textSecondary,
-            ),
-          ),
         ),
       ),
     );
@@ -2126,41 +1954,44 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _showEditDialog(item),
-                  icon: Icon(Icons.edit_outlined, size: 14, color: textPrimary),
-                  label: Text('Edit',
-                      style: TextStyle(fontSize: 12, color: textPrimary)),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    side: BorderSide(color: cardBorder),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6)),
+          if (!_isStudentOrParent) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showEditDialog(item),
+                    icon: Icon(Icons.edit_outlined, size: 14, color: textPrimary),
+                    label: Text('Edit',
+                        style: TextStyle(fontSize: 12, color: textPrimary)),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      side: BorderSide(color: cardBorder),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _confirmDeleteRecording(item),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 14, color: Color(0xFFEF4444)),
-                  label: const Text('Delete',
-                      style: TextStyle(fontSize: 12, color: Color(0xFFEF4444))),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    side: const BorderSide(color: Color(0xFFFCA5A5)),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _confirmDeleteRecording(item),
+                    icon: const Icon(Icons.delete_outline,
+                        size: 14, color: Color(0xFFEF4444)),
+                    label: const Text('Delete',
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFFEF4444))),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6)),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/role_provider.dart';
 import '../providers/inventory_provider.dart';
 
@@ -155,55 +156,66 @@ class InventoryHeaderBar extends ConsumerWidget {
                 const SizedBox(width: 8),
               ],
 
-              // User Profile Avatar
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      child: const Text(
-                        'A',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14),
+              // User Profile Avatar (from logged-in user & institute)
+              Builder(builder: (context) {
+                final auth = ref.watch(authProvider);
+                final u = auth.userData ?? const <String, dynamic>{};
+                final fullName = (u['full_name'] ?? u['name'] ?? '').toString().trim();
+                final displayName = fullName.isNotEmpty
+                    ? fullName
+                    : (u['email']?.toString().split('@').first ?? 'User');
+                final initials = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
+                final instName = (u['school_name'] ?? '').toString().trim();
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        child: Text(
+                          initials,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14),
+                        ),
                       ),
-                    ),
-                    if (!isCompact) ...[
-                      const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Admin',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? const Color(0xFFF1F5F9)
-                                  : const Color(0xFF1E293B),
-                              fontFamily: 'Inter',
+                      if (!isCompact) ...[
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              displayName,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? const Color(0xFFF1F5F9)
+                                    : const Color(0xFF1E293B),
+                                fontFamily: 'Inter',
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Greenwood High School',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF64748B),
-                              fontFamily: 'Inter',
-                            ),
-                          ),
-                        ],
-                      ),
+                            if (instName.isNotEmpty)
+                              Text(
+                                instName,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B),
+                                  fontFamily: 'Inter',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
+                  ),
+                );
+              }),
             ],
           ),
         ),

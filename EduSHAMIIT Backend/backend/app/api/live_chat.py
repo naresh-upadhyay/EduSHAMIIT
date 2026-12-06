@@ -1860,9 +1860,11 @@ async def ws_live_chat_admin_inbox(websocket: WebSocket):
     except Exception:
         pass
 
-    from app.services.rbac_service import get_effective_permissions, has_permission
+    from app.services.rbac_service import get_effective_permissions
+    from app.middleware.auth import is_cross_institution_caller
     eff = await get_effective_permissions(uid, school_id, role_name=role or None)
-    is_cross_inst = bool(eff.get("is_system_root")) or "platform.feature.switch_institution" in (eff.get("allowed_keys") or [])
+    eff_with_home = {**eff, "school_id": school_id}
+    is_cross_inst = is_cross_institution_caller(eff_with_home)
     if not is_cross_inst and not school_id:
         await websocket.close(code=4403)
         return
