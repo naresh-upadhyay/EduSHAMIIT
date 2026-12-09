@@ -16,6 +16,7 @@ import sys
 import glob
 import re
 import time
+from urllib.parse import urlparse, urlunparse, quote
 
 # Ensure standard output doesn't crash on Windows cp1252 encoding
 if hasattr(sys.stdout, "reconfigure"):
@@ -60,6 +61,42 @@ def load_env_file(filepath: str) -> dict:
     return env
 
 
+def _replace_dsn_user(dsn: str, new_user: str, new_password: str = None) -> str:
+    """Return a copy of dsn with its username (and optionally password) replaced."""
+    try:
+        parsed = urlparse(dsn)
+        if not parsed.scheme or not parsed.hostname:
+            return dsn
+        pwd = new_password if new_password is not None else (parsed.password or "")
+        user_enc = quote(new_user, safe="")
+        pwd_enc = quote(pwd, safe="") if pwd else ""
+        auth = f"{user_enc}:{pwd_enc}@" if pwd_enc else f"{user_enc}@"
+        host_part = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+        port_part = f":{parsed.port}" if parsed.port else ""
+        return urlunparse((
+            parsed.scheme,
+            f"{auth}{host_part}{port_part}",
+            parsed.path,
+            parsed.params,
+            parsed.query,
+            parsed.fragment,
+        ))
+    except Exception:
+        return dsn
+
+
+def _role_info(conn) -> tuple:
+    """Return (current_user, is_superuser) for an open connection."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT current_user, COALESCE(r.rolsuper, FALSE)
+            FROM pg_roles r
+            WHERE r.rolname = current_user;
+        """)
+        row = cur.fetchone()
+        return (row[0], bool(row[1])) if row else ("unknown", False)
+
+
 def resolve_database_url() -> str:
     """Determine the database connection URL from CLI, environment, or .env."""
     root_dir = os.path.dirname(os.path.abspath(__file__))
@@ -70,22 +107,39 @@ def resolve_database_url() -> str:
 
     pg_password = merged_env.get("POSTGRES_PASSWORD", "eduSHAMIIT2026_pg")
     pg_db = merged_env.get("POSTGRES_DB", "postgres")
+    pg_host = merged_env.get("POSTGRES_HOST")
+    pg_port = merged_env.get("POSTGRES_PORT", "5432")
+    env_dsn = merged_env.get("DATABASE_URL")
 
-    # Candidate connection URLs in priority order:
-    # 1. Port 54322 (Supabase Docker port avoiding host port 5432 conflict)
-    # 2. Port 5432 (Standard PostgreSQL port)
-    candidates = [
-        merged_env.get("DATABASE_URL"),
-        f"postgresql://postgres:{pg_password}@127.0.0.1:54322/{pg_db}",
-        f"postgresql://supabase_admin:{pg_password}@127.0.0.1:54322/{pg_db}",
-        f"postgresql://postgres:{pg_password}@localhost:54322/{pg_db}",
-        f"postgresql://postgres:{pg_password}@127.0.0.1:5432/{pg_db}",
-        f"postgresql://supabase_admin:{pg_password}@127.0.0.1:5432/{pg_db}",
-    ]
+    # Prefer supabase_admin (true superuser owning initialized Supabase/app objects)
+    # before falling back to postgres, across container DNS (db) and local host ports.
+    candidates = []
+    if env_dsn:
+        candidates.append(_replace_dsn_user(env_dsn, "supabase_admin"))
+        if pg_password:
+            candidates.append(_replace_dsn_user(env_dsn, "supabase_admin", pg_password))
+        candidates.append(env_dsn)
 
+    if pg_host and pg_host != "/var/run/postgresql":
+        candidates.append(f"postgresql://supabase_admin:{quote(pg_password, safe='')}@{pg_host}:{pg_port}/{pg_db}")
+        candidates.append(f"postgresql://postgres:{quote(pg_password, safe='')}@{pg_host}:{pg_port}/{pg_db}")
+
+    candidates.extend([
+        f"postgresql://supabase_admin:{quote(pg_password, safe='')}@db:5432/{pg_db}",
+        f"postgresql://postgres:{quote(pg_password, safe='')}@db:5432/{pg_db}",
+        f"postgresql://supabase_admin:{quote(pg_password, safe='')}@127.0.0.1:54322/{pg_db}",
+        f"postgresql://postgres:{quote(pg_password, safe='')}@127.0.0.1:54322/{pg_db}",
+        f"postgresql://supabase_admin:{quote(pg_password, safe='')}@localhost:54322/{pg_db}",
+        f"postgresql://postgres:{quote(pg_password, safe='')}@localhost:54322/{pg_db}",
+        f"postgresql://supabase_admin:{quote(pg_password, safe='')}@127.0.0.1:5432/{pg_db}",
+        f"postgresql://postgres:{quote(pg_password, safe='')}@127.0.0.1:5432/{pg_db}",
+    ])
+
+    seen = set()
     for dsn in candidates:
-        if not dsn:
+        if not dsn or dsn in seen:
             continue
+        seen.add(dsn)
         try:
             test_conn = psycopg2.connect(dsn, connect_timeout=3)
             test_conn.close()
@@ -94,18 +148,53 @@ def resolve_database_url() -> str:
             continue
 
     # Fallback default
-    return f"postgresql://postgres:{pg_password}@127.0.0.1:54322/{pg_db}"
+    return f"postgresql://supabase_admin:{quote(pg_password, safe='')}@127.0.0.1:54322/{pg_db}"
 
 
 def get_connection(dsn: str, retries: int = 10, delay: float = 3.0):
     """Connect to PostgreSQL with autocommit enabled, retrying if DB is starting up."""
+    root_dir = os.path.dirname(os.path.abspath(__file__))
+    root_env = load_env_file(os.path.join(root_dir, ".env"))
+    backend_env = load_env_file(os.path.join(root_dir, "EduSHAMIIT Backend", ".env"))
+    merged_env = {**root_env, **backend_env, **os.environ}
+    pg_password = merged_env.get("POSTGRES_PASSWORD")
+
     last_err = None
     for attempt in range(1, retries + 1):
         try:
             conn = psycopg2.connect(dsn, connect_timeout=5)
             conn.autocommit = True
+            cur_user, is_super = _role_info(conn)
+
+            # In Supabase Postgres, 'postgres' may lack rolsuper=true and fail DDL ownership
+            # checks on tables/functions created by 'supabase_admin'. Automatically upgrade
+            # to 'supabase_admin' when reachable with superuser privileges.
+            if not is_super or cur_user != "supabase_admin":
+                upgrade_dsns = [_replace_dsn_user(dsn, "supabase_admin")]
+                if pg_password:
+                    upgrade_dsns.append(_replace_dsn_user(dsn, "supabase_admin", pg_password))
+                for upg_dsn in upgrade_dsns:
+                    if not upg_dsn or upg_dsn == dsn:
+                        continue
+                    try:
+                        supa_conn = psycopg2.connect(upg_dsn, connect_timeout=4)
+                        supa_conn.autocommit = True
+                        supa_user, supa_super = _role_info(supa_conn)
+                        if supa_super and (not is_super or supa_user == "supabase_admin"):
+                            conn.close()
+                            conn = supa_conn
+                            dsn = upg_dsn
+                            cur_user, is_super = supa_user, supa_super
+                            print("[OK] Selected superuser role 'supabase_admin' for migration DDL")
+                            break
+                        supa_conn.close()
+                    except Exception:
+                        continue
+
             masked_dsn = re.sub(r":([^@]+)@", r":****@", dsn)
-            print(f"[OK] Connected to database: {masked_dsn}")
+            print(f"[OK] Connected to database: {masked_dsn} (role={cur_user}, superuser={is_super})")
+            if not is_super:
+                print(f"[WARN] Connected role '{cur_user}' is not a superuser; ALTER/DROP on foreign-owned objects may fail.")
             return conn
         except Exception as e:
             last_err = e

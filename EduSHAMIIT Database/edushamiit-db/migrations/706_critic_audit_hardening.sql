@@ -232,7 +232,9 @@ BEGIN
         FOR pol IN SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename='it_support_ticket_attachments' AND roles::text NOT LIKE '%service_role%' LOOP
             EXECUTE format('DROP POLICY IF EXISTS %I ON public.it_support_ticket_attachments;', pol.policyname);
         END LOOP;
+        DROP POLICY IF EXISTS "sr_full_it_support_ticket_attachments" ON public.it_support_ticket_attachments;
         CREATE POLICY "sr_full_it_support_ticket_attachments" ON public.it_support_ticket_attachments FOR ALL TO service_role USING (true) WITH CHECK (true);
+        DROP POLICY IF EXISTS "tenant_iso_it_support_ticket_attachments" ON public.it_support_ticket_attachments;
         CREATE POLICY "tenant_iso_it_support_ticket_attachments" ON public.it_support_ticket_attachments FOR ALL TO authenticated
             USING (EXISTS (SELECT 1 FROM public.it_support_tickets t WHERE t.id = ticket_id AND t.school_id = COALESCE(public.fn_current_school_id(), public.get_user_school_id(auth.uid()))))
             WITH CHECK (EXISTS (SELECT 1 FROM public.it_support_tickets t WHERE t.id = ticket_id AND t.school_id = COALESCE(public.fn_current_school_id(), public.get_user_school_id(auth.uid()))));
