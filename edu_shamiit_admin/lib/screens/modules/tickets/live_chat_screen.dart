@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
@@ -83,6 +82,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
   Timer? _syncTimer;
   Timer? _inboxReconnectTimer;
   Timer? _convReconnectTimer;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
@@ -90,6 +90,13 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     _activeSection = widget.initialTab.clamp(0, _sectionLabels.length - 1);
     _bootstrap();
     _startRealtimeSync();
+    _tabSyncSub = listenTabSyncForPath('/admin/live-chat', (tab) {
+      if (!mounted) return;
+      final idx = tab.clamp(0, _sectionLabels.length - 1);
+      if (_activeSection != idx) {
+        setState(() => _activeSection = idx);
+      }
+    });
   }
 
   @override
@@ -108,6 +115,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _wsPingTimer?.cancel();
     _syncTimer?.cancel();
     _inboxReconnectTimer?.cancel();
@@ -1409,7 +1417,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                     ),
                   ),
                 ..._messages.map((m) {
-                  final dt = DateTime.tryParse(m.createdAt)?.toLocal();
+                  final timeStr = DateFormatter.formatTime(m.createdAt, fallback: '');
                   final isVis = m.senderType == 'VISITOR';
                   final isSys = m.senderType == 'SYSTEM' && !m.isInternal;
                   if (isSys) {
@@ -1417,7 +1425,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
-                            '${m.bodyText} • ${dt != null ? DateFormat('hh:mm a').format(dt) : ''}',
+                            '${m.bodyText}${timeStr.isNotEmpty ? ' • $timeStr' : ''}',
                             style: const TextStyle(
                                 fontSize: 11, color: Colors.grey)),
                       ),
@@ -1474,10 +1482,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                                 }),
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                  dt != null
-                                      ? DateFormat('hh:mm a').format(dt)
-                                      : '',
+                              Text(timeStr,
                                   style: const TextStyle(
                                       fontSize: 10, color: Colors.grey)),
                             ],

@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import '../../../utils/date_formatter.dart';
 
 class CirculationStatsModel {
   final int totalTransactions;
@@ -187,9 +188,9 @@ class LibraryTransactionModel {
     );
   }
 
-  String get formattedIssueDate => DateFormat('dd MMM yyyy').format(issueDate);
-  String get formattedDueDate => dueDate != null ? DateFormat('dd MMM yyyy').format(dueDate!) : '—';
-  String get formattedReturnDate => returnDate != null ? DateFormat('dd MMM yyyy').format(returnDate!) : '—';
+  String get formattedIssueDate => DateFormatter.formatDate(issueDate);
+  String get formattedDueDate => dueDate != null ? DateFormatter.formatDate(dueDate!) : '—';
+  String get formattedReturnDate => returnDate != null ? DateFormatter.formatDate(returnDate!) : '—';
 
   String get formattedFine {
     final fmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
@@ -279,7 +280,7 @@ class CirculationActivityModel {
       memberName: json['member_name']?.toString(),
       bookTitle: json['book_title']?.toString(),
       createdAt: parseDate(json['created_at']),
-      timeAgo: json['time_ago']?.toString() ?? DateFormat('hh:mm a').format(DateTime.now()),
+      timeAgo: json['time_ago']?.toString() ?? DateFormatter.formatTime(DateTime.now().toUtc()),
     );
   }
 }
@@ -407,7 +408,7 @@ class LibraryRequestModel {
     );
   }
 
-  String get formattedCreatedAt => DateFormat('dd MMM yyyy, hh:mm a').format(createdAt);
+  String get formattedCreatedAt => DateFormatter.formatDateTime(createdAt);
 }
 
 class ScanResultModel {

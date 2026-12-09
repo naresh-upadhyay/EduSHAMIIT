@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import '../../models/calendar_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CalendarAgendaView extends ConsumerWidget {
   final DateTime selectedDate;
@@ -130,8 +130,7 @@ class CalendarAgendaView extends ConsumerWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      DateFormat('EEEE, d MMMM yyyy')
-                          .format(date)
+                      DateFormatter.formatDateWithWeekday(date, shortWeekday: false)
                           .toUpperCase(),
                       style: TextStyle(
                         fontSize: (13 * ts).roundToDouble(),
@@ -213,7 +212,7 @@ class CalendarAgendaView extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      DateFormat('hh:mm a').format(e.startTime),
+                                      DateFormatter.formatTime(e.startTime),
                                       style: TextStyle(
                                         fontSize: (14 * ts).roundToDouble(),
                                         fontWeight: FontWeight.w800,
@@ -223,7 +222,7 @@ class CalendarAgendaView extends ConsumerWidget {
                                       ),
                                     ),
                                     Text(
-                                      'to ${DateFormat('hh:mm a').format(e.endTime)}',
+                                      'to ${DateFormatter.formatTime(e.endTime)}',
                                       style: TextStyle(
                                         fontSize: (11 * ts).roundToDouble(),
                                         fontWeight: FontWeight.w600,

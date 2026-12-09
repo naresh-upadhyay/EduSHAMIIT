@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/inventory_provider.dart';
 import '../inventory_searchable_dropdown.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CreatePurchaseOrderDialog extends ConsumerStatefulWidget {
   const CreatePurchaseOrderDialog({super.key});
@@ -243,7 +244,7 @@ class _CreatePurchaseOrderDialogState extends ConsumerState<CreatePurchaseOrderD
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
-                                            DateFormat('dd MMM yyyy').format(_deliveryDate),
+                                            DateFormatter.formatDate(_deliveryDate),
                                             style: TextStyle(
                                               fontSize: 13.5,
                                               color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),

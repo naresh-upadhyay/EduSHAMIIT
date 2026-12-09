@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'transport_header_and_tabs.dart';
 
 enum ScheduleRangeMode { today, thisWeek, academicYear }
@@ -47,15 +49,15 @@ class _StudentScheduleTabState extends State<StudentScheduleTab> {
       await widget.onReloadRange(start, end);
     } else {
       // Open Month / Custom Date Range picker or load 30-day calendar window
-      final picked = await showDateRangePicker(
-        context: context,
+      final picked = await PremiumDateRangeDialog.showRange(
+        context,
         firstDate: DateTime(now.year - 1, 1, 1),
         lastDate: DateTime(now.year + 1, 12, 31),
         initialDateRange: DateTimeRange(
           start: DateTime(now.year, now.month, 1),
           end: DateTime(now.year, now.month + 1, 0),
         ),
-        helpText: 'Select Transport Calendar Range',
+        title: 'Select Transport Calendar Range',
       );
       if (picked != null) {
         await widget.onReloadRange(
@@ -416,7 +418,7 @@ class _DateHeaderCard extends StatelessWidget {
         parsed.month == now.month &&
         parsed.day == now.day;
     final formattedDate = parsed != null
-        ? '${isToday ? 'Today, ' : ''}${DateFormat('dd MMM yyyy (EEE)').format(parsed)}'
+        ? '${isToday ? 'Today, ' : ''}${DateFormatter.formatDateWithWeekday(parsed)}'
         : day.date;
 
     Color statusBg = TransportTheme.greenSoft;

@@ -5,7 +5,7 @@ AI-powered tools use ChatGoogleGenerativeAI (Gemini) via langchain-google-genai.
 """
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from langchain_core.tools import tool
 from app.services.supabase_client import get_supabase
@@ -220,7 +220,7 @@ def get_teacher_tools(school_id: str) -> list:
             "grade": grade,
             "teacher_remarks": remarks,
             "graded_by": teacher_id,
-            "graded_at": datetime.now().isoformat(),
+            "graded_at": datetime.now(timezone.utc).isoformat(),
         }).eq("id", submission_id).eq("school_id", school_id).execute()
 
         return f"Submission graded! ✅\nMarks: {marks} | Grade: {grade}\nRemarks: {remarks}"

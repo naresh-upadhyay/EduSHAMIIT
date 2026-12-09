@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import '../models/calendar_models.dart';
 import '../providers/calendar_provider.dart';
+import '../../../utils/date_formatter.dart';
 
 class CalendarRightPanelWidget extends ConsumerWidget {
   final Function(ScheduleModel schedule) onSelectSchedule;
@@ -728,7 +729,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Due ${DateFormat('E, hh:mm a').format(item.startTime)}',
+                                'Due ${DateFormatter.formatCustom(item.startTime, 'E')}, ${DateFormatter.formatTime(item.startTime)}',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -905,7 +906,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                DateFormat('E, hh:mm a').format(s.startTime),
+                                '${DateFormatter.formatCustom(s.startTime, 'E')}, ${DateFormatter.formatTime(s.startTime)}',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,

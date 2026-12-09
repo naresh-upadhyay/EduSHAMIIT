@@ -882,7 +882,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
 
             // ─── 4. MAIN 3-COLUMN WORKSPACE ───
             Widget buildDocumentArea(bool isWide, {required bool shrinkWrap}) {
-              if (state.isLoading) {
+              if (state.isLoading && state.documents.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 48),
                   child: Center(
@@ -899,11 +899,23 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   child: _buildEmptyState(context, state, textPrimary, textMuted),
                 );
               }
-              return state.isGridView
+              final content = state.isGridView
                   ? _buildGridView(context, state, isDark, isWide,
                       shrinkWrap: shrinkWrap)
                   : _buildTableView(context, state, cardBg, borderCol,
                       textPrimary, textMuted, isWide);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
+                children: [
+                  if (state.isLoading)
+                    const LinearProgressIndicator(
+                      minHeight: 2.5,
+                      backgroundColor: Colors.transparent,
+                    ),
+                  if (shrinkWrap) content else Expanded(child: content),
+                ],
+              );
             }
 
             if (isMobileLayout) {
@@ -1759,11 +1771,15 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                 fontSize: 12,
                 color: textPrimary,
               ),
-              sortColumnIndex: (state.sortBy == 'name'
-                  ? 1
-                  : (state.sortBy == 'owner'
-                      ? 4
-                      : (state.sortBy == 'size' ? 5 : null))),
+              sortColumnIndex: switch (state.sortBy) {
+                'name' => 1,
+                'file_type' => 2,
+                'category' => 3,
+                'owner' => 4,
+                'file_size' || 'size' => 5,
+                'status' => 6,
+                _ => null,
+              },
               sortAscending: state.sortOrder == 'asc',
               dataRowColor: WidgetStateProperty.resolveWith<Color?>((states) {
                 if (states.contains(WidgetState.selected)) {
@@ -1809,13 +1825,21 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       .setSort('name', order: asc ? 'asc' : 'desc'),
                 ),
                 DataColumn(
-                    label: Text('File Type',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: textPrimary))),
+                  label: Text('File Type',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: textPrimary)),
+                  onSort: (_, asc) => ref
+                      .read(documentsProvider.notifier)
+                      .setSort('file_type', order: asc ? 'asc' : 'desc'),
+                ),
                 DataColumn(
-                    label: Text('Category',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: textPrimary))),
+                  label: Text('Category',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: textPrimary)),
+                  onSort: (_, asc) => ref
+                      .read(documentsProvider.notifier)
+                      .setSort('category', order: asc ? 'asc' : 'desc'),
+                ),
                 DataColumn(
                   label: Text('Owner',
                       style: TextStyle(
@@ -1833,9 +1857,13 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       .setSort('file_size', order: asc ? 'asc' : 'desc'),
                 ),
                 DataColumn(
-                    label: Text('Status',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: textPrimary))),
+                  label: Text('Status',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: textPrimary)),
+                  onSort: (_, asc) => ref
+                      .read(documentsProvider.notifier)
+                      .setSort('status', order: asc ? 'asc' : 'desc'),
+                ),
                 DataColumn(
                     label: Text('Actions',
                         style: TextStyle(
@@ -1971,7 +1999,8 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                             icon: Icon(Icons.more_vert_rounded,
                                 size: 18, color: textMuted),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                             tooltip: 'All Actions',
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10)),

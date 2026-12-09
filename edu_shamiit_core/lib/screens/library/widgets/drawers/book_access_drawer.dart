@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/book_models.dart';
 import '../../providers/book_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 /// Librarian Drawer for Managing Digital Permissions and Reader Access for a Book
 class BookAccessDrawer extends ConsumerStatefulWidget {
@@ -336,7 +336,7 @@ class _BookAccessDrawerState extends ConsumerState<BookAccessDrawer> {
           if (perm.expiresAt != null) ...[
             const SizedBox(height: 8),
             Text(
-              'Expires: ${DateFormat('dd MMM yyyy').format(perm.expiresAt!)}',
+              'Expires: ${DateFormatter.formatDate(perm.expiresAt!)}',
               style: TextStyle(
                   fontSize: 11,
                   color: isDark

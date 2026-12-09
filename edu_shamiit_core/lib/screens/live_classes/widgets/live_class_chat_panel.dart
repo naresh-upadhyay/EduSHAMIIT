@@ -9,6 +9,7 @@ import '../services/in_app_live_room_service.dart';
 import 'share_meeting_dialog.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/role_provider.dart';
+import '../../../utils/date_formatter.dart';
 
 class LiveClassChatPanel extends ConsumerStatefulWidget {
   final List<LiveParticipant>? participants;
@@ -77,7 +78,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                   .read(liveClassManagementProvider)
                   .conductSessionData
                   ?.activeSession
-                  .id ??
+                  ?.id ??
               ref
                   .read(liveClassManagementProvider)
                   .joinDashboard
@@ -102,7 +103,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                   .read(liveClassManagementProvider)
                   .conductSessionData
                   ?.activeSession
-                  .id ??
+                  ?.id ??
               ref
                   .read(liveClassManagementProvider)
                   .joinDashboard
@@ -159,7 +160,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                     .read(liveClassManagementProvider)
                     .conductSessionData
                     ?.activeSession
-                    .id ??
+                    ?.id ??
                 ref
                     .read(liveClassManagementProvider)
                     .joinDashboard
@@ -177,7 +178,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                     .read(liveClassManagementProvider)
                     .conductSessionData
                     ?.activeSession
-                    .id ??
+                    ?.id ??
                 ref
                     .read(liveClassManagementProvider)
                     .joinDashboard
@@ -462,9 +463,14 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
       selectedDetails: state.selectedMyClassDetails,
       activeCount: activeCount,
     );
+    final eng = state.conductSessionData?.engagement;
+    final overall = eng?.overallScore ?? 0;
+    final interaction = eng?.interactionPct ?? 0;
+    final poll = eng?.pollResponsePct ?? 0;
+    final contentFocus = eng?.contentFocusPct ?? 0;
     final pct = maxCap > 0
         ? ((activeCount / maxCap) * 100).toStringAsFixed(1)
-        : '100.0';
+        : '0.0';
 
     showDialog(
       context: context,
@@ -499,18 +505,18 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
               ),
               const SizedBox(height: 14),
               _buildMetricDetailRow('Overall Engagement Index',
-                  '92% (High Retention)', const Color(0xFF10B981), isDark),
+                  '$overall% (${overall >= 80 ? 'High Retention' : overall > 0 ? 'Active' : 'Idle'})', const Color(0xFF10B981), isDark),
               _buildMetricDetailRow(
                   'Active Video Viewers',
                   '$activeCount of $maxCap Targeted ($pct%)',
                   const Color(0xFF3B82F6),
                   isDark),
               _buildMetricDetailRow('Live Q&A & Chat Participation',
-                  '88% Involved', const Color(0xFF06B6D4), isDark),
-              _buildMetricDetailRow('Concept Poll Response Rate', '95%',
+                  '$interaction% Involved', const Color(0xFF06B6D4), isDark),
+              _buildMetricDetailRow('Concept Poll Response Rate', '$poll%',
                   const Color(0xFFF59E0B), isDark),
               _buildMetricDetailRow('Attention / Screen Focus',
-                  '93% In-App Duration', const Color(0xFF8B5CF6), isDark),
+                  '$contentFocus% In-App Duration', const Color(0xFF8B5CF6), isDark),
             ],
           ),
         ),
@@ -567,7 +573,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                     roomService.currentUserName != 'User'
                 ? roomService.currentUserName
                 : 'Participant'));
-    final trueHostId = conductData?.activeSession.teacherId?.trim() ?? '';
+    final trueHostId = conductData?.activeSession?.teacherId?.trim() ?? '';
     final rawLocalRole = (user?['role'] as String?)?.trim().isNotEmpty == true
         ? (user!['role'] as String).trim()
         : (roomService.currentUserRole.isNotEmpty
@@ -1246,7 +1252,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                               icon: const Icon(Icons.more_vert,
                                   size: 15, color: Color(0xFF94A3B8)),
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
+                              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
                               color: isDark
                                   ? const Color(0xFF1E2235)
                                   : Colors.white,
@@ -1339,7 +1345,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                                       .read(liveClassManagementProvider)
                                       .conductSessionData
                                       ?.activeSession
-                                      .id;
+                                      ?.id;
                                   if (activeSessionId != null) {
                                     await ref
                                         .read(liveClassManagementProvider
@@ -1367,7 +1373,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                                       .read(liveClassManagementProvider)
                                       .conductSessionData
                                       ?.activeSession
-                                      .id;
+                                      ?.id;
                                   if (activeSessionId != null) {
                                     await ref
                                         .read(liveClassManagementProvider
@@ -1531,7 +1537,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
             .watch(liveClassManagementProvider)
             .conductSessionData
             ?.activeSession
-            .teacherId
+            ?.teacherId
             ?.trim() ??
         '';
     final role = roomService.currentUserRole.toLowerCase();
@@ -1548,11 +1554,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
         final isSenderHost =
             (trueHostId.isNotEmpty && msg.senderId == trueHostId) ||
                 msg.senderRole.toLowerCase() == 'host';
-        final dt = msg.time.toLocal();
-        final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-        final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-        final timeStr =
-            '${hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $ampm';
+        final timeStr = DateFormatter.formatTime(msg.time);
         return {
           'sender': isSenderHost ? '${msg.senderName} (Host)' : msg.senderName,
           'message': msg.text,
@@ -2636,11 +2638,11 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
     final state = ref.watch(liveClassManagementProvider);
     final eng = state.conductSessionData?.engagement;
 
-    final overall = eng?.overallScore ?? 92;
-    final active = eng?.activeParticipantsPct ?? 92;
-    final interaction = eng?.interactionPct ?? 88;
-    final poll = eng?.pollResponsePct ?? 95;
-    final contentFocus = eng?.contentFocusPct ?? 93;
+    final overall = eng?.overallScore ?? 0;
+    final active = eng?.activeParticipantsPct ?? 0;
+    final interaction = eng?.interactionPct ?? 0;
+    final poll = eng?.pollResponsePct ?? 0;
+    final contentFocus = eng?.contentFocusPct ?? 0;
 
     final cardBg = isDark ? const Color(0xFF181E30) : const Color(0xFFF8FAFC);
     final textPrimary =

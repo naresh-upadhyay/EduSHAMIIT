@@ -17,7 +17,8 @@ String getAdminWindowHrefImpl(String fallback) {
 
 void syncAdminTabUrlImpl(String path, int tabIndex) {
   try {
-    html.window.history.replaceState(null, '', '$path?tab=$tabIndex');
+    final cleanPath = path.split('?').first.split('#').first;
+    html.window.history.replaceState(null, '', '$cleanPath?tab=$tabIndex');
     html.window.dispatchEvent(html.CustomEvent('tab_changed'));
   } catch (_) {}
 }

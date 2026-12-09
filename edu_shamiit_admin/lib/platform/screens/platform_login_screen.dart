@@ -30,8 +30,8 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
   Future<void> _submit() async {
     final pAuth = ref.read(platformAuthProvider);
     if (pAuth.mfaRequired) {
-      if (_totpCtrl.text.trim().length != 6) {
-        showPlatformToast(context, 'Enter a valid 6-digit authenticator code', isError: true);
+      if (_totpCtrl.text.trim().length < 6) {
+        showPlatformToast(context, 'Enter a valid 6-digit authenticator code or backup code', isError: true);
         return;
       }
       final ok = await ref.read(platformAuthProvider.notifier).verifyMfa(_totpCtrl.text.trim());
@@ -185,13 +185,26 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                       ] else ...[
                         TextFormField(
                           controller: _totpCtrl,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
+                          maxLength: 16,
                           decoration: const InputDecoration(
-                            labelText: '6-Digit TOTP Code',
+                            counterText: '',
+                            labelText: 'Authenticator TOTP or Backup Code',
+                            hintText: '6-digit code or backup code',
                             prefixIcon: Icon(Icons.verified_user_outlined),
                           ),
                           onFieldSubmitted: (_) => _submit(),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: pAuth.isLoading
+                                ? null
+                                : () {
+                                    _totpCtrl.clear();
+                                    ref.read(platformAuthProvider.notifier).cancelMfa();
+                                  },
+                            child: const Text('Back to Password Login'),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 20),

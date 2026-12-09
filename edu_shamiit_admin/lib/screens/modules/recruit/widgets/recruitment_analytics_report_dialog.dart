@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import '../../../../core/file_download_helper.dart';
 import 'stage_details_dialog.dart';
 import 'job_openings_list_dialog.dart';
@@ -35,7 +36,7 @@ class _RecruitmentAnalyticsReportDialogState
     final buffer = StringBuffer();
     buffer.writeln('=== RECRUITMENT ANALYTICS & INSIGHTS REPORT ===');
     buffer.writeln(
-        'Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}');
+        'Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds: true)}');
     buffer.writeln('');
 
     // 1. Executive Summary KPIs

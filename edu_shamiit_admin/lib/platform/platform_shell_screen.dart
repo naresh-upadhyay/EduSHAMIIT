@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import '../core/admin_web_helper.dart';
 import 'platform_providers.dart';
 import 'platform_widgets.dart';
 
@@ -22,6 +26,7 @@ class _PlatformNavItem {
   final IconData icon;
   final String section;
   final String? permission;
+  final String keywords;
   final List<_PlatformSubNavItem> children;
 
   const _PlatformNavItem({
@@ -30,6 +35,7 @@ class _PlatformNavItem {
     required this.icon,
     required this.section,
     this.permission,
+    this.keywords = '',
     this.children = const [],
   });
 }
@@ -45,18 +51,40 @@ class PlatformShellScreen extends ConsumerStatefulWidget {
 class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   bool _collapsed = false;
   String _search = '';
   final Set<String> _expandedGroups = {};
+  final Set<String> _manuallyCollapsedGroups = {};
+  final Set<String> _collapsedSections = {};
+  StreamSubscription? _tabChangeSub;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _lastPlatformRoute;
+  String? _lastFullUri;
 
   static const List<_PlatformNavItem> _items = [
-    _PlatformNavItem(label: 'Platform Dashboard', route: '/platform/dashboard', icon: Icons.space_dashboard_rounded, section: 'COMMAND CENTER', permission: 'platform.dashboard.read'),
-    _PlatformNavItem(label: 'AI Intelligence Chat', route: '/platform/ai-chat', icon: Icons.smart_toy_rounded, section: 'COMMAND CENTER'),
+    // 1. COMMAND CENTER
+    _PlatformNavItem(
+      label: 'Platform Dashboard',
+      route: '/platform/dashboard',
+      icon: Icons.space_dashboard_rounded,
+      section: 'COMMAND CENTER',
+      permission: 'platform.dashboard.read',
+      keywords: 'overview kpi home summary metrics',
+    ),
+    _PlatformNavItem(
+      label: 'AI Intelligence Chat',
+      route: '/platform/ai-chat',
+      icon: Icons.smart_toy_rounded,
+      section: 'COMMAND CENTER',
+      keywords: 'assistant copilot insights ai prompt',
+    ),
     _PlatformNavItem(
       label: 'Work Management',
       route: '/platform/work/board',
       icon: Icons.view_kanban_rounded,
       section: 'COMMAND CENTER',
+      keywords: 'tasks jira sprint board kanban issues xp',
       children: [
         _PlatformSubNavItem(label: 'Board', route: '/platform/work/board'),
         _PlatformSubNavItem(label: 'List', route: '/platform/work/list'),
@@ -65,32 +93,126 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         _PlatformSubNavItem(label: 'Team', route: '/platform/work/team'),
       ],
     ),
-    _PlatformNavItem(label: 'Operations Calendar', route: '/platform/calendar', icon: Icons.calendar_month_rounded, section: 'COMMAND CENTER'),
-    _PlatformNavItem(label: 'Team Messages', route: '/platform/messages', icon: Icons.chat_bubble_outline_rounded, section: 'COMMAND CENTER'),
-    _PlatformNavItem(label: 'School Directory', route: '/platform/schools', icon: Icons.apartment_rounded, section: 'TENANT ECOSYSTEM', permission: 'platform.schools.read'),
-    _PlatformNavItem(label: 'Register School', route: '/platform/schools/register', icon: Icons.add_business_rounded, section: 'TENANT ECOSYSTEM', permission: 'platform.schools.create'),
+    _PlatformNavItem(
+      label: 'Operations Calendar',
+      route: '/platform/calendar',
+      icon: Icons.calendar_month_rounded,
+      section: 'COMMAND CENTER',
+      keywords: 'events schedule reminders dates',
+    ),
+    _PlatformNavItem(
+      label: 'Team Messages',
+      route: '/platform/messages',
+      icon: Icons.chat_bubble_outline_rounded,
+      section: 'COMMAND CENTER',
+      keywords: 'chat direct messaging inbox',
+    ),
+
+    // 2. TENANTS & MODULES
+    _PlatformNavItem(
+      label: 'School Directory',
+      route: '/platform/schools',
+      icon: Icons.apartment_rounded,
+      section: 'TENANTS & MODULES',
+      permission: 'platform.schools.read',
+      keywords: 'institutions tenants schools 360 directory',
+    ),
+    _PlatformNavItem(
+      label: 'Register School',
+      route: '/platform/schools/register',
+      icon: Icons.add_business_rounded,
+      section: 'TENANTS & MODULES',
+      permission: 'platform.schools.create',
+      keywords: 'onboard provision new school invite',
+    ),
+    _PlatformNavItem(
+      label: 'Module Management',
+      route: '/platform/modules?tab=0',
+      icon: Icons.extension_rounded,
+      section: 'TENANTS & MODULES',
+      permission: 'platform.modules.read',
+      keywords: 'features plugins entitlements categories requests',
+      children: [
+        _PlatformSubNavItem(label: 'All Modules', route: '/platform/modules?tab=0'),
+        _PlatformSubNavItem(label: 'Module Categories', route: '/platform/modules?tab=1'),
+        _PlatformSubNavItem(label: 'Assign Modules', route: '/platform/modules?tab=2'),
+        _PlatformSubNavItem(label: 'Module Requests', route: '/platform/modules?tab=3'),
+      ],
+    ),
+
+    // 3. REVENUE & BILLING
     _PlatformNavItem(
       label: 'Subscriptions & Billing',
       route: '/platform/subscriptions',
       icon: Icons.workspace_premium_rounded,
-      section: 'SAAS BILLING & REVENUE',
+      section: 'REVENUE & BILLING',
       permission: 'platform.subscriptions.read',
+      keywords: 'plans pricing mrr arr invoices payments razorpay gst',
       children: [
         _PlatformSubNavItem(label: 'Subscription Plans', route: '/platform/subscriptions/plans'),
         _PlatformSubNavItem(label: 'School Subscriptions', route: '/platform/subscriptions'),
         _PlatformSubNavItem(label: 'Billing & Invoices', route: '/platform/billing'),
       ],
     ),
-    _PlatformNavItem(label: 'SaaS Analytics', route: '/platform/analytics', icon: Icons.trending_up_rounded, section: 'SAAS BILLING & REVENUE', permission: 'platform.analytics.read'),
-    _PlatformNavItem(label: 'Support Sessions', route: '/platform/support-sessions', icon: Icons.admin_panel_settings_rounded, section: 'SUPPORT & ACCESS', permission: 'platform.support.read'),
-    _PlatformNavItem(label: 'Support Tickets', route: '/platform/tickets', icon: Icons.support_agent_rounded, section: 'SUPPORT & ACCESS', permission: 'platform.tickets.read'),
-    _PlatformNavItem(label: 'Platform Users', route: '/platform/users', icon: Icons.badge_rounded, section: 'GOVERNANCE & COMPLIANCE', permission: 'platform.users.read'),
+    _PlatformNavItem(
+      label: 'SaaS Analytics',
+      route: '/platform/analytics',
+      icon: Icons.trending_up_rounded,
+      section: 'REVENUE & BILLING',
+      permission: 'platform.analytics.read',
+      keywords: 'revenue telemetry growth churn usage metrics',
+    ),
+
+    // 4. SUPPORT & COMMS
+    _PlatformNavItem(
+      label: 'Support Sessions',
+      route: '/platform/support-sessions',
+      icon: Icons.admin_panel_settings_rounded,
+      section: 'SUPPORT & COMMS',
+      permission: 'platform.support.read',
+      keywords: 'impersonation remote troubleshooting session',
+    ),
+    _PlatformNavItem(
+      label: 'IT Support Helpdesk',
+      route: '/platform/tickets',
+      icon: Icons.support_agent_rounded,
+      section: 'SUPPORT & COMMS',
+      permission: 'platform.tickets.read',
+      keywords: 'tickets sla issues support desk',
+    ),
+    _PlatformNavItem(
+      label: 'Announcements',
+      route: '/platform/announcements',
+      icon: Icons.campaign_rounded,
+      section: 'SUPPORT & COMMS',
+      permission: 'platform.notifications.read',
+      keywords: 'broadcast circulars updates notices',
+    ),
+    _PlatformNavItem(
+      label: 'Alerts & Notifications',
+      route: '/platform/notifications',
+      icon: Icons.notifications_active_rounded,
+      section: 'SUPPORT & COMMS',
+      permission: 'platform.notifications.read',
+      keywords: 'alerts system notifications push warnings',
+    ),
+
+    // 5. GOVERNANCE & SECURITY
+    _PlatformNavItem(
+      label: 'Platform Users',
+      route: '/platform/users',
+      icon: Icons.badge_rounded,
+      section: 'GOVERNANCE & SECURITY',
+      permission: 'platform.users.read',
+      keywords: 'staff admins team accounts users',
+    ),
     _PlatformNavItem(
       label: 'Roles & Permissions',
       route: '/platform/roles?tab=0',
       icon: Icons.verified_user_rounded,
-      section: 'GOVERNANCE & COMPLIANCE',
+      section: 'GOVERNANCE & SECURITY',
       permission: 'platform.roles.read',
+      keywords: 'rbac access control hierarchy matrix overrides',
       children: [
         _PlatformSubNavItem(label: 'Roles', route: '/platform/roles?tab=0'),
         _PlatformSubNavItem(label: 'Role Hierarchy', route: '/platform/roles?tab=1'),
@@ -99,13 +221,13 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         _PlatformSubNavItem(label: 'User Overrides', route: '/platform/roles?tab=4'),
       ],
     ),
-    _PlatformNavItem(label: 'Audit Logs', route: '/platform/audit-logs', icon: Icons.policy_rounded, section: 'GOVERNANCE & COMPLIANCE', permission: 'platform.audit.read'),
     _PlatformNavItem(
       label: 'Legal & Compliance',
       route: '/platform/compliance/documents',
       icon: Icons.gavel_rounded,
-      section: 'GOVERNANCE & COMPLIANCE',
+      section: 'GOVERNANCE & SECURITY',
       permission: 'platform.compliance.read',
+      keywords: 'dpdp gdpr legal agreements retention breaches ropa',
       children: [
         _PlatformSubNavItem(label: 'Legal Documents', route: '/platform/compliance/documents'),
         _PlatformSubNavItem(label: 'School Acceptances', route: '/platform/compliance/agreements'),
@@ -114,18 +236,47 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         _PlatformSubNavItem(label: 'Sub-processors & RoPA', route: '/platform/compliance/governance'),
       ],
     ),
-    _PlatformNavItem(label: 'Infra Monitor', route: '/platform/infra', icon: Icons.dns_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.dashboard.read'),
-    _PlatformNavItem(label: 'API Gateway', route: '/platform/apis', icon: Icons.hub_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.configuration.read'),
-    _PlatformNavItem(label: 'Vault Secrets', route: '/platform/vault', icon: Icons.vpn_key_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.security.read'),
-    _PlatformNavItem(label: 'Announcements', route: '/platform/announcements', icon: Icons.campaign_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.notifications.read'),
-    _PlatformNavItem(label: 'Platform Notifications', route: '/platform/notifications', icon: Icons.notifications_active_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.notifications.read'),
-    _PlatformNavItem(label: 'Lookup Management', route: '/platform/lookups', icon: Icons.tune_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.configuration.read'),
+    _PlatformNavItem(
+      label: 'Audit Logs',
+      route: '/platform/audit-logs',
+      icon: Icons.policy_rounded,
+      section: 'GOVERNANCE & SECURITY',
+      permission: 'platform.audit.read',
+      keywords: 'security trail activity forensic logs',
+    ),
+    _PlatformNavItem(
+      label: 'Vault Secrets',
+      route: '/platform/vault',
+      icon: Icons.vpn_key_rounded,
+      section: 'GOVERNANCE & SECURITY',
+      permission: 'platform.security.read',
+      keywords: 'keys credentials secrets encryption',
+    ),
+
+    // 6. INFRASTRUCTURE & CONFIG
+    _PlatformNavItem(
+      label: 'Infra Monitor',
+      route: '/platform/infra',
+      icon: Icons.dns_rounded,
+      section: 'INFRASTRUCTURE & CONFIG',
+      permission: 'platform.dashboard.read',
+      keywords: 'docker containers cpu ram server health logs',
+    ),
+    _PlatformNavItem(
+      label: 'API Gateway',
+      route: '/platform/apis',
+      icon: Icons.hub_rounded,
+      section: 'INFRASTRUCTURE & CONFIG',
+      permission: 'platform.configuration.read',
+      keywords: 'endpoints webhooks rate limit telemetry',
+    ),
     _PlatformNavItem(
       label: 'Data & Backups',
       route: '/platform/data-management',
       icon: Icons.storage_rounded,
-      section: 'INFRASTRUCTURE & OPS',
+      section: 'INFRASTRUCTURE & CONFIG',
       permission: 'platform.data.read',
+      keywords: 'backup restore storage deletion rls isolation',
       children: [
         _PlatformSubNavItem(label: 'School Storage', route: '/platform/data-management'),
         _PlatformSubNavItem(label: 'Backup Monitoring', route: '/platform/backups'),
@@ -133,8 +284,31 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         _PlatformSubNavItem(label: 'Isolation Monitor', route: '/platform/data-management/integrity'),
       ],
     ),
-    _PlatformNavItem(label: 'Global Configuration', route: '/platform/config', icon: Icons.settings_suggest_rounded, section: 'INFRASTRUCTURE & OPS', permission: 'platform.configuration.read'),
-    _PlatformNavItem(label: 'My Profile & Theme', route: '/platform/profile', icon: Icons.person_rounded, section: 'INFRASTRUCTURE & OPS'),
+    _PlatformNavItem(
+      label: 'Lookup Management',
+      route: '/platform/lookups',
+      icon: Icons.tune_rounded,
+      section: 'INFRASTRUCTURE & CONFIG',
+      permission: 'platform.configuration.read',
+      keywords: 'enums master values dropdowns config',
+    ),
+    _PlatformNavItem(
+      label: 'Global Configuration',
+      route: '/platform/config',
+      icon: Icons.settings_suggest_rounded,
+      section: 'INFRASTRUCTURE & CONFIG',
+      permission: 'platform.configuration.read',
+      keywords: 'settings timezone security email integrations dr',
+    ),
+
+    // 7. ACCOUNT
+    _PlatformNavItem(
+      label: 'My Profile & Theme',
+      route: '/platform/profile',
+      icon: Icons.person_rounded,
+      section: 'ACCOUNT',
+      keywords: 'account mfa password dark light theme',
+    ),
   ];
 
   @override
@@ -142,6 +316,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     super.initState();
     ApiService.isPlatformMode = true;
     ApiService.platformUser = ref.read(platformAuthProvider).user;
+    if (kIsWeb) {
+      _tabChangeSub = listenAdminTabChanged(() {
+        if (mounted) setState(() {});
+      });
+    }
+    _tabSyncSub = tabSyncStream.listen((_) {
+      if (mounted) setState(() {});
+    });
     Future.microtask(() {
       ref.read(platformLookupsProvider.notifier).load();
       final authState = ref.read(platformAuthProvider);
@@ -158,17 +340,31 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
 
   @override
   void dispose() {
+    _tabChangeSub?.cancel();
+    _tabSyncSub?.cancel();
     _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   bool _matchesRoute(String fullUri, String location, String targetRoute) {
+    final effectiveUriStr = kIsWeb ? getAdminWindowHref(fullUri) : fullUri;
     if (targetRoute.contains('?')) {
       final parsedTarget = Uri.parse(targetRoute);
-      final parsedCurrent = Uri.parse(fullUri);
-      if (parsedCurrent.path != parsedTarget.path) return false;
+      final parsedRouter = Uri.parse(fullUri);
+      final parsedWin = Uri.tryParse(effectiveUriStr);
+      final effectivePath = parsedRouter.path;
+      if (effectivePath != parsedTarget.path) return false;
       final targetTab = parsedTarget.queryParameters['tab'] ?? '0';
-      final currTab = parsedCurrent.queryParameters['tab'] ?? '0';
+      final syncedTab = getLastSyncedTab(parsedTarget.path);
+      String currTab;
+      if (syncedTab != null) {
+        currTab = '$syncedTab';
+      } else if (parsedWin != null && parsedWin.path == parsedTarget.path && parsedWin.queryParameters['tab'] != null) {
+        currTab = parsedWin.queryParameters['tab']!;
+      } else {
+        currTab = parsedRouter.queryParameters['tab'] ?? '0';
+      }
       return targetTab == currTab;
     }
     if (targetRoute == '/platform/work/board' && location == '/platform/work') {
@@ -176,6 +372,10 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     }
     if (location == targetRoute) return true;
     if (targetRoute == '/platform/analytics' && location.startsWith('/platform/analytics')) {
+      return true;
+    }
+    if (targetRoute == '/platform/tickets' &&
+        (location == '/platform/support' || location.startsWith('/platform/tickets'))) {
       return true;
     }
     if (targetRoute == '/platform/schools' &&
@@ -195,6 +395,147 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       return _matchesRoute(fullUri, location, item.route);
     }
     return item.children.any((c) => _matchesRoute(fullUri, location, c.route));
+  }
+
+  bool _isGroupExpanded(_PlatformNavItem item, bool groupActive) {
+    if (_search.isNotEmpty) return true;
+    if (_manuallyCollapsedGroups.contains(item.label)) return false;
+    return groupActive || _expandedGroups.contains(item.label);
+  }
+
+  void _toggleGroup(String label, bool currentlyExpanded) {
+    setState(() {
+      if (currentlyExpanded) {
+        _expandedGroups.remove(label);
+        _manuallyCollapsedGroups.add(label);
+      } else {
+        _manuallyCollapsedGroups.remove(label);
+        _expandedGroups.add(label);
+      }
+    });
+  }
+
+  Future<void> _showCollapsedFlyout(
+    BuildContext tileCtx,
+    _PlatformNavItem item,
+    String fullUri,
+    String location,
+    Color primary,
+    bool isDark,
+  ) async {
+    final box = tileCtx.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final offset = box.localToGlobal(Offset.zero);
+    final size = box.size;
+    final screenSize = MediaQuery.sizeOf(context);
+    final position = RelativeRect.fromLTRB(
+      offset.dx + size.width + 10,
+      offset.dy,
+      screenSize.width - (offset.dx + size.width + 260),
+      screenSize.height - offset.dy - 40,
+    );
+
+    final action = await showMenu<String>(
+      context: context,
+      position: position,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: isDark ? const Color(0xFF0F172A) : Colors.white,
+      items: [
+        PopupMenuItem<String>(
+          enabled: false,
+          height: 34,
+          child: Row(
+            children: [
+              Icon(item.icon, size: 15, color: primary),
+              const SizedBox(width: 8),
+              Text(
+                item.label,
+                style: GoogleFonts.outfit(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(height: 6),
+        for (final sub in item.children)
+          PopupMenuItem<String>(
+            value: 'go:${sub.route}',
+            height: 36,
+            child: Builder(
+              builder: (_) {
+                final active = _matchesRoute(fullUri, location, sub.route);
+                return Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: active ? primary : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        sub.label,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12.5,
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                          color: active ? primary : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        const PopupMenuDivider(height: 6),
+        PopupMenuItem<String>(
+          value: 'expand:${item.label}',
+          height: 34,
+          child: Row(
+            children: [
+              Icon(Icons.open_in_full_rounded, size: 14, color: primary),
+              const SizedBox(width: 8),
+              Text(
+                'Expand Sidebar',
+                style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: primary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (!mounted || action == null) return;
+    if (action.startsWith('expand:')) {
+      final lbl = action.substring('expand:'.length);
+      setState(() {
+        _collapsed = false;
+        _manuallyCollapsedGroups.remove(lbl);
+        _expandedGroups.add(lbl);
+      });
+    } else if (action.startsWith('go:')) {
+      final targetRoute = action.substring('go:'.length);
+      _navigateSubRoute(item.label, targetRoute);
+    }
+  }
+
+  void _navigateSubRoute(String groupLabel, String route) {
+    setState(() {
+      _manuallyCollapsedGroups.remove(groupLabel);
+      _expandedGroups.add(groupLabel);
+    });
+    if (route.contains('?tab=')) {
+      final u = Uri.parse(route);
+      final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
+      syncAdminTabUrl(u.path, tIdx);
+    }
+    context.go(route);
   }
 
   String _currentPageLabel(String fullUri, String location) {
@@ -226,317 +567,655 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     final uri = GoRouterState.of(context).uri;
     final location = uri.path;
     final fullUri = uri.toString();
+    if (_lastPlatformRoute != location) {
+      _lastPlatformRoute = location;
+      clearSyncedTabsExcept(location);
+    }
+    if (_lastFullUri != fullUri) {
+      _lastFullUri = fullUri;
+      for (final it in _items) {
+        if (it.children.isNotEmpty && _groupHasMatch(it, fullUri, location)) {
+          _manuallyCollapsedGroups.remove(it.label);
+        }
+      }
+    }
 
     final visibleItems = _items.where((it) {
       if (it.permission != null && !pAuth.hasPermission(it.permission!)) return false;
       if (_search.isNotEmpty) {
         final q = _search.toLowerCase();
-        final parentHit = it.label.toLowerCase().contains(q);
+        final parentHit = it.label.toLowerCase().contains(q) ||
+            it.section.toLowerCase().contains(q) ||
+            it.keywords.toLowerCase().contains(q);
         final childHit = it.children.any((c) => c.label.toLowerCase().contains(q));
         if (!parentHit && !childHit) return false;
       }
       return true;
     }).toList();
 
+    final visibleGroupLabels = visibleItems
+        .where((i) => i.children.isNotEmpty)
+        .map((i) => i.label)
+        .toList();
+    final anyGroupExpanded = visibleItems.any(
+      (i) => i.children.isNotEmpty && _isGroupExpanded(i, _groupHasMatch(i, fullUri, location)),
+    );
+
     Widget buildSidebar({bool inDrawer = false}) {
-      final width = inDrawer ? 280.0 : (_collapsed ? 74.0 : 268.0);
+      final targetWidth = inDrawer ? 284.0 : (_collapsed ? 74.0 : 272.0);
       final grouped = <String, List<_PlatformNavItem>>{};
       for (final item in visibleItems) {
         grouped.putIfAbsent(item.section, () => []).add(item);
       }
 
-      return Container(
-        width: width,
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        width: targetWidth,
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF090E1A) : Colors.white,
           border: Border(
             right: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
           ),
         ),
-        child: Column(
-          children: [
-            Container(
-              height: 62,
-              padding: EdgeInsets.symmetric(horizontal: _collapsed && !inDrawer ? 12 : 16),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [primary, accentEnd]),
-                      borderRadius: BorderRadius.circular(10),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final effectiveCollapsed = !inDrawer && (_collapsed || constraints.maxWidth < 195);
+            return Column(
+              children: [
+                // Sidebar Header (stacked clean rail when collapsed, single-row when expanded)
+                Container(
+                  constraints: const BoxConstraints(minHeight: 62),
+                  padding: effectiveCollapsed
+                      ? const EdgeInsets.symmetric(horizontal: 8, vertical: 10)
+                      : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
                     ),
-                    child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
                   ),
-                  if (!_collapsed || inDrawer) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('EduSHAMIIT Cloud', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15)),
-                          Text('Platform Owner', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11, color: primary, fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (!inDrawer)
-                    IconButton(
-                      tooltip: _collapsed ? 'Expand sidebar' : 'Collapse sidebar',
-                      icon: Icon(_collapsed ? Icons.chevron_right : Icons.chevron_left, size: 18),
-                      onPressed: () => setState(() => _collapsed = !_collapsed),
-                    ),
-                ],
-              ),
-            ),
-            if (!_collapsed || inDrawer)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _search = v),
-                  style: GoogleFonts.dmSans(fontSize: 12.5),
-                  decoration: InputDecoration(
-                    hintText: 'Search platform modules...',
-                    prefixIcon: const Icon(Icons.search, size: 16),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
+                  child: effectiveCollapsed
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Tooltip(
+                              message: 'EduSHAMIIT Cloud • Expand sidebar (Ctrl+B)',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => setState(() => _collapsed = false),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: [primary, accentEnd]),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Tooltip(
+                              message: 'Expand sidebar (Ctrl+B)',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(() => _collapsed = false),
+                                child: Container(
+                                  width: 44,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? const Color(0xFF111827) : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.keyboard_double_arrow_right_rounded,
+                                    size: 16,
+                                    color: primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(colors: [primary, accentEnd]),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'EduSHAMIIT Cloud',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15),
+                                  ),
+                                  Text(
+                                    'Platform Owner',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.dmSans(fontSize: 11, color: primary, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Tooltip(
+                              message: inDrawer ? 'Close drawer' : 'Collapse sidebar (Ctrl+B)',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  if (inDrawer) {
+                                    Navigator.of(context).pop();
+                                  } else {
+                                    setState(() => _collapsed = true);
+                                  }
+                                },
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? const Color(0xFF111827) : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(
+                                    inDrawer ? Icons.close_rounded : Icons.keyboard_double_arrow_left_rounded,
+                                    size: 17,
+                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
-              ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                children: [
-                  for (final entry in grouped.entries) ...[
-                    if (!_collapsed || inDrawer)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-                        child: Text(
-                          entry.key,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.1,
-                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+
+                // Quick Search & Expand/Collapse All Bar
+                if (!effectiveCollapsed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _searchCtrl,
+                          focusNode: _searchFocus,
+                          onChanged: (v) => setState(() => _search = v),
+                          style: GoogleFonts.dmSans(fontSize: 12.5),
+                          decoration: InputDecoration(
+                            hintText: 'Search modules... (Ctrl+K)',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                            suffixIcon: _search.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(Icons.close_rounded, size: 15),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _search = '');
+                                    },
+                                  )
+                                : null,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide(
+                                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    for (final item in entry.value)
-                      if (item.children.isNotEmpty)
-                        Builder(builder: (context) {
-                          final groupActive = _groupHasMatch(item, fullUri, location);
-                          final isExpanded = _search.isNotEmpty || groupActive || _expandedGroups.contains(item.label);
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        if (visibleGroupLabels.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              children: [
+                                Text(
+                                  '${visibleItems.length} modules',
+                                  style: GoogleFonts.dmSans(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                  ),
+                                ),
+                                const Spacer(),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () {
+                                    setState(() {
+                                      if (anyGroupExpanded) {
+                                        _expandedGroups.clear();
+                                        _manuallyCollapsedGroups.addAll(visibleGroupLabels);
+                                      } else {
+                                        _manuallyCollapsedGroups.clear();
+                                        _expandedGroups.addAll(visibleGroupLabels);
+                                      }
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          anyGroupExpanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
+                                          size: 13,
+                                          color: primary,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          anyGroupExpanded ? 'Collapse menus' : 'Expand menus',
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                // Navigation Sections
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.symmetric(horizontal: effectiveCollapsed ? 8 : 10, vertical: 6),
+                    children: [
+                      if (grouped.isEmpty && !effectiveCollapsed)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 12),
+                          child: Column(
                             children: [
+                              Icon(
+                                Icons.search_off_rounded,
+                                size: 28,
+                                color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'No modules match "$_search"',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 12,
+                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      for (final entry in grouped.entries) ...[
+                        if (!effectiveCollapsed)
+                          Builder(
+                            builder: (_) {
+                              final sectionCollapsed =
+                                  _search.isEmpty && _collapsedSections.contains(entry.key);
+                              final sectionActive =
+                                  entry.value.any((it) => _groupHasMatch(it, fullUri, location));
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () {
+                                  setState(() {
+                                    if (sectionCollapsed) {
+                                      _collapsedSections.remove(entry.key);
+                                    } else {
+                                      _collapsedSections.add(entry.key);
+                                    }
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(8, 10, 6, 4),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          entry.key,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 1.05,
+                                            color: sectionActive
+                                                ? primary
+                                                : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(
+                                        sectionCollapsed
+                                            ? Icons.keyboard_arrow_right_rounded
+                                            : Icons.keyboard_arrow_down_rounded,
+                                        size: 14,
+                                        color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+                            child: Divider(
+                              height: 1,
+                              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                        if (effectiveCollapsed ||
+                            _search.isNotEmpty ||
+                            !_collapsedSections.contains(entry.key))
+                          for (final item in entry.value)
+                            if (item.children.isNotEmpty)
+                              Builder(builder: (tileCtx) {
+                                final groupActive = _groupHasMatch(item, fullUri, location);
+                                final isExpanded = _isGroupExpanded(item, groupActive);
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 2),
+                                      child: _NavTile(
+                                        item: item,
+                                        collapsed: effectiveCollapsed,
+                                        selected: groupActive && (!isExpanded || effectiveCollapsed),
+                                        trailing: !effectiveCollapsed
+                                            ? _GroupChevronButton(
+                                                isExpanded: isExpanded,
+                                                isActive: groupActive,
+                                                isDark: isDark,
+                                                primary: primary,
+                                                onToggle: () => _toggleGroup(item.label, isExpanded),
+                                              )
+                                            : null,
+                                        onTap: () {
+                                          if (effectiveCollapsed) {
+                                            _showCollapsedFlyout(
+                                              tileCtx,
+                                              item,
+                                              fullUri,
+                                              location,
+                                              primary,
+                                              isDark,
+                                            );
+                                            return;
+                                          }
+                                          if (_matchesRoute(fullUri, location, item.route)) {
+                                            _toggleGroup(item.label, isExpanded);
+                                          } else {
+                                            _manuallyCollapsedGroups.remove(item.label);
+                                            _expandedGroups.add(item.label);
+                                            if (item.route.contains('?tab=')) {
+                                              final u = Uri.parse(item.route);
+                                              final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
+                                              syncAdminTabUrl(u.path, tIdx);
+                                            }
+                                            setState(() {});
+                                            context.go(item.route);
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                    if (!effectiveCollapsed)
+                                      AnimatedSize(
+                                        duration: const Duration(milliseconds: 180),
+                                        curve: Curves.easeOutCubic,
+                                        alignment: Alignment.topCenter,
+                                        child: isExpanded
+                                            ? Container(
+                                                margin: const EdgeInsets.only(left: 19, bottom: 4),
+                                                padding: const EdgeInsets.only(left: 12),
+                                                decoration: BoxDecoration(
+                                                  border: Border(
+                                                    left: BorderSide(
+                                                      color: groupActive
+                                                          ? primary.withValues(alpha: 0.45)
+                                                          : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                                                      width: 1.5,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    for (final sub in item.children)
+                                                      if (_search.isEmpty ||
+                                                          sub.label.toLowerCase().contains(_search.toLowerCase()) ||
+                                                          item.label.toLowerCase().contains(_search.toLowerCase()) ||
+                                                          item.keywords.toLowerCase().contains(_search.toLowerCase()))
+                                                        Builder(builder: (context) {
+                                                          final subSelected =
+                                                              _matchesRoute(fullUri, location, sub.route);
+                                                          return InkWell(
+                                                            onTap: () {
+                                                              if (inDrawer) Navigator.pop(context);
+                                                              _navigateSubRoute(item.label, sub.route);
+                                                            },
+                                                            borderRadius: BorderRadius.circular(8),
+                                                            child: Container(
+                                                              width: double.infinity,
+                                                              margin: const EdgeInsets.symmetric(vertical: 1.5),
+                                                              padding: const EdgeInsets.symmetric(
+                                                                  horizontal: 10, vertical: 7),
+                                                              decoration: BoxDecoration(
+                                                                color: subSelected
+                                                                    ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
+                                                                    : Colors.transparent,
+                                                                borderRadius: BorderRadius.circular(8),
+                                                              ),
+                                                              child: Row(
+                                                                children: [
+                                                                  Container(
+                                                                    width: 5,
+                                                                    height: 5,
+                                                                    decoration: BoxDecoration(
+                                                                      shape: BoxShape.circle,
+                                                                      color: subSelected
+                                                                          ? primary
+                                                                          : (isDark
+                                                                              ? const Color(0xFF475569)
+                                                                              : const Color(0xFFCBD5E1)),
+                                                                    ),
+                                                                  ),
+                                                                  const SizedBox(width: 8),
+                                                                  Expanded(
+                                                                    child: Text(
+                                                                      sub.label,
+                                                                      maxLines: 1,
+                                                                      overflow: TextOverflow.ellipsis,
+                                                                      style: GoogleFonts.dmSans(
+                                                                        fontSize: 12.2,
+                                                                        fontWeight: subSelected
+                                                                            ? FontWeight.w700
+                                                                            : FontWeight.w500,
+                                                                        color: subSelected
+                                                                            ? (isDark
+                                                                                ? Colors.white
+                                                                                : Color.lerp(
+                                                                                    primary, Colors.black, 0.3))
+                                                                            : (isDark
+                                                                                ? const Color(0xFF94A3B8)
+                                                                                : const Color(0xFF475569)),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          );
+                                                        }),
+                                                  ],
+                                                ),
+                                              )
+                                            : const SizedBox(width: double.infinity, height: 0),
+                                      ),
+                                  ],
+                                );
+                              })
+                            else
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 2),
                                 child: _NavTile(
                                   item: item,
-                                  collapsed: _collapsed && !inDrawer,
-                                  selected: groupActive && !isExpanded,
-                                  trailing: (!_collapsed || inDrawer)
-                                      ? Icon(
-                                          isExpanded ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_right_rounded,
-                                          size: 16,
-                                          color: groupActive
-                                              ? primary
-                                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                                        )
-                                      : null,
+                                  collapsed: effectiveCollapsed,
+                                  selected: _matchesRoute(fullUri, location, item.route),
                                   onTap: () {
-                                    if (_collapsed && !inDrawer) {
-                                      setState(() {
-                                        _collapsed = false;
-                                        _expandedGroups.add(item.label);
-                                      });
-                                      return;
-                                    }
-                                    setState(() {
-                                      if (isExpanded) {
-                                        _expandedGroups.remove(item.label);
-                                      } else {
-                                        _expandedGroups.add(item.label);
-                                      }
-                                    });
-                                    if (!groupActive) {
-                                      context.go(item.route);
-                                    }
+                                    if (inDrawer) Navigator.pop(context);
+                                    context.go(item.route);
                                   },
                                 ),
                               ),
-                              if (isExpanded && (!_collapsed || inDrawer))
-                                Container(
-                                  margin: const EdgeInsets.only(left: 19, bottom: 4),
-                                  padding: const EdgeInsets.only(left: 12),
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      left: BorderSide(
-                                        color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                                        width: 1.4,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      for (final sub in item.children)
-                                        if (_search.isEmpty ||
-                                            sub.label.toLowerCase().contains(_search.toLowerCase()) ||
-                                            item.label.toLowerCase().contains(_search.toLowerCase()))
-                                          Builder(builder: (context) {
-                                            final subSelected = _matchesRoute(fullUri, location, sub.route);
-                                            return InkWell(
-                                              onTap: () {
-                                                if (inDrawer) Navigator.pop(context);
-                                                setState(() => _expandedGroups.add(item.label));
-                                                context.go(sub.route);
-                                              },
-                                              borderRadius: BorderRadius.circular(8),
-                                              child: Container(
-                                                width: double.infinity,
-                                                margin: const EdgeInsets.symmetric(vertical: 1.5),
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                                decoration: BoxDecoration(
-                                                  color: subSelected
-                                                      ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
-                                                      : Colors.transparent,
-                                                  borderRadius: BorderRadius.circular(8),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Container(
-                                                      width: 5,
-                                                      height: 5,
-                                                      decoration: BoxDecoration(
-                                                        shape: BoxShape.circle,
-                                                        color: subSelected
-                                                            ? primary
-                                                            : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: Text(
-                                                        sub.label,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: GoogleFonts.dmSans(
-                                                          fontSize: 12.2,
-                                                          fontWeight: subSelected ? FontWeight.w700 : FontWeight.w500,
-                                                          color: subSelected
-                                                              ? (isDark ? Colors.white : Color.lerp(primary, Colors.black, 0.3))
-                                                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            );
-                                          }),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          );
-                        })
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 2),
-                          child: _NavTile(
-                            item: item,
-                            collapsed: _collapsed && !inDrawer,
-                            selected: _matchesRoute(fullUri, location, item.route),
-                            onTap: () {
-                              if (inDrawer) Navigator.pop(context);
-                              context.go(item.route);
-                            },
-                          ),
-                        ),
-                  ],
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-                ),
-              ),
-              child: Column(
-                children: [
-                  if (supportSess.isActive && (!_collapsed || inDrawer))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => context.go('/admin/dashboard'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFD97706),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                          ),
-                          icon: const Icon(Icons.open_in_new, size: 15),
-                          label: const Text('Open Active Support ERP', style: TextStyle(fontSize: 12)),
-                        ),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () => context.go('/platform/profile'),
-                        borderRadius: BorderRadius.circular(20),
-                        child: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: primary,
-                          child: Text(
-                            pAuth.fullName.isNotEmpty ? pAuth.fullName[0].toUpperCase() : 'P',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                          ),
-                        ),
-                      ),
-                      if (!_collapsed || inDrawer) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => context.go('/platform/profile'),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(pAuth.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5)),
-                                Text(pAuth.primaryRoleName, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11, color: primary, fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Sign Out',
-                          icon: const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFEF4444)),
-                          onPressed: () async {
-                            await ref.read(platformAuthProvider.notifier).logout();
-                            if (context.mounted) context.go('/platform/login');
-                          },
-                        ),
                       ],
                     ],
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+
+                // Footer Profile & Sign Out
+                Container(
+                  padding: EdgeInsets.all(effectiveCollapsed ? 10 : 12),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      if (supportSess.isActive && !effectiveCollapsed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => context.go('/admin/dashboard'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFD97706),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                              ),
+                              icon: const Icon(Icons.open_in_new, size: 15),
+                              label: const Text('Open Active Support ERP', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                        ),
+                      if (effectiveCollapsed)
+                        Column(
+                          children: [
+                            Tooltip(
+                              message: '${pAuth.fullName} (${pAuth.primaryRoleName})',
+                              child: InkWell(
+                                onTap: () => context.go('/platform/profile'),
+                                borderRadius: BorderRadius.circular(20),
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: primary,
+                                  child: Text(
+                                    pAuth.fullName.isNotEmpty ? pAuth.fullName[0].toUpperCase() : 'P',
+                                    style: const TextStyle(
+                                        color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Tooltip(
+                              message: 'Sign Out',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () async {
+                                  await ref.read(platformAuthProvider.notifier).logout();
+                                  if (context.mounted) context.go('/platform/login');
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(6),
+                                  child: Icon(Icons.logout_rounded, size: 17, color: Color(0xFFEF4444)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            InkWell(
+                              onTap: () => context.go('/platform/profile'),
+                              borderRadius: BorderRadius.circular(20),
+                              child: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: primary,
+                                child: Text(
+                                  pAuth.fullName.isNotEmpty ? pAuth.fullName[0].toUpperCase() : 'P',
+                                  style: const TextStyle(
+                                      color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => context.go('/platform/profile'),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      pAuth.fullName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5),
+                                    ),
+                                    Text(
+                                      pAuth.primaryRoleName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.dmSans(
+                                          fontSize: 11, color: primary, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Sign Out',
+                              icon: const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: () async {
+                                await ref.read(platformAuthProvider.notifier).logout();
+                                if (context.mounted) context.go('/platform/login');
+                              },
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -675,52 +1354,124 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       );
     }
 
-    return Scaffold(
-      key: _scaffoldKey,
-      drawer: isDesktop
-          ? null
-          : Drawer(
-              child: SafeArea(
-                bottom: true,
-                child: buildSidebar(inDrawer: true),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
+          if (isDesktop) setState(() => _collapsed = !_collapsed);
+        },
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+          if (isDesktop) {
+            if (_collapsed) {
+              setState(() => _collapsed = false);
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _searchFocus.requestFocus();
+              });
+            } else {
+              _searchFocus.requestFocus();
+            }
+          }
+        },
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        drawer: isDesktop
+            ? null
+            : Drawer(
+                child: SafeArea(
+                  bottom: true,
+                  child: buildSidebar(inDrawer: true),
+                ),
               ),
+        body: Column(
+          children: [
+            SupportSessionBanner(
+              onEnded: () => showPlatformToast(context, 'Support session ended.'),
             ),
-      body: Column(
-        children: [
-          SupportSessionBanner(
-            onEnded: () => showPlatformToast(context, 'Support session ended.'),
-          ),
-          Expanded(
-            child: Row(
-              children: [
-                if (isDesktop) buildSidebar(),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      buildTopBar(),
-                      Expanded(
-                        child: SafeArea(
-                          top: false,
-                          bottom: !isDesktop,
-                          child: MediaQuery.removePadding(
-                            context: context,
-                            removeTop: !isDesktop,
-                            child: Container(
-                              width: double.infinity,
-                              color: isDark ? const Color(0xFF070B14) : const Color(0xFFF8FAFC),
-                              child: widget.child,
+            Expanded(
+              child: Row(
+                children: [
+                  if (isDesktop) buildSidebar(),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        buildTopBar(),
+                        Expanded(
+                          child: SafeArea(
+                            top: false,
+                            bottom: !isDesktop,
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeTop: !isDesktop,
+                              child: Container(
+                                width: double.infinity,
+                                color: isDark ? const Color(0xFF070B14) : const Color(0xFFF8FAFC),
+                                child: widget.child,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupChevronButton extends StatelessWidget {
+  final bool isExpanded;
+  final bool isActive;
+  final bool isDark;
+  final Color primary;
+  final VoidCallback onToggle;
+
+  const _GroupChevronButton({
+    required this.isExpanded,
+    required this.isActive,
+    required this.isDark,
+    required this.primary,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: isExpanded ? 'Collapse submenu' : 'Expand submenu',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onToggle,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isActive
+                  ? primary.withValues(alpha: 0.12)
+                  : (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9)),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: AnimatedRotation(
+              turns: isExpanded ? 0.25 : 0.0,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: isActive
+                    ? primary
+                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -751,7 +1502,10 @@ class _NavTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: collapsed ? 0 : 12, vertical: 9),
+          padding: EdgeInsets.symmetric(
+            horizontal: collapsed ? 0 : 10,
+            vertical: collapsed ? 10 : 8,
+          ),
           decoration: BoxDecoration(
             color: selected
                 ? primary.withValues(alpha: isDark ? 0.22 : 0.11)
@@ -764,6 +1518,16 @@ class _NavTile extends StatelessWidget {
           child: Row(
             mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
+              if (!collapsed && selected)
+                Container(
+                  width: 3,
+                  height: 16,
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    color: primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               Icon(
                 item.icon,
                 size: 18,

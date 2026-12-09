@@ -2,14 +2,15 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../utils/download_helper.dart';
 import '../../../../widgets/dropdowns/dropdowns.dart';
+import '../../../library/widgets/dialogs/premium_date_range_dialog.dart';
 import '../models/message_queue_models.dart';
 import '../providers/message_queue_provider.dart';
 import '../services/message_queue_api_service.dart';
 import 'dialogs/compose_message_dialog.dart';
 import 'dialogs/message_detail_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class MqDataTable extends ConsumerStatefulWidget {
   final VoidCallback? onOpenAnalytics;
@@ -346,11 +347,21 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final range = await showDateRangePicker(
-                      context: context,
+                    final res = await PremiumDateRangeDialog.show(
+                      context,
                       firstDate: DateTime(2024),
                       lastDate: DateTime.now().add(const Duration(days: 365)),
+                      initialDateRange: (state.fromDate != null && state.toDate != null)
+                          ? DateTimeRange(start: state.fromDate!, end: state.toDate!)
+                          : null,
+                      title: 'Filter Messages by Date Range',
                     );
+                    if (res == null) return;
+                    if (res.isCleared) {
+                      notifier.setDateRange(null, null);
+                      return;
+                    }
+                    final range = res.toDateTimeRange();
                     if (range != null) {
                       notifier.setDateRange(range.start, range.end);
                     }
@@ -358,7 +369,7 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                   icon: const Icon(Icons.date_range_outlined, size: 14),
                   label: Text(
                     state.fromDate != null
-                        ? '${DateFormat('dd MMM').format(state.fromDate!)} - ${DateFormat('dd MMM').format(state.toDate ?? state.fromDate!)}'
+                        ? '${DateFormatter.formatShortDate(state.fromDate!)} - ${DateFormatter.formatShortDate(state.toDate ?? state.fromDate!)}'
                         : 'Date Range',
                     style: const TextStyle(fontSize: 11.5),
                   ),
@@ -492,7 +503,12 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           const SizedBox(height: 12),
 
           // Server-Side Paginated Data Table
-          if (state.isLoading)
+          if (state.isLoading && state.items.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
+          if (state.isLoading && state.items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 48),
               child: Center(
@@ -738,8 +754,9 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                         DataCell(
                           Text(
                             item.scheduledAt != null
-                                ? DateFormat('dd MMM yyyy\nhh:mm a')
-                                    .format(item.scheduledAt!.toLocal())
+                                ? DateFormatter.formatDateTime(
+                                    item.scheduledAt!,
+                                    separator: '\n')
                                 : '-',
                             style: const TextStyle(fontSize: 11.5),
                           ),
@@ -755,7 +772,7 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                       if (state.visibleColumns.contains('attempts'))
                         DataCell(
                           Text(
-                            '${item.attemptCount}/${item.maxAttempts}${item.lastAttemptAt != null ? '\n${DateFormat('hh:mm a').format(item.lastAttemptAt!.toLocal())}' : ''}',
+                            '${item.attemptCount}/${item.maxAttempts}${item.lastAttemptAt != null ? '\n${DateFormatter.formatTime(item.lastAttemptAt!)}' : ''}',
                             style: const TextStyle(fontSize: 11),
                           ),
                         ),

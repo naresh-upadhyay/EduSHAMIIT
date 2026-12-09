@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../models/book_models.dart';
 import '../providers/book_provider.dart';
 import 'dialogs/add_edit_book_dialog.dart';
@@ -13,6 +12,7 @@ import 'dialogs/videobook_player_dialog.dart';
 import 'dialogs/raise_book_issue_request_dialog.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class BookDetailsDrawer extends ConsumerStatefulWidget {
   const BookDetailsDrawer({super.key});
@@ -996,7 +996,6 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
   }
 
   Widget _buildAcquisitionSection(BookModel book, bool isDark) {
-    final dateFormat = DateFormat('dd MMM yyyy');
     final purchaseDate = book.createdAt;
 
     return Column(
@@ -1013,7 +1012,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
         const SizedBox(height: 10),
         _buildMetaRow('Supplier', book.supplier ?? 'Sapna Book House', isDark),
         _buildMetaRow('Purchase Date',
-            dateFormat.format(book.purchaseDate ?? purchaseDate), isDark),
+            DateFormatter.formatDate(book.purchaseDate ?? purchaseDate), isDark),
         _buildMetaRow(
             'Purchase Price',
             book.purchasePrice != null

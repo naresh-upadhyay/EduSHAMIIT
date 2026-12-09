@@ -147,7 +147,12 @@ class _BookTableState extends ConsumerState<BookTable> {
         ),
 
         // Main Content Area: Loading / Empty / Content
-        if (state.isLoading)
+        if (state.isLoading && state.books.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: isDesktop ? 28 : 16),
+            child: const LinearProgressIndicator(minHeight: 2.5),
+          ),
+        if (state.isLoading && state.books.isEmpty)
           Container(
             margin: EdgeInsets.symmetric(
                 horizontal: isDesktop ? 28 : 16, vertical: 10),
@@ -1263,8 +1268,8 @@ class _BookTableState extends ConsumerState<BookTable> {
                         // More Actions
                         PopupMenuButton<String>(
                           padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 30, minHeight: 30),
+                          constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(30, 30), fixedSize: const Size(30, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                           icon: Icon(Icons.more_vert_rounded,
                               size: 18,
                               color: isDark

@@ -16,8 +16,11 @@ import struct
 import wave
 import httpx
 
-GEMINI_API_KEY = os.getenv("GOOGLE_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+def _get_gemini_key() -> str:
+    return (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+
+def _get_gemini_model() -> str:
+    return (os.getenv("GEMINI_MODEL") or "gemini-1.5-flash").strip()
 
 # Map common MIME types to the Gemini-supported subset
 _MIME_MAP = {
@@ -181,7 +184,8 @@ async def _try_gemini(audio_bytes: bytes, content_type: str, locale: str | None 
     Try to transcribe via Gemini. Returns transcript or None.
     Won't raise – any failure returns None.
     """
-    if not GEMINI_API_KEY or GEMINI_API_KEY == "AIza-placeholder-google-key":
+    gemini_key = _get_gemini_key()
+    if not gemini_key or gemini_key.startswith("AIza-placeholder"):
         return None
 
     mime = _MIME_MAP.get(content_type, "audio/mpeg")
@@ -226,14 +230,15 @@ async def _try_gemini(audio_bytes: bytes, content_type: str, locale: str | None 
         },
     }
 
-    models_to_try = [GEMINI_MODEL]
-    if GEMINI_MODEL != "gemini-2.0-flash":
+    gemini_model = _get_gemini_model()
+    models_to_try = [gemini_model]
+    if gemini_model != "gemini-2.0-flash":
         models_to_try.append("gemini-2.0-flash")
 
     for model in models_to_try:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={GEMINI_API_KEY}"
+            f"{model}:generateContent?key={gemini_key}"
         )
         for attempt in range(2):
             try:

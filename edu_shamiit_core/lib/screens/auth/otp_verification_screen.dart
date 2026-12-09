@@ -153,7 +153,12 @@ class _SharedOtpVerificationScreenState
             }
           }
         } else {
-          final rawError = ref.read(authProvider).error;
+          final authState = ref.read(authProvider);
+          if (authState.mfaRequired) {
+            context.go('/login');
+            return;
+          }
+          final rawError = authState.error;
           final errorMsg = (rawError != null && rawError.isNotEmpty)
               ? rawError
               : 'The verification code you entered is invalid. Please check your email and try again.';

@@ -542,6 +542,8 @@ class CampusApiService {
     String? category,
     String? status,
     String? buildingId,
+    String? sortBy,
+    String? sortOrder,
   }) async {
     try {
       final query = <String, dynamic>{
@@ -552,6 +554,8 @@ class CampusApiService {
       if (category != null && category.isNotEmpty && category != 'All Categories') query['category'] = category;
       if (status != null && status.isNotEmpty && status != 'All Statuses') query['status'] = status;
       if (buildingId != null && buildingId.isNotEmpty && buildingId != 'all') query['building_id'] = buildingId;
+      if (sortBy != null && sortBy.isNotEmpty) query['sort_by'] = sortBy;
+      if (sortOrder != null && sortOrder.isNotEmpty) query['sort_order'] = sortOrder;
 
       final res = await _api.get('/v1/campus/facilities', query: query, useCache: false);
       if (res['data'] is List) {

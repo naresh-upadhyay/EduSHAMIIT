@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/tomtom_service.dart';
 
 class DriverDashboardScreen extends ConsumerStatefulWidget {
@@ -94,6 +95,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   // Two-way Student/Admin Live Sync + Assigned Routes
   List<Map<String, dynamic>> _assignedDriverRoutes = [];
+  List<Map<String, dynamic>> _driverReminders = [];
   WebSocketChannel? _wsChannel;
   StreamSubscription? _wsSubscription;
   Timer? _wsReconnectTimer;
@@ -211,10 +213,24 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     debugPrint(
         "[DRIVER_DASH] Found URL parameters: trip_id=$urlTripId, route_id=$urlRouteId");
 
-    // 1. Fetch driver routes
+    // 1. Fetch driver routes & timetable reminders
     try {
-      final routesRes =
-          await ApiService().get('/transport/driver/routes', useCache: false);
+      final results = await Future.wait([
+        ApiService().get('/transport/driver/routes', useCache: false),
+        ApiService()
+            .get('/transport/driver/timetable', useCache: false)
+            .catchError((_) => {'success': false}),
+      ]);
+      final routesRes = results[0];
+      final ttRes = results[1];
+      if (ttRes['success'] == true && ttRes['data'] is Map) {
+        final rem = ttRes['data']['reminders'];
+        if (rem is List && mounted) {
+          setState(() {
+            _driverReminders = rem.whereType<Map<String, dynamic>>().toList();
+          });
+        }
+      }
       if (routesRes['success'] == true && routesRes['data'] is List) {
         final allRoutes = (routesRes['data'] as List)
             .whereType<Map<String, dynamic>>()
@@ -2153,7 +2169,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         ),
                         Switch(
                           value: _isEmergencySearchMode,
-                          activeThumbColor: const Color(0xFFEF4444),
+                          activeThumbColor: Colors.white,
                           onChanged: (val) {
                             setState(() {
                               _isEmergencySearchMode = val;
@@ -2163,6 +2179,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             });
                             setModalState(() {});
                           },
+                          activeTrackColor: const Color(0xFFEF4444),
                         ),
                       ],
                     ),
@@ -2923,51 +2940,129 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Future<void> _startTrip(
       {String? tripIdOverride, String? routeIdOverride}) async {
-    setState(() {
-      _isTripActive = true;
-      _isTripPaused = false;
-    });
+    final targetRouteId = routeIdOverride ??
+        _selectedRouteId ??
+        _activeTrip?['route_id'] ??
+        _activeTrip?['transport_route_id'];
+    final effectiveTripId = tripIdOverride ??
+        _activeTrip?['id']?.toString() ??
+        _activeTrip?['schedule_id']?.toString();
 
+    if (targetRouteId == null && effectiveTripId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No route or trip assigned yet to start.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    bool startedOk = false;
     try {
-      final targetRouteId = routeIdOverride ??
-          _selectedRouteId ??
-          _activeTrip?['route_id'] ??
-          _activeTrip?['transport_route_id'];
-      final effectiveTripId = tripIdOverride ??
-          _activeTrip?['id']?.toString() ??
-          _activeTrip?['schedule_id']?.toString();
-
-      if (targetRouteId != null || effectiveTripId != null) {
-        final payload = <String, dynamic>{
-          if (targetRouteId != null) "route_id": targetRouteId.toString(),
-          "trip_type": "pickup",
-          if (effectiveTripId != null) "trip_id": effectiveTripId,
-        };
-        debugPrint("[DRIVER_DASH] Starting trip with payload: $payload");
-        final res =
-            await ApiService().post('/transport/driver/trips/start', payload);
-        if (res['success'] == true && res['data'] != null) {
-          final startedTrip = res['data'];
-          final tripIdToLoad = startedTrip['id'] ??
-              startedTrip['schedule_id'] ??
-              effectiveTripId;
-          if (tripIdToLoad != null) {
-            await _loadTripState(tripIdToLoad.toString());
-          }
+      final payload = <String, dynamic>{
+        if (targetRouteId != null) "route_id": targetRouteId.toString(),
+        "trip_type": "pickup",
+        if (effectiveTripId != null) "trip_id": effectiveTripId,
+      };
+      debugPrint("[DRIVER_DASH] Starting trip with payload: $payload");
+      final res =
+          await ApiService().post('/transport/driver/trips/start', payload);
+      if (res['success'] == true && res['data'] != null) {
+        startedOk = true;
+        final startedTrip = res['data'];
+        final tripIdToLoad =
+            startedTrip['id'] ?? startedTrip['schedule_id'] ?? effectiveTripId;
+        if (mounted) {
+          setState(() {
+            _isTripActive = true;
+            _isTripPaused = false;
+          });
         }
+        if (tripIdToLoad != null) {
+          await _loadTripState(tripIdToLoad.toString());
+        }
+      } else {
+        throw Exception(res['message'] ?? 'Failed to start trip');
       }
     } catch (e) {
       debugPrint("Error starting trip in db: $e");
+      if (mounted) {
+        setState(() {
+          _isTripActive = false;
+          _isTripPaused = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not start trip: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
     }
 
-    _startTelemetryBroadcasting();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text("🚌 Route trip started! Live tracking active."),
-            backgroundColor: Colors.green),
-      );
+    if (startedOk) {
+      _startTelemetryBroadcasting();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text("🚌 Route trip started! Live tracking active."),
+              backgroundColor: Colors.green),
+        );
+      }
     }
+  }
+
+  void _showDriverAlertsModal() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Trip Reminders & Alerts'),
+        content: SizedBox(
+          width: 420,
+          child: _driverReminders.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('No pending trip reminders right now.'),
+                )
+              : ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _driverReminders.length,
+                  separatorBuilder: (_, __) => const Divider(height: 12),
+                  itemBuilder: (_, idx) {
+                    final r = _driverReminders[idx];
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.directions_bus_outlined),
+                      title: Text(
+                          r['title']?.toString() ??
+                              r['route_name']?.toString() ??
+                              'Scheduled Trip',
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                          '${r['starts_in'] ?? ''} ${r['time'] ?? ''}'.trim()),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.go('/driver/timetable');
+            },
+            child: const Text('Open Timetable'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _executeTripAction(String action,
@@ -4105,12 +4200,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Badge(
-                      label: Text("3"),
-                      child: Icon(Icons.notifications_none_outlined,
-                          color: Color(0xFF475569)),
-                    ),
-                    onPressed: () {},
+                    icon: _driverReminders.isNotEmpty
+                        ? Badge(
+                            label: Text('${_driverReminders.length}'),
+                            child: const Icon(
+                                Icons.notifications_none_outlined,
+                                color: Color(0xFF475569)),
+                          )
+                        : const Icon(Icons.notifications_none_outlined,
+                            color: Color(0xFF475569)),
+                    tooltip: 'Trip Reminders',
+                    onPressed: _showDriverAlertsModal,
                   ),
                   const SizedBox(width: 12),
                   InkWell(
@@ -7720,7 +7820,25 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       child: IconButton(
                         icon: const Icon(Icons.phone,
                             color: Color(0xFF475569), size: 14),
-                        onPressed: () {},
+                        tooltip: 'Call Contact',
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final rawPhone = (s['phone'] ?? '').toString().trim();
+                          if (rawPhone.isEmpty) {
+                            messenger.showSnackBar(
+                              const SnackBar(content: Text('No phone number available for this stop')),
+                            );
+                            return;
+                          }
+                          final uri = Uri(scheme: 'tel', path: rawPhone);
+                          if (await canLaunchUrl(uri)) {
+                            await launchUrl(uri);
+                          } else {
+                            messenger.showSnackBar(
+                              SnackBar(content: Text('Contact phone: $rawPhone')),
+                            );
+                          }
+                        },
                         constraints:
                             const BoxConstraints(minWidth: 28, minHeight: 28),
                         padding: EdgeInsets.zero,

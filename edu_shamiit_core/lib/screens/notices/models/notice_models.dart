@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../utils/date_formatter.dart';
 
 // ============================================================================
 // Notice Model
@@ -111,7 +112,7 @@ class NoticeModel {
 
     DateTime? parseDate(dynamic raw) {
       if (raw == null) return null;
-      return DateTime.tryParse(raw.toString())?.toLocal();
+      return DateFormatter.parseUtc(raw);
     }
 
     return NoticeModel(
@@ -321,7 +322,7 @@ class NoticeRecipientModel {
   factory NoticeRecipientModel.fromJson(Map<String, dynamic> json) {
     DateTime? parseDate(dynamic raw) {
       if (raw == null) return null;
-      return DateTime.tryParse(raw.toString())?.toLocal();
+      return DateFormatter.parseUtc(raw);
     }
 
     return NoticeRecipientModel(
@@ -500,7 +501,7 @@ class NoticeAuditLogModel {
       userRole: json['user_role']?.toString(),
       action: json['action']?.toString() ?? '',
       details: json['details'] is Map ? Map<String, dynamic>.from(json['details']) : {},
-      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
+      createdAt: DateFormatter.parseUtc(json['created_at']) ?? DateTime.now().toUtc(),
     );
   }
 }

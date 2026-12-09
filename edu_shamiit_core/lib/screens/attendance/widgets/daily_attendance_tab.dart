@@ -2,10 +2,10 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../../../../utils/responsive.dart';
+import '../../../../utils/date_formatter.dart';
 import '../models/attendance_models.dart';
 import '../../classes/models/class_models.dart';
 import '../providers/attendance_provider.dart';
@@ -156,7 +156,7 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
     bool isDark,
     ThemeData theme,
   ) {
-    final dateStr = DateFormat('dd MMM yyyy, EEE').format(state.selectedDate);
+    final dateStr = DateFormatter.formatDateWithWeekday(state.selectedDate);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1807,6 +1807,47 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
   // ==========================================================================
   // 5. STUDENT ATTENDANCE ROSTER TABLE (Scrollable & Responsive)
   // ==========================================================================
+  Widget _buildSortableDailyHeader(
+    String label,
+    String sortKey,
+    AttendanceState state,
+    AttendanceNotifier notifier,
+    bool isDark,
+  ) {
+    final isCurrent = state.dailySortBy == sortKey;
+    final isAsc = state.dailySortOrder == 'ASC';
+    final primary = Theme.of(context).colorScheme.primary;
+    final baseColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    return InkWell(
+      onTap: () => notifier.setDailySort(sortKey),
+      borderRadius: BorderRadius.circular(4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+                color: isCurrent ? primary : baseColor,
+              ),
+            ),
+          ),
+          const SizedBox(width: 2),
+          Icon(
+            isCurrent
+                ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                : Icons.unfold_more_rounded,
+            size: 13,
+            color: isCurrent ? primary : baseColor.withValues(alpha: 0.65),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStudentRosterTable(
     AttendanceState state,
     AttendanceNotifier notifier,
@@ -1900,30 +1941,14 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    width: 55,
-                    child: Text(
-                      'Roll No.',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
+                    width: 65,
+                    child: _buildSortableDailyHeader(
+                        'Roll No.', 'roll_number', state, notifier, isDark),
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(
-                      'Student Name',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
+                    child: _buildSortableDailyHeader(
+                        'Student Name', 'full_name', state, notifier, isDark),
                   ),
                   Expanded(
                     flex: 4,
@@ -1948,16 +1973,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(
-                      'Status',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
+                    child: _buildSortableDailyHeader(
+                        'Status', 'status', state, notifier, isDark),
                   ),
                   Expanded(
                     flex: 3,
@@ -1974,16 +1991,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                   ),
                   Expanded(
                     flex: 3,
-                    child: Text(
-                      'Last Updated',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
+                    child: _buildSortableDailyHeader(
+                        'Last Updated', 'last_updated_at', state, notifier, isDark),
                   ),
                   const SizedBox(width: 32),
                 ],
@@ -2200,8 +2209,8 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
                                 ? const Color(0xFF94A3B8)
                                 : const Color(0xFF64748B)),
                         padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 28, minHeight: 28),
+                        constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                         onSelected: (val) {
                           if (val == 'view') {
                             setState(() => _selectedDrawerStudent = student);
@@ -3598,7 +3607,7 @@ class _DailyAttendanceTabState extends ConsumerState<DailyAttendanceTab> {
     ThemeData theme,
   ) {
     final schedules = state.schedulesToday;
-    final dateStr = DateFormat('dd MMM yyyy').format(state.selectedDate);
+    final dateStr = DateFormatter.formatDate(state.selectedDate);
 
     return Container(
       padding: const EdgeInsets.all(18),

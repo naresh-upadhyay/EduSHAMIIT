@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
-import 'package:intl/intl.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -730,12 +729,12 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     }
 
     final startDateStr = school['subscription_start_date'] != null
-        ? DateFormat('dd MMM yyyy')
-            .format(DateTime.parse(school['subscription_start_date']))
+        ? DateFormatter.formatDate(school['subscription_start_date'],
+            fallback: 'N/A')
         : 'N/A';
     final endDateStr = school['subscription_end_date'] != null
-        ? DateFormat('dd MMM yyyy')
-            .format(DateTime.parse(school['subscription_end_date']))
+        ? DateFormatter.formatDate(school['subscription_end_date'],
+            fallback: 'N/A')
         : 'N/A';
 
     // Warnings alert calculation: is expiring in less than 30 days
@@ -1314,6 +1313,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                       _showError('Failed to toggle status.');
                     }
                   },
+                  activeThumbColor: Colors.white,
                 ),
               ),
             ],
@@ -2556,9 +2556,10 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                       ),
                       Switch(
                         value: _enableMailServer,
-                        activeThumbColor: Theme.of(context).colorScheme.primary,
+                        activeThumbColor: Colors.white,
                         onChanged: (val) =>
                             setState(() => _enableMailServer = val),
+                        activeTrackColor: Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),
@@ -2671,7 +2672,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                     title: const Text('Start Date',
                         style:
                             TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                    subtitle: Text(DateFormat('dd MMM yyyy').format(_startDate),
+                    subtitle: Text(DateFormatter.formatDate(_startDate),
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 12)),
                     trailing:
@@ -2691,7 +2692,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                     title: const Text('End Date (Expiry)',
                         style:
                             TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                    subtitle: Text(DateFormat('dd MMM yyyy').format(_endDate),
+                    subtitle: Text(DateFormatter.formatDate(_endDate),
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 12)),
                     trailing:

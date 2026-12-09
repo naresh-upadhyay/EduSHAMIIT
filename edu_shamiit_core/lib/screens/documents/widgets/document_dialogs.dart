@@ -490,9 +490,10 @@ class _DocumentUploadDialogState extends State<DocumentUploadDialog> {
                         style: TextStyle(
                             fontSize: 10.5, color: Color(0xFF64748B))),
                     value: _approvalRequired,
-                    activeThumbColor: Theme.of(context).colorScheme.primary,
+                    activeThumbColor: Colors.white,
                     onChanged: (val) =>
                         setState(() => _approvalRequired = val),
+                    activeTrackColor: Theme.of(context).colorScheme.primary,
                   );
                   final expiryBtn = OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(

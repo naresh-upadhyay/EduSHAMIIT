@@ -1,9 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class ContactQueriesScreen extends ConsumerStatefulWidget {
@@ -83,11 +83,20 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
   List<Map<String, dynamic>> _savedViews = [];
   Map<String, dynamic> _publishedConfig = {};
 
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
+
   @override
   void initState() {
     super.initState();
     _activeSection = widget.initialTab.clamp(0, _sectionLabels.length - 1);
     _bootstrap();
+    _tabSyncSub = listenTabSyncForPath('/admin/contact-queries', (tab) {
+      if (!mounted) return;
+      final idx = tab.clamp(0, _sectionLabels.length - 1);
+      if (_activeSection != idx) {
+        setState(() => _activeSection = idx);
+      }
+    });
   }
 
   @override
@@ -101,6 +110,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -1197,7 +1207,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
   }
 
   Widget _buildEnquiryDataTable() {
-    if (_loadingInbox) {
+    if (_loadingInbox && _rows.isEmpty) {
       return const Padding(
           padding: EdgeInsets.all(36),
           child: Center(child: CircularProgressIndicator()));
@@ -1209,10 +1219,34 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       );
     }
 
+    final visibleKeys = <String>[
+      'full_name',
+      'subject',
+      if (_showColDept) 'department',
+      'created_at',
+      'assigned_to',
+      'priority',
+      'status',
+      if (_showColSla) 'sla_status',
+      if (_showColChannel) 'source_channel',
+    ];
+    final activeSortIdx = visibleKeys.indexOf(_sortBy);
+
+    void applyColSort(String key, bool asc) {
+      setState(() {
+        _sortBy = key;
+        _sortOrder = asc ? 'asc' : 'desc';
+        _page = 1;
+      });
+      _fetchInbox();
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
         showCheckboxColumn: true,
+        sortColumnIndex: activeSortIdx >= 0 ? activeSortIdx : null,
+        sortAscending: _sortOrder.toLowerCase() == 'asc',
         onSelectAll: (val) {
           setState(() {
             if (val == true) {
@@ -1226,46 +1260,49 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
         columns: [
           DataColumn(
             label: const Text('Sender'),
-            onSort: (_, asc) {
-              setState(() {
-                _sortBy = 'full_name';
-                _sortOrder = asc ? 'asc' : 'desc';
-              });
-              _fetchInbox();
-            },
+            onSort: (_, asc) => applyColSort('full_name', asc),
           ),
           DataColumn(
             label: const Text('Subject'),
-            onSort: (_, asc) {
-              setState(() {
-                _sortBy = 'subject';
-                _sortOrder = asc ? 'asc' : 'desc';
-              });
-              _fetchInbox();
-            },
+            onSort: (_, asc) => applyColSort('subject', asc),
           ),
-          if (_showColDept) const DataColumn(label: Text('Department')),
+          if (_showColDept)
+            DataColumn(
+              label: const Text('Department'),
+              onSort: (_, asc) => applyColSort('department', asc),
+            ),
           DataColumn(
             label: const Text('Received'),
-            onSort: (_, asc) {
-              setState(() {
-                _sortBy = 'created_at';
-                _sortOrder = asc ? 'asc' : 'desc';
-              });
-              _fetchInbox();
-            },
+            onSort: (_, asc) => applyColSort('created_at', asc),
           ),
-          const DataColumn(label: Text('Assigned To')),
-          const DataColumn(label: Text('Priority')),
-          const DataColumn(label: Text('Status')),
-          if (_showColSla) const DataColumn(label: Text('SLA')),
-          if (_showColChannel) const DataColumn(label: Text('Channel')),
+          DataColumn(
+            label: const Text('Assigned To'),
+            onSort: (_, asc) => applyColSort('assigned_to', asc),
+          ),
+          DataColumn(
+            label: const Text('Priority'),
+            onSort: (_, asc) => applyColSort('priority', asc),
+          ),
+          DataColumn(
+            label: const Text('Status'),
+            onSort: (_, asc) => applyColSort('status', asc),
+          ),
+          if (_showColSla)
+            DataColumn(
+              label: const Text('SLA'),
+              onSort: (_, asc) => applyColSort('sla_status', asc),
+            ),
+          if (_showColChannel)
+            DataColumn(
+              label: const Text('Channel'),
+              onSort: (_, asc) => applyColSort('source_channel', asc),
+            ),
           const DataColumn(label: Text('Actions')),
         ],
         rows: _rows.map((r) {
           final isCurrent = _selectedItem?.id == r.id;
           final checked = _selectedIds.contains(r.id);
-          final dt = DateTime.tryParse(r.createdAt)?.toLocal();
+          final createdDisplay = DateFormatter.formatShortDateTime(r.createdAt, fallback: r.createdAt);
           final initials = r.fullName.trim().isNotEmpty
               ? r.fullName
                   .trim()
@@ -1355,10 +1392,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               if (_showColDept)
                 DataCell(Text(r.departmentLabel,
                     style: const TextStyle(fontSize: 12))),
-              DataCell(Text(
-                  dt != null
-                      ? DateFormat('dd MMM, hh:mm a').format(dt)
-                      : r.createdAt,
+              DataCell(Text(createdDisplay,
                   style: const TextStyle(fontSize: 11.5))),
               DataCell(Text(r.assigneeDisplay ?? 'Unassigned',
                   style: TextStyle(
@@ -1439,7 +1473,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   OutlinedButton.icon(
-                      onPressed: () => context.go('/contact'),
+                      onPressed: () => context.push('/contact'),
                       icon: const Icon(Icons.open_in_new, size: 15),
                       label: const Text('View Public Page')),
                   const SizedBox(width: 8),
@@ -1809,7 +1843,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
           ),
           const SizedBox(height: 8),
           ...filteredTimeline.reversed.map((m) {
-            final dt = DateTime.tryParse(m.createdAt)?.toLocal();
+            final msgTimeDisplay = DateFormatter.formatShortDateTime(m.createdAt, fallback: '');
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(10),
@@ -1834,10 +1868,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                       Text('${m.entryType} • ${m.senderName ?? 'System'}',
                           style: const TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 11.5)),
-                      Text(
-                          dt != null
-                              ? DateFormat('dd MMM, hh:mm a').format(dt)
-                              : '',
+                      Text(msgTimeDisplay,
                           style: const TextStyle(
                               fontSize: 10.5, color: Colors.grey)),
                     ],

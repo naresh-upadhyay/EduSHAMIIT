@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/utils/js_helper.dart';
+import '../../../../utils/date_formatter.dart';
 import '../../models/student_fee_models.dart';
 import '../../providers/student_fee_provider.dart';
 import '../../services/payment_management_api_service.dart';
@@ -30,8 +31,6 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
   String _feeFrequencyFilter = 'All Frequencies';
   int _feePage = 1;
   int _feePageSize = 10;
-  String _feeSortCol = 'feeName';
-  bool _feeSortAsc = true;
 
   // Invoices Grid state
   final TextEditingController _invoiceSearchController =
@@ -40,8 +39,6 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
   String _invoiceClassFilter = 'All Classes';
   int _invoicePage = 1;
   int _invoicePageSize = 10;
-  String _invoiceSortCol = 'dueDate';
-  bool _invoiceSortAsc = false;
 
   // Payments Grid state
   final TextEditingController _paymentSearchController =
@@ -50,8 +47,6 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
   String _paymentStatusFilter = 'All Statuses';
   int _paymentPage = 1;
   int _paymentPageSize = 10;
-  String _paymentSortCol = 'paymentDate';
-  bool _paymentSortAsc = false;
 
   @override
   void dispose() {
@@ -1106,28 +1101,6 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
       return matchesSearch && matchesClass && matchesSection && matchesFreq;
     }).toList();
 
-    filtered.sort((a, b) {
-      int cmp;
-      switch (_feeSortCol) {
-        case 'classGrade':
-          cmp = a.classGrade.compareTo(b.classGrade);
-          break;
-        case 'frequency':
-          cmp = a.frequencyType.compareTo(b.frequencyType);
-          break;
-        case 'amount':
-          cmp = a.amount.compareTo(b.amount);
-          break;
-        case 'annual':
-          cmp = a.annualLiability.compareTo(b.annualLiability);
-          break;
-        case 'feeName':
-        default:
-          cmp = a.feeName.toLowerCase().compareTo(b.feeName.toLowerCase());
-      }
-      return _feeSortAsc ? cmp : -cmp;
-    });
-
     final totalRecords = filtered.length;
     final totalPages = (totalRecords / _feePageSize).ceil().clamp(1, 9999);
     final currentPage = _feePage.clamp(1, totalPages);
@@ -1584,44 +1557,41 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                 Expanded(
                     flex: 3,
                     child: _buildSubTabSortHeader('FEE HEAD & CATEGORY',
-                        'feeName', _feeSortCol, _feeSortAsc, (col) {
-                      setState(() {
-                        if (_feeSortCol == col) {
-                          _feeSortAsc = !_feeSortAsc;
-                        } else {
-                          _feeSortCol = col;
-                          _feeSortAsc = true;
-                        }
-                        _feePage = 1;
-                      });
+                        'fee_name', state.structureSortBy, state.structureSortAscending, (col) {
+                      setState(() => _feePage = 1);
+                      notifier.toggleStructureSort(
+                        col,
+                        classGrade: _feeClassFilter,
+                        sectionName: _feeSectionFilter,
+                        frequencyType: _feeFrequencyFilter,
+                        search: _feeSearchController.text.trim(),
+                      );
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader('CLASS & SECTION',
-                        'classGrade', _feeSortCol, _feeSortAsc, (col) {
-                      setState(() {
-                        if (_feeSortCol == col) {
-                          _feeSortAsc = !_feeSortAsc;
-                        } else {
-                          _feeSortCol = col;
-                          _feeSortAsc = true;
-                        }
-                        _feePage = 1;
-                      });
+                        'class_grade', state.structureSortBy, state.structureSortAscending, (col) {
+                      setState(() => _feePage = 1);
+                      notifier.toggleStructureSort(
+                        col,
+                        classGrade: _feeClassFilter,
+                        sectionName: _feeSectionFilter,
+                        frequencyType: _feeFrequencyFilter,
+                        search: _feeSearchController.text.trim(),
+                      );
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader('FREQUENCY / CYCLE',
-                        'frequency', _feeSortCol, _feeSortAsc, (col) {
-                      setState(() {
-                        if (_feeSortCol == col) {
-                          _feeSortAsc = !_feeSortAsc;
-                        } else {
-                          _feeSortCol = col;
-                          _feeSortAsc = true;
-                        }
-                        _feePage = 1;
-                      });
+                        'frequency_type', state.structureSortBy, state.structureSortAscending, (col) {
+                      setState(() => _feePage = 1);
+                      notifier.toggleStructureSort(
+                        col,
+                        classGrade: _feeClassFilter,
+                        sectionName: _feeSectionFilter,
+                        frequencyType: _feeFrequencyFilter,
+                        search: _feeSearchController.text.trim(),
+                      );
                     })),
                 const Expanded(
                     flex: 2,
@@ -1642,31 +1612,29 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader(
-                        'BASE RATE', 'amount', _feeSortCol, _feeSortAsc, (col) {
-                      setState(() {
-                        if (_feeSortCol == col) {
-                          _feeSortAsc = !_feeSortAsc;
-                        } else {
-                          _feeSortCol = col;
-                          _feeSortAsc = true;
-                        }
-                        _feePage = 1;
-                      });
+                        'BASE RATE', 'amount', state.structureSortBy, state.structureSortAscending, (col) {
+                      setState(() => _feePage = 1);
+                      notifier.toggleStructureSort(
+                        col,
+                        classGrade: _feeClassFilter,
+                        sectionName: _feeSectionFilter,
+                        frequencyType: _feeFrequencyFilter,
+                        search: _feeSearchController.text.trim(),
+                      );
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader(
-                        'ANNUAL TOTAL', 'annual', _feeSortCol, _feeSortAsc,
+                        'ANNUAL TOTAL', 'annual', state.structureSortBy, state.structureSortAscending,
                         (col) {
-                      setState(() {
-                        if (_feeSortCol == col) {
-                          _feeSortAsc = !_feeSortAsc;
-                        } else {
-                          _feeSortCol = col;
-                          _feeSortAsc = true;
-                        }
-                        _feePage = 1;
-                      });
+                      setState(() => _feePage = 1);
+                      notifier.toggleStructureSort(
+                        col,
+                        classGrade: _feeClassFilter,
+                        sectionName: _feeSectionFilter,
+                        frequencyType: _feeFrequencyFilter,
+                        search: _feeSearchController.text.trim(),
+                      );
                     })),
                 const SizedBox(
                     width: 90,
@@ -2074,36 +2042,6 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
       return matchesSearch && matchesStatus && matchesClass;
     }).toList();
 
-    filtered.sort((a, b) {
-      int cmp;
-      switch (_invoiceSortCol) {
-        case 'invoiceNumber':
-          cmp = a.invoiceNumber.compareTo(b.invoiceNumber);
-          break;
-        case 'studentName':
-          cmp = (a.studentName ?? '')
-              .toLowerCase()
-              .compareTo((b.studentName ?? '').toLowerCase());
-          break;
-        case 'title':
-          cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
-          break;
-        case 'totalBilled':
-          cmp = a.totalBilled.compareTo(b.totalBilled);
-          break;
-        case 'balance':
-          cmp = a.balanceAmount.compareTo(b.balanceAmount);
-          break;
-        case 'status':
-          cmp = a.status.compareTo(b.status);
-          break;
-        case 'dueDate':
-        default:
-          cmp = a.dueDate.compareTo(b.dueDate);
-      }
-      return _invoiceSortAsc ? cmp : -cmp;
-    });
-
     final totalRecords = filtered.length;
     final totalPages = (totalRecords / _invoicePageSize).ceil().clamp(1, 9999);
     final currentPage = _invoicePage.clamp(1, totalPages);
@@ -2288,103 +2226,54 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
               children: [
                 Expanded(
                     flex: 2,
-                    child: _buildSubTabSortHeader('INVOICE #', 'invoiceNumber',
-                        _invoiceSortCol, _invoiceSortAsc, (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                    child: _buildSubTabSortHeader('INVOICE #', 'invoice_number',
+                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 Expanded(
                     flex: 3,
                     child: _buildSubTabSortHeader('STUDENT & CLASS',
-                        'studentName', _invoiceSortCol, _invoiceSortAsc, (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                        'student_name', state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 Expanded(
                     flex: 3,
                     child: _buildSubTabSortHeader('FEE HEAD & PLAN', 'title',
-                        _invoiceSortCol, _invoiceSortAsc, (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader(
-                        'DUE DATE', 'dueDate', _invoiceSortCol, _invoiceSortAsc,
+                        'DUE DATE', 'due_date', state.invoiceSortBy, state.invoiceSortAscending,
                         (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 Expanded(
                     flex: 2,
-                    child: _buildSubTabSortHeader('BILLED', 'totalBilled',
-                        _invoiceSortCol, _invoiceSortAsc, (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                    child: _buildSubTabSortHeader('BILLED', 'total_billed',
+                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 Expanded(
                     flex: 2,
-                    child: _buildSubTabSortHeader('PAID / BALANCE', 'balance',
-                        _invoiceSortCol, _invoiceSortAsc, (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                    child: _buildSubTabSortHeader('PAID / BALANCE', 'balance_amount',
+                        state.invoiceSortBy, state.invoiceSortAscending, (col) {
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader(
-                        'STATUS', 'status', _invoiceSortCol, _invoiceSortAsc,
+                        'STATUS', 'status', state.invoiceSortBy, state.invoiceSortAscending,
                         (col) {
-                      setState(() {
-                        if (_invoiceSortCol == col) {
-                          _invoiceSortAsc = !_invoiceSortAsc;
-                        } else {
-                          _invoiceSortCol = col;
-                          _invoiceSortAsc = true;
-                        }
-                        _invoicePage = 1;
-                      });
+                      setState(() => _invoicePage = 1);
+                      notifier.toggleInvoiceSort(col);
                     })),
                 const SizedBox(
                     width: 130,
@@ -2701,33 +2590,6 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
       return matchesSearch && matchesMode && matchesStatus;
     }).toList();
 
-    filtered.sort((a, b) {
-      int cmp;
-      switch (_paymentSortCol) {
-        case 'receiptNumber':
-          cmp = a.receiptNumber.compareTo(b.receiptNumber);
-          break;
-        case 'studentName':
-          cmp = (a.studentName ?? '')
-              .toLowerCase()
-              .compareTo((b.studentName ?? '').toLowerCase());
-          break;
-        case 'paymentMethod':
-          cmp = a.paymentMethod.compareTo(b.paymentMethod);
-          break;
-        case 'amountPaid':
-          cmp = a.amountPaid.compareTo(b.amountPaid);
-          break;
-        case 'status':
-          cmp = a.status.compareTo(b.status);
-          break;
-        case 'paymentDate':
-        default:
-          cmp = a.paymentDate.compareTo(b.paymentDate);
-      }
-      return _paymentSortAsc ? cmp : -cmp;
-    });
-
     final totalRecords = filtered.length;
     final totalPages = (totalRecords / _paymentPageSize).ceil().clamp(1, 9999);
     final currentPage = _paymentPage.clamp(1, totalPages);
@@ -2967,62 +2829,34 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
               children: [
                 Expanded(
                     flex: 2,
-                    child: _buildSubTabSortHeader('RECEIPT #', 'receiptNumber',
-                        _paymentSortCol, _paymentSortAsc, (col) {
-                      setState(() {
-                        if (_paymentSortCol == col) {
-                          _paymentSortAsc = !_paymentSortAsc;
-                        } else {
-                          _paymentSortCol = col;
-                          _paymentSortAsc = true;
-                        }
-                        _paymentPage = 1;
-                      });
+                    child: _buildSubTabSortHeader('RECEIPT #', 'receipt_number',
+                        state.paymentSortBy, state.paymentSortAscending, (col) {
+                      setState(() => _paymentPage = 1);
+                      notifier.togglePaymentSort(col);
                     })),
                 Expanded(
                     flex: 3,
                     child: _buildSubTabSortHeader('STUDENT & CLASS',
-                        'studentName', _paymentSortCol, _paymentSortAsc, (col) {
-                      setState(() {
-                        if (_paymentSortCol == col) {
-                          _paymentSortAsc = !_paymentSortAsc;
-                        } else {
-                          _paymentSortCol = col;
-                          _paymentSortAsc = true;
-                        }
-                        _paymentPage = 1;
-                      });
+                        'student_name', state.paymentSortBy, state.paymentSortAscending, (col) {
+                      setState(() => _paymentPage = 1);
+                      notifier.togglePaymentSort(col);
                     })),
                 Expanded(
                     flex: 2,
-                    child: _buildSubTabSortHeader('DATE & TIME', 'paymentDate',
-                        _paymentSortCol, _paymentSortAsc, (col) {
-                      setState(() {
-                        if (_paymentSortCol == col) {
-                          _paymentSortAsc = !_paymentSortAsc;
-                        } else {
-                          _paymentSortCol = col;
-                          _paymentSortAsc = true;
-                        }
-                        _paymentPage = 1;
-                      });
+                    child: _buildSubTabSortHeader('DATE & TIME', 'payment_date',
+                        state.paymentSortBy, state.paymentSortAscending, (col) {
+                      setState(() => _paymentPage = 1);
+                      notifier.togglePaymentSort(col);
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader(
                         'PAYMENT MODE',
-                        'paymentMethod',
-                        _paymentSortCol,
-                        _paymentSortAsc, (col) {
-                      setState(() {
-                        if (_paymentSortCol == col) {
-                          _paymentSortAsc = !_paymentSortAsc;
-                        } else {
-                          _paymentSortCol = col;
-                          _paymentSortAsc = true;
-                        }
-                        _paymentPage = 1;
-                      });
+                        'payment_method',
+                        state.paymentSortBy,
+                        state.paymentSortAscending, (col) {
+                      setState(() => _paymentPage = 1);
+                      notifier.togglePaymentSort(col);
                     })),
                 const Expanded(
                     flex: 2,
@@ -3034,31 +2868,17 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                             letterSpacing: 0.5))),
                 Expanded(
                     flex: 2,
-                    child: _buildSubTabSortHeader('AMOUNT PAID', 'amountPaid',
-                        _paymentSortCol, _paymentSortAsc, (col) {
-                      setState(() {
-                        if (_paymentSortCol == col) {
-                          _paymentSortAsc = !_paymentSortAsc;
-                        } else {
-                          _paymentSortCol = col;
-                          _paymentSortAsc = true;
-                        }
-                        _paymentPage = 1;
-                      });
+                    child: _buildSubTabSortHeader('AMOUNT PAID', 'amount_paid',
+                        state.paymentSortBy, state.paymentSortAscending, (col) {
+                      setState(() => _paymentPage = 1);
+                      notifier.togglePaymentSort(col);
                     })),
                 Expanded(
                     flex: 2,
                     child: _buildSubTabSortHeader('AUDIT STATUS', 'status',
-                        _paymentSortCol, _paymentSortAsc, (col) {
-                      setState(() {
-                        if (_paymentSortCol == col) {
-                          _paymentSortAsc = !_paymentSortAsc;
-                        } else {
-                          _paymentSortCol = col;
-                          _paymentSortAsc = true;
-                        }
-                        _paymentPage = 1;
-                      });
+                        state.paymentSortBy, state.paymentSortAscending, (col) {
+                      setState(() => _paymentPage = 1);
+                      notifier.togglePaymentSort(col);
                     })),
                 const SizedBox(
                     width: 145,
@@ -3186,9 +3006,8 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                             Expanded(
                               flex: 2,
                               child: Text(
-                                p.paymentDate.length >= 10
-                                    ? p.paymentDate.substring(0, 10)
-                                    : p.paymentDate,
+                                DateFormatter.formatDate(p.paymentDate,
+                                    fallback: p.paymentDate),
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                             ),

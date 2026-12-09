@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../models/book_models.dart';
 import '../../providers/circulation_provider.dart';
 import '../../../../../config/app_config.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class RaiseBookIssueRequestDialog extends ConsumerStatefulWidget {
   final BookModel book;
@@ -375,8 +376,7 @@ class _RaiseBookIssueRequestDialogState
                                         const SizedBox(width: 8),
                                         Text(
                                           _requiredByDate != null
-                                              ? DateFormat('dd MMM yyyy')
-                                                  .format(_requiredByDate!)
+                                              ? DateFormatter.formatDate(_requiredByDate!)
                                               : 'Select date',
                                           style: TextStyle(
                                             fontSize: 13,

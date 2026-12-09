@@ -7,7 +7,14 @@ import 'widgets/stream_analytics_tab_view.dart';
 import 'widgets/broadcast_settings_tab_view.dart';
 
 class StreamingAndBroadcastWorkspace extends StatefulWidget {
-  const StreamingAndBroadcastWorkspace({super.key});
+  final VoidCallback? onToggleFullscreen;
+  final bool isFullscreen;
+
+  const StreamingAndBroadcastWorkspace({
+    super.key,
+    this.onToggleFullscreen,
+    this.isFullscreen = false,
+  });
 
   @override
   State<StreamingAndBroadcastWorkspace> createState() =>
@@ -33,59 +40,135 @@ class _StreamingAndBroadcastWorkspaceState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
     return ListenableBuilder(
       listenable: _provider,
       builder: (context, child) {
         final provider = _provider;
+        final isLive = provider.overview?.activeBroadcast?.isLive == true;
+
         return Container(
-          color: const Color(0xFFF8FAFC),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.65)),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Top Header Banner
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLowest,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: cs.outlineVariant.withValues(alpha: 0.6),
+                    ),
+                  ),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
+                        color: isLive
+                            ? const Color(0xFFFEE2E2)
+                            : cs.primaryContainer.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.sensors,
-                          color: Theme.of(context).colorScheme.primary,
-                          size: 22),
+                      child: Icon(
+                        Icons.sensors_rounded,
+                        color: isLive ? const Color(0xFFE11D48) : cs.primary,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Streaming & Broadcast',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Streaming & Broadcast Studio',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: cs.onSurface,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (isLive) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE11D48),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Text(
+                                    'ON AIR',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Live stream your class to a larger audience or broadcast to external platforms (e.g., YouTube, Facebook, etc.).',
+                            'Broadcast classes across YouTube, Facebook, Teams, Zoom, or custom RTMP relays.',
                             style: TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF64748B),
+                              fontSize: 11.5,
+                              color: cs.onSurfaceVariant,
                             ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'Refresh Broadcast Data',
+                      onPressed: () {
+                        if (provider.selectedTabIndex == 0) {
+                          provider.loadOverview(preserveEditedForm: true);
+                        } else if (provider.selectedTabIndex == 1) {
+                          provider.loadScheduledBroadcasts();
+                        } else if (provider.selectedTabIndex == 2) {
+                          provider.loadPastStreams();
+                        } else if (provider.selectedTabIndex == 3) {
+                          provider.loadAnalytics();
+                        } else {
+                          provider.loadSettings();
+                        }
+                      },
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                    ),
+                    if (widget.onToggleFullscreen != null)
+                      IconButton(
+                        tooltip: widget.isFullscreen
+                            ? 'Exit Full Screen Studio'
+                            : 'Expand Full Screen Studio',
+                        onPressed: widget.onToggleFullscreen,
+                        icon: Icon(
+                          widget.isFullscreen
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.fullscreen_rounded,
+                          size: 21,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -93,54 +176,61 @@ class _StreamingAndBroadcastWorkspaceState
               // 5 Sub-tab Pills Bar
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                color: Colors.white,
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                color: cs.surfaceContainerLowest,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
                       _buildTabPill(
-                          index: 0,
-                          label: 'Live Streaming',
-                          icon: Icons.sensors,
-                          provider: provider),
+                        index: 0,
+                        label: 'Live Streaming',
+                        icon: Icons.sensors,
+                        provider: provider,
+                      ),
                       const SizedBox(width: 8),
                       _buildTabPill(
-                          index: 1,
-                          label: 'Scheduled Broadcasts',
-                          icon: Icons.calendar_today,
-                          provider: provider),
+                        index: 1,
+                        label: 'Scheduled Broadcasts',
+                        icon: Icons.calendar_today,
+                        provider: provider,
+                      ),
                       const SizedBox(width: 8),
                       _buildTabPill(
-                          index: 2,
-                          label: 'Past Streams',
-                          icon: Icons.play_circle_outline,
-                          provider: provider),
+                        index: 2,
+                        label: 'Past Streams',
+                        icon: Icons.play_circle_outline,
+                        provider: provider,
+                      ),
                       const SizedBox(width: 8),
                       _buildTabPill(
-                          index: 3,
-                          label: 'Stream Analytics',
-                          icon: Icons.bar_chart,
-                          provider: provider),
+                        index: 3,
+                        label: 'Stream Analytics',
+                        icon: Icons.bar_chart,
+                        provider: provider,
+                      ),
                       const SizedBox(width: 8),
                       _buildTabPill(
-                          index: 4,
-                          label: 'Settings',
-                          icon: Icons.settings,
-                          provider: provider),
+                        index: 4,
+                        label: 'Settings',
+                        icon: Icons.settings,
+                        provider: provider,
+                      ),
                     ],
                   ),
                 ),
               ),
-              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+              Divider(
+                  height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
 
               // Tab Content Body
-              provider.isLoading && provider.overview == null
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  : _buildActiveTabView(provider),
+              if (provider.isLoading && provider.overview == null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
+                _buildActiveTabView(provider),
             ],
           ),
         );
@@ -154,18 +244,23 @@ class _StreamingAndBroadcastWorkspaceState
     required IconData icon,
     required BroadcastProvider provider,
   }) {
+    final cs = Theme.of(context).colorScheme;
     final isSelected = provider.selectedTabIndex == index;
 
     return InkWell(
       onTap: () => provider.setTabIndex(index),
       borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? Theme.of(context).colorScheme.primary
-              : const Color(0xFFF1F5F9),
+          color: isSelected ? cs.primary : cs.surfaceContainerLow,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? cs.primary
+                : cs.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -173,15 +268,15 @@ class _StreamingAndBroadcastWorkspaceState
             Icon(
               icon,
               size: 15,
-              color: isSelected ? Colors.white : const Color(0xFF475569),
+              color: isSelected ? cs.onPrimary : cs.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.white : const Color(0xFF334155),
+                color: isSelected ? cs.onPrimary : cs.onSurface,
               ),
             ),
           ],

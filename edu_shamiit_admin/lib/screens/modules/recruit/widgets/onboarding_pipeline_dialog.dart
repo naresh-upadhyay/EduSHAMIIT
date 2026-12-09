@@ -4,7 +4,7 @@ import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
-import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import '../../../../services/hr_lookup_helper.dart';
 import 'onboarding_detail_drawer.dart';
 
@@ -695,7 +695,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                                     DataCell(
                                       Text(
                                         r['joining_date'] != null
-                                            ? DateFormat('dd MMM yyyy').format(DateTime.parse(r['joining_date'].toString()))
+                                            ? DateFormatter.formatDate(r['joining_date'], fallback: 'N/A')
                                             : 'N/A',
                                         style: const TextStyle(fontSize: 12),
                                       ),

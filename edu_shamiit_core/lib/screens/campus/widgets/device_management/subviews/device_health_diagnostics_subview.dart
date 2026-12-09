@@ -81,6 +81,7 @@ class _DeviceHealthDiagnosticsSubviewState
   List<HealthKeyAlert> _keyAlerts = [];
   List<HealthDeviceTypeSlice> _healthByTypes = [];
   HealthSystemStatus _systemStatus = const HealthSystemStatus();
+  bool _usingFallbackData = false;
   List<DeviceHealthItem> _devices = [];
   List<DeviceHealthItem> _filteredDevices = [];
   List<CampusIotGatewayItem> _gateways = [];
@@ -142,8 +143,8 @@ class _DeviceHealthDiagnosticsSubviewState
       }
 
       // 2. Fetch Devices List
-      final devUri =
-          Uri.parse('$_apiBase/devices?school_id=$sid&page=1&page_size=50');
+      final devUri = Uri.parse(
+          '$_apiBase/devices?school_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
       final devRes = await http.get(devUri).timeout(const Duration(seconds: 4));
       if (devRes.statusCode == 200) {
         final devJson = json.decode(devRes.body);
@@ -153,6 +154,7 @@ class _DeviceHealthDiagnosticsSubviewState
               .map((d) =>
                   DeviceHealthItem.fromJson(Map<String, dynamic>.from(d)))
               .toList();
+          _usingFallbackData = false;
         }
       }
 
@@ -206,6 +208,7 @@ class _DeviceHealthDiagnosticsSubviewState
     }
 
     if (_devices.isEmpty) {
+      _usingFallbackData = true;
       _useFallbackData();
     }
 
@@ -755,11 +758,44 @@ class _DeviceHealthDiagnosticsSubviewState
     });
   }
 
+  Future<void> _fetchHealthDevicesOnly() async {
+    final sid = widget.schoolId ?? '';
+    try {
+      final devUri = Uri.parse(
+          '$_apiBase/devices?school_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
+      final devRes = await http.get(devUri).timeout(const Duration(seconds: 4));
+      if (devRes.statusCode == 200) {
+        final devJson = json.decode(devRes.body);
+        if (devJson['success'] == true && mounted) {
+          final dList = (devJson['devices'] as List?) ?? [];
+          setState(() {
+            _devices = dList
+                .map((d) =>
+                    DeviceHealthItem.fromJson(Map<String, dynamic>.from(d)))
+                .toList();
+            _usingFallbackData = false;
+          });
+          _applyFilters();
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('[Health Devices Sort Warning]: $e');
+    }
+  }
+
   void _applySorting(String col, bool asc, int? colIdx) {
     setState(() {
       _sortColumn = col;
       _sortAscending = asc;
       _sortColumnIndex = colIdx;
+      _currentPage = 1;
+    });
+    if (!_usingFallbackData) {
+      _fetchHealthDevicesOnly();
+      return;
+    }
+    setState(() {
       _filteredDevices.sort((a, b) {
         int cmp = 0;
         switch (col) {
@@ -896,7 +932,7 @@ class _DeviceHealthDiagnosticsSubviewState
         return true;
       }).toList();
 
-      if (_sortColumn.isNotEmpty) {
+      if (_usingFallbackData && _sortColumn.isNotEmpty) {
         _applySorting(_sortColumn, _sortAscending, _sortColumnIndex);
       }
     });
@@ -1157,7 +1193,7 @@ class _DeviceHealthDiagnosticsSubviewState
     final sid = widget.schoolId ?? '';
     try {
       final uri = Uri.parse('$_apiBase/devices/${dev.id}?school_id=$sid');
-      final res = await http.get(uri).timeout(const Duration(seconds: 3));
+      final res = await http.get(uri).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final j = json.decode(res.body);
         if (j['success'] == true) {
@@ -1173,99 +1209,17 @@ class _DeviceHealthDiagnosticsSubviewState
           return;
         }
       }
-    } catch (_) {}
-
-    // Fallback diagnostic results if offline / mock
-    if (mounted) {
-      setState(() {
-        _selectedDeviceDiagResults = [
-          const DeviceDiagnosticResultItem(
-              testCode: 'connectivity_ping',
-              testName: 'ICMP / Network Connectivity',
-              testCategory: 'connectivity',
-              status: 'passed',
-              actualValue: '12',
-              expectedValue: '< 50',
-              unit: 'ms',
-              durationMs: 85,
-              recommendedAction: 'None required'),
-          const DeviceDiagnosticResultItem(
-              testCode: 'mqtt_roundtrip',
-              testName: 'MQTT Command & Telemetry Echo',
-              testCategory: 'connectivity',
-              status: 'passed',
-              actualValue: '48',
-              expectedValue: '< 150',
-              unit: 'ms',
-              durationMs: 120,
-              recommendedAction: 'None required'),
-          DeviceDiagnosticResultItem(
-              testCode: 'temp_lamp_core',
-              testName: 'Lamp Core & Thermal Sensor',
-              testCategory: 'environmental',
-              status: dev.healthStatus == 'healthy' ? 'passed' : 'warning',
-              actualValue: dev.healthStatus == 'healthy' ? '46' : '72',
-              expectedValue: '< 70',
-              unit: '°C',
-              durationMs: 190,
-              recommendedAction: dev.healthStatus == 'healthy'
-                  ? 'Normal'
-                  : 'Clean projector dust filter and check intake ventilation.'),
-          const DeviceDiagnosticResultItem(
-              testCode: 'temp_exhaust',
-              testName: 'Exhaust Air Temperature',
-              testCategory: 'environmental',
-              status: 'passed',
-              actualValue: '54',
-              expectedValue: '< 60',
-              unit: '°C',
-              durationMs: 160,
-              recommendedAction: 'Normal airflow detected.'),
-          DeviceDiagnosticResultItem(
-              testCode: 'firmware_check',
-              testName: 'Firmware Integrity & Version',
-              testCategory: 'firmware',
-              status: dev.hasFirmwareUpdate ? 'warning' : 'passed',
-              actualValue: dev.firmwareVersion,
-              expectedValue:
-                  dev.hasFirmwareUpdate ? 'v2.5.0' : dev.firmwareVersion,
-              unit: 'version',
-              durationMs: 210,
-              recommendedAction: dev.hasFirmwareUpdate
-                  ? 'Apply OTA firmware update to v2.5.0.'
-                  : 'Firmware up to date'),
-          const DeviceDiagnosticResultItem(
-              testCode: 'hdmi_edid',
-              testName: 'HDMI 1 & 2 EDID Handshake',
-              testCategory: 'hardware',
-              status: 'passed',
-              actualValue: '1080p@60Hz',
-              expectedValue: 'Valid Signal',
-              unit: 'mode',
-              durationMs: 240,
-              recommendedAction: 'Video processing engine stable.'),
-          const DeviceDiagnosticResultItem(
-              testCode: 'fan_rpm',
-              testName: 'Cooling Fan Tachometer',
-              testCategory: 'hardware',
-              status: 'passed',
-              actualValue: '3450',
-              expectedValue: '> 3000',
-              unit: 'RPM',
-              durationMs: 185,
-              recommendedAction: 'Fan speed within manufacturer tolerance.'),
-          const DeviceDiagnosticResultItem(
-              testCode: 'power_supply_dc',
-              testName: 'Internal DC Rail Regulation',
-              testCategory: 'hardware',
-              status: 'passed',
-              actualValue: '12.05',
-              expectedValue: '12.0 ± 0.5',
-              unit: 'V',
-              durationMs: 230,
-              recommendedAction: 'Power distribution clean.'),
-        ];
-      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Diagnostics unavailable (HTTP ${res.statusCode})')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load device diagnostics: $e')),
+        );
+      }
     }
   }
 
@@ -2816,7 +2770,31 @@ class _DeviceHealthDiagnosticsSubviewState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         OutlinedButton.icon(
-                          onPressed: () {},
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Health Table Columns'),
+                                content: const Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('✓ Device Name & Type'),
+                                    Text('✓ Location & Gateway'),
+                                    Text('✓ Uptime & Signal Strength'),
+                                    Text('✓ Diagnostic Score & Alerts'),
+                                    Text('✓ Last Health Check'),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(),
+                                    child: const Text('Close'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                           icon:
                               const Icon(Icons.view_column_outlined, size: 14),
                           label: const Text('Columns',
@@ -3049,7 +3027,11 @@ class _DeviceHealthDiagnosticsSubviewState
                   onSort: (colIdx, asc) =>
                       _applySorting('last_seen', asc, colIdx),
                 ),
-                const DataColumn(label: Text('Issues / Alerts')),
+                DataColumn(
+                  label: const Text('Issues / Alerts'),
+                  onSort: (colIdx, asc) =>
+                      _applySorting('issues_alerts', asc, colIdx),
+                ),
                 const DataColumn(label: Text('Actions')),
               ],
               rows: pagedDevices.map((dev) {
@@ -4033,12 +4015,29 @@ class _DeviceHealthDiagnosticsSubviewState
           spacing: 12,
           runSpacing: 8,
           children: [
-            const Text('IoT Gateways & Protocol Bridges (5 Online / 5 Total)',
+            Text(
+                'IoT Gateways & Protocol Bridges (${_gateways.where((g) => g.isOnline).length} Online / ${_gateways.length} Total)',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1677F2)),
-              onPressed: () {},
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Gateway Provisioning'),
+                    content: const Text(
+                      'New IoT gateways are provisioned with mutual TLS certificates via Device Integrations & Provisioning. Ensure your edge gateway connects over MQTT/CoAP using a registered school certificate.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              },
               icon: const Icon(Icons.add, color: Colors.white),
               label: const Text('Register Gateway',
                   style: TextStyle(color: Colors.white)),

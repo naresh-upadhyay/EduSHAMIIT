@@ -21,6 +21,7 @@ class SharedGetStartedScreen extends StatefulWidget {
 }
 
 class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
+  final _scrollController = ScrollController();
   int _currentStep = 0;
   bool _isLoading = false;
   bool _isLoadingPlans = true;
@@ -73,6 +74,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _fullNameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
@@ -87,6 +89,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
     _cardNumberController.dispose();
     _cardExpiryController.dispose();
     _cardCvvController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -237,6 +240,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         child: _buildNavbar(isDesktop, name),
       ),
       body: SingleChildScrollView(
+        controller: _scrollController,
         child: Column(
           children: [
             Padding(
@@ -1157,9 +1161,10 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
                       fontSize: 12, color: const Color(0xFF64748B))),
               Switch(
                 value: _billingCycle == 'yearly',
-                activeThumbColor: const Color(0xFF6366F1),
+                activeThumbColor: Colors.white,
                 onChanged: (val) =>
                     setState(() => _billingCycle = val ? 'yearly' : 'monthly'),
+                activeTrackColor: const Color(0xFF6366F1),
               ),
               Text('Yearly (Save 10%)',
                   style: GoogleFonts.dmSans(
@@ -1719,9 +1724,18 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
                 ),
               ),
               IconButton(
+                tooltip: 'Back to top',
                 icon: const Icon(Icons.arrow_upward,
                     color: Colors.white54, size: 16),
-                onPressed: () {},
+                onPressed: () {
+                  if (_scrollController.hasClients) {
+                    _scrollController.animateTo(
+                      0,
+                      duration: const Duration(milliseconds: 350),
+                      curve: Curves.easeOut,
+                    );
+                  }
+                },
               ),
             ],
           ),

@@ -164,7 +164,10 @@ class _CreateGoalDialogState extends State<CreateGoalDialog> {
   Widget build(BuildContext context) {
     final c = XpThemeColors.of(context);
     final cats = widget.options.lookup('GOAL_CATEGORY');
-    final rTypes = widget.options.lookup('RECIPIENT_TYPE');
+    final rTypes = widget.options
+        .lookup('RECIPIENT_TYPE')
+        .where((r) => r.code.toUpperCase() != 'INSTITUTION')
+        .toList();
     final financialYears = widget.options.lookup('ACADEMIC_YEAR');
     final statuses = widget.options.lookup('GOAL_STATUS');
     final isEdit = widget.existingGoal != null;
@@ -1070,7 +1073,10 @@ class _CreateAchievementDialogState extends State<CreateAchievementDialog> {
     final c = XpThemeColors.of(context);
     final cats = widget.options.lookup('ACHIEVEMENT_CATEGORY');
     final rarities = widget.options.lookup('ACHIEVEMENT_RARITY');
-    final rTypes = widget.options.lookup('RECIPIENT_TYPE');
+    final rTypes = widget.options
+        .lookup('RECIPIENT_TYPE')
+        .where((r) => r.code.toUpperCase() != 'INSTITUTION')
+        .toList();
     final isEdit = widget.existingAchievement != null;
 
     return XpPremiumDialog(
@@ -1388,7 +1394,10 @@ class _CreateRewardDialogState extends State<CreateRewardDialog> {
     final c = XpThemeColors.of(context);
     final cats = widget.options.lookup('REWARD_CATEGORY');
     final types = widget.options.lookup('REWARD_TYPE');
-    final rTypes = widget.options.lookup('RECIPIENT_TYPE');
+    final rTypes = widget.options
+        .lookup('RECIPIENT_TYPE')
+        .where((r) => r.code.toUpperCase() != 'INSTITUTION')
+        .toList();
     final isEdit = widget.existingReward != null;
 
     return XpPremiumDialog(

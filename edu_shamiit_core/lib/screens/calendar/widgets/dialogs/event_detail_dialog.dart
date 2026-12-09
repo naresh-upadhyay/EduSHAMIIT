@@ -10,6 +10,7 @@ import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../models/calendar_models.dart';
 import '../../providers/calendar_provider.dart';
 import '../../../live_classes/utils/meeting_link_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class EventDetailDialog extends ConsumerStatefulWidget {
   final ScheduleModel schedule;
@@ -384,8 +385,8 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     final double ts = (screenWidth / 550).clamp(0.72, 1.0);
 
     final timeSpan = isMobile
-        ? '${DateFormat('EEE, d MMM yyyy').format(s.startTime)}\n${DateFormat('hh:mm a').format(s.startTime)} \u2013 ${DateFormat('hh:mm a').format(s.endTime)}'
-        : '${DateFormat('EEEE, d MMMM yyyy').format(s.startTime)}\n${DateFormat('hh:mm a').format(s.startTime)} \u2013 ${DateFormat('hh:mm a').format(s.endTime)}';
+        ? '${DateFormatter.formatDateWithWeekday(s.startTime, preserveMidnightDate: false)}\n${DateFormatter.formatTime(s.startTime)} \u2013 ${DateFormatter.formatTime(s.endTime)}'
+        : '${DateFormatter.formatDateWithWeekday(s.startTime, shortWeekday: false, preserveMidnightDate: false)}\n${DateFormatter.formatTime(s.startTime)} \u2013 ${DateFormatter.formatTime(s.endTime)}';
 
     final dialogWidth = isMobile
         ? screenWidth - 16
@@ -876,7 +877,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '\u2022 ${DateFormat('d MMM, hh:mm a').format(c.createdAt)}',
+                                  '\u2022 ${DateFormatter.formatShortDateTime(c.createdAt)}',
                                   style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
                                 ),
                               ],

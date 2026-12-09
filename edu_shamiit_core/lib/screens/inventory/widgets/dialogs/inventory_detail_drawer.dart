@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../models/inventory_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 class InventoryDetailDrawer extends ConsumerWidget {
   final InventoryItem? item;
@@ -28,7 +29,7 @@ class InventoryDetailDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
-    final dateFmt = DateFormat('dd MMM yyyy, hh:mm a');
+    final dateFmt = DateFormat('${DateFormatter.datePattern}, ${DateFormatter.timePattern()}');
     final u = ref.watch(authProvider).userData ?? const <String, dynamic>{};
     final instName = (u['school_name'] ?? '').toString().trim().isNotEmpty
         ? u['school_name'].toString().trim()

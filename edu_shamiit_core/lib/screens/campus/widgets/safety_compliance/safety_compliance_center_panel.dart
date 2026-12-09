@@ -319,12 +319,11 @@ class _SafetyComplianceCenterPanelState
 
                 // Table View depending on active sub-tab
                 if (state.isLoading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else
-                  _buildTableForSubTab(state, notifier, isDark),
+                  const LinearProgressIndicator(
+                    minHeight: 2.5,
+                    backgroundColor: Colors.transparent,
+                  ),
+                _buildTableForSubTab(state, notifier, isDark),
 
                 const Divider(height: 1, thickness: 1),
 
@@ -478,9 +477,21 @@ class _SafetyComplianceCenterPanelState
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
+    const inspSortKeys = [
+      'inspection_code',
+      'title',
+      'location_display',
+      'inspector_name',
+      'inspection_date',
+      'status',
+      'compliance_score',
+    ];
+    final inspSortIdx = inspSortKeys.indexOf(state.inspSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        sortColumnIndex: inspSortIdx >= 0 ? inspSortIdx : null,
+        sortAscending: state.inspSortAsc,
         border: TableBorder(
             horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
@@ -490,42 +501,50 @@ class _SafetyComplianceCenterPanelState
         columnSpacing: 18,
         columns: [
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'inspection_code'),
               label: Text('# Code',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'title'),
               label: Text('Inspection Title / Category',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'location_display'),
               label: Text('Location',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'inspector_name'),
               label: Text('Inspector',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'inspection_date'),
               label: Text('Date',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'status'),
               label: Text('Status',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              numeric: true,
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(0, 'compliance_score'),
               label: Text('Score',
                   style: TextStyle(
                       fontSize: 12,
@@ -675,9 +694,21 @@ class _SafetyComplianceCenterPanelState
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
+    const incSortKeys = [
+      'incident_code',
+      'title',
+      'severity',
+      'location_display',
+      'reported_by_name',
+      'incident_time',
+      'status',
+    ];
+    final incSortIdx = incSortKeys.indexOf(state.incSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        sortColumnIndex: incSortIdx >= 0 ? incSortIdx : null,
+        sortAscending: state.incSortAsc,
         border: TableBorder(
             horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
@@ -687,42 +718,49 @@ class _SafetyComplianceCenterPanelState
         columnSpacing: 18,
         columns: [
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'incident_code'),
               label: Text('# Code',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'title'),
               label: Text('Incident / Type',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'severity'),
               label: Text('Severity',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'location_display'),
               label: Text('Location',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'reported_by_name'),
               label: Text('Reported By',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'incident_time'),
               label: Text('Date & Time',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(1, 'status'),
               label: Text('Status',
                   style: TextStyle(
                       fontSize: 12,
@@ -909,9 +947,20 @@ class _SafetyComplianceCenterPanelState
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
+    const certSortKeys = [
+      'certificate_code',
+      'title',
+      'category',
+      'certificate_number',
+      'expiry_date',
+      'status',
+    ];
+    final certSortIdx = certSortKeys.indexOf(state.certSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        sortColumnIndex: certSortIdx >= 0 ? certSortIdx : null,
+        sortAscending: state.certSortAsc,
         border: TableBorder(
             horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
@@ -921,36 +970,42 @@ class _SafetyComplianceCenterPanelState
         columnSpacing: 18,
         columns: [
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(2, 'certificate_code'),
               label: Text('# Code',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(2, 'title'),
               label: Text('Certificate Title / Authority',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(2, 'category'),
               label: Text('Category',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(2, 'certificate_number'),
               label: Text('License / Reg No.',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(2, 'expiry_date'),
               label: Text('Expiry Date',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(2, 'status'),
               label: Text('Validity Status',
                   style: TextStyle(
                       fontSize: 12,
@@ -1084,9 +1139,21 @@ class _SafetyComplianceCenterPanelState
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
+    const drillSortKeys = [
+      'drill_code',
+      'title',
+      'location_display',
+      'scheduled_date',
+      'participants_count',
+      'evacuation_time_seconds',
+      'status',
+    ];
+    final drillSortIdx = drillSortKeys.indexOf(state.drillSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: DataTable(
+        sortColumnIndex: drillSortIdx >= 0 ? drillSortIdx : null,
+        sortAscending: state.drillSortAsc,
         border: TableBorder(
             horizontalInside: BorderSide(color: borderColor, width: 0.8)),
         headingRowColor: WidgetStateProperty.all(headerBg),
@@ -1096,42 +1163,51 @@ class _SafetyComplianceCenterPanelState
         columnSpacing: 18,
         columns: [
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'drill_code'),
               label: Text('# Code',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'title'),
               label: Text('Drill Title / Type',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'location_display'),
               label: Text('Location',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'scheduled_date'),
               label: Text('Scheduled / Conducted',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              numeric: true,
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'participants_count'),
               label: Text('Participants',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              numeric: true,
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'evacuation_time_seconds'),
               label: Text('Evac Time / Target',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textMuted))),
           DataColumn(
+              onSort: (_, __) => ref.read(safetyComplianceProvider.notifier).toggleSort(3, 'status'),
               label: Text('Rating / Status',
                   style: TextStyle(
                       fontSize: 12,

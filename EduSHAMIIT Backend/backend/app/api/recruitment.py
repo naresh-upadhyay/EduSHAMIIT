@@ -833,7 +833,10 @@ async def list_jobs(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(100, ge=1, le=500),
-    limit: Optional[int] = Query(None, ge=1, le=500)
+    limit: Optional[int] = Query(None, ge=1, le=500),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
 ):
     """List job openings with department filtering, search, applicant counts, and pagination."""
     check_recruitment_permissions(user)
@@ -863,6 +866,22 @@ async def list_jobs(
     count_res = await exec_sql(count_sql, tuple(params))
     total = count_res[0]["total"] if count_res else 0
 
+    job_sort_map = {
+        "job_title": "j.job_title",
+        "job_code": "j.job_code",
+        "department": "j.department",
+        "employment_type": "j.employment_type",
+        "vacancies": "j.vacancies",
+        "total_applicants": "total_applicants",
+        "hiring_manager_name": "p.full_name",
+        "publishing_status": "j.publishing_status",
+        "status": "j.publishing_status",
+        "application_deadline": "j.application_deadline",
+        "created_at": "j.created_at",
+    }
+    j_col = job_sort_map.get((sort_by or "created_at").lower(), "j.created_at")
+    j_dir = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+
     # Fetch with applicants aggregation
     fetch_sql = f"""
         SELECT 
@@ -875,7 +894,7 @@ async def list_jobs(
         FROM public.recruitment_jobs j
         LEFT JOIN public.profiles p ON j.hiring_manager_id = p.id
         WHERE {where_clause}
-        ORDER BY j.created_at DESC
+        ORDER BY {j_col} {j_dir} NULLS LAST, j.id DESC
         LIMIT %s OFFSET %s
     """
     params.extend([page_size, offset])
@@ -1188,7 +1207,10 @@ async def list_candidates(
     source: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    limit: Optional[int] = Query(None, ge=1, le=100)
+    limit: Optional[int] = Query(None, ge=1, le=100),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
 ):
     """Global search and filtering for candidates across all stages."""
     check_recruitment_permissions(user)
@@ -1226,6 +1248,22 @@ async def list_candidates(
     count_res = await exec_sql(count_sql, tuple(params))
     total = count_res[0]["total"] if count_res else 0
 
+    cand_sort_map = {
+        "full_name": "c.full_name",
+        "candidate_code": "c.candidate_code",
+        "email": "c.email",
+        "job_title": "j.job_title",
+        "department": "j.department",
+        "current_stage": "a.current_stage",
+        "stage_status": "a.stage_status",
+        "source": "c.source",
+        "experience_years": "c.experience_years",
+        "applied_date": "a.applied_date",
+        "created_at": "c.created_at",
+    }
+    c_col = cand_sort_map.get((sort_by or "created_at").lower(), "c.created_at")
+    c_dir = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+
     fetch_sql = f"""
         SELECT 
             c.*,
@@ -1240,7 +1278,7 @@ async def list_candidates(
         LEFT JOIN public.recruitment_applications a ON c.id = a.candidate_id AND a.is_deleted = false
         LEFT JOIN public.recruitment_jobs j ON a.job_id = j.id
         WHERE {where_clause}
-        ORDER BY c.created_at DESC
+        ORDER BY {c_col} {c_dir} NULLS LAST, c.id DESC
         LIMIT %s OFFSET %s
     """
     params.extend([page_size, offset])
@@ -1909,7 +1947,10 @@ async def list_interviews(
     date_from: Optional[date] = Query(None),
     status: Optional[str] = Query(None),
     scope: Optional[str] = Query("upcoming", description="upcoming, today, past, completed, all"),
-    limit: Optional[int] = Query(None, description="Max interviews to return")
+    limit: Optional[int] = Query(None, description="Max interviews to return"),
+    sort_by: Optional[str] = Query(None),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: Optional[str] = Query(None),
 ):
     """Retrieve upcoming and scheduled interviews matching the UI widget."""
     check_recruitment_permissions(user)
@@ -1941,6 +1982,19 @@ async def list_interviews(
         params.append(status)
 
     where_clause = " AND ".join(query_filters)
+    int_sort_map = {
+        "candidate_name": "c.full_name",
+        "job_title": "j.job_title",
+        "department": "j.department",
+        "scheduled_date": "i.scheduled_date",
+        "status": "i.status",
+        "interview_mode": "i.interview_mode",
+        "round_name": "i.round_name",
+    }
+    if sort_by and sort_by.lower() in int_sort_map:
+        i_col = int_sort_map[sort_by.lower()]
+        i_dir = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
+        order_by = f"{i_col} {i_dir} NULLS LAST, i.scheduled_time_start ASC"
     limit_clause = f" LIMIT {int(limit)}" if limit and limit > 0 else ""
 
     fetch_sql = f"""

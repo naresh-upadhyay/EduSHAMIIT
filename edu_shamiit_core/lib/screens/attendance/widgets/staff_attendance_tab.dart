@@ -2,12 +2,12 @@ import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 import '../../classes/services/academic_lookup_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class StaffAttendanceTab extends ConsumerStatefulWidget {
   const StaffAttendanceTab({super.key});
@@ -79,42 +79,97 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     final departments = deptSet.toList()..sort();
 
     final staffList = state.staffRoster;
-    final totalCount =
-        state.staffTotalCount > 0 ? state.staffTotalCount : staffList.length;
+    final sum = state.staffSummary;
+    final totalCount = sum.totalStaff > 0
+        ? sum.totalStaff
+        : (state.staffTotalCount > 0 ? state.staffTotalCount : staffList.length);
 
-    // Compute live stats considering draft changes
-    int presentCount = 0;
-    int absentCount = 0;
-    int lateCount = 0;
-    int onLeaveCount = 0;
-    int halfDayCount = 0;
-    int wfhCount = 0;
-    int notMarkedCount = 0;
+    // Start from full-day school-wide backend counts so pagination/sorting never shifts counts
+    int presentCount = sum.presentCount;
+    int absentCount = sum.absentCount;
+    int lateCount = sum.lateCount;
+    int onLeaveCount = sum.onLeaveCount;
+    int halfDayCount = sum.halfDayCount;
+    int wfhCount = sum.wfhCount;
+    int notMarkedCount = sum.notMarkedCount;
 
-    for (final s in staffList) {
-      final effectiveStatus =
-          state.draftStaffStatuses[s.employeeId] ?? s.status;
-      switch (effectiveStatus) {
-        case AttendanceStatus.present:
-          presentCount++;
-          break;
-        case AttendanceStatus.absent:
-          absentCount++;
-          break;
-        case AttendanceStatus.late:
-          lateCount++;
-          break;
-        case AttendanceStatus.onLeave:
-          onLeaveCount++;
-          break;
-        case AttendanceStatus.halfDay:
-          halfDayCount++;
-          break;
-        case AttendanceStatus.workFromHome:
-          wfhCount++;
-          break;
-        default:
-          notMarkedCount++;
+    if (sum.totalStaff == 0 && staffList.isNotEmpty) {
+      for (final s in staffList) {
+        final effectiveStatus =
+            state.draftStaffStatuses[s.employeeId] ?? s.status;
+        switch (effectiveStatus) {
+          case AttendanceStatus.present:
+            presentCount++;
+            break;
+          case AttendanceStatus.absent:
+            absentCount++;
+            break;
+          case AttendanceStatus.late:
+            lateCount++;
+            break;
+          case AttendanceStatus.onLeave:
+            onLeaveCount++;
+            break;
+          case AttendanceStatus.halfDay:
+            halfDayCount++;
+            break;
+          case AttendanceStatus.workFromHome:
+            wfhCount++;
+            break;
+          default:
+            notMarkedCount++;
+        }
+      }
+    } else if (state.draftStaffStatuses.isNotEmpty) {
+      final byId = {for (final s in staffList) s.employeeId: s.status};
+      for (final entry in state.draftStaffStatuses.entries) {
+        final orig = byId[entry.key];
+        final next = entry.value;
+        if (orig == null || orig == next) continue;
+        switch (orig) {
+          case AttendanceStatus.present:
+            presentCount = math.max(0, presentCount - 1);
+            break;
+          case AttendanceStatus.absent:
+            absentCount = math.max(0, absentCount - 1);
+            break;
+          case AttendanceStatus.late:
+            lateCount = math.max(0, lateCount - 1);
+            break;
+          case AttendanceStatus.onLeave:
+            onLeaveCount = math.max(0, onLeaveCount - 1);
+            break;
+          case AttendanceStatus.halfDay:
+            halfDayCount = math.max(0, halfDayCount - 1);
+            break;
+          case AttendanceStatus.workFromHome:
+            wfhCount = math.max(0, wfhCount - 1);
+            break;
+          default:
+            notMarkedCount = math.max(0, notMarkedCount - 1);
+        }
+        switch (next) {
+          case AttendanceStatus.present:
+            presentCount++;
+            break;
+          case AttendanceStatus.absent:
+            absentCount++;
+            break;
+          case AttendanceStatus.late:
+            lateCount++;
+            break;
+          case AttendanceStatus.onLeave:
+            onLeaveCount++;
+            break;
+          case AttendanceStatus.halfDay:
+            halfDayCount++;
+            break;
+          case AttendanceStatus.workFromHome:
+            wfhCount++;
+            break;
+          default:
+            notMarkedCount++;
+        }
       }
     }
 
@@ -169,7 +224,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     bool isDark,
     ThemeData theme,
   ) {
-    final dateStr = DateFormat('dd MMM yyyy, EEE').format(state.selectedDate);
+    final dateStr = DateFormatter.formatDateWithWeekday(state.selectedDate);
     final isDeptValid = state.staffDepartmentFilter == 'ALL' ||
         departments.contains(state.staffDepartmentFilter);
     final effectiveDept = isDeptValid ? state.staffDepartmentFilter : 'ALL';

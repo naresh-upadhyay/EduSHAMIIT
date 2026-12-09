@@ -11,6 +11,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
 from email.header import Header
+from email.utils import formataddr, formatdate, make_msgid
 from typing import Optional, Dict, Any, List
 from app.config import settings
 
@@ -168,6 +169,7 @@ class EmailService:
             or self.smtp_user 
             or 'noreply@edushamiit.com'
         )
+        self.sender_name = (os.getenv('SMTP_SENDER_NAME') or 'EduSHAMIIT').strip()
     
     def _create_message(
         self,
@@ -179,10 +181,14 @@ class EmailService:
         attachments: Optional[List[Dict[str, Any]]] = None
     ) -> MIMEMultipart:
         """Create email message with HTML content, optional RFC 5545 iCalendar invite, and optional file attachments."""
+        from_header = formataddr((self.sender_name, self.email_from)) if self.sender_name else self.email_from
         if ics_content or attachments:
             msg = MIMEMultipart('mixed')
-            msg['From'] = self.email_from
+            msg['From'] = from_header
             msg['To'] = to_email
+            msg['Reply-To'] = self.email_from
+            msg['Date'] = formatdate(localtime=True)
+            msg['Message-ID'] = make_msgid(domain='edushamiit.com')
             msg['Subject'] = Header(subject, 'utf-8')
 
             # Multipart alternative containing HTML and inline calendar event
@@ -212,8 +218,11 @@ class EmailService:
             return msg
         else:
             msg = MIMEMultipart('alternative')
-            msg['From'] = self.email_from
+            msg['From'] = from_header
             msg['To'] = to_email
+            msg['Reply-To'] = self.email_from
+            msg['Date'] = formatdate(localtime=True)
+            msg['Message-ID'] = make_msgid(domain='edushamiit.com')
             msg['Subject'] = Header(subject, 'utf-8')
             msg.attach(MIMEText(html_content, 'html', 'utf-8'))
             return msg
@@ -248,10 +257,12 @@ class EmailService:
                     attachments=attachments
                 )
                 
-                with smtplib.SMTP(self.smtp_host, self.smtp_port) as server:
+                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=15) as server:
                     server.starttls()  # Secure the connection
                     server.login(self.smtp_user, self.smtp_password)
-                    server.send_message(msg)
+                    refused = server.send_message(msg)
+                    if refused:
+                        raise smtplib.SMTPRecipientsRefused(refused)
                 
                 logger.info(f"Email sent successfully to {to_email}")
                 return True

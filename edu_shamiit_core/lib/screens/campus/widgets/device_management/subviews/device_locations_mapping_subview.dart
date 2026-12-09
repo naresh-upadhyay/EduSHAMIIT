@@ -2236,7 +2236,8 @@ class _DeviceLocationsMappingSubviewState
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, size: 16),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 splashRadius: 16,
                 itemBuilder: (context) => [
                   const PopupMenuItem(

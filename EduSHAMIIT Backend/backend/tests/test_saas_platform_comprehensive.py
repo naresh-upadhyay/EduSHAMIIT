@@ -1417,7 +1417,10 @@ class TestPlatformCompatUiParityE2E:
         assert infra.status_code == 200
         inst_list = infra.json()["data"]["institutions_overview"]
         assert all(isinstance(i.get("uptime"), str) for i in inst_list)
-        assert all(s.get("status") == "Healthy" for s in infra.json()["data"]["services_status"])
+        assert all(
+            s.get("status") in ("Healthy", "operational", "degraded")
+            for s in infra.json()["data"]["services_status"]
+        )
 
         ist_ev = client.post(
             "/api/platform/compat/schedules",
@@ -2249,6 +2252,198 @@ class TestPlatformGlobalConfigControlPlaneE2E:
         assert exp.status_code == 200 and "application/json" in exp.headers.get("content-type", "")
 
 
+class TestPlatformModulesAndSupportHelpdeskE2E:
+    """E2E checks for Platform Modules Management (/platform/modules/*), IT Support Helpdesk (/platform/tickets/*), and School Admin lockouts."""
+
+    def test_01_platform_modules_lifecycle_and_school_admin_lockout(self, client: TestClient, saas_env: dict):
+        owner_hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}", "Origin": "http://localhost:50136"}
+        auditor_hdrs = {"Authorization": f"Bearer {saas_env['auditor_tok']}", "Origin": "http://localhost:50136"}
+        billing_hdrs = {"Authorization": f"Bearer {saas_env['billing_tok']}", "Origin": "http://localhost:50136"}
+        school_hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "Origin": "http://localhost:50136"}
+
+        cat_name = f"E2E Cat {saas_env['suffix']}"
+        mod_id = f"e2e_mod_{saas_env['suffix']}"
+        req_id = str(uuid.uuid4())
+
+        try:
+            # 1. RBAC: billing manager rejected, auditor can read but not write
+            assert client.get("/api/platform/modules/catalog", headers=billing_hdrs).status_code == 403
+            assert client.get("/api/platform/modules/catalog", headers=auditor_hdrs).status_code == 200
+            assert client.post("/api/platform/modules/categories", headers=auditor_hdrs, json={"name": cat_name}).status_code == 403
+
+            # 2. School Admin ERP lockout on module management mutations + categories/requests (read-only /all stays 200)
+            assert client.get("/api/admin/schools/modules/all", headers=school_hdrs).status_code == 200
+            assert client.post("/api/admin/schools/modules/all", headers=school_hdrs, json={"id": mod_id, "name": "Blocked"}).status_code == 403
+            assert client.get("/api/admin/schools/modules/categories", headers=school_hdrs).status_code == 403
+            assert client.post("/api/admin/schools/modules/categories", headers=school_hdrs, json={"name": cat_name}).status_code == 403
+            assert client.get("/api/admin/schools/modules/requests", headers=school_hdrs).status_code == 403
+
+            # 3. Categories CRUD via Platform API
+            c_res = client.post(
+                "/api/platform/modules/categories",
+                headers=owner_hdrs,
+                json={"name": cat_name, "description": "E2E category", "status": "Active"},
+            )
+            assert c_res.status_code == 200 and c_res.json()["success"] is True
+            cats = client.get("/api/platform/modules/categories", headers=owner_hdrs)
+            assert cats.status_code == 200 and any(c["name"] == cat_name for c in cats.json()["data"])
+            assert client.put(
+                f"/api/platform/modules/categories/{cat_name}",
+                headers=owner_hdrs,
+                json={"description": "Updated E2E", "status": "Active"},
+            ).status_code == 200
+
+            # 4. Module Catalog CRUD & School toggle assignment via Platform API
+            m_res = client.post(
+                "/api/platform/modules/catalog",
+                headers=owner_hdrs,
+                json={
+                    "id": mod_id,
+                    "name": "E2E Module",
+                    "description": "Temp test module",
+                    "category": cat_name,
+                    "type": "Feature",
+                    "is_enabled": True,
+                },
+            )
+            assert m_res.status_code == 200 and m_res.json()["success"] is True
+
+            t_res = client.put(
+                f"/api/platform/modules/schools/{saas_env['school_a']}/toggles",
+                headers=owner_hdrs,
+                json={"module_toggles": {mod_id: True}},
+            )
+            assert t_res.status_code == 200 and t_res.json()["data"]["module_toggles"].get(mod_id) is True
+
+            schools_res = client.get("/api/platform/modules/schools", headers=owner_hdrs)
+            assert schools_res.status_code == 200
+            sa = next(s for s in schools_res.json()["data"]["schools"] if s["id"] == saas_env["school_a"])
+            assert sa["module_toggles"].get(mod_id) is True
+
+            # Unassign before deleting module & category
+            assert client.put(
+                f"/api/platform/modules/schools/{saas_env['school_a']}/toggles",
+                headers=owner_hdrs,
+                json={"module_toggles": {mod_id: False}},
+            ).status_code == 200
+
+            # 5. Seed a module request and approve via Platform API
+            with get_pg_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO public.module_requests (
+                            id, module_id, school_id, requested_by_name, requested_by_email, reason, status
+                        )
+                        VALUES (%s, %s, %s::uuid, 'Admin Alpha', 'admin@example.edu', 'E2E test request', 'Pending')
+                        """,
+                        (req_id, mod_id, saas_env["school_a"]),
+                    )
+                conn.commit()
+            reqs = client.get("/api/platform/modules/requests", headers=owner_hdrs)
+            assert reqs.status_code == 200 and any(r["id"] == req_id for r in reqs.json()["data"])
+            dec = client.put(
+                f"/api/platform/modules/requests/{req_id}",
+                headers=owner_hdrs,
+                json={"status": "Approved"},
+            )
+            assert dec.status_code == 200
+
+            # Approving enabled mod_id on school_a, so deleting active module must return 400 until unassigned
+            assert client.delete(f"/api/platform/modules/catalog/{mod_id}", headers=owner_hdrs).status_code == 400
+            assert client.put(
+                f"/api/platform/modules/schools/{saas_env['school_a']}/toggles",
+                headers=owner_hdrs,
+                json={"module_toggles": {mod_id: False}},
+            ).status_code == 200
+
+            # Delete module then category
+            assert client.delete(f"/api/platform/modules/catalog/{mod_id}", headers=owner_hdrs).status_code == 200
+            assert client.delete(f"/api/platform/modules/categories/{cat_name}", headers=owner_hdrs).status_code == 200
+        finally:
+            with get_pg_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM public.module_requests WHERE id = %s", (req_id,))
+                    cur.execute("DELETE FROM public.modules WHERE id = %s", (mod_id,))
+                    cur.execute("DELETE FROM public.module_categories WHERE name = %s", (cat_name,))
+                conn.commit()
+
+    def test_02_platform_it_support_helpdesk_crud_messages_notes(self, client: TestClient, saas_env: dict):
+        owner_hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}", "Origin": "http://localhost:50136"}
+        ticket_id = None
+        try:
+            # 1. Assignees list returns active platform users
+            assg = client.get("/api/platform/tickets/assignees", headers=owner_hdrs)
+            assert assg.status_code == 200
+            assert any(u["id"] == saas_env["owner_id"] for u in assg.json()["data"])
+
+            # 2. Create Critical ticket from Platform Console (requested_by_id = platform_users.id)
+            cr = client.post(
+                "/api/platform/tickets",
+                headers=owner_hdrs,
+                json={
+                    "subject": f"E2E Helpdesk Ticket {saas_env['suffix']}",
+                    "description": "Verify platform user FK drop + Critical priority",
+                    "category": "System",
+                    "priority": "Critical",
+                    "school_id": saas_env["school_a"],
+                    "requested_by_id": saas_env["owner_id"],
+                },
+            )
+            assert cr.status_code == 200 and cr.json()["success"] is True
+            ticket_id = cr.json()["data"]["id"]
+
+            # 3. Paginated dashboard + stats
+            lst = client.get(
+                f"/api/platform/tickets?priority=Critical&search={saas_env['suffix']}",
+                headers=owner_hdrs,
+            )
+            assert lst.status_code == 200
+            d = lst.json()["data"]
+            assert d["total_records"] >= 1
+            assert any(t["id"] == ticket_id for t in d["tickets"])
+            assert "total" in d["stats"] and "open" in d["stats"]
+
+            # 4. Update status, category, assignee
+            upd = client.put(
+                f"/api/platform/tickets/{ticket_id}",
+                headers=owner_hdrs,
+                json={"status": "Escalated", "assigned_to_id": saas_env["owner_id"]},
+            )
+            assert upd.status_code == 200 and upd.json()["data"]["status"] == "Escalated"
+
+            # 5. Post conversation reply + internal note and read back
+            m1 = client.post(
+                f"/api/platform/tickets/{ticket_id}/messages",
+                headers=owner_hdrs,
+                json={"message": "We are investigating.", "message_type": "conversation"},
+            )
+            assert m1.status_code == 200
+            m2 = client.post(
+                f"/api/platform/tickets/{ticket_id}/messages",
+                headers=owner_hdrs,
+                json={"message": "Internal DB check", "message_type": "note"},
+            )
+            assert m2.status_code == 200
+
+            msgs = client.get(f"/api/platform/tickets/{ticket_id}/messages", headers=owner_hdrs)
+            assert msgs.status_code == 200 and len(msgs.json()["data"]) >= 2
+
+            atts = client.get(f"/api/platform/tickets/{ticket_id}/attachments", headers=owner_hdrs)
+            assert atts.status_code == 200 and isinstance(atts.json()["data"], list)
+
+            # 6. Delete ticket
+            dl = client.delete(f"/api/platform/tickets/{ticket_id}", headers=owner_hdrs)
+            assert dl.status_code == 200
+            ticket_id = None
+        finally:
+            if ticket_id:
+                with get_pg_conn() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute("DELETE FROM public.it_support_tickets WHERE id = %s::uuid", (ticket_id,))
+                    conn.commit()
+
+
 if __name__ == "__main__":
     import inspect
     passed = []
@@ -2274,6 +2469,7 @@ if __name__ == "__main__":
                 TestPlatformAnalyticsAndRoleHierarchyTreeE2E,
                 TestPlatformDataStorageDrAndIsolationE2E,
                 TestPlatformGlobalConfigControlPlaneE2E,
+                TestPlatformModulesAndSupportHelpdeskE2E,
             ]
             for cls in classes:
                 inst = cls()

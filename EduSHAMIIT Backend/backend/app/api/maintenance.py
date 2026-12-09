@@ -630,11 +630,29 @@ async def get_maintenance_analytics(
 
 @router.get("/plans", summary="List Preventive Maintenance Plans")
 async def list_maintenance_plans(
+    sort_by: Optional[str] = Query("created_at"),
+    sort_dir: str = Query("DESC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     school_id = get_school_id(current_user)
+    eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
+    sort_cols = {
+        "plan_code": "LOWER(COALESCE(mp.plan_code, ''))",
+        "title": "LOWER(COALESCE(mp.title, ''))",
+        "category": "LOWER(COALESCE(mp.category, ''))",
+        "frequency": "LOWER(COALESCE(mp.frequency, ''))",
+        "building_name": "LOWER(COALESCE(b.name, ''))",
+        "vendor_name": "LOWER(COALESCE(mp.vendor_name, ''))",
+        "assigned_team": "LOWER(COALESCE(mp.assigned_team, ''))",
+        "estimated_cost": "COALESCE(mp.estimated_cost, 0)",
+        "next_due_date": "mp.next_due_date",
+        "is_active": "COALESCE(mp.is_active, TRUE)",
+        "created_at": "mp.created_at",
+    }
+    order_expr = sort_cols.get((sort_by or "created_at").strip().lower(), "mp.created_at")
 
-    sql = """
+    sql = f"""
     SELECT 
         mp.*,
         b.name AS building_name,
@@ -645,7 +663,7 @@ async def list_maintenance_plans(
     LEFT JOIN public.rooms r ON r.id = mp.room_id
     LEFT JOIN public.campus_facilities cf ON cf.id = mp.facility_id
     WHERE mp.school_id = %s::UUID AND mp.deleted_at IS NULL
-    ORDER BY mp.created_at DESC;
+    ORDER BY {order_expr} {eff_dir} NULLS LAST, mp.id ASC;
     """
     rows = await exec_sql(sql, (school_id,))
     return _serialize_val(rows or [])
@@ -697,6 +715,29 @@ async def create_maintenance_plan(
 
     rows = await exec_sql(sql_ins, params)
     return _serialize_val(rows[0] if rows else {"success": True, "plan_code": plan_code})
+
+
+@router.post("/plans/generate-due", summary="Generate Work Orders for All Due Maintenance Plans")
+async def generate_due_maintenance_plans(
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+):
+    school_id = get_school_id(current_user)
+    due_plans = await exec_sql(
+        """
+        SELECT id FROM public.maintenance_plans
+        WHERE school_id = %s::UUID AND deleted_at IS NULL AND COALESCE(is_active, TRUE) = TRUE
+          AND next_due_date IS NOT NULL AND next_due_date <= CURRENT_DATE;
+        """,
+        (school_id,),
+    ) or []
+    generated = 0
+    for p in due_plans:
+        try:
+            await trigger_single_maintenance_plan(str(p["id"]), current_user=current_user)
+            generated += 1
+        except Exception:
+            pass
+    return {"success": True, "plans_checked": len(due_plans), "generated_count": generated}
 
 
 @router.put("/plans/{plan_id}", summary="Update Preventive Maintenance Plan")
@@ -899,14 +940,32 @@ async def trigger_single_maintenance_plan(
 
 @router.get("/vendors", summary="List Maintenance Vendors & AMC Contracts")
 async def list_maintenance_vendors(
+    sort_by: Optional[str] = Query("vendor_name"),
+    sort_dir: str = Query("ASC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     school_id = get_school_id(current_user)
+    eff_dir = "DESC" if (sort_order or sort_dir or "ASC").strip().upper() == "DESC" else "ASC"
+    sort_cols = {
+        "vendor_name": "LOWER(COALESCE(vendor_name, ''))",
+        "contact_person": "LOWER(COALESCE(contact_person, ''))",
+        "service_category": "LOWER(COALESCE(service_category, ''))",
+        "contract_type": "LOWER(COALESCE(contract_type, ''))",
+        "contract_ref_no": "LOWER(COALESCE(contract_ref_no, ''))",
+        "contract_value": "COALESCE(contract_value, 0)",
+        "contract_start": "contract_start",
+        "contract_end": "contract_end",
+        "sla_response_hours": "COALESCE(sla_response_hours, 0)",
+        "is_active": "COALESCE(is_active, TRUE)",
+        "created_at": "created_at",
+    }
+    order_expr = sort_cols.get((sort_by or "vendor_name").strip().lower(), "LOWER(COALESCE(vendor_name, ''))")
 
-    sql = """
+    sql = f"""
     SELECT * FROM public.maintenance_vendors 
     WHERE school_id = %s::UUID AND deleted_at IS NULL
-    ORDER BY vendor_name ASC;
+    ORDER BY {order_expr} {eff_dir} NULLS LAST, id ASC;
     """
     rows = await exec_sql(sql, (school_id,))
     return _serialize_val(rows or [])

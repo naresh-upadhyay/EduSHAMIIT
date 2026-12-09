@@ -696,7 +696,8 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
                                 PopupMenuButton<String>(
                                   padding: EdgeInsets.zero,
                                   iconSize: 18,
-                                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                  constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                   onSelected: (act) async {
                                     if (act == 'edit') {
                                       await _openUpsertAssessmentDialog(existing: a);

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../services/payment_lookup_helper.dart';
 import '../../../services/payment_management_api_service.dart';
 import '../../../providers/student_fee_provider.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class EditStudentFeeStructureDialog extends ConsumerStatefulWidget {
   final bool isEditing;
@@ -637,7 +638,7 @@ class _EditStudentFeeStructureDialogState
                                                   fontSize: 11.5,
                                                   fontWeight: FontWeight.w700)),
                                           Text(
-                                            'Starts: ${DateFormat('dd MMM yyyy').format(_academicStartDate)}',
+                                            'Starts: ${DateFormatter.formatDate(_academicStartDate)}',
                                             style: TextStyle(
                                                 fontSize: 10.5,
                                                 color: Theme.of(context)
@@ -1077,7 +1078,7 @@ class _EditStudentFeeStructureDialogState
                             final dateStr = inst['date']?.toString() ?? '';
                             final parsedDate = DateTime.tryParse(dateStr);
                             final formattedDate = parsedDate != null
-                                ? DateFormat('dd MMM yyyy').format(parsedDate)
+                                ? DateFormatter.formatDate(parsedDate)
                                 : dateStr;
                             final instAmount =
                                 (inst['amount'] as num?)?.toDouble() ??
@@ -1323,6 +1324,7 @@ class _EditStudentFeeStructureDialogState
                             activeTrackColor: const Color(0xFFEF4444),
                             onChanged: (val) =>
                                 setState(() => _enableLateFine = val),
+                            activeThumbColor: Colors.white,
                           ),
                         ],
                       ),
@@ -1494,6 +1496,7 @@ class _EditStudentFeeStructureDialogState
                         value: _isMandatory,
                         activeTrackColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) => setState(() => _isMandatory = val),
+                        activeThumbColor: Colors.white,
                       ),
                     ),
                     Expanded(
@@ -1510,6 +1513,7 @@ class _EditStudentFeeStructureDialogState
                         value: _isRefundable,
                         activeTrackColor: const Color(0xFF16A34A),
                         onChanged: (val) => setState(() => _isRefundable = val),
+                        activeThumbColor: Colors.white,
                       ),
                     ),
                   ],

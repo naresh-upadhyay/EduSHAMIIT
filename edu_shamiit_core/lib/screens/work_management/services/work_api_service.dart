@@ -104,14 +104,50 @@ class WorkApiService {
     return [];
   }
 
+  Map<String, dynamic>? lastXpDisbursement;
+
+  static const Map<String, int> fallbackWorkTypeXpDefaults = {
+    'TASK': 20,
+    'STORY': 40,
+    'BUG': 30,
+    'EPIC': 100,
+    'HOMEWORK': 25,
+    'ASSIGNMENT': 30,
+    'IMPROVEMENT': 25,
+    'ISSUE': 20,
+  };
+
+  Future<Map<String, int>> getWorkXpDefaults() async {
+    final result = Map<String, int>.from(fallbackWorkTypeXpDefaults);
+    try {
+      final res = await _api.get('/v1/work/xp-defaults', useCache: false);
+      final rawDefaults = res['defaults'];
+      if (rawDefaults is Map) {
+        rawDefaults.forEach((k, v) {
+          final wt = k.toString().toUpperCase();
+          if (v is Map && v['xp_amount'] != null) {
+            result[wt] = (v['xp_amount'] as num).toInt();
+          } else if (v is num) {
+            result[wt] = v.toInt();
+          }
+        });
+      }
+    } catch (_) {}
+    return result;
+  }
+
   // 4. Kanban Reorder
   Future<bool> reorderKanban(String boardId, String itemId, String newStatus, double newRank) async {
     try {
+      lastXpDisbursement = null;
       final res = await _api.post('/v1/work/boards/$boardId/reorder', {
         'item_id': itemId,
         'new_status': newStatus,
         'new_rank': newRank,
       });
+      if (res['xp_disbursement'] is Map) {
+        lastXpDisbursement = Map<String, dynamic>.from(res['xp_disbursement'] as Map);
+      }
       if (res['success'] == true) {
         invalidateCache();
         return true;
@@ -200,7 +236,11 @@ class WorkApiService {
   // 8. Update Work Item
   Future<bool> updateItem(String itemId, Map<String, dynamic> data) async {
     try {
+      lastXpDisbursement = null;
       final res = await _api.patch('/v1/work/items/$itemId', data);
+      if (res['xp_disbursement'] is Map) {
+        lastXpDisbursement = Map<String, dynamic>.from(res['xp_disbursement'] as Map);
+      }
       if (res['success'] == true) {
         invalidateCache();
         return true;
@@ -228,10 +268,14 @@ class WorkApiService {
   // 10. Transition Status
   Future<bool> transitionStatus(String itemId, String newStatus, {String? notes}) async {
     try {
+      lastXpDisbursement = null;
       final res = await _api.post('/v1/work/items/$itemId/transition', {
         'new_status': newStatus,
         'notes': notes,
       });
+      if (res['xp_disbursement'] is Map) {
+        lastXpDisbursement = Map<String, dynamic>.from(res['xp_disbursement'] as Map);
+      }
       if (res['success'] == true) {
         invalidateCache();
         return true;
@@ -360,10 +404,19 @@ class WorkApiService {
   }
 
   // 12. Sprints List
-  Future<List<WorkSprintModel>> getSprints({String? boardId, bool forceRefresh = false}) async {
+  Future<List<WorkSprintModel>> getSprints({
+    String? boardId,
+    bool forceRefresh = false,
+    String sortBy = 'sprint_number',
+    bool sortAsc = true,
+  }) async {
     try {
       if (forceRefresh) invalidateCache();
-      final query = <String, dynamic>{};
+      final query = <String, dynamic>{
+        'sort_by': sortBy,
+        'sort_dir': sortAsc ? 'ASC' : 'DESC',
+        'sort_order': sortAsc ? 'ASC' : 'DESC',
+      };
       if (boardId != null) query['board_id'] = boardId;
       final res = await _api.get('/v1/work/sprints', query: query, useCache: !forceRefresh);
       if (res['sprints'] is List) {

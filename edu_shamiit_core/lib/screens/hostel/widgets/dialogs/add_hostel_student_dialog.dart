@@ -7,6 +7,7 @@ import '../../models/hostel_models.dart';
 import '../../providers/hostel_provider.dart';
 import '../../services/hostel_lookup_helper.dart';
 import '../common/hostel_smooth_spinner.dart';
+import '../../../../utils/date_formatter.dart';
 
 class AddHostelStudentDialog extends ConsumerStatefulWidget {
   const AddHostelStudentDialog({super.key});
@@ -963,7 +964,7 @@ class _AddHostelStudentDialogState
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(DateFormat('dd MMMM yyyy').format(_admissionDate)),
+                Text(DateFormatter.formatFullDate(_admissionDate)),
                 const Icon(Icons.calendar_today_outlined,
                     size: 16, color: Color(0xFF64748B)),
               ],
@@ -1500,7 +1501,7 @@ class _AddHostelStudentDialogState
                   '${_selectedStudent?.className ?? '-'} | Roll: ${_selectedStudent?.rollNumber ?? '-'}'),
               _buildReviewRow('Hostel Building', b.name),
               _buildReviewRow('Admission Date',
-                  DateFormat('dd MMM yyyy').format(_admissionDate)),
+                  DateFormatter.formatDate(_admissionDate)),
               _buildReviewRow('Room Type', _hostelType),
               _buildReviewRow(
                   'Room & Bed',

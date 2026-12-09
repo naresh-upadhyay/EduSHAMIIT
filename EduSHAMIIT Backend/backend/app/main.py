@@ -6,7 +6,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat
 from app.platform.router import router as platform_router
 
 
@@ -49,6 +49,13 @@ async def lifespan(app: FastAPI):
             print("[MessageQueue] Workers and recurring scheduler started inside lifespan.", flush=True)
         except Exception as e:
             print(f"[MessageQueue] Startup failed: {e}", flush=True)
+
+        # Start Institute Backup & Retention Scheduler
+        try:
+            from app.services.backup_restore_service import start_backup_scheduler
+            asyncio.create_task(start_backup_scheduler(60))
+        except Exception as e:
+            print(f"[BackupScheduler] Startup failed: {e}", flush=True)
     else:
         print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
     yield
@@ -85,6 +92,30 @@ async def log_api_request_to_db(path: str, method: str, status_code: int, respon
     except Exception as e:
         _SUPABASE_LOGGING_DISABLED_UNTIL = time.time() + 300 # Back off for 5 mins if remote Supabase is offline
 
+_MAINT_CACHE = {"ts": 0.0, "global": False, "schools": set()}
+
+def invalidate_maintenance_cache():
+    _MAINT_CACHE["ts"] = 0.0
+
+def _fetch_maintenance_flags_sync():
+    try:
+        import psycopg2
+        from app.config import settings
+        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=2)
+        g_flag = False
+        s_flags = set()
+        with conn.cursor() as cur:
+            cur.execute("SELECT school_id::text FROM public.system_configurations WHERE maintenance_mode = TRUE;")
+            for (sid,) in cur.fetchall():
+                if sid is None:
+                    g_flag = True
+                else:
+                    s_flags.add(str(sid))
+        conn.close()
+        return g_flag, s_flags
+    except Exception:
+        return False, set()
+
 @app.middleware("http")
 async def api_gateway_logging_middleware(request: Request, call_next):
     path = request.url.path
@@ -93,6 +124,40 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         
     if "gateway" in path:
         return await call_next(request)
+
+    # Maintenance Mode Enforcement Gate (bypassed for auth, system-config, platform, health, and super_admin/platform_admin)
+    if (
+        not path.startswith("/api/auth")
+        and not path.startswith("/api/admin/system-config")
+        and not path.startswith("/api/platform")
+        and not path.startswith("/api/health")
+    ):
+        now_t = time.time()
+        if now_t - _MAINT_CACHE["ts"] > 4.0:
+            g_flag, s_flags = await asyncio.to_thread(_fetch_maintenance_flags_sync)
+            _MAINT_CACHE["global"] = g_flag
+            _MAINT_CACHE["schools"] = s_flags
+            _MAINT_CACHE["ts"] = now_t
+        req_sid = request.headers.get("X-School-Id") or ""
+        in_maint = _MAINT_CACHE["global"] or (req_sid and req_sid in _MAINT_CACHE["schools"])
+        if in_maint:
+            is_privileged = False
+            try:
+                auth_hdr = request.headers.get("Authorization") or ""
+                if auth_hdr.startswith("Bearer "):
+                    from jose import jwt as jose_jwt
+                    claims = jose_jwt.get_unverified_claims(auth_hdr[7:].strip())
+                    role_claim = str((claims.get("user_metadata") or {}).get("role") or claims.get("role") or "").lower()
+                    if role_claim in ("super_admin", "platform_admin", "director"):
+                        is_privileged = True
+            except Exception:
+                pass
+            if not is_privileged:
+                from starlette.responses import JSONResponse
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "Platform is currently undergoing scheduled maintenance. Please try again shortly."},
+                )
 
     start_time = time.time()
     try:
@@ -246,6 +311,8 @@ async def enforce_modules_middleware(request: Request, call_next):
             "/api/platform",
             "/api/v1/platform",
             "/api/auth/login",
+            "/api/auth/verify-mfa",
+            "/api/auth/verify-login-otp",
             "/api/auth/logout",
             "/api/auth/refresh",
             "/api/auth/forgot-password",
@@ -652,6 +719,8 @@ app.include_router(reports_templates.router, prefix="/api/v1/results-assessment/
 app.include_router(reports_templates.router, prefix="/api/results-assessment/studio", tags=["Reports & Templates Studio"])
 app.include_router(lms.router, prefix="/api/v1/lms", tags=["Enterprise LMS v1"])
 app.include_router(lms.router, prefix="/api/lms", tags=["Enterprise LMS"])
+app.include_router(finance.router, prefix="/api/v1/finance", tags=["Financial Suite v1"])
+app.include_router(finance.router, prefix="/api/finance", tags=["Financial Suite"])
 app.include_router(platform_router, prefix="/api/platform", tags=["Platform Owner Administration"])
 app.include_router(platform_router, prefix="/api/v1/platform", tags=["Platform Owner Administration v1"])
 

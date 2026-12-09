@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_admin/platform/platform_widgets.dart';
 
 class AdminInfraMonitorScreen extends StatefulWidget {
@@ -56,6 +55,72 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
   String _containerHealthFilter = 'All Status';
   String _instSearch = '';
   String _instStatusFilter = 'All Status';
+  String _cSortBy = 'name';
+  String _cSortDir = 'ASC';
+  String _epSortBy = 'hits';
+  String _epSortDir = 'DESC';
+  String _instSortBy = 'requests_24h';
+  String _instSortDir = 'DESC';
+
+  int? get _cSortColIdx => switch (_cSortBy) {
+        'name' => 0,
+        'project' => 1,
+        'state' => 2,
+        'cpu_pct' => 3,
+        'memory_pct' => 4,
+        'net_rx_mb' => 5,
+        _ => null,
+      };
+
+  int? get _epSortColIdx => switch (_epSortBy) {
+        'method' => 0,
+        'path' => 1,
+        'hits' => 2,
+        'err_5xx' => 3,
+        'avg_ms' => 4,
+        'p95_ms' => 5,
+        _ => null,
+      };
+
+  int? get _instSortColIdx => switch (_instSortBy) {
+        'name' => 0,
+        'status' => 1,
+        'uptime' => 2,
+        'response_ms' => 3,
+        'requests_24h' => 4,
+        'active_users_15m' => 5,
+        'storage_mb' => 6,
+        'alerts' => 7,
+        _ => null,
+      };
+
+  void _onSortInfra(String table, String sortKey, bool ascending) {
+    setState(() {
+      if (table == 'container') {
+        if (_cSortBy == sortKey) {
+          _cSortDir = _cSortDir == 'ASC' ? 'DESC' : 'ASC';
+        } else {
+          _cSortBy = sortKey;
+          _cSortDir = ascending ? 'ASC' : 'DESC';
+        }
+      } else if (table == 'endpoint') {
+        if (_epSortBy == sortKey) {
+          _epSortDir = _epSortDir == 'ASC' ? 'DESC' : 'ASC';
+        } else {
+          _epSortBy = sortKey;
+          _epSortDir = ascending ? 'ASC' : 'DESC';
+        }
+      } else if (table == 'inst') {
+        if (_instSortBy == sortKey) {
+          _instSortDir = _instSortDir == 'ASC' ? 'DESC' : 'ASC';
+        } else {
+          _instSortBy = sortKey;
+          _instSortDir = ascending ? 'ASC' : 'DESC';
+        }
+      }
+    });
+    _fetchStats(showLoading: false);
+  }
 
   // Node / Container Inspector & Terminal
   Map<String, dynamic>? _selectedNode;
@@ -115,7 +180,14 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
     }
 
     try {
-      final params = <String>[];
+      final params = <String>[
+        'c_sort_by=$_cSortBy',
+        'c_sort_dir=$_cSortDir',
+        'ep_sort_by=$_epSortBy',
+        'ep_sort_dir=$_epSortDir',
+        'inst_sort_by=$_instSortBy',
+        'inst_sort_dir=$_instSortDir',
+      ];
       if (_selectedStack != 'All Stacks') {
         params.add('stack=${Uri.encodeQueryComponent(_selectedStack)}');
       }
@@ -217,9 +289,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
   String _formatRefreshedAt() {
     final raw = _data['refreshed_at']?.toString();
     if (raw == null || raw.isEmpty) return 'Live';
-    final dt = DateTime.tryParse(raw)?.toLocal();
-    if (dt == null) return 'Live';
-    return DateFormat('HH:mm:ss').format(dt);
+    return DateFormatter.formatTime(raw, withSeconds: true, fallback: 'Live');
   }
 
   void _selectNode(Map<String, dynamic> node) {
@@ -1617,14 +1687,43 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minWidth: c.maxWidth),
                         child: DataTable(
-                          columns: const [
-                            DataColumn(label: Text('Container')),
-                            DataColumn(label: Text('Stack')),
-                            DataColumn(label: Text('State / Uptime')),
-                            DataColumn(label: Text('CPU')),
-                            DataColumn(label: Text('Memory')),
-                            DataColumn(label: Text('Net RX / TX')),
-                            DataColumn(label: Text('Actions')),
+                          sortColumnIndex: _cSortColIdx,
+                          sortAscending: _cSortDir == 'ASC',
+                          columns: [
+                            DataColumn(
+                              label: const Text('Container'),
+                              onSort: (_, asc) =>
+                                  _onSortInfra('container', 'name', asc),
+                            ),
+                            DataColumn(
+                              label: const Text('Stack'),
+                              onSort: (_, asc) =>
+                                  _onSortInfra('container', 'project', asc),
+                            ),
+                            DataColumn(
+                              label: const Text('State / Uptime'),
+                              onSort: (_, asc) =>
+                                  _onSortInfra('container', 'state', asc),
+                            ),
+                            DataColumn(
+                              label: const Text('CPU'),
+                              numeric: true,
+                              onSort: (_, asc) =>
+                                  _onSortInfra('container', 'cpu_pct', asc),
+                            ),
+                            DataColumn(
+                              label: const Text('Memory'),
+                              numeric: true,
+                              onSort: (_, asc) =>
+                                  _onSortInfra('container', 'memory_pct', asc),
+                            ),
+                            DataColumn(
+                              label: const Text('Net RX / TX'),
+                              numeric: true,
+                              onSort: (_, asc) =>
+                                  _onSortInfra('container', 'net_rx_mb', asc),
+                            ),
+                            const DataColumn(label: Text('Actions')),
                           ],
                           rows: filteredContainers.map((ct) {
                             final name = '${ct['name']}';
@@ -1882,13 +1981,43 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minWidth: c.maxWidth),
                       child: DataTable(
-                        columns: const [
-                          DataColumn(label: Text('Method')),
-                          DataColumn(label: Text('Endpoint Path')),
-                          DataColumn(label: Text('24h Hits')),
-                          DataColumn(label: Text('5xx Errors')),
-                          DataColumn(label: Text('Avg ms')),
-                          DataColumn(label: Text('P95 ms')),
+                        sortColumnIndex: _epSortColIdx,
+                        sortAscending: _epSortDir == 'ASC',
+                        columns: [
+                          DataColumn(
+                            label: const Text('Method'),
+                            onSort: (_, asc) =>
+                                _onSortInfra('endpoint', 'method', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Endpoint Path'),
+                            onSort: (_, asc) =>
+                                _onSortInfra('endpoint', 'path', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('24h Hits'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('endpoint', 'hits', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('5xx Errors'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('endpoint', 'err_5xx', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Avg ms'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('endpoint', 'avg_ms', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('P95 ms'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('endpoint', 'p95_ms', asc),
+                          ),
                         ],
                         rows: _topEndpoints.map((ep) {
                           final e5 = _intVal(ep['err_5xx']);
@@ -2000,15 +2129,53 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minWidth: c.maxWidth),
                       child: DataTable(
-                        columns: const [
-                          DataColumn(label: Text('Institution')),
-                          DataColumn(label: Text('Health')),
-                          DataColumn(label: Text('Uptime')),
-                          DataColumn(label: Text('Avg / P95')),
-                          DataColumn(label: Text('Requests (24h)')),
-                          DataColumn(label: Text('Active (15m)')),
-                          DataColumn(label: Text('Storage')),
-                          DataColumn(label: Text('Alerts')),
+                        sortColumnIndex: _instSortColIdx,
+                        sortAscending: _instSortDir == 'ASC',
+                        columns: [
+                          DataColumn(
+                            label: const Text('Institution'),
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'name', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Health'),
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'status', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Uptime'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'uptime', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Avg / P95'),
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'response_ms', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Requests (24h)'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'requests_24h', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Active (15m)'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'active_users_15m', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Storage'),
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'storage_mb', asc),
+                          ),
+                          DataColumn(
+                            label: const Text('Alerts'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                _onSortInfra('inst', 'alerts', asc),
+                          ),
                         ],
                         rows: filteredInsts.map((inst) {
                           final aCnt = _intVal(inst['alerts']);

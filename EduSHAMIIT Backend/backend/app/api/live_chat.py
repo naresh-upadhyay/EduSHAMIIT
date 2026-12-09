@@ -1143,14 +1143,18 @@ async def list_admin_conversations(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(15, ge=1, le=100),
+    sort_by: Optional[str] = Query("last_activity_at"),
+    sort_dir: str = Query("DESC"),
+    sort_order: Optional[str] = Query(None),
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.view")
     eff_school = _resolve_school_id(user)
+    eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
     res = await call_sp(
         "fn_lc_admin_get_inbox",
         "%s::UUID, %s::UUID, %s, %s::JSONB",
-        (eff_school, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "status": status, "priority": priority, "search": search, "page": page, "page_size": page_size})),
+        (eff_school, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "status": status, "priority": priority, "search": search, "page": page, "page_size": page_size, "sort_by": sort_by or "last_activity_at", "sort_dir": eff_dir})),
     )
     return res or {"success": True, "kpis": {}, "data": [], "total": 0}
 
@@ -1394,10 +1398,20 @@ async def block_unblock_visitor(visitor_id: str, payload: Dict[str, Any], user=D
 # VISITORS, AGENTS & TEAMS, CANNED RESPONSES, KNOWLEDGE BASE, AUTOMATION, CONFIG
 # ============================================================================
 @router.get("/admin/visitors")
-async def list_admin_visitors(user=Depends(get_current_user)):
+async def list_admin_visitors(
+    sort_by: Optional[str] = Query("last_seen_at"),
+    sort_dir: str = Query("DESC"),
+    sort_order: Optional[str] = Query(None),
+    user=Depends(get_current_user),
+):
     _check_lc_permission(user, "live_chat.view")
     eff_school = _resolve_school_id(user)
-    data = await call_sp("fn_lc_admin_list_visitors", "%s::UUID", (eff_school,)) or []
+    eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
+    data = await call_sp(
+        "fn_lc_admin_list_visitors",
+        "%s::UUID, %s, %s",
+        (eff_school, sort_by or "last_seen_at", eff_dir),
+    ) or []
     return {"success": True, "data": data}
 
 

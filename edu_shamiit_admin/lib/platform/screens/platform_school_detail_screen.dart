@@ -233,7 +233,7 @@ class _PlatformSchoolDetailScreenState
     );
     if (!ok) return;
     try {
-      await ApiService().post('/platform/backups', {
+      await ApiService().post('/platform/data-storage/backups', {
         'scope': 'single_school',
         'school_id': widget.schoolId,
         'backup_type': 'manual',

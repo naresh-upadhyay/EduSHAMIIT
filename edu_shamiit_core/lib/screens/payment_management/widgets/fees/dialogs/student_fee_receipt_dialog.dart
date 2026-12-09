@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/utils/js_helper.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class StudentFeeReceiptDialog extends StatelessWidget {
   final String studentName;
@@ -30,7 +31,7 @@ class StudentFeeReceiptDialog extends StatelessWidget {
     final cName = className ?? 'Enrolled Student';
     final rNumber = rollNumber ?? '101';
     final txnRef = transactionRef ?? 'TXN-ONLINE-CLEARED';
-    final dateStr = DateFormat('dd MMM yyyy, hh:mm a').format(date);
+    final dateStr = DateFormatter.formatDateTime(date);
 
     return Dialog(
       backgroundColor:

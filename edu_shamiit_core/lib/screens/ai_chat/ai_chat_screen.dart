@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -729,7 +730,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert, size: 15, color: _textMuted),
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
+              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               onSelected: onMenuSelected,
               itemBuilder: (_) => [
                 PopupMenuItem(
@@ -2724,38 +2726,16 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
 
   String _formatSessionTime(dynamic timeVal) {
     if (timeVal == null) return '';
-    try {
-      final dt = DateTime.parse(timeVal.toString()).toLocal();
-      final now = DateTime.now();
-      if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
-        final h = dt.hour.toString().padLeft(2, '0');
-        final m = dt.minute.toString().padLeft(2, '0');
-        return '$h:$m';
-      }
-      final diff = now.difference(dt);
-      if (diff.inDays == 1) return 'Yesterday';
-      return '${dt.day} ${_monthName(dt.month)}';
-    } catch (_) {
-      return '';
+    final dt = DateFormatter.parse(timeVal);
+    if (dt == null) return '';
+    final now = DateFormatter.nowInConfig();
+    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
+      return DateFormatter.formatTime(timeVal, fallback: '');
     }
-  }
-
-  String _monthName(int m) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    return (m >= 1 && m <= 12) ? months[m - 1] : '';
+    final todayMid = DateTime.utc(now.year, now.month, now.day);
+    final dtMid = DateTime.utc(dt.year, dt.month, dt.day);
+    if (todayMid.difference(dtMid).inDays == 1) return 'Yesterday';
+    return DateFormatter.formatShortDate(timeVal, fallback: '');
   }
 
   void _exportCurrentConversation() {

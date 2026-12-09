@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../utils/tab_url_sync.dart';
 import 'providers/hostel_provider.dart';
 import 'widgets/hostel_header_bar.dart';
 import 'widgets/hostel_kpi_cards.dart';
@@ -25,13 +27,23 @@ class HostelManagementScreen extends ConsumerStatefulWidget {
 
 class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen> {
   int _mobileViewSection = 1; // 0: Structure Tree, 1: Rooms Inventory, 2: Room Details
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        ref.read(hostelProvider.notifier).selectTab(widget.initialTab.clamp(0, 7));
+        final target = widget.initialTab.clamp(0, 7);
+        updateTabUrl('/admin/hostel', target);
+        ref.read(hostelProvider.notifier).selectTab(target);
+      }
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/hostel', (tab) {
+      if (!mounted) return;
+      final target = tab.clamp(0, 7);
+      if (ref.read(hostelProvider).activeTab != target) {
+        ref.read(hostelProvider.notifier).selectTab(target);
       }
     });
   }
@@ -42,10 +54,18 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
     if (widget.initialTab != oldWidget.initialTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          ref.read(hostelProvider.notifier).selectTab(widget.initialTab.clamp(0, 7));
+          final target = widget.initialTab.clamp(0, 7);
+          updateTabUrl('/admin/hostel', target);
+          ref.read(hostelProvider.notifier).selectTab(target);
         }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   @override

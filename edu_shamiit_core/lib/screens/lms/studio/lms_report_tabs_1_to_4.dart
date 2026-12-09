@@ -31,6 +31,8 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
   int _page = 1;
   int _totalPages = 1;
   int _totalCount = 0;
+  String _sortBy = 'enrolled_count';
+  bool _sortAsc = false;
   Map<String, dynamic> _data = {};
 
   @override
@@ -55,6 +57,9 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
         ...widget.globalFilterPayload,
         'page': _page,
         'page_size': 12,
+        'sort_by': _sortBy,
+        'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        'sort_order': _sortAsc ? 'ASC' : 'DESC',
       });
       if (!mounted) return;
       setState(() {
@@ -71,7 +76,7 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
   @override
   Widget build(BuildContext context) {
     final p = LmsPalette.of(context);
-    if (_loading) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+    if (_loading && _data.isEmpty) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
     final kpis = Map<String, dynamic>.from(_data['kpis'] as Map? ?? {});
     final charts = Map<String, dynamic>.from(_data['charts'] as Map? ?? {});
     final donut = Map<String, dynamic>.from(charts['completion_donut'] as Map? ?? {});
@@ -82,6 +87,7 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_loading) const LinearProgressIndicator(minHeight: 2.5),
         LmsStudioKpiStrip(
           items: [
             LmsKpiItem(icon: Icons.school_rounded, value: '${kpis['total_courses'] ?? 0}', label: 'Total Courses', color: p.primary),
@@ -165,17 +171,30 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
               decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: DataTable(
+                child: Builder(builder: (context) {
+                  const colKeys = ['title', 'enrolled_count', null, 'in_progress_count', 'completed_count', 'completion_rate', 'avg_time_minutes', null];
+                  final sIdx = colKeys.indexOf(_sortBy);
+                  void toggleSort(String key) {
+                    setState(() {
+                      _sortAsc = _sortBy == key ? !_sortAsc : true;
+                      _sortBy = key;
+                      _page = 1;
+                    });
+                    _load();
+                  }
+                  return DataTable(
+                  sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                  sortAscending: _sortAsc,
                   headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
-                  columns: const [
-                    DataColumn(label: Text('Course Details')),
-                    DataColumn(label: Text('Enrolled')),
-                    DataColumn(label: Text('Not Started')),
-                    DataColumn(label: Text('In Progress')),
-                    DataColumn(label: Text('Completed')),
-                    DataColumn(label: Text('Completion Rate')),
-                    DataColumn(label: Text('Avg. Time')),
-                    DataColumn(label: Text('Actions')),
+                  columns: [
+                    DataColumn(onSort: (_, __) => toggleSort('title'), label: const Text('Course Details')),
+                    DataColumn(numeric: true, onSort: (_, __) => toggleSort('enrolled_count'), label: const Text('Enrolled')),
+                    const DataColumn(label: Text('Not Started')),
+                    DataColumn(numeric: true, onSort: (_, __) => toggleSort('in_progress_count'), label: const Text('In Progress')),
+                    DataColumn(numeric: true, onSort: (_, __) => toggleSort('completed_count'), label: const Text('Completed')),
+                    DataColumn(numeric: true, onSort: (_, __) => toggleSort('completion_rate'), label: const Text('Completion Rate')),
+                    DataColumn(numeric: true, onSort: (_, __) => toggleSort('avg_time_minutes'), label: const Text('Avg. Time')),
+                    const DataColumn(label: Text('Actions')),
                   ],
                   rows: rows.map((r) {
                     final rate = (r['completion_rate'] as num?)?.toDouble() ?? 0;
@@ -222,7 +241,8 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
                       ],
                     );
                   }).toList(),
-                ),
+                );
+                }),
               ),
             );
 
@@ -418,10 +438,13 @@ class _LmsStudentProgressReportTabState extends State<LmsStudentProgressReportTa
                     ),
                   ),
                   const SizedBox(height: 10),
-                  if (_loading)
-                    const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
-                  else
-                    ..._students.map((st) {
+    if (_loading && _students.isEmpty)
+      const Padding(
+          padding: EdgeInsets.all(20),
+          child: Center(child: CircularProgressIndicator()))
+    else ...[
+      if (_loading) const LinearProgressIndicator(minHeight: 2.5),
+      ..._students.map((st) {
                       final sid = st['id'].toString();
                       final active = sid == _selectedStudentId;
                       final pct = (st['overall_progress'] as num?)?.toDouble() ?? 0;
@@ -469,6 +492,7 @@ class _LmsStudentProgressReportTabState extends State<LmsStudentProgressReportTa
                         ),
                       );
                     }),
+                  ],
                   const SizedBox(height: 8),
                   LmsServerPaginationBar(
                     page: _page,
@@ -721,13 +745,14 @@ class _LmsModuleLessonProgressReportTabState extends State<LmsModuleLessonProgre
   @override
   Widget build(BuildContext context) {
     final p = LmsPalette.of(context);
-    if (_loading) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+    if (_loading && _modules.isEmpty) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
     final selMod = (_selectedModuleIndex >= 0 && _selectedModuleIndex < _modules.length) ? _modules[_selectedModuleIndex] : null;
     final lessons = ((selMod?['lessons'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_loading) const LinearProgressIndicator(minHeight: 2.5),
         LmsStudioKpiStrip(
           items: [
             LmsKpiItem(icon: Icons.folder_copy_rounded, value: '${_kpis['total_modules'] ?? 0}', label: 'Total Modules', color: p.purple),
@@ -914,6 +939,8 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
   int _page = 1;
   int _totalPages = 1;
   int _totalCount = 0;
+  String _sortBy = 'due_date';
+  bool _sortAsc = false;
   Map<String, dynamic> _data = {};
 
   @override
@@ -934,7 +961,14 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await _api.getEnterpriseReport('assignment_reports', payload: {...widget.globalFilterPayload, 'page': _page, 'page_size': 12});
+      final res = await _api.getEnterpriseReport('assignment_reports', payload: {
+        ...widget.globalFilterPayload,
+        'page': _page,
+        'page_size': 12,
+        'sort_by': _sortBy,
+        'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        'sort_order': _sortAsc ? 'ASC' : 'DESC',
+      });
       if (!mounted) return;
       setState(() {
         _data = res;
@@ -950,7 +984,7 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
   @override
   Widget build(BuildContext context) {
     final p = LmsPalette.of(context);
-    if (_loading) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+    if (_loading && _data.isEmpty) return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
     final kpis = Map<String, dynamic>.from(_data['kpis'] as Map? ?? {});
     final charts = Map<String, dynamic>.from(_data['charts'] as Map? ?? {});
     final donut = Map<String, dynamic>.from(charts['submission_donut'] as Map? ?? {});
@@ -960,6 +994,7 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_loading) const LinearProgressIndicator(minHeight: 2.5),
         LmsStudioKpiStrip(
           items: [
             LmsKpiItem(icon: Icons.assignment_rounded, value: '${kpis['total_assignments'] ?? 0}', label: 'Total Assignments', color: p.purple),
@@ -998,16 +1033,29 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
           decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: Builder(builder: (context) {
+              const colKeys = ['title', 'course_title', null, 'submitted_count', 'pending_count', 'avg_score_pct', 'completion_pct'];
+              final sIdx = colKeys.indexOf(_sortBy);
+              void toggleSort(String key) {
+                setState(() {
+                  _sortAsc = _sortBy == key ? !_sortAsc : true;
+                  _sortBy = key;
+                  _page = 1;
+                });
+                _load();
+              }
+              return DataTable(
+              sortColumnIndex: sIdx >= 0 ? sIdx : null,
+              sortAscending: _sortAsc,
               headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
-              columns: const [
-                DataColumn(label: Text('Assignment Title')),
-                DataColumn(label: Text('Course / Module')),
-                DataColumn(label: Text('Type')),
-                DataColumn(label: Text('Submissions')),
-                DataColumn(label: Text('Pending')),
-                DataColumn(label: Text('Avg. Score')),
-                DataColumn(label: Text('Completion %')),
+              columns: [
+                DataColumn(onSort: (_, __) => toggleSort('title'), label: const Text('Assignment Title')),
+                DataColumn(onSort: (_, __) => toggleSort('course_title'), label: const Text('Course / Module')),
+                const DataColumn(label: Text('Type')),
+                DataColumn(numeric: true, onSort: (_, __) => toggleSort('submitted_count'), label: const Text('Submissions')),
+                DataColumn(numeric: true, onSort: (_, __) => toggleSort('pending_count'), label: const Text('Pending')),
+                DataColumn(numeric: true, onSort: (_, __) => toggleSort('avg_score_pct'), label: const Text('Avg. Score')),
+                DataColumn(numeric: true, onSort: (_, __) => toggleSort('completion_pct'), label: const Text('Completion %')),
               ],
               rows: rows.map((r) => DataRow(cells: [
                 DataCell(Text(r['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
@@ -1018,7 +1066,8 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
                 DataCell(Text('${r['avg_score_pct']}%')),
                 DataCell(Text('${r['completion_pct']}%', style: TextStyle(color: p.success, fontWeight: FontWeight.w800))),
               ])).toList(),
-            ),
+            );
+            }),
           ),
         ),
         const SizedBox(height: 12),

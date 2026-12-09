@@ -2091,7 +2091,36 @@ The school instance will transition to the expired status and all user logins wi
 
   Widget _buildVideoCtaButton() {
     return ElevatedButton(
-      onPressed: () {},
+      onPressed: () {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Video Walkthroughs & Training Modules'),
+            content: const SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('1. Quick Onboarding & Institution Setup (4 min)'),
+                  SizedBox(height: 8),
+                  Text('2. Live Classes, Attendance & Online Exams (6 min)'),
+                  SizedBox(height: 8),
+                  Text('3. Fee Collection, UPI Reconciliation & Payroll (5 min)'),
+                  SizedBox(height: 8),
+                  Text('4. Fleet GPS Tracking & Campus IoT Automation (5 min)'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+      },
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF4F46E5),
         foregroundColor: Colors.white,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../utils/js_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class HostelReportPrintPreviewDialog extends StatelessWidget {
   final String reportTitle;
@@ -133,7 +134,7 @@ class HostelReportPrintPreviewDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final nowFormatted = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+    final nowFormatted = DateFormatter.formatDateTime(DateTime.now().toUtc());
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

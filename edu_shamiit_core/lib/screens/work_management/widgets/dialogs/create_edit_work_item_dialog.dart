@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
+import '../../services/work_api_service.dart';
 import '../../utils/work_filter_helper.dart';
 
 class CreateEditWorkItemDialog extends ConsumerStatefulWidget {
@@ -57,7 +58,18 @@ class _CreateEditWorkItemDialogState
   final TextEditingController _subjectController = TextEditingController();
   final TextEditingController _maxMarksController = TextEditingController();
   final TextEditingController _xpRewardController =
-      TextEditingController(text: '25');
+      TextEditingController(text: '20');
+  Map<String, int> _workTypeXpDefaults =
+      Map<String, int>.from(WorkApiService.fallbackWorkTypeXpDefaults);
+  bool _xpEditedManually = false;
+
+  int _defaultXpForType([String? type]) {
+    final t = (type ?? _workType).trim().toUpperCase();
+    return _workTypeXpDefaults[t] ??
+        WorkApiService.fallbackWorkTypeXpDefaults[t] ??
+        20;
+  }
+
   bool _countsTowardResult = false;
   bool _isAcademicEvaluationType([String? type]) {
     final t = (type ?? _workType).trim().toUpperCase();
@@ -184,7 +196,9 @@ class _CreateEditWorkItemDialogState
     } else {
       _assignmentMode = 'INDIVIDUAL';
       _countsTowardResult = false;
-      _xpRewardController.text = '0';
+    }
+    if (widget.existingItem == null) {
+      _xpRewardController.text = '${_defaultXpForType(_workType)}';
     }
 
     final rawPriority =
@@ -246,14 +260,13 @@ class _CreateEditWorkItemDialogState
               '${item.maxMarks!.toInt() == item.maxMarks! ? item.maxMarks!.toInt() : item.maxMarks}';
         }
         _countsTowardResult = item.countsTowardResult;
-        _xpRewardController.text = '${item.xpReward}';
       } else {
         _selectedSubjectId = null;
         _subjectController.clear();
         _maxMarksController.clear();
         _countsTowardResult = false;
-        _xpRewardController.text = '0';
       }
+      _xpRewardController.text = '${item.xpReward}';
       for (final a in item.assignees) {
         final uid = a.userId.isNotEmpty ? a.userId : a.id;
         if (uid.isNotEmpty) {
@@ -330,6 +343,7 @@ class _CreateEditWorkItemDialogState
       final detailFuture = widget.existingItem != null
           ? api.getItemDetail(widget.existingItem!.id)
           : Future<WorkItemModel?>.value(null);
+      final xpDefaultsFuture = api.getWorkXpDefaults();
 
       final results = await Future.wait([
         metaFuture,
@@ -338,7 +352,8 @@ class _CreateEditWorkItemDialogState
         sprintsFuture,
         backlogFuture,
         deptsFuture,
-        detailFuture
+        detailFuture,
+        xpDefaultsFuture,
       ]);
       final meta = results[0] as WorkFilterMetadata;
       final users = results[1] as List<WorkAssigneeModel>;
@@ -347,6 +362,11 @@ class _CreateEditWorkItemDialogState
       final backlog = results[4] as Map<String, dynamic>;
       final depts = results[5] as List<String>;
       final freshDetail = results[6] as WorkItemModel?;
+      final loadedXpDefaults = results[7] as Map<String, int>;
+      _workTypeXpDefaults = loadedXpDefaults;
+      if (widget.existingItem == null && !_xpEditedManually) {
+        _xpRewardController.text = '${_defaultXpForType(_workType)}';
+      }
       final epics = (backlog['epics'] as List<BacklogEpicModel>?) ?? [];
       final items = (backlog['items'] as List<WorkItemModel>?) ?? [];
 
@@ -373,13 +393,14 @@ class _CreateEditWorkItemDialogState
             _maxMarksController.text = '${freshDetail.maxMarks}';
           }
           _countsTowardResult = freshDetail.countsTowardResult;
-          _xpRewardController.text = '${freshDetail.xpReward}';
         } else {
           _selectedSubjectId = null;
           _subjectController.clear();
           _maxMarksController.clear();
           _countsTowardResult = false;
-          _xpRewardController.text = '0';
+        }
+        if (!_xpEditedManually) {
+          _xpRewardController.text = '${freshDetail.xpReward}';
         }
       }
 
@@ -756,9 +777,7 @@ class _CreateEditWorkItemDialogState
           ? (double.tryParse(_maxMarksController.text.trim()) ?? 0.0)
           : 0.0,
       'counts_toward_result': isAcademicEval ? _countsTowardResult : false,
-      'xp_reward': isAcademicEval
-          ? (int.tryParse(_xpRewardController.text.trim()) ?? 0)
-          : 0,
+      'xp_reward': int.tryParse(_xpRewardController.text.trim()) ?? 0,
     };
 
     final bool isEdit = widget.existingItem != null;
@@ -767,7 +786,8 @@ class _CreateEditWorkItemDialogState
       final success = await api.updateItem(widget.existingItem!.id, payload);
       result = {
         'success': success,
-        'item_number': widget.existingItem!.itemNumber
+        'item_number': widget.existingItem!.itemNumber,
+        if (api.lastXpDisbursement != null) 'xp_disbursement': api.lastXpDisbursement,
       };
     } else {
       result = await api.createWorkItem(payload);
@@ -793,13 +813,18 @@ class _CreateEditWorkItemDialogState
       }
       ref.read(workOverviewProvider.notifier).loadOverview();
       if (mounted) {
+        final xpDisb = result['xp_disbursement'] as Map<String, dynamic>?;
+        final xpMsg = (xpDisb != null && xpDisb['newly_awarded'] == true)
+            ? ' ⚡ Disbursed ${xpDisb['per_member_xp']} XP each to ${xpDisb['awarded_count']} member(s)!'
+            : '';
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              isEdit
-                  ? 'Updated ${widget.existingItem!.itemNumber} successfully!'
-                  : 'Created ${result['item_number'] ?? 'Work Item'} successfully assigned to ${_selectedUserIds.length} member(s)!',
+              (isEdit
+                      ? 'Updated ${widget.existingItem!.itemNumber} successfully!'
+                      : 'Created ${result['item_number'] ?? 'Work Item'} assigned to ${_selectedUserIds.length} member(s)!') +
+                  xpMsg,
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
@@ -1103,9 +1128,8 @@ class _CreateEditWorkItemDialogState
                               type.toUpperCase())
                       ? widget.existingItem!.countsTowardResult
                       : true;
-                  if (_xpRewardController.text.trim().isEmpty ||
-                      _xpRewardController.text.trim() == '0') {
-                    _xpRewardController.text = '25';
+                  if (!_xpEditedManually && widget.existingItem == null) {
+                    _xpRewardController.text = '${_defaultXpForType(type)}';
                   }
                   if (_classesList.isNotEmpty) {
                     final cls = _classesList.firstWhere(
@@ -1141,7 +1165,9 @@ class _CreateEditWorkItemDialogState
                   _selectedSubjectId = null;
                   _subjectController.clear();
                   _maxMarksController.clear();
-                  _xpRewardController.text = '0';
+                  if (!_xpEditedManually && widget.existingItem == null) {
+                    _xpRewardController.text = '${_defaultXpForType(type)}';
+                  }
                   _assignmentMode = 'INDIVIDUAL';
                   _filterUsers();
                 }
@@ -1427,22 +1453,6 @@ class _CreateEditWorkItemDialogState
                         ),
                       ],
                     );
-                    final xpCol = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel('XP Reward Points', isDark),
-                        const SizedBox(height: 4),
-                        TextFormField(
-                          controller: _xpRewardController,
-                          keyboardType: TextInputType.number,
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.white : Colors.black),
-                          decoration: _inputDecoration('XP (e.g. 25)', isDark,
-                              prefixIcon: Icons.bolt_rounded),
-                        ),
-                      ],
-                    );
                     if (constraints.maxWidth < 430) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1452,8 +1462,6 @@ class _CreateEditWorkItemDialogState
                             const SizedBox(height: 10),
                             maxMarksCol,
                           ],
-                          const SizedBox(height: 10),
-                          xpCol,
                         ],
                       );
                     }
@@ -1465,8 +1473,6 @@ class _CreateEditWorkItemDialogState
                           const SizedBox(width: 12),
                           Expanded(child: maxMarksCol),
                         ],
-                        const SizedBox(width: 12),
-                        Expanded(child: xpCol),
                       ],
                     );
                   },
@@ -1532,6 +1538,129 @@ class _CreateEditWorkItemDialogState
           ),
           const SizedBox(height: 16),
         ],
+
+        // XP Reward Points & Leaderboard Equal Split (Available for ALL Work Item Types)
+        Builder(
+          builder: (context) {
+            final poolXp = int.tryParse(_xpRewardController.text.trim()) ?? 0;
+            final typeDef = _defaultXpForType(_workType);
+            final effectiveCount = _selectedUserIds.isNotEmpty
+                ? _selectedUserIds.length
+                : (_assignmentMode != 'INDIVIDUAL' ? _displayedUsers.length : 0);
+            final perMember = effectiveCount > 1 && poolXp > 0
+                ? (poolXp >= effectiveCount ? (poolXp ~/ effectiveCount) : 1)
+                : poolXp;
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF1A152E).withValues(alpha: 0.7)
+                    : const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.bolt_rounded,
+                          color: Color(0xFFD97706), size: 17),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Leaderboard XP Reward ($_workType)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _xpEditedManually = false;
+                            _xpRewardController.text = '$typeDef';
+                          });
+                        },
+                        child: Text(
+                          'Default: $typeDef XP',
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextFormField(
+                          controller: _xpRewardController,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) =>
+                              setState(() => _xpEditedManually = true),
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : Colors.black),
+                          decoration: _inputDecoration('e.g., $typeDef', isDark,
+                              prefixIcon: Icons.emoji_events_outlined),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF13182C)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B)
+                                  .withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Text(
+                            poolXp <= 0
+                                ? '0 XP • No leaderboard payout'
+                                : (effectiveCount > 1
+                                    ? 'Even Split: $perMember XP × $effectiveCount members'
+                                    : (effectiveCount == 1
+                                        ? '$poolXp XP → 1 assignee on Complete'
+                                        : '$poolXp XP pool • Disburses on Complete')),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
 
         // Tags / Labels
         _buildLabel('Tags / Labels (comma separated)', isDark),

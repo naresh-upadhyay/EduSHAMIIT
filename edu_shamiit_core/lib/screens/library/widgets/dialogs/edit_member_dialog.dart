@@ -1,9 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/member_models.dart';
 import '../../providers/member_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class EditMemberDialog extends ConsumerStatefulWidget {
   final LibraryMemberModel member;
@@ -53,7 +53,6 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   Widget build(BuildContext context) {
     final state = ref.watch(memberProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dateFormat = DateFormat('dd MMM yyyy');
 
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF131B2E) : Colors.white,
@@ -295,7 +294,7 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
                             },
                             child: InputDecorator(
                               decoration: _inputDecoration(isDark),
-                              child: Text(dateFormat.format(_expiryDate),
+                              child: Text(DateFormatter.formatDate(_expiryDate),
                                   style: const TextStyle(fontSize: 13)),
                             ),
                           ),

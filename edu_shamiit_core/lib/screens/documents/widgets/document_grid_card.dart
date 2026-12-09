@@ -128,7 +128,8 @@ class DocumentGridCard extends StatelessWidget {
                     PopupMenuButton<String>(
                       icon: Icon(Icons.more_vert_rounded, size: 18, color: textMuted),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                       tooltip: 'Actions',
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       onSelected: (val) {

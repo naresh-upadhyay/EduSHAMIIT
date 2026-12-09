@@ -10,6 +10,7 @@ import '../widgets/lms_lesson_players.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_course_editor_screen.dart';
 import 'lms_studio_shared_widgets.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Module 1: Enterprise Centralized Content Library
 /// Features: Lookup-backed Filters, Multi-course Link Reuse (Zero physical file duplication),
@@ -240,6 +241,8 @@ class _StudioContentLibraryV2ViewState
   bool _gridMode = false;
   String _tab = 'all';
   String _sort = 'recently_added';
+  String? _sortBy;
+  bool _sortAsc = false;
   int _page = 1;
   final int _pageSize = 12;
   int _total = 0;
@@ -278,6 +281,9 @@ class _StudioContentLibraryV2ViewState
         'tab': _tab,
         'search': _searchCtrl.text.trim(),
         'sort': _sort,
+        if (_sortBy != null) 'sort_by': _sortBy,
+        if (_sortBy != null) 'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        if (_sortBy != null) 'sort_order': _sortAsc ? 'ASC' : 'DESC',
         'page': _page,
         'page_size': _pageSize,
         if (_academicSession != null) 'academic_session': _academicSession,
@@ -1000,7 +1006,7 @@ class _StudioContentLibraryV2ViewState
                               fontWeight: FontWeight.w700,
                               fontSize: 13)),
                       subtitle: Text(
-                          '${v['notes']} • by ${v['uploaded_by']} on ${v['created_at'].toString().substring(0, 10)}',
+                          '${v['notes']} • by ${v['uploaded_by']} on ${DateFormatter.formatDate(v['created_at'])}',
                           style: TextStyle(color: p.textMuted, fontSize: 11.5)),
                       trailing: isCurrent
                           ? LmsStatusBadge('Current', p.success)
@@ -1728,6 +1734,11 @@ class _StudioContentLibraryV2ViewState
                 ),
                 const SizedBox(height: 12),
 
+                if (_loading && _items.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: LinearProgressIndicator(minHeight: 2.5),
+                  ),
                 if (_error != null)
                   Container(
                     width: double.infinity,
@@ -1740,7 +1751,7 @@ class _StudioContentLibraryV2ViewState
                         style: TextStyle(
                             color: p.danger, fontWeight: FontWeight.w700)),
                   )
-                else if (_loading)
+                else if (_loading && _items.isEmpty)
                   const Padding(
                       padding: EdgeInsets.all(40),
                       child: Center(child: CircularProgressIndicator()))
@@ -2176,7 +2187,20 @@ class _StudioContentLibraryV2ViewState
           border: Border.all(color: p.border)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: DataTable(
+        child: Builder(builder: (context) {
+          const colKeys = [null, 'title', 'resource_type', 'file_size_bytes', null, 'usage_count', 'publication_status', 'created_at', null];
+          final sIdx = _sortBy != null ? colKeys.indexOf(_sortBy) : -1;
+          void toggleSort(String key) {
+            setState(() {
+              _sortAsc = _sortBy == key ? !_sortAsc : true;
+              _sortBy = key;
+              _page = 1;
+            });
+            _load();
+          }
+          return DataTable(
+          sortColumnIndex: sIdx >= 0 ? sIdx : null,
+          sortAscending: _sortAsc,
           showCheckboxColumn: false,
           headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
           columns: [
@@ -2198,26 +2222,34 @@ class _StudioContentLibraryV2ViewState
                 }),
               ),
             ),
-            const DataColumn(
-                label: Text('Resource',
+            DataColumn(
+                onSort: (_, __) => toggleSort('title'),
+                label: const Text('Resource',
                     style: TextStyle(fontWeight: FontWeight.w800))),
-            const DataColumn(
-                label: Text('Type',
+            DataColumn(
+                onSort: (_, __) => toggleSort('resource_type'),
+                label: const Text('Type',
                     style: TextStyle(fontWeight: FontWeight.w800))),
-            const DataColumn(
-                label: Text('Size',
+            DataColumn(
+                numeric: true,
+                onSort: (_, __) => toggleSort('file_size_bytes'),
+                label: const Text('Size',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             const DataColumn(
                 label: Text('Linked To',
                     style: TextStyle(fontWeight: FontWeight.w800))),
-            const DataColumn(
-                label: Text('Usage',
+            DataColumn(
+                numeric: true,
+                onSort: (_, __) => toggleSort('usage_count'),
+                label: const Text('Usage',
                     style: TextStyle(fontWeight: FontWeight.w800))),
-            const DataColumn(
-                label: Text('Status',
+            DataColumn(
+                onSort: (_, __) => toggleSort('publication_status'),
+                label: const Text('Status',
                     style: TextStyle(fontWeight: FontWeight.w800))),
-            const DataColumn(
-                label: Text('Created On',
+            DataColumn(
+                onSort: (_, __) => toggleSort('created_at'),
+                label: const Text('Created On',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             const DataColumn(
                 label: Text('Actions',
@@ -2316,7 +2348,7 @@ class _StudioContentLibraryV2ViewState
                         ? p.success
                         : (pub == 'archived' ? p.textMuted : p.warning))),
                 DataCell(Text(
-                    '${it['created_at']?.toString().substring(0, 10) ?? ''}\nby ${it['uploader_name'] ?? 'Faculty'}',
+                    '${DateFormatter.formatDate(it['created_at'], fallback: '')}\nby ${it['uploader_name'] ?? 'Faculty'}',
                     style: TextStyle(color: p.textMuted, fontSize: 11))),
                 DataCell(Row(
                     mainAxisSize: MainAxisSize.min,
@@ -2324,7 +2356,8 @@ class _StudioContentLibraryV2ViewState
               ],
             );
           }).toList(),
-        ),
+        );
+        }),
       ),
     );
   }

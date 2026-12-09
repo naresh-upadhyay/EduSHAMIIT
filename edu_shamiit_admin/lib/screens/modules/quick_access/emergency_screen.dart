@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
@@ -32,6 +31,39 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
 
   List<dynamic> _emergencyContacts = [];
   List<dynamic> _emergencyHistory = [];
+  String _historySortBy = 'created_at';
+  String _historySortDir = 'DESC';
+
+  int? get _historySortColIndex => switch (_historySortBy) {
+        'created_at' => 0,
+        'alert_type' => 1,
+        'location' => 2,
+        'status' => 3,
+        _ => null,
+      };
+
+  Future<void> _onSortHistory(String sortKey, bool ascending) async {
+    setState(() {
+      if (_historySortBy == sortKey) {
+        _historySortDir = _historySortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _historySortBy = sortKey;
+        _historySortDir = ascending ? 'ASC' : 'DESC';
+      }
+    });
+    try {
+      final alertsRes = await ApiService().get(
+        '/transport/emergency/alerts?sort_by=$_historySortBy&sort_dir=$_historySortDir',
+        useCache: false,
+      );
+      if (!mounted) return;
+      if (alertsRes['success'] == true) {
+        setState(() {
+          _emergencyHistory = (alertsRes['data'] as List<dynamic>?) ?? [];
+        });
+      }
+    } catch (_) {}
+  }
 
   Map<String, dynamic> _historySummary = {
     'total': 0,
@@ -104,7 +136,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
     }
 
     try {
-      final alertsRes = await ApiService().get('/transport/emergency/alerts', useCache: false);
+      final alertsRes = await ApiService().get(
+        '/transport/emergency/alerts?sort_by=$_historySortBy&sort_dir=$_historySortDir',
+        useCache: false,
+      );
       if (!mounted) return;
       if (alertsRes['success'] == true) {
         setState(() {
@@ -550,23 +585,60 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               children: [
                 IconButton(
                   icon: Icon(Icons.notifications_outlined, color: _textSecondary),
-                  onPressed: () {},
+                  tooltip: 'Active Emergency Alerts',
+                  onPressed: () {
+                    final activeAlerts = _emergencyHistory
+                        .where((e) => (e['status'] ?? '').toString().toLowerCase() == 'active')
+                        .toList();
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Active Emergency Alerts'),
+                        content: SizedBox(
+                          width: 420,
+                          child: activeAlerts.isEmpty
+                              ? const Text('No active emergency alerts.')
+                              : ListView.separated(
+                                  shrinkWrap: true,
+                                  itemCount: activeAlerts.length,
+                                  separatorBuilder: (_, __) => const Divider(),
+                                  itemBuilder: (_, i) {
+                                    final a = activeAlerts[i];
+                                    return ListTile(
+                                      dense: true,
+                                      leading: const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444)),
+                                      title: Text('${a['alert_type'] ?? 'Alert'}'),
+                                      subtitle: Text('${a['location'] ?? a['description'] ?? ''}'),
+                                    );
+                                  },
+                                ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('Close'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '3',
-                      style: GoogleFonts.dmSans(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                if (((_historySummary['active'] as num?)?.toInt() ?? 0) > 0)
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${(_historySummary['active'] as num?)?.toInt() ?? 0}',
+                        style: GoogleFonts.dmSans(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
-                )
               ],
             ),
             const SizedBox(width: 8),
@@ -1020,9 +1092,9 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                   Text('Auto refresh every 10 sec', style: GoogleFonts.dmSans(fontSize: 12, color: _textSecondary)),
                 ],
               ),
-              Switch(
+              AppGradientSwitch(
                 value: _autoRefreshLocation,
-                activeThumbColor: const Color(0xFF10B981),
+                activeColor: const Color(0xFF10B981),
                 onChanged: (val) {
                   setState(() => _autoRefreshLocation = val);
                   _syncLocationTimer();
@@ -1285,21 +1357,32 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                       headingRowHeight: 48,
                       dataRowMinHeight: 52,
                       dataRowMaxHeight: 56,
+                      sortColumnIndex: _historySortColIndex,
+                      sortAscending: _historySortDir == 'ASC',
                       headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF1E2640) : const Color(0xFFF1F5F9)),
                       columns: [
-                        DataColumn(label: Text('Date & Time', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
-                        DataColumn(label: Text('Type', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
-                        DataColumn(label: Text('Location', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
-                        DataColumn(label: Text('Status', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
+                        DataColumn(
+                          label: Text('Date & Time', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary)),
+                          onSort: (_, asc) => _onSortHistory('created_at', asc),
+                        ),
+                        DataColumn(
+                          label: Text('Type', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary)),
+                          onSort: (_, asc) => _onSortHistory('alert_type', asc),
+                        ),
+                        DataColumn(
+                          label: Text('Location', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary)),
+                          onSort: (_, asc) => _onSortHistory('location', asc),
+                        ),
+                        DataColumn(
+                          label: Text('Status', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary)),
+                          onSort: (_, asc) => _onSortHistory('status', asc),
+                        ),
                         DataColumn(label: Text('Action', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
                       ],
                       rows: visibleHistory.map((item) {
                         final status = item['status']?.toString() ?? 'Active';
-                        final parsedDate = item['created_at'] != null
-                            ? DateTime.tryParse(item['created_at'].toString())
-                            : null;
-                        final dateStr = parsedDate != null
-                            ? DateFormat('dd MMM yyyy, hh:mm a').format(parsedDate.toLocal())
+                        final dateStr = item['created_at'] != null
+                            ? DateFormatter.formatDateTime(item['created_at'], fallback: '—')
                             : '—';
 
                         return DataRow(

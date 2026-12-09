@@ -1654,6 +1654,25 @@ async def trigger_due_fee_schedules_check(
     return res
 
 
+@router.post("/student-fees/schedules/batch-from-cohort", status_code=status.HTTP_201_CREATED)
+async def batch_schedule_fee_cohort_alias(
+    payload: dict,
+    current_user: dict = Depends(get_current_user)
+):
+    """Batch-generate cohort fee invoices directly from cohort parameters."""
+    due_payload = BulkGenerateDueHeadsPayload(
+        target_class=str(payload.get("target_class") or "Class 10"),
+        target_section=str(payload.get("target_section") or "All Sections"),
+        academic_year=str(payload.get("academic_year") or "2026-27"),
+        selected_head_ids=payload.get("selected_head_ids"),
+        auto_deduct_advance_credit=bool(payload.get("auto_deduct_advance_credit", True)),
+        send_parent_email=bool(payload.get("send_parent_email", True)),
+        notice_stage=payload.get("notice_stage"),
+        reference_date=payload.get("reference_date"),
+    )
+    return await bulk_generate_cohort_due_heads(due_payload, current_user)
+
+
 
 @router.post("/student-fees/payments", status_code=status.HTTP_201_CREATED)
 async def collect_student_fee_payment(
@@ -1855,13 +1874,15 @@ async def list_student_fee_structures(
     section_name: Optional[str] = Query(None),
     frequency_type: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     current_user: dict = Depends(get_current_user)
 ):
     """Catalog of fee structure templates via Stored Procedure with cohort filters & analytics."""
     school_id = _get_school_id(current_user)
     rows = await exec_sql(
-        "SELECT public.fn_list_student_fee_structures(%s::UUID, %s, %s, %s, %s) AS result;",
-        (school_id, class_grade, section_name, frequency_type, search)
+        "SELECT public.fn_list_student_fee_structures(%s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
+        (school_id, class_grade, section_name, frequency_type, search, sort_by, sort_order)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]

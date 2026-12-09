@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../utils/tab_url_sync.dart';
 import 'providers/ra_provider.dart';
 import 'tabs/analysis_insights_tab.dart';
 import 'tabs/evaluation_tab.dart';
@@ -47,6 +49,7 @@ class ResultsAssessmentScreen extends ConsumerStatefulWidget {
 
 class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
@@ -55,6 +58,7 @@ class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScree
       _searchCtrl.text = widget.initialSearchQuery!;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      updateTabUrl('/admin/results-assessment', widget.initialTabIndex);
       ref.read(resultsAssessmentProvider.notifier).initialize(
             initialTab: widget.initialTabIndex,
             initialSettingsTab: widget.initialSettingsSubTab,
@@ -67,6 +71,12 @@ class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScree
             initialAssessmentTypeCode: widget.initialAssessmentTypeCode,
             initialSearchQuery: widget.initialSearchQuery,
           );
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/results-assessment', (tab) {
+      if (!mounted) return;
+      if (ref.read(resultsAssessmentProvider).activeTab != tab) {
+        ref.read(resultsAssessmentProvider.notifier).setTab(tab);
+      }
     });
   }
 
@@ -109,6 +119,7 @@ class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScree
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -130,7 +141,10 @@ class _ResultsAssessmentScreenState extends ConsumerState<ResultsAssessmentScree
             children: [
               RaHeaderAndTabs(
                 activeTab: st.activeTab,
-                onTabSelect: (idx) => ref.read(resultsAssessmentProvider.notifier).setTab(idx),
+                onTabSelect: (idx) {
+                  ref.read(resultsAssessmentProvider.notifier).setTab(idx);
+                  updateTabUrl('/admin/results-assessment', idx);
+                },
                 assessmentSource: st.assessmentSourceFilter,
                 onSourceToggle: (src) => ref.read(resultsAssessmentProvider.notifier).updateFilters(assessmentSourceFilter: src),
               ),

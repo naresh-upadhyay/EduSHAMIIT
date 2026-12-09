@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 
 class OfferLetterPreviewDialog extends StatefulWidget {
@@ -226,7 +227,7 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
     buffer.writeln('              LETTER OF EMPLOYMENT OFFER            ');
     buffer.writeln('====================================================\n');
     buffer
-        .writeln('Date: ${DateFormat('dd MMMM yyyy').format(DateTime.now())}');
+        .writeln('Date: ${DateFormatter.formatFullDate(DateTime.now())}');
     buffer.writeln(
         'Reference: ${widget.applicationReference ?? 'EDU-REC-2026'}\n');
     buffer.writeln('To: ${widget.candidateName}');
@@ -435,8 +436,7 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                                         Theme.of(context).colorScheme.primary),
                               ),
                               Text(
-                                DateFormat('dd MMMM yyyy')
-                                    .format(DateTime.now()),
+                                DateFormatter.formatFullDate(DateTime.now()),
                                 style: TextStyle(
                                     fontSize: 11,
                                     color: isDark

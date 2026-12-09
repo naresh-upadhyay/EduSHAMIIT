@@ -24,7 +24,7 @@ Covers:
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Optional, List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import uuid
 import asyncio
 
@@ -107,7 +107,7 @@ async def _send_notifications(
             "type": notification_type,
             "reference_id": reference_id,
             "is_read": False,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         for uid in user_ids
     ]
@@ -138,7 +138,7 @@ async def _log_distribution(
         "target_student_ids": target_student_ids or [],
         "include_parents": include_parents,
         "resolved_recipient_count": recipient_count,
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }).aexecute()
 
 
@@ -211,8 +211,8 @@ async def create_student(
         "religion": request.get("religion"),
         "xp_points": 0,
         "learning_streak": 0,
-        "created_at": datetime.utcnow().isoformat(),
-        "updated_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("profiles").insert(profile_data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else profile_data}
@@ -238,7 +238,7 @@ async def update_student(
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    update_data["updated_at"] = datetime.utcnow().isoformat()
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     await sb.table("profiles").update(update_data).eq("id", student_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Student profile updated"}
 
@@ -251,7 +251,7 @@ async def deactivate_student(
 ):
     """Soft-deactivate a student (sets is_active=false)."""
     sb = get_supabase()
-    await sb.table("profiles").update({"is_active": False, "updated_at": datetime.utcnow().isoformat()}).eq(
+    await sb.table("profiles").update({"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}).eq(
         "id", student_id
     ).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Student deactivated"}
@@ -272,7 +272,7 @@ async def bulk_class_assign(
     if not student_ids or not new_class:
         raise HTTPException(status_code=400, detail="student_ids and new_class are required")
     tasks = [
-        sb.table("profiles").update({"class": new_class, "updated_at": datetime.utcnow().isoformat()}).eq(
+        sb.table("profiles").update({"class": new_class, "updated_at": datetime.now(timezone.utc).isoformat()}).eq(
             "id", sid
         ).eq("school_id", school_id).aexecute()
         for sid in student_ids
@@ -316,7 +316,7 @@ async def create_subject(
         "icon": request.get("icon", "📚"),
         "color": request.get("color", "#4F46E5"),
         "teacher_id": request.get("teacher_id"),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("subjects").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -393,7 +393,7 @@ async def create_course(
         "upcoming_topics": request.get("upcoming_topics", []),
         "resources_text": request.get("resources_text", ""),
         "chapters_count": request.get("chapters_count", ""),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("courses").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -474,7 +474,7 @@ async def create_timetable_slot(
         "start_time": request["start_time"],
         "end_time": request["end_time"],
         "room": request.get("room"),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("timetable").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -556,7 +556,7 @@ async def create_exam(
         "venue": request.get("venue"),
         "target_classes": request.get("target_classes", []),
         "status": "upcoming",
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("exams").insert(data).aexecute()
     exam_id = result.data[0]["id"] if result.data else data["id"]
@@ -660,7 +660,7 @@ async def create_result(
         "total_marks": request["total_marks"],
         "grade": grade,
         "remarks": request.get("remarks", ""),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("results").insert(data).aexecute()
     from app.cache.redis_client import invalidate_cache
@@ -700,7 +700,7 @@ async def create_bulk_results(
             "total_marks": entry.get("total_marks", 100),
             "grade": grade,
             "remarks": entry.get("remarks", ""),
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         })
     await sb.table("results").insert(records).aexecute()
     from app.cache.redis_client import invalidate_cache
@@ -809,7 +809,7 @@ async def correct_attendance(
     await sb.table("attendance").update({
         "status": request["status"],
         "corrected_by": user["id"],
-        "corrected_at": datetime.utcnow().isoformat(),
+        "corrected_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", record_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Attendance corrected"}
 
@@ -881,7 +881,7 @@ async def create_fee(
             "due_date": request["due_date"],
             "description": request.get("description", ""),
             "status": "pending",
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         for sid in student_ids
     ]
@@ -954,7 +954,7 @@ async def create_event(
         "category": request.get("category", "General"),
         "is_mandatory": request.get("is_mandatory", False),
         "created_by": user["id"],
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("events").insert(data).aexecute()
     event_id = result.data[0]["id"] if result.data else data["id"]
@@ -1061,7 +1061,7 @@ async def create_notice(
         "status": request.get("status", "published"),
         "target_classes": target_classes or None,
         "target_student_ids": target_student_ids or None,
-        "published_at": datetime.utcnow().isoformat(),
+        "published_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("notices").insert(data).aexecute()
     notice_id = result.data[0]["id"] if result.data else data["id"]
@@ -1116,8 +1116,17 @@ async def delete_notice(
 @router.get("/transport")
 async def get_transport_overview(user=Depends(require_student_admin), school_id=Depends(require_school_id)):
     sb = get_supabase()
-    routes = (await sb.table("transport_routes").select("*, transport_route_stops(*)").eq("school_id", school_id).aexecute()).data
-    assignments = (await sb.table("student_transport").select("*, transport_routes(*), transport_route_stops(*)").eq("school_id", school_id).aexecute()).data
+    routes = (await sb.table("transport_routes").select("*, transport_route_stops(*)").eq("school_id", school_id).aexecute()).data or []
+    assignments = (await sb.table("student_transport").select("*, transport_routes(*)").eq("school_id", school_id).aexecute()).data or []
+    stops_by_id = {}
+    for rt in routes:
+        for st in (rt.get("transport_route_stops") or []):
+            if st.get("id"):
+                stops_by_id[str(st["id"])] = st
+    for a in assignments:
+        st_id = str(a.get("stop_id") or a.get("pickup_stop_id") or "")
+        if st_id and st_id in stops_by_id:
+            a["transport_route_stops"] = stops_by_id[st_id]
     return {"success": True, "school_id": school_id, "data": {"routes": routes, "assignments": assignments}}
 
 
@@ -1264,7 +1273,7 @@ async def create_bus_location(request: dict, user=Depends(require_student_admin)
         "latitude": request.get("latitude", 0.0),
         "longitude": request.get("longitude", 0.0),
         "speed": request.get("speed", 0.0),
-        "recorded_at": datetime.now().isoformat()
+        "recorded_at": datetime.now(timezone.utc).isoformat()
     }
     result = await sb.table("vehicle_trips").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -1298,7 +1307,7 @@ async def add_book(request: dict, user=Depends(require_student_admin), school_id
         "cover_url": request.get("cover_url"),
         "is_digital": request.get("is_digital", False),
         "digital_url": request.get("digital_url"),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("library_books").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -1436,13 +1445,13 @@ async def issue_book(request: dict, user=Depends(require_student_admin), school_
         raise HTTPException(status_code=400, detail="student_id and book_id are required")
     due_date = request.get("due_date")
     if not due_date:
-        due_date = (datetime.utcnow() + timedelta(days=14)).date().isoformat()
+        due_date = (datetime.now(timezone.utc) + timedelta(days=14)).date().isoformat()
     due_at = request.get("due_at") or (due_date + "T23:59:59Z")
 
     data = {
         "id": str(uuid.uuid4()), "school_id": school_id,
         "student_id": request["student_id"], "book_id": request["book_id"],
-        "borrowed_at": datetime.utcnow().isoformat(),
+        "borrowed_at": datetime.now(timezone.utc).isoformat(),
         "due_date": due_date,
         "due_at": due_at,
         "is_returned": False,
@@ -1496,7 +1505,7 @@ async def create_achievement(request: dict, user=Depends(require_student_admin),
         "icon": request.get("icon", "🏆"),
         "rarity": request.get("rarity", "common"),
         "xp_reward": request.get("xp_reward", 100),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("achievements").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -1546,7 +1555,7 @@ async def award_achievement(
             "student_id": sid,
             "achievement_id": achievement_id,
             "awarded_by": user["id"],
-            "earned_at": datetime.utcnow().isoformat(),
+            "earned_at": datetime.now(timezone.utc).isoformat(),
         }
         for sid in all_recipients
     ]
@@ -1818,7 +1827,7 @@ async def admin_update_borrow_status(
                 raise HTTPException(status_code=400, detail="No physical copies available to issue")
             await sb.table("library_books").update({"available_copies": max(0, available - 1)}).eq("id", book["id"]).aexecute()
             
-        update_data["borrowed_at"] = datetime.now().isoformat()
+        update_data["borrowed_at"] = datetime.now(timezone.utc).isoformat()
         update_data["due_at"] = (datetime.now() + timedelta(days=14)).isoformat()
         
     elif new_status == "borrowed" and old_status == "pending_renew":
@@ -1841,7 +1850,7 @@ async def admin_update_borrow_status(
             total = book.get("total_copies", 1)
             await sb.table("library_books").update({"available_copies": min(total, available + 1)}).eq("id", book["id"]).aexecute()
             
-        update_data["returned_at"] = datetime.now().isoformat()
+        update_data["returned_at"] = datetime.now(timezone.utc).isoformat()
         
         # Calculate fine dynamically if overdue
         if borrow.get("due_at"):

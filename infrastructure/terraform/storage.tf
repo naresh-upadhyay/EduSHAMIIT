@@ -8,12 +8,13 @@ resource "google_storage_bucket" "uploads" {
   public_access_prevention     = "enforced"
 
   versioning {
-    enabled = false
+    enabled = true
   }
 
   lifecycle_rule {
     condition {
-      age = 30
+      days_since_noncurrent_time = 90
+      with_state                 = "ARCHIVED"
     }
     action {
       type = "Delete"

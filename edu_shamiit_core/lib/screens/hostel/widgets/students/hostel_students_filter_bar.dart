@@ -1,9 +1,10 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../providers/hostel_provider.dart';
 import '../dialogs/add_hostel_student_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class HostelStudentsFilterBar extends ConsumerStatefulWidget {
   const HostelStudentsFilterBar({super.key});
@@ -303,24 +304,24 @@ class _HostelStudentsFilterBarState extends ConsumerState<HostelStudentsFilterBa
   ) {
     String label = 'Date';
     if (state.selectedDateRange != null) {
-      final f = DateFormat('dd MMM');
-      label = '${f.format(state.selectedDateRange!.start)} - ${f.format(state.selectedDateRange!.end)}';
+      label = '${DateFormatter.formatShortDate(state.selectedDateRange!.start)} - ${DateFormatter.formatShortDate(state.selectedDateRange!.end)}';
     }
 
     return OutlinedButton.icon(
       onPressed: () async {
-        final picked = await showDateRangePicker(
-          context: context,
+        final res = await PremiumDateRangeDialog.show(
+          context,
           firstDate: DateTime(2020),
           lastDate: DateTime(2030),
           initialDateRange: state.selectedDateRange,
-          builder: (context, child) {
-            return Theme(
-              data: isDark ? ThemeData.dark() : ThemeData.light(),
-              child: child!,
-            );
-          },
+          title: 'Hostel Residents Date Range',
         );
+        if (res == null) return;
+        if (res.isCleared) {
+          notifier.setStudentsDateRange(null);
+          return;
+        }
+        final picked = res.toDateTimeRange();
         if (picked != null) {
           notifier.setStudentsDateRange(picked);
         }

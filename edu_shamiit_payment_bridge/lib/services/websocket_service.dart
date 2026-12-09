@@ -20,8 +20,13 @@ class WebSocketService {
   void connect() {
     disconnect();
     try {
+      final tok = ApiService().authToken;
+      final sid = ApiService().schoolId;
+      if (tok.isEmpty || sid.isEmpty) {
+        return;
+      }
       final base = ApiService().baseUrl.replaceFirst('http://', 'ws://').replaceFirst('https://', 'wss://');
-      final uri = Uri.parse('$base/ws?school_id=${ApiService().schoolId}');
+      final uri = Uri.parse('$base/ws?school_id=${Uri.encodeQueryComponent(sid)}&token=${Uri.encodeQueryComponent(tok)}');
       _channel = WebSocketChannel.connect(uri);
       _reconnectAttempts = 0; // Reset backoff on connection attempt
 

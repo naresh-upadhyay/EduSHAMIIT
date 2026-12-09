@@ -3,6 +3,7 @@ import 'services/inventory_api_service.dart';
 import '../../utils/tab_url_sync.dart';
 import '../../utils/download_helper.dart';
 import '../../widgets/bulk_data_transfer_dialog.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'models/inventory_models.dart';
@@ -46,6 +47,7 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
   InventoryMovement? _inspectMovement;
   PurchaseOrder? _inspectPo;
   SalesOrder? _inspectSo;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
@@ -60,6 +62,12 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
         ref.read(inventoryProvider.notifier).loadAll();
       }
     });
+    _tabSyncSub = listenTabSyncForPath('/admin/inventory', (tab) {
+      if (!mounted) return;
+      if (ref.read(inventoryProvider).activeTab != tab) {
+        ref.read(inventoryProvider.notifier).setActiveTab(tab);
+      }
+    });
   }
 
   @override
@@ -72,6 +80,12 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
         }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   bool get _isDrawerOpen =>

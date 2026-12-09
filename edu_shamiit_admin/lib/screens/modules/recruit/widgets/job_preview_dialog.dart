@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class JobPreviewDialog extends StatelessWidget {
   final Map<String, dynamic> job;
@@ -57,12 +58,12 @@ class JobPreviewDialog extends StatelessWidget {
     }
 
     final postedDate = job['job_posting_date'] != null
-        ? DateFormat('dd MMMM yyyy')
-            .format(DateTime.parse(job['job_posting_date'].toString()))
+        ? DateFormatter.formatFullDate(job['job_posting_date'],
+            fallback: 'Recently')
         : 'Recently';
     final deadline = job['application_deadline'] != null
-        ? DateFormat('dd MMMM yyyy')
-            .format(DateTime.parse(job['application_deadline'].toString()))
+        ? DateFormatter.formatFullDate(job['application_deadline'],
+            fallback: 'Open until filled')
         : 'Open until filled';
 
     final reqSkills = List<String>.from(job['required_skills'] ?? []);

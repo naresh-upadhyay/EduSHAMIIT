@@ -21,6 +21,14 @@ class SafetyComplianceState {
   final String searchQuery;
   final int currentPage;
   final int pageSize;
+  final String inspSortBy;
+  final bool inspSortAsc;
+  final String incSortBy;
+  final bool incSortAsc;
+  final String certSortBy;
+  final bool certSortAsc;
+  final String drillSortBy;
+  final bool drillSortAsc;
   final bool isLoading;
   final bool isSubmitting;
   final String? errorMessage;
@@ -40,6 +48,14 @@ class SafetyComplianceState {
     this.searchQuery = '',
     this.currentPage = 1,
     this.pageSize = 10,
+    this.inspSortBy = 'inspection_date',
+    this.inspSortAsc = false,
+    this.incSortBy = 'incident_time',
+    this.incSortAsc = false,
+    this.certSortBy = 'expiry_date',
+    this.certSortAsc = true,
+    this.drillSortBy = 'scheduled_date',
+    this.drillSortAsc = false,
     this.isLoading = false,
     this.isSubmitting = false,
     this.errorMessage,
@@ -60,6 +76,14 @@ class SafetyComplianceState {
     String? searchQuery,
     int? currentPage,
     int? pageSize,
+    String? inspSortBy,
+    bool? inspSortAsc,
+    String? incSortBy,
+    bool? incSortAsc,
+    String? certSortBy,
+    bool? certSortAsc,
+    String? drillSortBy,
+    bool? drillSortAsc,
     bool? isLoading,
     bool? isSubmitting,
     String? errorMessage,
@@ -80,6 +104,14 @@ class SafetyComplianceState {
       searchQuery: searchQuery ?? this.searchQuery,
       currentPage: currentPage ?? this.currentPage,
       pageSize: pageSize ?? this.pageSize,
+      inspSortBy: inspSortBy ?? this.inspSortBy,
+      inspSortAsc: inspSortAsc ?? this.inspSortAsc,
+      incSortBy: incSortBy ?? this.incSortBy,
+      incSortAsc: incSortAsc ?? this.incSortAsc,
+      certSortBy: certSortBy ?? this.certSortBy,
+      certSortAsc: certSortAsc ?? this.certSortAsc,
+      drillSortBy: drillSortBy ?? this.drillSortBy,
+      drillSortAsc: drillSortAsc ?? this.drillSortAsc,
       isLoading: isLoading ?? this.isLoading,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       errorMessage: errorMessage,
@@ -108,12 +140,16 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
           search: curSubTab == 0 ? state.searchQuery : null,
           page: curSubTab == 0 ? state.currentPage : 1,
           pageSize: curSubTab == 0 ? state.pageSize : 10,
+          sortBy: state.inspSortBy,
+          sortAsc: state.inspSortAsc,
         ),
         _api.getIncidents(
           status: curSubTab == 1 ? state.selectedStatus : 'All',
           search: curSubTab == 1 ? state.searchQuery : null,
           page: curSubTab == 1 ? state.currentPage : 1,
           pageSize: curSubTab == 1 ? state.pageSize : 10,
+          sortBy: state.incSortBy,
+          sortAsc: state.incSortAsc,
         ),
         _api.getCertificates(
           category: curSubTab == 2 ? state.selectedCategory : 'All',
@@ -121,11 +157,15 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
           search: curSubTab == 2 ? state.searchQuery : null,
           page: curSubTab == 2 ? state.currentPage : 1,
           pageSize: curSubTab == 2 ? state.pageSize : 10,
+          sortBy: state.certSortBy,
+          sortAsc: state.certSortAsc,
         ),
         _api.getDrills(
           status: curSubTab == 3 ? state.selectedStatus : 'All',
           page: curSubTab == 3 ? state.currentPage : 1,
           pageSize: curSubTab == 3 ? state.pageSize : 10,
+          sortBy: state.drillSortBy,
+          sortAsc: state.drillSortAsc,
         ),
       ]);
 
@@ -202,6 +242,23 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
     refreshActiveSubTab();
   }
 
+  void toggleSort(int subTab, String columnKey) {
+    if (subTab == 0) {
+      final asc = state.inspSortBy == columnKey ? !state.inspSortAsc : true;
+      state = state.copyWith(inspSortBy: columnKey, inspSortAsc: asc, currentPage: 1);
+    } else if (subTab == 1) {
+      final asc = state.incSortBy == columnKey ? !state.incSortAsc : true;
+      state = state.copyWith(incSortBy: columnKey, incSortAsc: asc, currentPage: 1);
+    } else if (subTab == 2) {
+      final asc = state.certSortBy == columnKey ? !state.certSortAsc : true;
+      state = state.copyWith(certSortBy: columnKey, certSortAsc: asc, currentPage: 1);
+    } else {
+      final asc = state.drillSortBy == columnKey ? !state.drillSortAsc : true;
+      state = state.copyWith(drillSortBy: columnKey, drillSortAsc: asc, currentPage: 1);
+    }
+    refreshActiveSubTab();
+  }
+
   void selectItem(dynamic item) {
     state = state.copyWith(selectedItem: item);
   }
@@ -221,6 +278,8 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
           search: state.searchQuery,
           page: state.currentPage,
           pageSize: state.pageSize,
+          sortBy: state.inspSortBy,
+          sortAsc: state.inspSortAsc,
         );
         state = state.copyWith(inspections: res, isLoading: false);
       } else if (state.activeSubTab == 1) {
@@ -229,6 +288,8 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
           search: state.searchQuery,
           page: state.currentPage,
           pageSize: state.pageSize,
+          sortBy: state.incSortBy,
+          sortAsc: state.incSortAsc,
         );
         state = state.copyWith(incidents: res, isLoading: false);
       } else if (state.activeSubTab == 2) {
@@ -238,6 +299,8 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
           search: state.searchQuery,
           page: state.currentPage,
           pageSize: state.pageSize,
+          sortBy: state.certSortBy,
+          sortAsc: state.certSortAsc,
         );
         state = state.copyWith(certificates: res, isLoading: false);
       } else {
@@ -245,6 +308,8 @@ class SafetyComplianceNotifier extends StateNotifier<SafetyComplianceState> {
           status: state.selectedStatus,
           page: state.currentPage,
           pageSize: state.pageSize,
+          sortBy: state.drillSortBy,
+          sortAsc: state.drillSortAsc,
         );
         state = state.copyWith(drills: res, isLoading: false);
       }

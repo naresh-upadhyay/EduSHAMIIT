@@ -34,9 +34,11 @@ class LookupValueUpsertRequest(BaseModel):
 @router.get("")
 async def list_all_platform_lookups(
     include_inactive: bool = Query(False),
+    sort_by: str = Query("sort_order"),
+    sort_order: str = Query("ASC"),
     _: dict = Depends(get_platform_user),
 ):
-    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN", (None, include_inactive))
+    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN, %s, %s", (None, include_inactive, sort_by, sort_order))
     return {"success": True, "data": data or {"keys": []}}
 
 
@@ -59,9 +61,11 @@ async def upsert_platform_lookup_key(
 async def get_platform_lookup_by_code(
     key_code: str,
     include_inactive: bool = Query(False),
+    sort_by: str = Query("sort_order"),
+    sort_order: str = Query("ASC"),
     _: dict = Depends(get_platform_user),
 ):
-    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN", (key_code, include_inactive))
+    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN, %s, %s", (key_code, include_inactive, sort_by, sort_order))
     return {"success": True, "data": data or {"key_code": key_code, "values": []}}
 
 

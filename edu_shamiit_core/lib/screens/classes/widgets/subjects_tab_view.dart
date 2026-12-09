@@ -784,6 +784,29 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                     constraints: BoxConstraints(minWidth: tableWidth),
                     child: DataTable(
                       showCheckboxColumn: false,
+                      sortColumnIndex: [
+                        'name',
+                        'code',
+                        'type',
+                        'classes_count',
+                        'assigned_sections_count',
+                        'teachers_count',
+                        'is_optional',
+                        'status',
+                        'updated_at',
+                      ].contains(state.subjectSortBy)
+                          ? [
+                              'name',
+                              'code',
+                              'type',
+                              'classes_count',
+                              'assigned_sections_count',
+                              'teachers_count',
+                              'is_optional',
+                              'status',
+                              'updated_at',
+                            ].indexOf(state.subjectSortBy)
+                          : null,
                       sortAscending:
                           state.subjectSortOrder.toUpperCase() == 'ASC',
                       headingRowColor: WidgetStateProperty.all(
@@ -816,10 +839,25 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                             label: const Text('TYPE'),
                             onSort: (_, asc) =>
                                 notifier.setSubjectSort('type', asc)),
-                        const DataColumn(label: Text('CLASSES')),
-                        const DataColumn(label: Text('ASSIGNED SECTIONS')),
-                        const DataColumn(label: Text('TEACHERS')),
-                        const DataColumn(label: Text('REQUIREMENT')),
+                        DataColumn(
+                            label: const Text('CLASSES'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                notifier.setSubjectSort('classes_count', asc)),
+                        DataColumn(
+                            label: const Text('ASSIGNED SECTIONS'),
+                            numeric: true,
+                            onSort: (_, asc) => notifier.setSubjectSort(
+                                'assigned_sections_count', asc)),
+                        DataColumn(
+                            label: const Text('TEACHERS'),
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                notifier.setSubjectSort('teachers_count', asc)),
+                        DataColumn(
+                            label: const Text('REQUIREMENT'),
+                            onSort: (_, asc) =>
+                                notifier.setSubjectSort('is_optional', asc)),
                         DataColumn(
                             label: const Text('STATUS'),
                             onSort: (_, asc) =>
@@ -2263,7 +2301,33 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
               isDark),
           const SizedBox(height: 10),
           InkWell(
-            onTap: () {},
+            onTap: () {
+              showDialog(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Subject Enrollment Rules Help'),
+                  content: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '• Core vs Optional: Mark a subject as Optional when students choose electives per stream or board rules.',
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        '• Section Assignments: Teachers and grading weights can be customized per class section under Subject Allocations.',
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Got it'),
+                    ),
+                  ],
+                ),
+              );
+            },
             child: Text(
               'View Help',
               style: TextStyle(

@@ -91,6 +91,11 @@ class _MemberTableState extends ConsumerState<MemberTable> {
         ),
 
         // Main Content Area: Loading / Empty / Loaded Table or Cards
+        if (state.isLoading && state.members.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: isDesktop ? 28 : 16),
+            child: const LinearProgressIndicator(minHeight: 2.5),
+          ),
         if (state.isLoading && state.members.isEmpty)
           Container(
             margin: EdgeInsets.symmetric(
@@ -731,8 +736,8 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                                 : const Color(0xFF64748B),
                           ),
                           padding: EdgeInsets.zero,
-                          constraints:
-                              const BoxConstraints(minWidth: 28, minHeight: 28),
+                          constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                           color:
                               isDark ? const Color(0xFF1E293B) : Colors.white,
                           shape: RoundedRectangleBorder(

@@ -1,9 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/notice_models.dart';
 import '../../providers/notice_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CreateEditNoticeDialog extends ConsumerStatefulWidget {
   final NoticeModel? editNotice;
@@ -523,7 +523,7 @@ class _CreateEditNoticeDialogState
                             icon: const Icon(Icons.schedule_rounded, size: 16),
                             label: Text(
                               _scheduledAt != null
-                                  ? 'Schedule: ${DateFormat("dd MMM, hh:mm a").format(_scheduledAt!)}'
+                                  ? 'Schedule: ${DateFormatter.formatShortDateTime(_scheduledAt!)}'
                                   : 'Schedule for Later (Optional)',
                               style: const TextStyle(fontSize: 12),
                             ),
@@ -551,7 +551,7 @@ class _CreateEditNoticeDialogState
                                 const Icon(Icons.timer_off_outlined, size: 16),
                             label: Text(
                               _expiresAt != null
-                                  ? 'Expires: ${DateFormat("dd MMM yyyy").format(_expiresAt!)}'
+                                  ? 'Expires: ${DateFormatter.formatDate(_expiresAt!)}'
                                   : 'Set Expiration Date (Optional)',
                               style: const TextStyle(fontSize: 12),
                             ),
@@ -574,8 +574,9 @@ class _CreateEditNoticeDialogState
                           style: TextStyle(fontSize: 11)),
                       value: _requiresAck,
                       onChanged: (val) => setState(() => _requiresAck = val),
-                      activeThumbColor: const Color(0xFF10B981),
+                      activeThumbColor: Colors.white,
                       contentPadding: EdgeInsets.zero,
+                      activeTrackColor: const Color(0xFF10B981),
                     ),
                     SwitchListTile(
                       title: const Text('Pin Notice to Top of List',
@@ -583,8 +584,9 @@ class _CreateEditNoticeDialogState
                               fontSize: 13, fontWeight: FontWeight.w700)),
                       value: _isPinned,
                       onChanged: (val) => setState(() => _isPinned = val),
-                      activeThumbColor: const Color(0xFFF59E0B),
+                      activeThumbColor: Colors.white,
                       contentPadding: EdgeInsets.zero,
+                      activeTrackColor: const Color(0xFFF59E0B),
                     ),
                     SwitchListTile(
                       title: const Text('Mark as Urgent Announcement',
@@ -601,8 +603,9 @@ class _CreateEditNoticeDialogState
                           }
                         });
                       },
-                      activeThumbColor: const Color(0xFFEF4444),
+                      activeThumbColor: Colors.white,
                       contentPadding: EdgeInsets.zero,
+                      activeTrackColor: const Color(0xFFEF4444),
                     ),
                   ],
                 ),

@@ -22,10 +22,27 @@ class _PlatformLookupsScreenState extends ConsumerState<PlatformLookupsScreen> {
   String _valStatusFilter = 'all';
   int _valPage = 1;
   int _valPageSize = 12;
+  String _valSortBy = 'sort_order';
+  String _valSortOrder = 'ASC';
+  int? _valSortColIdx = 2;
 
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _onSortValues(String col, int colIdx, bool asc) {
+    setState(() {
+      if (_valSortBy == col) {
+        _valSortOrder = _valSortOrder == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _valSortBy = col;
+        _valSortOrder = asc ? 'ASC' : 'DESC';
+      }
+      _valSortColIdx = colIdx;
+      _valPage = 1;
+    });
     _load();
   }
 
@@ -35,7 +52,11 @@ class _PlatformLookupsScreenState extends ConsumerState<PlatformLookupsScreen> {
       _error = null;
     });
     try {
-      final res = await ApiService().get('/platform/lookups?include_inactive=true', useCache: false);
+      final res = await ApiService().get(
+        '/platform/lookups',
+        query: {'include_inactive': 'true', 'sort_by': _valSortBy, 'sort_order': _valSortOrder},
+        useCache: false,
+      );
       if (res['success'] == true && res['data'] is Map) {
         final raw = (res['data']['keys'] as List<dynamic>? ?? [])
             .whereType<Map>()
@@ -367,12 +388,14 @@ class _PlatformLookupsScreenState extends ConsumerState<PlatformLookupsScreen> {
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: DataTable(
-                            columns: const [
-                              DataColumn(label: Text('Code')),
-                              DataColumn(label: Text('Label')),
-                              DataColumn(label: Text('Order')),
-                              DataColumn(label: Text('Status')),
-                              DataColumn(label: Text('Actions')),
+                            sortColumnIndex: _valSortColIdx,
+                            sortAscending: _valSortOrder == 'ASC',
+                            columns: [
+                              DataColumn(label: const Text('Code'), onSort: (i, asc) => _onSortValues('code', i, asc)),
+                              DataColumn(label: const Text('Label'), onSort: (i, asc) => _onSortValues('label', i, asc)),
+                              DataColumn(label: const Text('Order'), numeric: true, onSort: (i, asc) => _onSortValues('sort_order', i, asc)),
+                              DataColumn(label: const Text('Status'), onSort: (i, asc) => _onSortValues('status', i, asc)),
+                              const DataColumn(label: Text('Actions')),
                             ],
                             rows: pagedVals.map((v) => DataRow(cells: [
                               DataCell(Text('${v['code']}', style: GoogleFonts.jetBrainsMono(fontSize: 12, color: cs.primary, fontWeight: FontWeight.w700))),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/member_models.dart';
 import '../../providers/member_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class RenewMembershipDialog extends ConsumerStatefulWidget {
   final LibraryMemberModel member;
@@ -54,9 +54,8 @@ class _RenewMembershipDialogState extends ConsumerState<RenewMembershipDialog> {
   Widget build(BuildContext context) {
     final state = ref.watch(memberProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dateFormat = DateFormat('dd MMM yyyy');
     final currentExpiryStr = widget.member.membershipExpiryDate != null
-        ? dateFormat.format(widget.member.membershipExpiryDate!)
+        ? DateFormatter.formatDate(widget.member.membershipExpiryDate!)
         : 'Not Set';
 
     return Dialog(
@@ -157,7 +156,7 @@ class _RenewMembershipDialogState extends ConsumerState<RenewMembershipDialog> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              dateFormat.format(_newExpiryDate),
+                              DateFormatter.formatDate(_newExpiryDate),
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
@@ -213,7 +212,7 @@ class _RenewMembershipDialogState extends ConsumerState<RenewMembershipDialog> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Custom Expiry Date: ${dateFormat.format(_newExpiryDate)}',
+                              'Custom Expiry Date: ${DateFormatter.formatDate(_newExpiryDate)}',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                             Icon(Icons.calendar_month_rounded, size: 18, color: Theme.of(context).colorScheme.primary),

@@ -53,13 +53,9 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         _deviceId = ApiService().deviceId.isNotEmpty
             ? ApiService().deviceId
             : (diag['device_id'] ?? 'PB-UNKNOWN');
-        _schoolId = ApiService().schoolId.isNotEmpty
-            ? ApiService().schoolId
-            : '11111111-1111-1111-1111-111111111111';
+        _schoolId = ApiService().schoolId;
         final inst = ApiService().institutionName;
-        _institutionName = (inst.isNotEmpty && !inst.contains('Greenwood'))
-            ? inst
-            : 'Shami Innovation Academy';
+        _institutionName = inst.isNotEmpty ? inst : 'Unassigned';
         _isEmulator = diag['is_emulator'] ?? false;
       });
     }

@@ -44,7 +44,8 @@ class PlatformLoginRequest(BaseModel):
 
 class PlatformMfaVerifyRequest(BaseModel):
     mfa_token: str
-    totp_code: str
+    totp_code: Optional[str] = None
+    code: Optional[str] = None
 
 
 class AcceptInvitationRequest(BaseModel):
@@ -146,14 +147,29 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
 
     # Check MFA if enabled
     if identity.get("mfa_enabled"):
-        # Verify TOTP if provided, otherwise issue short-lived mfa_pending token
-        totp_ok = False
+        # Verify TOTP or single-use backup code if provided, otherwise issue short-lived mfa_pending token
         if body.totp_code:
+            import json
             from app.services.db_pool import exec_sql
 
-            rows = await exec_sql("SELECT mfa_secret_enc FROM public.platform_users WHERE id = %s::UUID", (user_id,))
-            secret = rows[0]["mfa_secret_enc"] if rows else None
+            rows = await exec_sql(
+                "SELECT mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID",
+                (user_id,),
+            )
+            secret = rows[0].get("mfa_secret_enc") if rows else None
+            backup_codes = (rows[0].get("mfa_backup_codes") or []) if rows else []
             totp_ok = _verify_totp(secret or "", body.totp_code)
+            if not totp_ok:
+                norm_code = body.totp_code.strip().upper()
+                norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
+                if norm_code and norm_code in norm_backups:
+                    norm_backups.remove(norm_code)
+                    await exec_sql(
+                        "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
+                        (json.dumps(norm_backups), user_id),
+                        fetch=False,
+                    )
+                    totp_ok = True
             if not totp_ok:
                 await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
                 raise HTTPException(status_code=401, detail="Invalid MFA verification code")
@@ -197,15 +213,35 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
 
 @router.post("/verify-mfa")
 async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
+    import json
     payload = decode_jwt_payload(body.mfa_token)
     user_id = str(payload["sub"])
+    submitted_code = (body.totp_code or body.code or "").strip()
+    if not submitted_code:
+        raise HTTPException(status_code=400, detail="MFA verification code is required")
     from app.services.db_pool import exec_sql
 
-    rows = await exec_sql("SELECT email, mfa_secret_enc FROM public.platform_users WHERE id = %s::UUID AND status = 'active'", (user_id,))
+    rows = await exec_sql(
+        "SELECT email, mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID AND status = 'active'",
+        (user_id,),
+    )
     if not rows:
         raise HTTPException(status_code=403, detail="Platform account not active")
-    if not _verify_totp(rows[0].get("mfa_secret_enc") or "", body.totp_code):
-        raise HTTPException(status_code=401, detail="Invalid 6-digit MFA code")
+    verified = _verify_totp(rows[0].get("mfa_secret_enc") or "", submitted_code)
+    if not verified:
+        backup_codes = rows[0].get("mfa_backup_codes") or []
+        norm_code = submitted_code.upper()
+        norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
+        if norm_code in norm_backups:
+            norm_backups.remove(norm_code)
+            await exec_sql(
+                "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
+                (json.dumps(norm_backups), user_id),
+                fetch=False,
+            )
+            verified = True
+    if not verified:
+        raise HTTPException(status_code=401, detail="Invalid 6-digit MFA code or backup code")
 
     identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
     jti = str(uuid.uuid4())

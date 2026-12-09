@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:file_picker/file_picker.dart';
@@ -884,7 +885,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
           // From Date Pill
           _buildDatePill(
             label: state.fromDate != null
-                ? DateFormat('dd MMM yyyy').format(state.fromDate!)
+                ? DateFormatter.formatDate(state.fromDate!)
                 : 'From Date',
             isSelected: state.fromDate != null,
             isDark: isDark,
@@ -912,7 +913,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
           // To Date Pill
           _buildDatePill(
             label: state.toDate != null
-                ? DateFormat('dd MMM yyyy').format(state.toDate!)
+                ? DateFormatter.formatDate(state.toDate!)
                 : 'To Date',
             isSelected: state.toDate != null,
             isDark: isDark,
@@ -1398,7 +1399,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
                           SizedBox(
                             width: 100,
                             child: Text(
-                              DateFormat('dd MMM yyyy').format(leave.appliedAt),
+                              DateFormatter.formatDate(leave.appliedAt),
                               style: TextStyle(
                                   fontSize: 11.5,
                                   color: isDark
@@ -1667,7 +1668,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
                   runSpacing: 4,
                   children: [
                     Text(
-                      'Applied ${DateFormat('dd MMM yyyy').format(leave.appliedAt)}',
+                      'Applied ${DateFormatter.formatDate(leave.appliedAt)}',
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
                     Wrap(
@@ -1909,7 +1910,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
                               ),
                             ),
                             Text(
-                              'Applied on ${DateFormat('dd MMM yyyy, hh:mm a').format(leave.appliedAt)}',
+                              'Applied on ${DateFormatter.formatDateTime(leave.appliedAt)}',
                               style: const TextStyle(
                                   fontSize: 11.5, color: Colors.grey),
                             ),
@@ -2525,7 +2526,7 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
                           ),
                           child: Text(
                             _startDate != null
-                                ? DateFormat('dd MMM yyyy').format(_startDate!)
+                                ? DateFormatter.formatDate(_startDate!)
                                 : 'Select Date',
                             style: const TextStyle(fontSize: 12.5),
                           ),
@@ -2549,7 +2550,7 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
                           ),
                           child: Text(
                             _endDate != null
-                                ? DateFormat('dd MMM yyyy').format(_endDate!)
+                                ? DateFormatter.formatDate(_endDate!)
                                 : 'Select Date',
                             style: const TextStyle(fontSize: 12.5),
                           ),
@@ -2920,12 +2921,7 @@ class _StatusBadge extends StatelessWidget {
 }
 
 String _fmtDate(String iso) {
-  try {
-    final d = DateTime.parse(iso);
-    return DateFormat('dd MMM yyyy').format(d);
-  } catch (_) {
-    return iso;
-  }
+  return DateFormatter.formatDate(iso, fallback: iso);
 }
 
 String _fmtNum(double v) =>

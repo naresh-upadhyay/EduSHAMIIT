@@ -6,6 +6,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Modules 1 & 2: Unified Assignments + Edit Assignment backed by Work Management (`work_items`).
 class StudioAssignmentsView extends StatefulWidget {
@@ -511,7 +512,7 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
                                           : history.map((h) => ListTile(
                                                 leading: Icon(Icons.history_rounded, color: p.primary),
                                                 title: Text(h['details']?.toString() ?? h['action']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 13)),
-                                                subtitle: Text('${h['actor_name']} • ${h['occurred_at']?.toString().substring(0, 16) ?? ''}', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
+                                                subtitle: Text('${h['actor_name']} • ${DateFormatter.formatDateTime(h['occurred_at'], fallback: '')}', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
                                               )).toList(),
                                     ),
                     ),

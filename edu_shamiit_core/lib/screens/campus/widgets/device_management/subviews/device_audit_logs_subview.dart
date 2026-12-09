@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import '../../common/campus_pagination_bar.dart';
 
 // ============================================================================
@@ -2194,7 +2195,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
           children: [
             Flexible(
               child: Text(
-                DateFormat('dd MMM yyyy').format(date),
+                DateFormatter.formatDate(date),
                 style: TextStyle(
                     fontSize: 11,
                     color: isDark ? Colors.white : const Color(0xFF0F172A)),
@@ -2251,7 +2252,23 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               children: [
                 // Columns Button
                 OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Audit Log Table Columns'),
+                        content: const Text(
+                          'Active columns: Timestamp, Event Type, Actor, Role, Target Resource, Details, IP Address, and Status.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('Close'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                   icon: const Icon(Icons.view_column_outlined, size: 14),
                   label: const Text('Columns', style: TextStyle(fontSize: 11)),
                   style: OutlinedButton.styleFrom(

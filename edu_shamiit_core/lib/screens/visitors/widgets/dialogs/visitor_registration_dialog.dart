@@ -907,10 +907,10 @@ class _VisitorRegistrationDialogState
                           children: [
                             Switch(
                               value: _autoCheckIn,
-                              activeThumbColor:
-                                  Theme.of(context).colorScheme.primary,
+                              activeThumbColor: Colors.white,
                               onChanged: (val) =>
                                   setState(() => _autoCheckIn = val),
+                              activeTrackColor: Theme.of(context).colorScheme.primary,
                             ),
                             const SizedBox(width: 10),
                             Expanded(

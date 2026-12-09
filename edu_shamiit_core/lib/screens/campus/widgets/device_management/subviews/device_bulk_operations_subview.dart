@@ -1098,7 +1098,7 @@ class _DeviceBulkOperationsSubviewState
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    if (_isLoading) {
+    if (_isLoading && _devices.isEmpty && _templates.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -1109,6 +1109,11 @@ class _DeviceBulkOperationsSubviewState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: LinearProgressIndicator(minHeight: 2.5),
+                ),
               // 1. Top 6 KPI Metric Cards
               _buildKpiMetricsBar(isDark),
               const SizedBox(height: 16),
@@ -4384,18 +4389,41 @@ class _DeviceBulkOperationsSubviewState
                     ),
                     const SizedBox(width: 8),
                     IconButton(
+                      tooltip: 'Template Details',
                       icon: const Icon(Icons.edit_outlined,
                           size: 15, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
-                      onPressed: () {},
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text(tmpl.templateName),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Action: ${tmpl.operationType}'),
+                                const SizedBox(height: 6),
+                                Text('Target: ${tmpl.targetType}'),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Close'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(width: 6),
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert,
                           size: 15, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
                       tooltip: 'Template Options',
                       onSelected: (val) async {
                         if (val == 'run') {

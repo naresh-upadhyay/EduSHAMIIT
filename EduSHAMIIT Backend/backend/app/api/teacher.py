@@ -14,6 +14,108 @@ from app.models import QuestionType
 router = APIRouter()
 
 
+@router.get("/profile")
+async def teacher_get_profile(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+    sb = get_supabase()
+    prof_res = await sb.table("profiles").select("*").eq("id", user["id"]).maybe_single().aexecute()
+    p = prof_res.data or {}
+    docs_res = await sb.table("documents").select("id, document_type, file_name, file_url, verification_status").eq("user_id", user["id"]).aexecute()
+    data = {
+        "id": p.get("id") or user["id"],
+        "full_name": p.get("full_name", ""),
+        "name": p.get("full_name", ""),
+        "email": p.get("email", user.get("email", "")),
+        "phone": p.get("phone", ""),
+        "department": p.get("department", ""),
+        "designation": p.get("designation", ""),
+        "employee_id": p.get("employee_id", ""),
+        "qualification": p.get("qualification", ""),
+        "specialization": p.get("specialization", ""),
+        "bio": p.get("bio", ""),
+        "address": p.get("address", ""),
+        "gender": p.get("gender", ""),
+        "date_of_birth": str(p.get("date_of_birth", "")) if p.get("date_of_birth") else "",
+        "blood_group": p.get("blood_group", ""),
+        "avatar_url": p.get("avatar_url"),
+        "profile_image_url": p.get("avatar_url"),
+        "documents": docs_res.data or [],
+    }
+    return {"success": True, "school_id": school_id, "data": data}
+
+
+@router.patch("/profile")
+async def teacher_update_profile(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+    sb = get_supabase()
+    allowed = {"full_name", "phone", "email", "department", "designation", "qualification", "specialization", "bio", "address", "gender", "date_of_birth", "blood_group"}
+    update_data = {k: v for k, v in (request or {}).items() if k in allowed}
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No valid fields provided for update")
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await sb.table("profiles").update(update_data).eq("id", user["id"]).aexecute()
+    return await teacher_get_profile(user=user, school_id=school_id)
+
+
+@router.post("/profile/avatar")
+async def teacher_upload_avatar(
+    avatar: UploadFile = File(...),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    image_bytes = await avatar.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Empty image file")
+    ext = "png" if (avatar.filename or "").lower().endswith(".png") else "jpg"
+    storage_path = f"avatars/{user['id']}.{ext}"
+    supabase_url = settings.SUPABASE_URL.rstrip("/")
+    storage_url = f"{supabase_url}/storage/v1/object/{storage_path}"
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": avatar.content_type or f"image/{ext}",
+        "x-upsert": "true",
+    }
+    async with httpx.AsyncClient(timeout=30.0) as hc:
+        up = await hc.post(storage_url, headers=headers, content=image_bytes)
+    if up.status_code not in (200, 201):
+        raise HTTPException(status_code=500, detail=f"Storage upload failed: {up.text}")
+    from app.middleware.auth import get_public_supabase_url
+    public_url = f"{get_public_supabase_url(supabase_url)}/storage/v1/object/public/{storage_path}?t={int(datetime.now(timezone.utc).timestamp())}"
+    await get_supabase().table("profiles").update({"avatar_url": public_url}).eq("id", user["id"]).aexecute()
+    return {"success": True, "data": {"avatar_url": public_url}}
+
+
+@router.post("/profile/document")
+async def teacher_upload_document(
+    document: UploadFile = File(...),
+    document_type: str = Form(...),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    file_bytes = await document.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Empty file")
+    doc_id = str(uuid.uuid4())
+    ext = document.filename.split(".")[-1].lower() if document.filename and "." in document.filename else "pdf"
+    storage_path = f"documents/{user['id']}/{doc_id}.{ext}"
+    supabase_url = settings.SUPABASE_URL.rstrip("/")
+    storage_url = f"{supabase_url}/storage/v1/object/{storage_path}"
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": document.content_type or "application/octet-stream",
+        "x-upsert": "true",
+    }
+    async with httpx.AsyncClient(timeout=30.0) as hc:
+        up = await hc.post(storage_url, headers=headers, content=file_bytes)
+    if up.status_code not in (200, 201):
+        raise HTTPException(status_code=500, detail=f"Storage upload failed: {up.text}")
+    from app.middleware.auth import get_public_supabase_url
+    public_url = f"{get_public_supabase_url(supabase_url)}/storage/v1/object/public/{storage_path}"
+    doc_data = {"id": doc_id, "school_id": school_id, "user_id": user["id"], "document_type": document_type, "file_name": document.filename or f"{doc_id}.{ext}", "file_url": public_url, "verification_status": "pending"}
+    await get_supabase().table("documents").insert(doc_data).aexecute()
+    return {"success": True, "data": doc_data}
+
+
 def _normalize_question_type(q_type):
     if not q_type:
         return "mcq"
@@ -73,7 +175,13 @@ async def teacher_classes(user=Depends(require_exam_access), school_id=Depends(r
     else:
         # Admin or management role: fetch all school classes from academic_classes & academic_sections (Class Management SSOT)
         sec_res = await sb.rpc("sp_get_exam_classes_and_sections", {"p_school_id": school_id}).aexecute()
-        sec_data = (sec_res.data or {}).get("classes", []) if sec_res else []
+        raw_sec = sec_res.data if sec_res else None
+        if isinstance(raw_sec, list):
+            sec_data = raw_sec
+        elif isinstance(raw_sec, dict):
+            sec_data = raw_sec.get("classes", [])
+        else:
+            sec_data = []
         classes_data = []
         for c in sec_data:
             c_name = c.get("name", "")
@@ -274,10 +382,17 @@ async def create_exam(request: dict, user=Depends(require_exam_access), school_i
 
 @router.post("/exams/generate-questions")
 async def generate_exam_questions(request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+    import os
+    api_key = (os.getenv("GOOGLE_API_KEY") or "").strip()
+    if not api_key or api_key.startswith("AIza-placeholder"):
+        raise HTTPException(status_code=503, detail="AI question generator is not configured (GOOGLE_API_KEY missing)")
     try:
         from langchain_google_genai import ChatGoogleGenerativeAI
-        import os
-        llm = ChatGoogleGenerativeAI(model=os.getenv("GEMINI_MODEL", "gemini-1.5-flash"), temperature=0.7, google_api_key=os.getenv("GOOGLE_API_KEY", "AIza-placeholder"))
+        llm = ChatGoogleGenerativeAI(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"),
+            temperature=0.7,
+            google_api_key=api_key,
+        )
         prompt = f"Generate exam questions:\nSubject: {request.get('subject')}\nTopic: {request.get('topic')}\nMCQ: {request.get('num_mcq', 10)} questions\nSubjective: {request.get('num_subjective', 5)} questions\nDifficulty: {request.get('difficulty', 'medium')}\nFormat as numbered list with answers."
         response = llm.invoke(prompt)
         return {"success": True, "school_id": school_id, "data": {"questions": response.content}}
@@ -368,7 +483,7 @@ async def _auto_publish_scheduled_exams(sb, school_id: str):
             .update({"status": "published"})\
             .eq("school_id", school_id)\
             .in_("status", ["scheduled", "ready"])\
-            .is_("release_time", "not.null")\
+            .not_is("release_time", "null")\
             .lte("release_time", now)\
             .aexecute()
             
@@ -378,7 +493,7 @@ async def _auto_publish_scheduled_exams(sb, school_id: str):
             .eq("school_id", school_id)\
             .in_("status", ["scheduled", "ready"])\
             .is_("release_time", "null")\
-            .is_("start_time", "not.null")\
+            .not_is("start_time", "null")\
             .lte("start_time", now)\
             .aexecute()
     except Exception as e:
@@ -633,10 +748,11 @@ async def teacher_save_exam_attendance(exam_id: str, request: dict, user=Depends
             to_insert.append({
                 "exam_id": exam_id,
                 "student_id": s_id,
+                "school_id": school_id,
                 "status": "submitted",
                 "answers": {},
                 "score": None,
-                "submitted_at": datetime.utcnow().isoformat()
+                "submitted_at": datetime.now(timezone.utc).isoformat()
             })
 
     # Find marked-absent students to delete
@@ -802,7 +918,7 @@ async def teacher_grade_exam_submission(exam_id: str, submission_id: str, reques
         "score": score,
         "remarks": remarks,
         "status": "graded",
-        "graded_at": datetime.utcnow().isoformat(),
+        "graded_at": datetime.now(timezone.utc).isoformat(),
         "grade_letter": grade_letter,
         "is_pass": is_pass,
     }
@@ -1326,7 +1442,7 @@ async def teacher_publish_exam_results(exam_id: str, user=Depends(require_exam_a
         }).eq("id", sub["id"]).aexecute()
 
     # Mark exam as results published and status completed
-    now_ts = datetime.utcnow().isoformat()
+    now_ts = datetime.now(timezone.utc).isoformat()
     await sb.table("exams").update({
         "results_published_at": now_ts,
         "status": "completed",

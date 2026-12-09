@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
 import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'transport_header_and_tabs.dart';
 
 class StudentLiveTrackingTab extends StatefulWidget {
@@ -359,10 +359,10 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
 
   String _formatLastUpdated(DateTime? dt) {
     if (dt == null) return 'No ping yet';
-    final diff = DateTime.now().difference(dt.toLocal());
+    final diff = DateTime.now().toUtc().difference(dt.toUtc());
     if (diff.inSeconds < 45) return 'Updated now';
     if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    return DateFormat('hh:mm a').format(dt.toLocal());
+    return DateFormatter.formatTime(dt);
   }
 
   Future<void> _submitAvailability(String status, bool shareLoc) async {
@@ -1249,10 +1249,11 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
                         ),
                       ),
                       value: _shareLocation,
-                      activeThumbColor: TransportTheme.green,
+                      activeThumbColor: Colors.white,
                       onChanged: _updatingAvail
                           ? null
                           : (val) => _submitAvailability(_availStatus, val),
+                      activeTrackColor: TransportTheme.green,
                     ),
                   ),
               ],

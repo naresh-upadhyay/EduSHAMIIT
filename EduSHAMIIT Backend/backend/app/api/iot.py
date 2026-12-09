@@ -1,6 +1,6 @@
 """IoT API - Device control via MQTT."""
 from fastapi import APIRouter, Depends, HTTPException
-from datetime import datetime
+from datetime import datetime, timezone
 from app.middleware.auth import get_current_user
 from app.services.supabase_client import get_supabase
 from app.services.iot_controller import iot
@@ -39,7 +39,7 @@ async def schedule_device(body: IoTScheduleRequest, user: dict = Depends(get_cur
         "room_id": body.room, "device": body.device, "action": body.action,
         "scheduled_time": body.time, "school_id": school_id,
         "created_by": user["id"], "status": "pending",
-        "created_at": datetime.utcnow().isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat()
     }
     try:
         r = await sb.table("iot_scheduled_actions").insert(schedule).aexecute()

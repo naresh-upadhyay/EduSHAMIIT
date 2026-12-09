@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/request_models.dart';
 import '../providers/request_provider.dart';
 import 'dialogs/process_request_dialog.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class RequestDetailsDrawer extends ConsumerStatefulWidget {
   final VoidCallback onClose;
@@ -360,8 +360,6 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
     RequestNotifier notifier,
     bool isDark,
   ) {
-    final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
-
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -389,7 +387,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
             _buildDetailRow('Priority', req.priority, isDark: isDark),
             if (req.requiredBy != null)
               _buildDetailRow('Required By',
-                  DateFormat('dd MMM yyyy').format(req.requiredBy!),
+                  DateFormatter.formatDate(req.requiredBy!),
                   isDark: isDark),
           ],
         ),
@@ -408,7 +406,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                 isDark: isDark),
             if (req.memberCode != null)
               _buildDetailRow('Member Code', req.memberCode!, isDark: isDark),
-            _buildDetailRow('Request Date', dateFormat.format(req.createdAt),
+            _buildDetailRow('Request Date', DateFormatter.formatDateTime(req.createdAt),
                 isDark: isDark),
           ],
         ),
@@ -459,7 +457,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                   isDark: isDark),
             if (req.processedAt != null)
               _buildDetailRow(
-                  'Processed At', dateFormat.format(req.processedAt!),
+                  'Processed At', DateFormatter.formatDateTime(req.processedAt!),
                   isDark: isDark),
           ],
         ),
@@ -476,8 +474,6 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                       ? const Color(0xFF94A3B8)
                       : const Color(0xFF64748B))));
     }
-
-    final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
 
     return ListView.builder(
       padding: const EdgeInsets.all(20),
@@ -542,7 +538,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                                   : const Color(0xFF1E293B)),
                         ),
                         Text(
-                          dateFormat.format(event.createdAt),
+                          DateFormatter.formatDateTime(event.createdAt),
                           style: TextStyle(
                               fontSize: 11,
                               color: isDark
@@ -601,8 +597,6 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
     RequestNotifier notifier,
     bool isDark,
   ) {
-    final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
-
     return Column(
       children: [
         // Comments List
@@ -681,7 +675,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                                   ],
                                 ],
                               ),
-                              Text(dateFormat.format(c.createdAt),
+                              Text(DateFormatter.formatDateTime(c.createdAt),
                                   style: TextStyle(
                                       fontSize: 10,
                                       color: isDark

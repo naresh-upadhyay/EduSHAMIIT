@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../utils/tab_url_sync.dart';
 import 'providers/visitors_provider.dart';
 import 'widgets/visitors_header_bar.dart';
 import 'widgets/tabs/all_visitors_tab.dart';
@@ -21,13 +23,19 @@ class VisitorsManagementScreen extends ConsumerStatefulWidget {
 }
 
 class _VisitorsManagementScreenState extends ConsumerState<VisitorsManagementScreen> {
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final notifier = ref.read(visitorsProvider.notifier);
-      if (widget.initialTab != 0) {
-        notifier.setActiveTab(widget.initialTab.clamp(0, 2));
+      final target = widget.initialTab.clamp(0, 2);
+      if (!widget.isEmbedded) {
+        updateTabUrl('/admin/visitors', target);
+      }
+      if (target != 0) {
+        notifier.setActiveTab(target);
       }
       notifier.fetchKPIs();
       notifier.fetchVisits();
@@ -35,6 +43,13 @@ class _VisitorsManagementScreenState extends ConsumerState<VisitorsManagementScr
       notifier.fetchRestrictions();
       notifier.fetchAnalytics();
       notifier.fetchLocations();
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/visitors', (tab) {
+      if (!mounted) return;
+      final target = tab.clamp(0, 2);
+      if (ref.read(visitorsProvider).activeTab != target) {
+        ref.read(visitorsProvider.notifier).setActiveTab(target);
+      }
     });
   }
 
@@ -44,10 +59,20 @@ class _VisitorsManagementScreenState extends ConsumerState<VisitorsManagementScr
     if (widget.initialTab != oldWidget.initialTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          ref.read(visitorsProvider.notifier).setActiveTab(widget.initialTab.clamp(0, 2));
+          final target = widget.initialTab.clamp(0, 2);
+          if (!widget.isEmbedded) {
+            updateTabUrl('/admin/visitors', target);
+          }
+          ref.read(visitorsProvider.notifier).setActiveTab(target);
         }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   @override

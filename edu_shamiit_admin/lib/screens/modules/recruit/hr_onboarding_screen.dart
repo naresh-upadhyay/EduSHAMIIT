@@ -3,10 +3,10 @@ import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/file_download_helper.dart';
 import 'widgets/start_onboarding_dialog.dart';
@@ -761,7 +761,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           _buildKpiCard(
             title: 'In Progress',
             value: '$inProgress',
-            trend: '↑ 4% vs last month',
+            trend: _metrics['in_progress_trend']?.toString() ?? 'Currently active',
             isPositive: true,
             icon: Icons.assignment_outlined,
             iconBg: const Color(0xFF0EA5E9),
@@ -786,7 +786,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           _buildKpiCard(
             title: 'Completed',
             value: '$completed',
-            trend: '↑ 18% vs last month',
+            trend: _metrics['completed_trend']?.toString() ?? 'Completed hires',
             isPositive: true,
             icon: Icons.event_available_outlined,
             iconBg: const Color(0xFF10B981),
@@ -800,23 +800,26 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           _buildKpiCard(
             title: 'Avg. Time to Complete',
             value: '$avgDays Days',
-            trend: '↓ 25% vs last month',
+            trend: _metrics['avg_time_trend']?.toString() ?? 'Onboarding cycle',
             isPositive: true,
             icon: Icons.hourglass_empty_rounded,
             iconBg: const Color(0xFF8B5CF6),
             isDark: isDark,
-            onTap: () {},
+            onTap: () {
+              setState(() => _selectedStatus = 'Completed');
+              _fetchRecords(page: 1);
+            },
           ),
           const SizedBox(width: 14),
           _buildKpiCard(
             title: 'Onboarding Satisfaction',
             value: '${satisfaction.toInt()}%',
-            trend: '↑ 6% vs last month',
+            trend: _metrics['satisfaction_trend']?.toString() ?? 'Survey score',
             isPositive: true,
             icon: Icons.star_outline_rounded,
             iconBg: const Color(0xFFF59E0B),
             isDark: isDark,
-            onTap: () {},
+            onTap: () => _fetchRecords(page: 1),
           ),
         ],
       ),
@@ -1859,7 +1862,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           const SizedBox(height: 14),
 
           // Table Content
-          _isLoadingRecords
+          if (_isLoadingRecords && _records.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
+          _isLoadingRecords && _records.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator()),
@@ -2190,9 +2198,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                     width: 100,
                                     child: Text(
                                       r['joining_date'] != null
-                                          ? DateFormat('dd MMM yyyy').format(
-                                              DateTime.parse(
-                                                  r['joining_date'].toString()))
+                                          ? DateFormatter.formatDate(
+                                              r['joining_date'],
+                                              fallback: 'N/A')
                                           : 'N/A',
                                       style: const TextStyle(fontSize: 12),
                                       maxLines: 1,
@@ -2244,8 +2252,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                         ),
                                         PopupMenuButton<String>(
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(
-                                              minWidth: 32, minHeight: 32),
+                                          constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(32, 32), fixedSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                           icon: const Icon(
                                               Icons.more_vert_rounded,
                                               size: 18),

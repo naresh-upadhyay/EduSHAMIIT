@@ -10,7 +10,7 @@ Comprehensive service for:
 import uuid
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 
 from app.services.supabase_client import get_supabase
@@ -118,8 +118,8 @@ class AIConversationService:
                     substantive_msg = next((m["content"] for m in msgs if m.get("role") == "user" and m.get("content")), "General Consultation")
                 
                 smart_title = generate_smart_title(substantive_msg)
-                last_created = msgs[-1].get("created_at") or datetime.utcnow().isoformat()
-                first_created = msgs[0].get("created_at") or datetime.utcnow().isoformat()
+                last_created = msgs[-1].get("created_at") or datetime.now(timezone.utc).isoformat()
+                first_created = msgs[0].get("created_at") or datetime.now(timezone.utc).isoformat()
 
                 if sid not in existing_map:
                     await sb.table("ai_conversations").insert({
@@ -164,8 +164,8 @@ class AIConversationService:
             "is_pinned": False,
             "is_archived": False,
             "model": model,
-            "created_at": datetime.utcnow().isoformat(),
-            "updated_at": datetime.utcnow().isoformat()
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
         }
         await sb.table("ai_conversations").insert(data).aexecute()
         return data
@@ -197,7 +197,7 @@ class AIConversationService:
         context_module: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
         sb = get_supabase()
-        update_data = {"updated_at": datetime.utcnow().isoformat()}
+        update_data = {"updated_at": datetime.now(timezone.utc).isoformat()}
         if title is not None:
             update_data["title"] = title.strip()
         if is_pinned is not None:
@@ -258,7 +258,7 @@ class AIConversationService:
         messages = msgs_res.data or []
 
         if format_type == "text":
-            text_lines = [f"Conversation: {conv.get('title')}", f"Exported: {datetime.utcnow().isoformat()}", "="*40, ""]
+            text_lines = [f"Conversation: {conv.get('title')}", f"Exported: {datetime.now(timezone.utc).isoformat()}", "="*40, ""]
             for m in messages:
                 role = "User" if m["role"] == "user" else "Shami AI Assistant"
                 text_lines.append(f"[{m.get('created_at')}] {role}:")
@@ -270,7 +270,7 @@ class AIConversationService:
             "format": "json",
             "conversation": conv,
             "messages": messages,
-            "exported_at": datetime.utcnow().isoformat()
+            "exported_at": datetime.now(timezone.utc).isoformat()
         }
 
 

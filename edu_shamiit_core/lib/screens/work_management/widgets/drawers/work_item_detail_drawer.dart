@@ -8,6 +8,7 @@ import '../../../../config/app_config.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../providers/role_provider.dart';
 import '../../../../utils/download_helper.dart';
+import '../../../../utils/date_formatter.dart';
 import '../../../../widgets/dropdowns/dropdowns.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
@@ -776,10 +777,16 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
     await ref
         .read(workBoardProvider.notifier)
         .transitionStatus(item.id, newStatus);
+    final disb = ref.read(workApiServiceProvider).lastXpDisbursement;
     ref.read(workApiServiceProvider).invalidateCache();
     await _loadDetail(item.id, notifyParent: true);
     _refreshAllProviders();
-    _showSnack('Status changed to $newStatus');
+    if (disb != null && disb['newly_awarded'] == true) {
+      _showSnack(
+          'Status changed to $newStatus • Disbursed ${disb['per_member_xp']} XP each to ${disb['awarded_count']} member(s)!');
+    } else {
+      _showSnack('Status changed to $newStatus');
+    }
   }
 
   Future<void> _copyWorkItemDialog() async {
@@ -2967,8 +2974,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        item.startDate != null && item.startDate!.length >= 10
-                            ? item.startDate!.substring(0, 10)
+                        item.startDate != null && item.startDate!.isNotEmpty
+                            ? DateFormatter.formatDate(item.startDate!)
                             : 'Set Start Date',
                         style: TextStyle(
                           fontSize: 12,
@@ -3015,8 +3022,8 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        item.dueDate != null && item.dueDate!.length >= 10
-                            ? item.dueDate!.substring(0, 10)
+                        item.dueDate != null && item.dueDate!.isNotEmpty
+                            ? DateFormatter.formatDate(item.dueDate!)
                             : 'Set Due Date',
                         style: TextStyle(
                           fontSize: 12,
@@ -3033,7 +3040,90 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
             ),
             isDark: isDark,
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+
+          // ==========================================
+          // LEADERBOARD XP REWARD & DISTRIBUTION CARD
+          // ==========================================
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0B0F19) : const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: item.xpDisbursed
+                    ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                    : const Color(0xFFF59E0B).withValues(alpha: 0.35),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      item.xpDisbursed
+                          ? Icons.verified_rounded
+                          : Icons.bolt_rounded,
+                      size: 16,
+                      color: item.xpDisbursed
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFD97706),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Leaderboard XP Reward',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (item.xpDisbursed
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFF59E0B))
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${item.xpReward} XP Pool',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: item.xpDisbursed
+                              ? const Color(0xFF059669)
+                              : const Color(0xFFB45309),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  item.xpReward <= 0
+                      ? 'No XP points set for this item. Click Edit to assign XP.'
+                      : (item.xpDisbursed
+                          ? 'Disbursed ${item.xpDisbursedPerMember > 0 ? item.xpDisbursedPerMember : item.effectivePerMemberXp()} XP each across ${item.xpDisbursedCount > 0 ? item.xpDisbursedCount : item.assignees.length} member(s) (Total: ${item.xpDisbursedTotal > 0 ? item.xpDisbursedTotal : item.xpReward} XP).'
+                          : (item.assignees.length > 1
+                              ? 'Will evenly distribute ${item.effectivePerMemberXp()} XP each to all ${item.assignees.length} assignees when Completed / Resolved.'
+                              : 'Disburses ${item.xpReward} XP to assigned member when Completed / Resolved.')),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF475569),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
 
           // ==========================================
           // EFFORT & PROGRESS CARD
@@ -3839,8 +3929,9 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                           c['avatar_url']?.toString() ??
                           '';
                       final rawTime = c['created_at']?.toString() ?? 'Today';
-                      final timeAgo = rawTime.length > 16
-                          ? rawTime.substring(0, 16)
+                      final timeAgo = c['created_at'] != null
+                          ? DateFormatter.formatDateTime(c['created_at'],
+                              fallback: rawTime)
                           : rawTime;
 
                       final resolvedAvatar = AppConfig.resolveUrl(avatar);

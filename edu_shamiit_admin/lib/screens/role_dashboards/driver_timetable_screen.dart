@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:intl/intl.dart';
 
@@ -113,7 +114,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              "Schedule for ${DateFormat('dd MMM yyyy').format(_selectedDate)} exported to CSV!"),
+              "Schedule for ${DateFormatter.formatDate(_selectedDate)} exported to CSV!"),
           backgroundColor: const Color(0xFF10B981),
         ),
       );
@@ -149,7 +150,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                "Assigned Routes (${DateFormat('dd MMM yyyy').format(_selectedDate)})",
+                "Assigned Routes (${DateFormatter.formatDate(_selectedDate)})",
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -416,14 +417,16 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                   IconButton(
                     icon: const Icon(Icons.notifications_outlined,
                         color: Color(0xFF64748B)),
-                    onPressed: () {},
+                    tooltip: 'View Reminders',
+                    onPressed: _showAllRemindersDialog,
                   ),
                   if (!isCompact) ...[
                     const SizedBox(width: 4),
                     IconButton(
                       icon: const Icon(Icons.chat_bubble_outline,
                           color: Color(0xFF64748B)),
-                      onPressed: () {},
+                      tooltip: 'Messages',
+                      onPressed: () => context.go('/admin/messages'),
                     ),
                     const SizedBox(width: 12),
                     Container(
@@ -508,7 +511,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                           ConstrainedBox(
                             constraints: BoxConstraints(maxWidth: isCompact ? 150 : 220),
                             child: Text(
-                              DateFormat(isCompact ? 'dd MMM yyyy, EEE' : 'dd MMM yyyy, EEEE').format(_selectedDate),
+                              DateFormatter.formatDateWithWeekday(_selectedDate, shortWeekday: isCompact),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -785,7 +788,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
           children: [
             Expanded(
               child: Text(
-                "Schedule for ${DateFormat('dd MMM yyyy, EEEE').format(_selectedDate)}",
+                "Schedule for ${DateFormatter.formatDateWithWeekday(_selectedDate, shortWeekday: false)}",
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -867,7 +870,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "Weekly Schedule (${DateFormat('dd MMM').format(weekDays.first)} - ${DateFormat('dd MMM yyyy').format(weekDays.last)})",
+          "Weekly Schedule (${DateFormatter.formatShortDate(weekDays.first)} - ${DateFormatter.formatDate(weekDays.last)})",
           style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -879,7 +882,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
               day.month == _selectedDate.month &&
               day.day == _selectedDate.day;
           final isSunday = (day.weekday == 7);
-          final dayName = DateFormat('EEEE, dd MMM').format(day);
+          final dayName = DateFormatter.formatDateWithWeekday(day, shortWeekday: false);
 
           final dayContent = isSunday
               ? const Text("Weekend Off - No Duty",
@@ -983,7 +986,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              "Monthly Overview (${DateFormat('MMMM yyyy').format(_selectedDate)})",
+              "Monthly Overview (${DateFormatter.formatCustom(_selectedDate, 'MMMM yyyy', preserveMidnightDate: true)})",
               style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -1359,7 +1362,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
               ),
               Expanded(
                 child: Text(
-                  DateFormat('MMMM yyyy').format(_selectedDate),
+                  DateFormatter.formatCustom(_selectedDate, 'MMMM yyyy', preserveMidnightDate: true),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1636,7 +1639,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             }),
           Center(
             child: TextButton(
-              onPressed: () {},
+              onPressed: _showAllRemindersDialog,
               child: Text("View All Reminders",
                   style: TextStyle(
                       fontSize: 11,
@@ -1644,6 +1647,49 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                       color: Theme.of(context).colorScheme.primary)),
             ),
           )
+        ],
+      ),
+    );
+  }
+
+  void _showAllRemindersDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('All Trip Reminders'),
+        content: SizedBox(
+          width: 420,
+          child: _reminders.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('No reminders scheduled for the selected period.'),
+                )
+              : ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _reminders.length,
+                  separatorBuilder: (_, __) => const Divider(height: 12),
+                  itemBuilder: (_, idx) {
+                    final r = _reminders[idx];
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.notifications_active_outlined),
+                      title: Text(
+                          r['title']?.toString() ??
+                              r['route_name']?.toString() ??
+                              'Trip Reminder',
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                          '${r['starts_in'] ?? ''} • ${r['time'] ?? ''}'
+                              .trim()),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );

@@ -32,6 +32,8 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
   int _page = 1;
   int _totalPages = 1;
   int _totalCount = 0;
+  String _sortBy = 'enrolled_at';
+  bool _sortAsc = false;
 
   String? _session;
   String? _courseId;
@@ -79,6 +81,9 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
         'scope': _scope,
         'page': _page,
         'page_size': 15,
+        'sort_by': _sortBy,
+        'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        'sort_order': _sortAsc ? 'ASC' : 'DESC',
         if (_searchCtrl.text.trim().isNotEmpty) 'search': _searchCtrl.text.trim(),
         if (_session != null) 'academic_session': _session,
         if (_courseId != null) 'course_id': _courseId,
@@ -558,7 +563,20 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                     decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: DataTable(
+                      child: Builder(builder: (context) {
+                        const colKeys = [null, 'student_name', 'course_title', 'class_name', 'enrollment_type', 'completion_pct', 'status', null];
+                        final sIdx = colKeys.indexOf(_sortBy);
+                        void toggleSort(String key) {
+                          setState(() {
+                            _sortAsc = _sortBy == key ? !_sortAsc : true;
+                            _sortBy = key;
+                            _page = 1;
+                          });
+                          _load();
+                        }
+                        return DataTable(
+                        sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                        sortAscending: _sortAsc,
                         showCheckboxColumn: false,
                         headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                         columns: [
@@ -589,12 +607,12 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                               },
                             ),
                           ),
-                          const DataColumn(label: Text('Student Details')),
-                          const DataColumn(label: Text('Course / Subject')),
-                          const DataColumn(label: Text('Class / Section')),
-                          const DataColumn(label: Text('Type')),
-                          const DataColumn(label: Text('Progress')),
-                          const DataColumn(label: Text('Status')),
+                          DataColumn(onSort: (_, __) => toggleSort('student_name'), label: const Text('Student Details')),
+                          DataColumn(onSort: (_, __) => toggleSort('course_title'), label: const Text('Course / Subject')),
+                          DataColumn(onSort: (_, __) => toggleSort('class_name'), label: const Text('Class / Section')),
+                          DataColumn(onSort: (_, __) => toggleSort('enrollment_type'), label: const Text('Type')),
+                          DataColumn(numeric: true, onSort: (_, __) => toggleSort('completion_pct'), label: const Text('Progress')),
+                          DataColumn(onSort: (_, __) => toggleSort('status'), label: const Text('Status')),
                           const DataColumn(label: Text('Actions')),
                         ],
                         rows: _rows.map((e) {
@@ -677,7 +695,8 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                             ],
                           );
                         }).toList(),
-                      ),
+                      );
+                      }),
                     ),
                   ),
                 const SizedBox(height: 12),

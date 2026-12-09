@@ -5,6 +5,7 @@ import '../models/visitor_models.dart';
 import '../providers/visitors_provider.dart';
 import '../utils/visitor_avatar_helper.dart';
 import '../../../../utils/js_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class VisitorCategoriesCard extends ConsumerWidget {
   final VoidCallback? onManage;
@@ -514,15 +515,7 @@ class RecentVisitorsCard extends ConsumerWidget {
   String _formatTime(String? raw) {
     if (raw == null || raw.isEmpty) return '-';
     if (raw.contains('AM') || raw.contains('PM')) return raw;
-    try {
-      final dt = DateTime.parse(raw).toLocal();
-      final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-      final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-      final min = dt.minute.toString().padLeft(2, '0');
-      return '${hour.toString().padLeft(2, '0')}:$min $ampm';
-    } catch (_) {
-      return raw;
-    }
+    return DateFormatter.formatTime(raw, fallback: raw);
   }
 
   Widget _buildRecentVisitorRow({

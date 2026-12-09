@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import '../../models/calendar_models.dart';
 import '../../utils/calendar_layout_engine.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CalendarDayView extends ConsumerWidget {
   final DateTime selectedDate;
@@ -72,8 +72,8 @@ class CalendarDayView extends ConsumerWidget {
               Expanded(
                 child: Text(
                   isMobile
-                      ? DateFormat('EEE, d MMM').format(selectedDate)
-                      : DateFormat('EEEE, d MMMM yyyy').format(selectedDate),
+                      ? DateFormatter.formatShortDate(selectedDate)
+                      : DateFormatter.formatDateWithWeekday(selectedDate, shortWeekday: false),
                   style: TextStyle(
                     fontSize: (14.5 * ts).roundToDouble(),
                     fontWeight: FontWeight.w800,
@@ -139,7 +139,7 @@ class CalendarDayView extends ConsumerWidget {
                     children: allDayAndMultiDayEvents.map((e) {
                       final isStart = DateUtils.isSameDay(e.startTime, selectedDate);
                       final isEnd = DateUtils.isSameDay(e.endTime, selectedDate);
-                      final timeBadge = e.isAllDay ? 'All Day' : (isStart ? DateFormat('hh:mm a').format(e.startTime) : (isEnd ? 'ends ${DateFormat('hh:mm a').format(e.endTime)}' : 'all day'));
+                      final timeBadge = e.isAllDay ? 'All Day' : (isStart ? DateFormatter.formatTime(e.startTime) : (isEnd ? 'ends ${DateFormatter.formatTime(e.endTime)}' : 'all day'));
 
                       return InkWell(
                         onTap: () => onEventTap(e),
@@ -265,7 +265,7 @@ class CalendarDayView extends ConsumerWidget {
                                   ? Color.lerp(event.color, Colors.white, 0.55)!
                                   : _getDarkerAccent(event.color);
 
-                              final tooltipMsg = '${event.title}\n⏰ ${DateFormat('hh:mm a').format(event.startTime)} – ${DateFormat('hh:mm a').format(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
+                              final tooltipMsg = '${event.title}\n⏰ ${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
 
                                return Positioned(
                                  top: pe.top,
@@ -388,7 +388,7 @@ class CalendarDayView extends ConsumerWidget {
                                                 ),
                                                 const SizedBox(height: 2),
                                                 Text(
-                                                  '${DateFormat('hh:mm a').format(event.startTime)} – ${DateFormat('hh:mm a').format(event.endTime)}${isMobile ? '' : '  •  ${event.locationName ?? event.room ?? "General"}'}',
+                                                  '${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}${isMobile ? '' : '  •  ${event.locationName ?? event.room ?? "General"}'}',
                                                   style: TextStyle(
                                                      fontSize: (11.5 * ts).roundToDouble(),
                                                     fontWeight: FontWeight.w600,

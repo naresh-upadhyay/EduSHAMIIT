@@ -293,9 +293,14 @@ class PaymentManagementApiService {
     String? sectionName,
     String? frequencyType,
     String? search,
+    String sortBy = 'fee_name',
+    String sortOrder = 'ASC',
   }) async {
     try {
-      final queryParams = <String, String>{};
+      final queryParams = <String, String>{
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
+      };
       if (classGrade != null && classGrade.isNotEmpty && classGrade != 'All Classes') queryParams['class_grade'] = classGrade;
       if (sectionName != null && sectionName.isNotEmpty && sectionName != 'All Sections') queryParams['section_name'] = sectionName;
       if (frequencyType != null && frequencyType.isNotEmpty && frequencyType != 'All Frequencies') queryParams['frequency_type'] = frequencyType;
@@ -473,12 +478,16 @@ class PaymentManagementApiService {
     String? status,
     int page = 1,
     int pageSize = 15,
+    String sortBy = 'due_date',
+    String sortOrder = 'DESC',
   }) async {
     try {
       final query = <String, dynamic>{
         'search': search,
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
       };
       if (status != null && status != 'All Status' && status != 'All') {
         query['status'] = status;
@@ -507,12 +516,16 @@ class PaymentManagementApiService {
     String? paymentMethod,
     int page = 1,
     int pageSize = 15,
+    String sortBy = 'payment_date',
+    String sortOrder = 'DESC',
   }) async {
     try {
       final query = <String, dynamic>{
         'search': search,
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
       };
       if (status != null && status.isNotEmpty) query['status'] = status;
       if (paymentMethod != null && paymentMethod.isNotEmpty) query['payment_method'] = paymentMethod;

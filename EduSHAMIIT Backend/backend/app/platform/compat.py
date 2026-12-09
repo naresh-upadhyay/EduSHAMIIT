@@ -60,6 +60,12 @@ async def compat_infra_stats(
     region: Optional[str] = Query(None),
     stack: Optional[str] = Query(None),
     refresh: bool = Query(False),
+    c_sort_by: Optional[str] = Query(None),
+    c_sort_dir: str = Query("ASC"),
+    ep_sort_by: Optional[str] = Query(None),
+    ep_sort_dir: str = Query("DESC"),
+    inst_sort_by: Optional[str] = Query(None),
+    inst_sort_dir: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.dashboard.read")),
 ):
     return await build_infra_payload(
@@ -68,6 +74,12 @@ async def compat_infra_stats(
         region=region,
         stack=stack,
         force_refresh=refresh,
+        c_sort_by=c_sort_by,
+        c_sort_dir=c_sort_dir,
+        ep_sort_by=ep_sort_by,
+        ep_sort_dir=ep_sort_dir,
+        inst_sort_by=inst_sort_by,
+        inst_sort_dir=inst_sort_dir,
     )
 
 
@@ -273,16 +285,30 @@ async def compat_my_profile_2fa_setup(actor: dict = Depends(get_platform_user)):
 
     secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
     res = await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "setup", secret, None))
-    account_label = quote(f"EduSHAMIIT Platform:{actor.get('email') or 'owner'}")
+    account_label = f"{quote('EduSHAMIIT Platform')}:{quote(str(actor.get('email') or 'owner'))}"
     uri = f"otpauth://totp/{account_label}?secret={secret}&issuer=EduSHAMIIT%20Platform&algorithm=SHA1&digits=6&period=30"
-    backup_codes = [f"{secrets.randbelow(9000) + 1000}-{secrets.randbelow(9000) + 1000}" for _ in range(8)]
+    backup_codes = [secrets.token_hex(4).upper() for _ in range(8)]
+    qr_code_base64 = None
+    try:
+        from app.api.visitors import generate_qr_base64
+        qr_code_base64 = generate_qr_base64(uri)
+    except Exception:
+        qr_code_base64 = None
     return {
         "success": True,
         "secret": secret,
         "otpauth_url": uri,
         "qr_url": uri,
+        "qr_code_base64": qr_code_base64,
         "backup_codes": backup_codes,
-        "data": {"secret": secret, "otpauth_url": uri, "qr_url": uri, "backup_codes": backup_codes, **(res if isinstance(res, dict) else {})},
+        "data": {
+            "secret": secret,
+            "otpauth_url": uri,
+            "qr_url": uri,
+            "qr_code_base64": qr_code_base64,
+            "backup_codes": backup_codes,
+            **(res if isinstance(res, dict) else {}),
+        },
     }
 
 

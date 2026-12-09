@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'package:intl/intl.dart';
 import 'onboarding_document_viewer_dialog.dart';
@@ -261,7 +262,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(DateFormat('dd MMMM yyyy').format(newDate)),
+                        Text(DateFormatter.formatFullDate(newDate)),
                         const Icon(Icons.calendar_month_rounded, size: 16),
                       ],
                     ),

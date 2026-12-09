@@ -24,6 +24,31 @@ class _PlatformWorkScreenState extends ConsumerState<PlatformWorkScreen> {
   String _statusFilter = 'all';
   String _priorityFilter = 'all';
   String _typeFilter = 'all';
+  String _sortBy = 'created_at';
+  String _sortDir = 'DESC';
+
+  int? get _sortColIdx => switch (_sortBy) {
+        'item_code' => 0,
+        'title' => 1,
+        'item_type' => 2,
+        'status' => 3,
+        'priority' => 4,
+        'story_points' => 5,
+        _ => null,
+      };
+
+  void _onSort(String sortKey, bool asc) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = asc ? 'ASC' : 'DESC';
+      }
+      _page = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -44,6 +69,8 @@ class _PlatformWorkScreenState extends ConsumerState<PlatformWorkScreen> {
         if (_typeFilter != 'all') 'item_type=$_typeFilter',
         'page=$_page',
         'page_size=$_pageSize',
+        'sort_by=$_sortBy',
+        'sort_dir=$_sortDir',
       ].join('&');
       final res = await ApiService().get('/platform/work?$q', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
@@ -392,14 +419,16 @@ class _PlatformWorkScreenState extends ConsumerState<PlatformWorkScreen> {
                                 SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: DataTable(
-                                    columns: const [
-                                      DataColumn(label: Text('Code')),
-                                      DataColumn(label: Text('Title')),
-                                      DataColumn(label: Text('Type')),
-                                      DataColumn(label: Text('Status')),
-                                      DataColumn(label: Text('Priority')),
-                                      DataColumn(label: Text('Pts')),
-                                      DataColumn(label: Text('Actions')),
+                                    sortColumnIndex: _sortColIdx,
+                                    sortAscending: _sortDir == 'ASC',
+                                    columns: [
+                                      DataColumn(label: const Text('Code'), onSort: (_, asc) => _onSort('item_code', asc)),
+                                      DataColumn(label: const Text('Title'), onSort: (_, asc) => _onSort('title', asc)),
+                                      DataColumn(label: const Text('Type'), onSort: (_, asc) => _onSort('item_type', asc)),
+                                      DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('status', asc)),
+                                      DataColumn(label: const Text('Priority'), onSort: (_, asc) => _onSort('priority', asc)),
+                                      DataColumn(label: const Text('Pts'), numeric: true, onSort: (_, asc) => _onSort('story_points', asc)),
+                                      const DataColumn(label: Text('Actions')),
                                     ],
                                     rows: _items.map((it) => DataRow(cells: [
                                       DataCell(Text('${it['item_code'] ?? ''}', style: GoogleFonts.jetBrainsMono(fontSize: 12, color: cs.primary, fontWeight: FontWeight.w700))),

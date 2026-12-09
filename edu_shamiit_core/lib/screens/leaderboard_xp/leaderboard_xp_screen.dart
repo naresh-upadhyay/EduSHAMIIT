@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/permission_provider.dart';
@@ -68,6 +69,7 @@ class LeaderboardXpScreen extends ConsumerStatefulWidget {
 }
 
 class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
   static const _adminRoles = {
     'super_admin',
     'superadmin',
@@ -83,12 +85,26 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
   void initState() {
     super.initState();
     Future.microtask(() {
+      if (widget.routeBasePath != null) {
+        updateTabUrl(widget.routeBasePath!, widget.initialTabIndex);
+      }
       ref.read(leaderboardXpProvider.notifier).initialize(
             initialTab: widget.initialTabIndex,
             initialRecipient: widget.initialRecipientType,
             userId: widget.currentUserId,
           );
     });
+    if (widget.routeBasePath != null) {
+      _tabSyncSub = listenTabSyncForPath(widget.routeBasePath!, (tab) {
+        if (!mounted) return;
+        if (ref.read(leaderboardXpProvider).activeTab != tab) {
+          ref.read(leaderboardXpProvider.notifier).setTab(
+                tab,
+                userId: widget.currentUserId,
+              );
+        }
+      });
+    }
   }
 
   @override
@@ -105,6 +121,12 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
         }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   bool get _canManage {

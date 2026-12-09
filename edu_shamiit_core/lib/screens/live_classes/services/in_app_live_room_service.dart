@@ -9,6 +9,7 @@ import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
 import '../../../services/screen_share_service.dart';
 import '../../../utils/js_helper.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Class representing a chat message in the live meeting room
 class LiveRoomChatMessage {
@@ -30,9 +31,9 @@ class LiveRoomChatMessage {
 
   factory LiveRoomChatMessage.fromJson(Map<String, dynamic> json) {
     final rawTime = json['time'] ?? json['created_at'];
-    DateTime parsedTime = DateTime.now();
+    DateTime parsedTime = DateTime.now().toUtc();
     if (rawTime != null) {
-      parsedTime = DateTime.tryParse(rawTime.toString())?.toLocal() ?? DateTime.now();
+      parsedTime = DateFormatter.parseUtc(rawTime) ?? DateTime.now().toUtc();
     }
     return LiveRoomChatMessage(
       id: (json['id'] ?? '').toString(),

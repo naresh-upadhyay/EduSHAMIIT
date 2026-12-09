@@ -349,7 +349,12 @@ class _MaintenanceCenterPanelState
                 ),
 
                 // Table
-                state.isTableLoading
+                if (state.isTableLoading && state.requests.records.isNotEmpty)
+                  const LinearProgressIndicator(
+                    minHeight: 2.5,
+                    backgroundColor: Colors.transparent,
+                  ),
+                state.isTableLoading && state.requests.records.isEmpty
                     ? const Padding(
                         padding: EdgeInsets.all(40),
                         child: Center(child: CircularProgressIndicator()),

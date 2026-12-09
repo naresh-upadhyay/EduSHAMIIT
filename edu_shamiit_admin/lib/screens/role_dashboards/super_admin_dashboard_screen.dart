@@ -845,10 +845,9 @@ class _SuperAdminDashboardScreenState
     final campusesCount = (inst['campuses_count'] as num?)?.toInt() ?? 0;
 
     final endDateRaw = inst['subscription_end_date']?.toString() ?? '';
-    String renewalText = '';
-    if (endDateRaw.length >= 10) {
-      renewalText = endDateRaw.substring(0, 10);
-    }
+    final String renewalText = endDateRaw.isNotEmpty
+        ? DateFormatter.formatDate(endDateRaw, fallback: '')
+        : '';
 
     final Color statusColor = status == 'ACTIVE'
         ? const Color(0xFF10B981)
@@ -4845,7 +4844,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                   <h1 class="report-title">System Administration Report</h1>
                   <div class="report-meta">
                     <div class="meta-item">
-                      <strong>Generated:</strong> ${DateTime.now().toLocal().toString().substring(0, 19)}
+                      <strong>Generated:</strong> ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds: true)}
                     </div>
                     <div class="meta-item">
                       <strong>Scope:</strong> Global Platform

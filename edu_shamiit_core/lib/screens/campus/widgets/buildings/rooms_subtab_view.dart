@@ -326,7 +326,9 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
         const SizedBox(height: 8),
 
         // Content
-        if (widget.isLoading)
+        if (widget.isLoading && widget.rooms.isNotEmpty)
+          const LinearProgressIndicator(minHeight: 2.5),
+        if (widget.isLoading && widget.rooms.isEmpty)
           const Padding(
             padding: EdgeInsets.all(40),
             child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),

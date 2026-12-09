@@ -462,7 +462,8 @@ class _HostelLeaveRequestTableState
                                         : const Color(0xFF64748B)),
                                 tooltip: 'More Actions',
                                 padding: const EdgeInsets.all(4),
-                                constraints: const BoxConstraints(),
+                                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                 onSelected: (val) {
                                   if (val == 'view') {
                                     notifier.selectLeaveRequest(req);

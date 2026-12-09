@@ -124,17 +124,16 @@ class OverviewTab extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          // Recipient Overview 4-Panel Row (Compact 94px cards)
+          // Recipient Overview 3-Panel Row (Students, Teachers, Non-Teaching Staff — isolated per institute)
           XpResponsiveKpiGrid(
-            desktopCols: 4,
-            tabletCols: 2,
-            mobileCols: 2,
+            desktopCols: 3,
+            tabletCols: 3,
+            mobileCols: 1,
             cardHeight: 94,
             children: [
               _recipientPanel(c, 'Students', Icons.school_rounded, XpPalette.primary, rec['students'], () => notifier.setTab(1, recipientOverride: 'STUDENT')),
               _recipientPanel(c, 'Teachers', Icons.cast_for_education_rounded, XpPalette.purple, rec['teachers'], () => notifier.setTab(1, recipientOverride: 'TEACHER')),
               _recipientPanel(c, 'Non-Teaching Staff', Icons.badge_rounded, XpPalette.emerald, rec['non_teaching_staff'], () => notifier.setTab(1, recipientOverride: 'NON_TEACHING_STAFF')),
-              _recipientPanel(c, 'Institutions', Icons.domain_rounded, XpPalette.amber, rec['institutions'], () => notifier.setTab(1, recipientOverride: 'INSTITUTION')),
             ],
           ),
           const SizedBox(height: 14),
@@ -209,7 +208,7 @@ class OverviewTab extends ConsumerWidget {
                           ),
                   ),
                   const SizedBox(height: 16),
-                  // Top Performers Preview Strip
+                  // Top Performers Preview Strip (Students, Teachers, Non-Teaching Staff only)
                   LayoutBuilder(
                     builder: (ctx2, cons2) {
                       final cols2 = cons2.maxWidth >= 700 ? 2 : 1;
@@ -217,16 +216,16 @@ class OverviewTab extends ConsumerWidget {
                         _topListCard(context, c, 'Top Students', topStudents, 'STUDENT', notifier),
                         _topListCard(context, c, 'Top Teachers', top['teachers'] as List? ?? [], 'TEACHER', notifier),
                         _topListCard(context, c, 'Top Staff', top['staff'] as List? ?? [], 'NON_TEACHING_STAFF', notifier),
-                        _topInstCard(c, 'Top Institutions (Normalized)', top['institutions'] as List? ?? [], notifier),
                       ];
                       if (cols2 == 1) {
                         return Column(children: cards.map((x) => Padding(padding: const EdgeInsets.only(bottom: 12), child: x)).toList());
                       }
                       return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: cards[0]), const SizedBox(width: 12), Expanded(child: cards[1])]),
                           const SizedBox(height: 12),
-                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: cards[2]), const SizedBox(width: 12), Expanded(child: cards[3])]),
+                          cards[2],
                         ],
                       );
                     },
@@ -454,28 +453,6 @@ class OverviewTab extends ConsumerWidget {
     );
   }
 
-  Widget _topInstCard(XpThemeColors c, String title, List<dynamic> items, LeaderboardXpNotifier notifier) {
-    return XpSectionCard(
-      title: title,
-      trailing: TextButton(onPressed: () => notifier.setTab(1, recipientOverride: 'INSTITUTION'), child: const Text('View All →', style: TextStyle(fontSize: 11))),
-      child: items.isEmpty
-          ? Text('No institutions ranked yet.', style: TextStyle(fontSize: 12, color: c.textMuted))
-          : Column(
-              children: items.asMap().entries.map((entry) {
-                final idx = entry.key;
-                final r = entry.value as Map;
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(radius: 13, backgroundColor: c.paleSurface, child: Text('${idx + 1}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: XpPalette.primary))),
-                  title: Text(r['name']?.toString() ?? '', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary), overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${r['participant_count'] ?? 0} users • Norm: ${r['normalized_score'] ?? 0}', style: TextStyle(fontSize: 10, color: c.textSecondary)),
-                  trailing: Text('${formatXpNumber(r['total_xp'] as num?)} XP', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: XpPalette.indigo)),
-                );
-              }).toList(),
-            ),
-    );
-  }
 }
 
 class _GlobalFilterBar extends StatelessWidget {
@@ -488,7 +465,7 @@ class _GlobalFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = XpThemeColors.of(context);
     final cats = state.options.lookup('XP_ACTIVITY_CATEGORY');
-    final recTypes = state.options.lookup('RECIPIENT_TYPE');
+    final recTypes = state.options.lookup('RECIPIENT_TYPE').where((r) => r.code.toUpperCase() != 'INSTITUTION').toList();
 
     return XpSectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -505,34 +482,13 @@ class _GlobalFilterBar extends StatelessWidget {
               Text('Global Filters:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c.textPrimary)),
             ],
           ),
-          if (state.options.institutions.length > 1)
-            XpFilterDropdown<String>(
-              label: 'Institution',
-              icon: Icons.domain_rounded,
-              value: state.institutionId,
-              items: [
-                const DropdownMenuItem(value: null, child: Text('All Institutions')),
-                ...state.options.institutions.map((i) => DropdownMenuItem(value: i['id']?.toString(), child: Text(i['name']?.toString() ?? ''))),
-              ],
-              onChanged: (v) => notifier.updateFilters(institutionId: v, clearInstitution: v == null),
-            ),
-          if (state.options.campuses.isNotEmpty)
-            XpFilterDropdown<String>(
-              label: 'Campus',
-              icon: Icons.location_city_rounded,
-              value: state.campusId,
-              items: [
-                const DropdownMenuItem(value: null, child: Text('All Campuses')),
-                ...state.options.campuses.map((cm) => DropdownMenuItem(value: cm['id']?.toString(), child: Text(cm['name']?.toString() ?? ''))),
-              ],
-              onChanged: (v) => notifier.updateFilters(campusId: v, clearCampus: v == null),
-            ),
           XpFilterDropdown<String>(
             label: 'Recipient',
             icon: Icons.people_outline_rounded,
             value: state.recipientSubTab,
             items: [
-              const DropdownMenuItem(value: 'ALL', child: Text('All Recipients')),
+              const DropdownMenuItem(value: 'ALL', child: Text('All (Students & Staff)')),
+              const DropdownMenuItem(value: 'STAFF_ALL', child: Text('Teachers & Staff')),
               ...recTypes.map((r) => DropdownMenuItem(value: r.code, child: Text(r.label))),
             ],
             onChanged: (v) => notifier.setRecipientSubTab(v ?? 'ALL'),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/contact_models.dart';
 import '../services/contact_api_service.dart';
+import '../../../utils/date_formatter.dart';
 
 class ContactReplyComposer extends StatefulWidget {
   final ContactQueryItem query;
@@ -329,7 +330,7 @@ class _ContactReplyComposerState extends State<ContactReplyComposer> {
                   Icon(Icons.schedule, size: 15, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
-                    _scheduledAt == null ? 'Not selected (tap Pick Time)' : 'Scheduled: ${_scheduledAt!.toLocal().toString().substring(0, 16)}',
+                    _scheduledAt == null ? 'Not selected (tap Pick Time)' : 'Scheduled: ${DateFormatter.formatDateTime(_scheduledAt!)}',
                     style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                   ),
                   TextButton(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../providers/visitors_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class VisitorDateRangeDialog extends ConsumerStatefulWidget {
   const VisitorDateRangeDialog({super.key});
@@ -205,9 +206,9 @@ class _VisitorDateRangeDialogState extends ConsumerState<VisitorDateRangeDialog>
       if (_selectedPreset != 'Custom') {
         label = _selectedPreset;
       } else if (start.year == end.year && start.month == end.month && start.day == end.day) {
-        label = DateFormat('dd MMM yyyy').format(start);
+        label = DateFormatter.formatDate(start);
       } else {
-        label = '${DateFormat('dd MMM yyyy').format(start)} - ${DateFormat('dd MMM yyyy').format(end)}';
+        label = '${DateFormatter.formatDate(start)} - ${DateFormatter.formatDate(end)}';
       }
     }
 
@@ -231,8 +232,8 @@ class _VisitorDateRangeDialogState extends ConsumerState<VisitorDateRangeDialog>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
-    final todayFmt = DateFormat('dd MMM').format(now);
-    final yestFmt = DateFormat('dd MMM').format(now.subtract(const Duration(days: 1)));
+    final todayFmt = DateFormatter.formatShortDate(now);
+    final yestFmt = DateFormatter.formatShortDate(now.subtract(const Duration(days: 1)));
 
     final presetList = [
       {'key': 'Today', 'label': 'Today', 'subtitle': todayFmt, 'icon': Icons.today_rounded},
@@ -830,8 +831,8 @@ class _VisitorDateRangeDialogState extends ConsumerState<VisitorDateRangeDialog>
     final start = _startDate ?? _endDate!;
     final end = _endDate ?? _startDate!;
     final daysCount = end.difference(start).inDays + 1;
-    final startFmt = DateFormat('dd MMM yyyy').format(start);
-    final endFmt = DateFormat('dd MMM yyyy').format(end);
+    final startFmt = DateFormatter.formatDate(start);
+    final endFmt = DateFormatter.formatDate(end);
     final startTimeStr = '${_startTime.hour.toString().padLeft(2, '0')}:${_startTime.minute.toString().padLeft(2, '0')}';
     final endTimeStr = '${_endTime.hour.toString().padLeft(2, '0')}:${_endTime.minute.toString().padLeft(2, '0')}';
 

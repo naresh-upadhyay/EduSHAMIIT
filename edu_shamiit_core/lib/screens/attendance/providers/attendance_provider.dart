@@ -1,4 +1,6 @@
 import '../../../utils/download_helper.dart';
+import '../../../utils/tab_url_sync.dart';
+import '../../../utils/date_formatter.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -49,9 +51,20 @@ class AttendanceState {
   final int staffPageSize;
   final String staffSortBy;
   final String staffSortOrder;
+  final String dailySortBy;
+  final String dailySortOrder;
+  final String leaveSortBy;
+  final String leaveSortOrder;
+  final String permSortBy;
+  final String permSortOrder;
+  final String studentLeaveSortBy;
+  final String studentLeaveSortOrder;
+  final String studentBalanceSortBy;
+  final String studentBalanceSortOrder;
   final int staffTotalCount;
   final int staffTotalPages;
   final bool isStaffLoading;
+  final StaffAttendanceSummaryModel staffSummary;
 
   final List<AttendanceLeaveRequestModel> leaveRequests;
   final String leaveStatusFilter;
@@ -127,9 +140,20 @@ class AttendanceState {
     this.staffPageSize = 10,
     this.staffSortBy = 'full_name',
     this.staffSortOrder = 'ASC',
+    this.dailySortBy = 'roll_number',
+    this.dailySortOrder = 'ASC',
+    this.leaveSortBy = 'created_at',
+    this.leaveSortOrder = 'DESC',
+    this.permSortBy = 'created_at',
+    this.permSortOrder = 'DESC',
+    this.studentLeaveSortBy = 'created_at',
+    this.studentLeaveSortOrder = 'DESC',
+    this.studentBalanceSortBy = 'class_name',
+    this.studentBalanceSortOrder = 'ASC',
     this.staffTotalCount = 0,
     this.staffTotalPages = 1,
     this.isStaffLoading = false,
+    this.staffSummary = const StaffAttendanceSummaryModel(),
     this.leaveRequests = const [],
     this.leaveStatusFilter = 'ALL',
     this.leaveRoleFilter = 'ALL',
@@ -261,7 +285,7 @@ class AttendanceState {
   final int leavePageSize;
 
   String get dateString => DateFormat('yyyy-MM-dd').format(selectedDate);
-  String get displayDateString => DateFormat('dd MMM yyyy, EEE').format(selectedDate);
+  String get displayDateString => DateFormatter.formatDateWithWeekday(selectedDate);
   bool get isToday {
     final now = DateTime.now();
     return selectedDate.year == now.year && selectedDate.month == now.month && selectedDate.day == now.day;
@@ -305,9 +329,20 @@ class AttendanceState {
     int? staffPageSize,
     String? staffSortBy,
     String? staffSortOrder,
+    String? dailySortBy,
+    String? dailySortOrder,
+    String? leaveSortBy,
+    String? leaveSortOrder,
+    String? permSortBy,
+    String? permSortOrder,
+    String? studentLeaveSortBy,
+    String? studentLeaveSortOrder,
+    String? studentBalanceSortBy,
+    String? studentBalanceSortOrder,
     int? staffTotalCount,
     int? staffTotalPages,
     bool? isStaffLoading,
+    StaffAttendanceSummaryModel? staffSummary,
     List<AttendanceLeaveRequestModel>? leaveRequests,
     String? leaveStatusFilter,
     String? leaveRoleFilter,
@@ -432,9 +467,20 @@ class AttendanceState {
       staffPageSize: staffPageSize ?? this.staffPageSize,
       staffSortBy: staffSortBy ?? this.staffSortBy,
       staffSortOrder: staffSortOrder ?? this.staffSortOrder,
+      dailySortBy: dailySortBy ?? this.dailySortBy,
+      dailySortOrder: dailySortOrder ?? this.dailySortOrder,
+      leaveSortBy: leaveSortBy ?? this.leaveSortBy,
+      leaveSortOrder: leaveSortOrder ?? this.leaveSortOrder,
+      permSortBy: permSortBy ?? this.permSortBy,
+      permSortOrder: permSortOrder ?? this.permSortOrder,
+      studentLeaveSortBy: studentLeaveSortBy ?? this.studentLeaveSortBy,
+      studentLeaveSortOrder: studentLeaveSortOrder ?? this.studentLeaveSortOrder,
+      studentBalanceSortBy: studentBalanceSortBy ?? this.studentBalanceSortBy,
+      studentBalanceSortOrder: studentBalanceSortOrder ?? this.studentBalanceSortOrder,
       staffTotalCount: staffTotalCount ?? this.staffTotalCount,
       staffTotalPages: staffTotalPages ?? this.staffTotalPages,
       isStaffLoading: isStaffLoading ?? this.isStaffLoading,
+      staffSummary: staffSummary ?? this.staffSummary,
       leaveRequests: leaveRequests ?? this.leaveRequests,
       leaveStatusFilter: leaveStatusFilter ?? this.leaveStatusFilter,
       leaveRoleFilter: leaveRoleFilter ?? this.leaveRoleFilter,
@@ -679,6 +725,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         statusFilter: state.statusFilter,
         page: state.page,
         pageSize: state.pageSize,
+        sortBy: state.dailySortBy,
+        sortOrder: state.dailySortOrder,
       );
 
       final students = res['students'] as List<AttendanceStudentRowModel>;
@@ -788,6 +836,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         staffPage: res['page'] as int,
         staffPageSize: res['pageSize'] as int,
         staffTotalPages: res['totalPages'] as int,
+        staffSummary: (res['summary'] as StaffAttendanceSummaryModel?) ??
+            const StaffAttendanceSummaryModel(),
         draftStaffStatuses: {},
         draftStaffRemarks: {},
         draftStaffCheckIns: {},
@@ -902,8 +952,14 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
   /// Fetch school attendance settings
   Future<void> fetchSettings() async {
     try {
-      final s = await _api.getSettings();
-      state = state.copyWith(settings: s);
+      final results = await Future.wait([
+        _api.getSettings(),
+        _api.getAuditLogs(limit: 25),
+      ]);
+      state = state.copyWith(
+        settings: results[0] as AttendanceSettingsModel,
+        auditLogs: results[1] as List<AttendanceAuditLogModel>,
+      );
     } catch (_) {}
   }
 
@@ -914,6 +970,7 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
   void setTab(int tabIndex) {
     if (state.activeTab == tabIndex) return;
     state = state.copyWith(activeTab: tabIndex, clearErrors: true);
+    updateTabUrl('/admin/attendance?tab=$tabIndex', tabIndex);
     refreshAllData();
   }
 
@@ -1734,6 +1791,57 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
     fetchStaffRoster();
   }
 
+  void setDailySort(String columnKey) {
+    final isSame = state.dailySortBy == columnKey;
+    final nextOrder = isSame ? (state.dailySortOrder == 'ASC' ? 'DESC' : 'ASC') : 'ASC';
+    state = state.copyWith(dailySortBy: columnKey, dailySortOrder: nextOrder, page: 1);
+    fetchDailyRoster();
+  }
+
+  void setLeaveSort(String columnKey, [bool? ascending]) {
+    final isSame = state.leaveSortBy == columnKey;
+    final nextOrder = ascending != null
+        ? (ascending ? 'ASC' : 'DESC')
+        : (isSame ? (state.leaveSortOrder == 'ASC' ? 'DESC' : 'ASC') : 'ASC');
+    state = state.copyWith(leaveSortBy: columnKey, leaveSortOrder: nextOrder, leavePage: 1);
+    fetchLeaveDashboard();
+  }
+
+  void setPermSort(String columnKey, [bool? ascending]) {
+    final isSame = state.permSortBy == columnKey;
+    final nextOrder = ascending != null
+        ? (ascending ? 'ASC' : 'DESC')
+        : (isSame ? (state.permSortOrder == 'ASC' ? 'DESC' : 'ASC') : 'ASC');
+    state = state.copyWith(permSortBy: columnKey, permSortOrder: nextOrder);
+    fetchPermissionRequests(force: true);
+  }
+
+  void setStudentLeaveSort(String columnKey, [bool? ascending]) {
+    final isSame = state.studentLeaveSortBy == columnKey;
+    final nextOrder = ascending != null
+        ? (ascending ? 'ASC' : 'DESC')
+        : (isSame ? (state.studentLeaveSortOrder == 'ASC' ? 'DESC' : 'ASC') : 'ASC');
+    state = state.copyWith(
+      studentLeaveSortBy: columnKey,
+      studentLeaveSortOrder: nextOrder,
+      studentLeavePage: 1,
+    );
+    fetchStudentLeaveDashboard();
+  }
+
+  void setStudentBalanceSort(String columnKey, [bool? ascending]) {
+    final isSame = state.studentBalanceSortBy == columnKey;
+    final nextOrder = ascending != null
+        ? (ascending ? 'ASC' : 'DESC')
+        : (isSame ? (state.studentBalanceSortOrder == 'ASC' ? 'DESC' : 'ASC') : 'ASC');
+    state = state.copyWith(
+      studentBalanceSortBy: columnKey,
+      studentBalanceSortOrder: nextOrder,
+      studentBalancesPage: 1,
+    );
+    fetchStudentLeaveBalances(force: true);
+  }
+
   void resetStaffDrafts() {
     state = state.copyWith(
       draftStaffStatuses: {},
@@ -1817,6 +1925,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         page: state.leavePage,
         pageSize: state.leavePageSize,
         managerId: managerId,
+        sortBy: state.leaveSortBy,
+        sortOrder: state.leaveSortOrder,
       );
 
       state = state.copyWith(
@@ -1888,6 +1998,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
       final list = await _api.getPermissionRequests(
         status: state.leaveStatusFilter,
         search: state.leaveSearchQuery,
+        sortBy: state.permSortBy,
+        sortOrder: state.permSortOrder,
       );
       state = state.copyWith(permissionRequests: list, isPermissionRequestsLoaded: true);
     } catch (_) {}
@@ -2011,6 +2123,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         toDate: toStr,
         page: state.studentLeavePage,
         pageSize: state.studentLeavePageSize,
+        sortBy: state.studentLeaveSortBy,
+        sortOrder: state.studentLeaveSortOrder,
       );
 
       state = state.copyWith(
@@ -2040,6 +2154,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         search: state.studentLeaveSearchQuery,
         page: state.studentBalancesPage,
         pageSize: state.studentBalancesPageSize,
+        sortBy: state.studentBalanceSortBy,
+        sortOrder: state.studentBalanceSortOrder,
       );
       final students = res['students'] as List<StudentLeaveBalanceModel>? ?? [];
       state = state.copyWith(
@@ -2172,7 +2288,7 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
       final status = req.status.toUpperCase();
       final reason = '"${req.reason.replaceAll('"', '""')}"';
       final contact = '"${(req.contactNumber ?? req.guardianPhone).replaceAll('"', '""')}"';
-      final applied = DateFormat('yyyy-MM-dd HH:mm').format(req.appliedAt);
+      final applied = DateFormatter.formatDateTime(req.appliedAt);
       final approver = '"${(req.approvedByName ?? '').replaceAll('"', '""')}"';
       final remarks = '"${(req.remarks ?? req.rejectionReason ?? '').replaceAll('"', '""')}"';
 
@@ -2228,7 +2344,7 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
       final status = req.status.toUpperCase();
       final reason = '"${req.reason.replaceAll('"', '""')}"';
       final contact = '"${(req.contactNumber ?? '').replaceAll('"', '""')}"';
-      final applied = DateFormat('yyyy-MM-dd HH:mm').format(req.appliedAt);
+      final applied = DateFormatter.formatDateTime(req.appliedAt);
       final approver = '"${(req.approvedByName ?? '').replaceAll('"', '""')}"';
       final remarks = '"${(req.remarks ?? '').replaceAll('"', '""')}"';
 
@@ -2528,22 +2644,36 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
   Future<bool> executeBulkOperation({
     required String operation,
     required List<String> studentIds,
+    String? classIdOverride,
+    String? sectionIdOverride,
     String? targetStatus,
     String? remarks,
     String? reason,
+    String entityType = 'STUDENT',
+    String department = 'ALL',
+    bool applyEntireScope = true,
   }) async {
-    if (state.selectedClassId == null) return false;
+    final effectiveClassId = classIdOverride ?? state.selectedClassId;
+    final effectiveSectionId = sectionIdOverride ?? state.selectedSectionId;
+    if (entityType.toUpperCase() == 'STUDENT' &&
+        (effectiveClassId == null || effectiveClassId.isEmpty)) {
+      state = state.copyWith(errorMessage: 'Please select a class first');
+      return false;
+    }
     state = state.copyWith(isSaving: true, clearErrors: true);
     try {
       final res = await _api.executeBulkOperation(
         operation: operation,
         date: state.dateString,
-        classId: state.selectedClassId!,
-        sectionId: state.selectedSectionId,
+        classId: effectiveClassId,
+        sectionId: effectiveSectionId,
         studentIds: studentIds,
         targetStatus: targetStatus,
         remarks: remarks,
         reason: reason,
+        entityType: entityType,
+        department: department,
+        applyEntireScope: applyEntireScope,
       );
 
       if (res['success'] == true) {

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import '../../../core/file_download_helper.dart';
 import '../../../widgets/hr_management_tab_header.dart';
 import 'widgets/candidate_detail_drawer.dart';
@@ -64,6 +65,21 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
   final TextEditingController _jobSearchController = TextEditingController();
   int _jobCurrentPage = 1;
   int _jobPageSize = 5;
+  String _jobSortBy = 'created_at';
+  String _jobSortDir = 'DESC';
+
+  void _onSortJobs(String sortKey) {
+    setState(() {
+      if (_jobSortBy == sortKey) {
+        _jobSortDir = _jobSortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _jobSortBy = sortKey;
+        _jobSortDir = 'ASC';
+      }
+      _jobCurrentPage = 1;
+    });
+    _loadAllData(silent: true);
+  }
 
   @override
   void initState() {
@@ -111,7 +127,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
           return <String, dynamic>{};
         }),
         _apiService
-            .get('/recruitment/jobs?limit=500', useCache: false)
+            .get('/recruitment/jobs?limit=500&sort_by=$_jobSortBy&sort_dir=$_jobSortDir', useCache: false)
             .catchError((e) {
           debugPrint('Error loading jobs: $e');
           return <String, dynamic>{};
@@ -1765,13 +1781,14 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                             bottom: BorderSide(color: _border, width: 1.5)),
                       ),
                       children: [
-                        _tableHeader('Job Title'),
-                        _tableHeader('Department'),
-                        _tableHeader('Vacancies'),
-                        _tableHeader('Applicants'),
-                        _tableHeader('Posted On'),
-                        _tableHeader('Closing Date'),
-                        _tableHeader('Status & Visibility'),
+                        _tableHeader('Job Title', sortKey: 'job_title'),
+                        _tableHeader('Department', sortKey: 'department'),
+                        _tableHeader('Vacancies', sortKey: 'vacancies'),
+                        _tableHeader('Applicants', sortKey: 'total_applicants'),
+                        _tableHeader('Posted On', sortKey: 'job_posting_date'),
+                        _tableHeader('Closing Date', sortKey: 'closing_date'),
+                        _tableHeader('Status & Visibility',
+                            sortKey: 'publishing_status'),
                         _tableHeader('Actions'),
                       ],
                     ),
@@ -1785,12 +1802,12 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                           j['applicant_count'] ??
                           0) as int;
                       final posted = j['job_posting_date'] != null
-                          ? DateFormat('dd MMM yyyy')
-                              .format(DateTime.parse(j['job_posting_date']))
+                          ? DateFormatter.formatDate(j['job_posting_date'],
+                              fallback: '10 May 2026')
                           : '10 May 2026';
                       final closing = j['application_deadline'] != null
-                          ? DateFormat('dd MMM yyyy')
-                              .format(DateTime.parse(j['application_deadline']))
+                          ? DateFormatter.formatDate(j['application_deadline'],
+                              fallback: '25 May 2026')
                           : '25 May 2026';
                       final status = j['publishing_status'] ?? 'Active';
                       final isPublic = j['is_public'] == true;
@@ -2043,7 +2060,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                     icon: const Icon(Icons.more_vert,
                                         size: 16, color: Color(0xFF64748B)),
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
+                                    constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
                                     onSelected: (action) async {
                                       final messenger =
                                           ScaffoldMessenger.of(context);
@@ -2350,14 +2367,45 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
     );
   }
 
-  Widget _tableHeader(String label) {
-    return Padding(
+  Widget _tableHeader(String label, {String? sortKey}) {
+    final isSorted = sortKey != null && _jobSortBy == sortKey;
+    final primary = Theme.of(context).colorScheme.primary;
+    final content = Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        label,
-        style: TextStyle(
-            fontSize: 11, fontWeight: FontWeight.bold, color: _textSecondary),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: isSorted ? primary : _textSecondary,
+              ),
+            ),
+          ),
+          if (sortKey != null) ...[
+            const SizedBox(width: 3),
+            Icon(
+              isSorted
+                  ? (_jobSortDir == 'ASC'
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
+                  : Icons.unfold_more_rounded,
+              size: 13,
+              color: isSorted ? primary : _textSecondary.withValues(alpha: 0.6),
+            ),
+          ],
+        ],
       ),
+    );
+    if (sortKey == null) return content;
+    return InkWell(
+      onTap: () => _onSortJobs(sortKey),
+      borderRadius: BorderRadius.circular(4),
+      child: content,
     );
   }
 
@@ -2598,8 +2646,8 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
 
           if (itw['scheduled_date'] != null) {
             try {
-              final parsedDate = DateTime.parse(
-                  itw['scheduled_date'].toString().substring(0, 10));
+              final parsedDate = DateFormatter.parse(itw['scheduled_date'],
+                  preserveMidnightDate: true)!;
               dayNumber = DateFormat('dd').format(parsedDate);
               monthStr = DateFormat('MMM').format(parsedDate).toUpperCase();
               weekdayStr = DateFormat('EEE').format(parsedDate).toUpperCase();
@@ -3185,8 +3233,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
         final name = c['full_name'] ?? 'Candidate';
         final pos = c['applied_position'] ?? c['job_title'] ?? 'Role';
         final dateStr = c['created_at'] != null
-            ? DateFormat('dd MMM yyyy').format(
-                DateTime.parse(c['created_at'].toString().substring(0, 10)))
+            ? DateFormatter.formatDate(c['created_at'], fallback: 'Recently')
             : 'Recently';
         final stage = c['current_stage'] ?? 'Applied';
 

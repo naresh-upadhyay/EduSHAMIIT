@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/permission_provider.dart';
 import '../../services/api_service.dart';
+import '../../utils/date_formatter.dart';
 import '../../utils/nav_helper.dart';
 import '../../widgets/dropdowns/dropdowns.dart';
 import '../../widgets/pagination/app_pagination_bar.dart';
@@ -1437,11 +1437,9 @@ class _AlertsNotificationsScreenState
         isUnread ? Theme.of(context).colorScheme.primary : Colors.transparent;
 
     // ── Date formatting ────────────────────────────────────────────────
-    final createdAt = alert['created_at'] != null
-        ? DateTime.parse(alert['created_at'])
-        : DateTime.now();
-    final localTime = createdAt.toLocal();
-    final formattedTime = DateFormat('MMM dd, yyyy hh:mm a').format(localTime);
+    final formattedTime = alert['created_at'] != null
+        ? DateFormatter.formatDateTime(alert['created_at'])
+        : DateFormatter.formatDateTime(DateTime.now().toUtc());
 
     return Container(
       decoration: BoxDecoration(
@@ -2099,8 +2097,9 @@ class _AlertsNotificationsScreenState
           const SizedBox(width: 8),
           Switch(
             value: isEnabled,
-            activeThumbColor: const Color(0xFF10B981),
+            activeThumbColor: Colors.white,
             onChanged: (val) => _updateSettings(settingsKey, val),
+            activeTrackColor: const Color(0xFF10B981),
           ),
         ],
       ),
@@ -2472,12 +2471,11 @@ class _AlertsNotificationsScreenState
     final status =
         _normalizeStatus(alert['status']?.toString(), alert['is_read'] == true);
 
-    final createdAt = alert['created_at'] != null
-        ? DateTime.parse(alert['created_at'])
-        : DateTime.now();
-    final localTime = createdAt.toLocal();
-    final formattedTime =
-        DateFormat('MMMM dd, yyyy • hh:mm a').format(localTime);
+    final formattedTime = alert['created_at'] != null
+        ? DateFormatter.formatFullDateTime(alert['created_at'],
+            separator: ' • ')
+        : DateFormatter.formatFullDateTime(DateTime.now().toUtc(),
+            separator: ' • ');
 
     // Category styling
     IconData categoryIcon = Icons.info_outline;

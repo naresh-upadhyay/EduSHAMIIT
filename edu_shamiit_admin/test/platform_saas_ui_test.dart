@@ -475,6 +475,14 @@ void main() {
                 path: '/platform/compliance/governance',
                 builder: (_, __) => const Text('ComplianceGovernance'),
               ),
+              GoRoute(
+                path: '/platform/modules',
+                builder: (_, state) => Text('ModulesTab:${state.uri.queryParameters['tab'] ?? '0'}'),
+              ),
+              GoRoute(
+                path: '/platform/tickets',
+                builder: (_, __) => const Text('HelpdeskScreen'),
+              ),
             ],
           ),
         ],
@@ -509,6 +517,7 @@ void main() {
       // Permission Matrix & Security Center must NOT appear in sidebar
       expect(find.text('Permission Matrix'), findsNothing);
       expect(find.text('Security Center'), findsNothing);
+      expect(find.text('IT Support Helpdesk'), findsOneWidget);
 
       // Parent nested groups render cleanly and Roles group auto-expands from URL
       expect(find.text('Work Management'), findsOneWidget);
@@ -563,6 +572,16 @@ void main() {
       await tester.tap(find.text('Sub-processors & RoPA'));
       await tester.pumpAndSettle();
       expect(find.text('ComplianceGovernance'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Module Management'),
+        150,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      expect(find.text('Module Management'), findsOneWidget);
     });
 
     testWidgets('PlatformSchoolRegisterScreen stepper & PlatformSchoolDetailScreen render cleanly on desktop and mobile',

@@ -47,6 +47,12 @@ class _PlatformSubscriptionsScreenState
   int _billingSubView = 0; // 0: Invoices, 1: Payments & Webhooks
   String? _schoolFilterId;
   String? _planFilterCode;
+  String _subSortBy = 'current_period_end';
+  String _subSortDir = 'ASC';
+  String _invSortBy = 'created_at';
+  String _invSortDir = 'DESC';
+  String _paySortBy = 'created_at';
+  String _paySortDir = 'DESC';
 
   @override
   void initState() {
@@ -91,8 +97,24 @@ class _PlatformSubscriptionsScreenState
       _error = null;
     });
     try {
-      final subRes = await ApiService().get('/platform/subscriptions', useCache: false);
-      final billRes = await ApiService().get('/platform/billing', useCache: false);
+      final subRes = await ApiService().get(
+        '/platform/subscriptions',
+        query: {
+          'sort_by': _subSortBy,
+          'sort_dir': _subSortDir,
+        },
+        useCache: false,
+      );
+      final billRes = await ApiService().get(
+        '/platform/billing',
+        query: {
+          'inv_sort_by': _invSortBy,
+          'inv_sort_dir': _invSortDir,
+          'pay_sort_by': _paySortBy,
+          'pay_sort_dir': _paySortDir,
+        },
+        useCache: false,
+      );
       setState(() {
         _subKpis = Map<String, dynamic>.from(subRes['data']?['kpis'] as Map? ?? {});
         _subs = _mapList(subRes['data']?['subscriptions']);
@@ -843,6 +865,15 @@ class _PlatformSubscriptionsScreenState
       title: 'School Subscriptions & Contract Health (${filteredSubs.length})',
       items: filteredSubs,
       onRefresh: _load,
+      onSortChanged: (colIdx, sortKey, asc) {
+        if (sortKey != null) {
+          setState(() {
+            _subSortBy = sortKey;
+            _subSortDir = asc ? 'ASC' : 'DESC';
+          });
+          _load();
+        }
+      },
       onRowTap: (s) => context.go('/platform/schools/${s['school_id']}'),
       searchMatcher: (s) => '${s['school_name']} ${s['school_code']} ${s['plan_name']} ${s['status']} ${s['owner_email']}',
       filters: [
@@ -860,8 +891,8 @@ class _PlatformSubscriptionsScreenState
       columns: [
         AzureGridColumn(
           label: 'School (Click for 360)',
+          sortKey: 'school_name',
           width: 230,
-          compare: (a, b) => '${a['school_name']}'.compareTo('${b['school_name']}'),
           cellBuilder: (s) => InkWell(
             onTap: () => context.go('/platform/schools/${s['school_id']}'),
             child: Column(
@@ -874,11 +905,12 @@ class _PlatformSubscriptionsScreenState
             ),
           ),
         ),
-        AzureGridColumn(label: 'Plan', width: 135, cellBuilder: (s) => Text('${s['plan_name'] ?? s['plan_code']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-        AzureGridColumn(label: 'Cycle', width: 95, cellBuilder: (s) => _tag('${s['billing_cycle']}'.toUpperCase(), const Color(0xFF3B82F6))),
-        AzureGridColumn(label: 'Status', width: 120, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
+        AzureGridColumn(label: 'Plan', sortKey: 'plan_name', width: 135, cellBuilder: (s) => Text('${s['plan_name'] ?? s['plan_code']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+        AzureGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (s) => _tag('${s['billing_cycle']}'.toUpperCase(), const Color(0xFF3B82F6))),
+        AzureGridColumn(label: 'Status', sortKey: 'status', width: 120, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
         AzureGridColumn(
           label: 'Seat Usage',
+          sortKey: 'students_count',
           width: 150,
           cellBuilder: (s) {
             final cur = (s['students_count'] as num?)?.toInt() ?? 0;
@@ -895,7 +927,7 @@ class _PlatformSubscriptionsScreenState
             );
           },
         ),
-        AzureGridColumn(label: 'Period End', width: 115, cellBuilder: (s) => Text('${s['current_period_end'] ?? '-'}'.split('T').first)),
+        AzureGridColumn(label: 'Period End', sortKey: 'current_period_end', width: 115, cellBuilder: (s) => Text('${s['current_period_end'] ?? '-'}'.split('T').first)),
         AzureGridColumn(
           label: 'Actions',
           width: 285,
@@ -978,6 +1010,15 @@ class _PlatformSubscriptionsScreenState
                   title: 'GST Subscription Invoices & Overdue Dunning Queue',
                   items: filteredInvoices,
                   onRefresh: _load,
+                  onSortChanged: (colIdx, sortKey, asc) {
+                    if (sortKey != null) {
+                      setState(() {
+                        _invSortBy = sortKey;
+                        _invSortDir = asc ? 'ASC' : 'DESC';
+                      });
+                      _load();
+                    }
+                  },
                   onRowTap: (inv) => context.go('/platform/schools/${inv['school_id']}'),
                   searchMatcher: (i) => '${i['invoice_number']} ${i['school_name']} ${i['status']}',
                   filters: [
@@ -995,19 +1036,20 @@ class _PlatformSubscriptionsScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'Invoice #', width: 145, cellBuilder: (i) => Text('${i['invoice_number']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                    AzureGridColumn(label: 'Invoice #', sortKey: 'invoice_number', width: 145, cellBuilder: (i) => Text('${i['invoice_number']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
                     AzureGridColumn(
                       label: 'School (Click for 360)',
+                      sortKey: 'school_name',
                       width: 215,
                       cellBuilder: (i) => InkWell(
                         onTap: () => context.go('/platform/schools/${i['school_id']}'),
                         child: Text('${i['school_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
                       ),
                     ),
-                    AzureGridColumn(label: 'Total (incl. GST)', width: 135, cellBuilder: (i) => Text(formatInr(i['total_amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
-                    AzureGridColumn(label: 'Cycle', width: 95, cellBuilder: (i) => Text('${i['billing_cycle']}'.toUpperCase())),
-                    AzureGridColumn(label: 'Due Date', width: 115, cellBuilder: (i) => Text('${i['due_date'] ?? '-'}'.split('T').first)),
-                    AzureGridColumn(label: 'Status', width: 110, cellBuilder: (i) => PlatformStatusBadge('${i['status']}')),
+                    AzureGridColumn(label: 'Total (incl. GST)', sortKey: 'total_amount', width: 135, cellBuilder: (i) => Text(formatInr(i['total_amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    AzureGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (i) => Text('${i['billing_cycle']}'.toUpperCase())),
+                    AzureGridColumn(label: 'Due Date', sortKey: 'due_date', width: 115, cellBuilder: (i) => Text('${i['due_date'] ?? '-'}'.split('T').first)),
+                    AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (i) => PlatformStatusBadge('${i['status']}')),
                     AzureGridColumn(
                       label: 'Actions',
                       width: 225,
@@ -1057,15 +1099,24 @@ class _PlatformSubscriptionsScreenState
                   title: 'Payment Transactions & Verified Razorpay Webhook Log',
                   items: filteredPayments,
                   onRefresh: _load,
+                  onSortChanged: (colIdx, sortKey, asc) {
+                    if (sortKey != null) {
+                      setState(() {
+                        _paySortBy = sortKey;
+                        _paySortDir = asc ? 'ASC' : 'DESC';
+                      });
+                      _load();
+                    }
+                  },
                   onRowTap: (p) => context.go('/platform/schools/${p['school_id']}'),
                   searchMatcher: (p) => '${p['school_name']} ${p['gateway']} ${p['gateway_payment_id']} ${p['idempotency_key']}',
                   columns: [
-                    AzureGridColumn(label: 'School', width: 215, cellBuilder: (p) => Text('${p['school_name']}', style: TextStyle(fontWeight: FontWeight.w700, color: primary))),
-                    AzureGridColumn(label: 'Amount', width: 120, cellBuilder: (p) => Text(formatInr(p['amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
-                    AzureGridColumn(label: 'Gateway', width: 120, cellBuilder: (p) => _tag('${p['gateway']}'.toUpperCase(), const Color(0xFF3B82F6))),
-                    AzureGridColumn(label: 'Reference / Payment ID', width: 210, cellBuilder: (p) => Text('${p['gateway_payment_id'] ?? p['idempotency_key']}', style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
-                    AzureGridColumn(label: 'Webhook', width: 110, cellBuilder: (p) => _tag(p['webhook_verified'] == true ? 'VERIFIED' : 'MANUAL', p['webhook_verified'] == true ? const Color(0xFF10B981) : const Color(0xFF64748B))),
-                    AzureGridColumn(label: 'Status', width: 115, cellBuilder: (p) => PlatformStatusBadge('${p['status']}')),
+                    AzureGridColumn(label: 'School', sortKey: 'school_name', width: 215, cellBuilder: (p) => Text('${p['school_name']}', style: TextStyle(fontWeight: FontWeight.w700, color: primary))),
+                    AzureGridColumn(label: 'Amount', sortKey: 'amount', width: 120, cellBuilder: (p) => Text(formatInr(p['amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    AzureGridColumn(label: 'Gateway', sortKey: 'gateway', width: 120, cellBuilder: (p) => _tag('${p['gateway']}'.toUpperCase(), const Color(0xFF3B82F6))),
+                    AzureGridColumn(label: 'Reference / Payment ID', sortKey: 'gateway_payment_id', width: 210, cellBuilder: (p) => Text('${p['gateway_payment_id'] ?? p['idempotency_key']}', style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
+                    AzureGridColumn(label: 'Webhook', sortKey: 'webhook_verified', width: 110, cellBuilder: (p) => _tag(p['webhook_verified'] == true ? 'VERIFIED' : 'MANUAL', p['webhook_verified'] == true ? const Color(0xFF10B981) : const Color(0xFF64748B))),
+                    AzureGridColumn(label: 'Status', sortKey: 'status', width: 115, cellBuilder: (p) => PlatformStatusBadge('${p['status']}')),
                   ],
                   mobileCardBuilder: (ctx, p) => PlatformSectionCard(
                     title: '${p['school_name']} • ${formatInr(p['amount'] as num?)}',

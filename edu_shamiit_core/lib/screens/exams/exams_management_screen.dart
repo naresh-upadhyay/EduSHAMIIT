@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -939,7 +940,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
   Widget _buildFilterToolbar() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 1040;
+        final isWide = constraints.maxWidth >= 1140;
 
         if (isWide) {
           return Container(
@@ -1695,25 +1696,28 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
 
   Future<void> _pickDateRange() async {
     final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
+    final res = await PremiumDateRangeDialog.show(
+      context,
       firstDate: DateTime(now.year - 2),
       lastDate: DateTime(now.year + 2),
       initialDateRange: DateTimeRange(
         start: _filterStartDate ?? DateTime(now.year, now.month, 1),
         end: _filterEndDate ?? DateTime(now.year, now.month + 1, 0),
       ),
-      builder: (context, child) => Theme(
-        data: ThemeData(
-          brightness: _isDark ? Brightness.dark : Brightness.light,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Theme.of(context).colorScheme.primary,
-            brightness: _isDark ? Brightness.dark : Brightness.light,
-          ),
-        ),
-        child: child!,
-      ),
+      title: 'Filter Exams by Date Range',
     );
+    if (res == null) return;
+    if (res.isCleared) {
+      setState(() {
+        _filterStartDate = null;
+        _filterEndDate = null;
+        _dateRangeText = 'Date Range';
+        _currentPage = 1;
+      });
+      _applyFilters();
+      return;
+    }
+    final picked = res.toDateTimeRange();
     if (picked != null) {
       setState(() {
         _filterStartDate = picked.start;
@@ -1760,8 +1764,13 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       ),
       child: Column(
         children: [
+          if (_isLoadingTable && _exams.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
           // Table Content
-          if (_isLoadingTable)
+          if (_isLoadingTable && _exams.isEmpty)
             Padding(
               padding: const EdgeInsets.all(40),
               child: Center(

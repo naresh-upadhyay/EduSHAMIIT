@@ -200,7 +200,16 @@ async def resolve_school_id(
     x_school_id: Optional[str] = None,
     x_device_id: Optional[str] = None,
 ) -> str:
+    """Resolves verified school_id from X-Device-Token or authenticated Bearer JWT."""
+    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
+
+    explicit_school = x_school_id
     if request:
+        explicit_school = (
+            explicit_school
+            or request.headers.get("x-school-id")
+            or request.headers.get("X-School-ID")
+        )
         dev_tok = request.headers.get("x-device-token") or request.headers.get("X-Device-Token")
         eff_dev_id = x_device_id or request.headers.get("x-device-id") or request.headers.get("X-Device-ID")
         if dev_tok and dev_tok.strip():
@@ -219,29 +228,11 @@ async def resolve_school_id(
                 raise HTTPException(status_code=401, detail="Invalid or expired X-Device-Token")
             return str(tok_rows[0]["school_id"])
 
-    if x_school_id and isinstance(x_school_id, str) and x_school_id.strip():
-        return x_school_id.strip()
-    if request:
-        hdr_school = request.headers.get("x-school-id") or request.headers.get("X-School-ID")
-        if hdr_school and hdr_school.strip():
-            return hdr_school.strip()
-        hdr_device = request.headers.get("x-device-id") or request.headers.get("X-Device-ID")
-        if hdr_device and not x_device_id:
-            x_device_id = hdr_device
-        try:
-            user = await get_current_user_optional(request)
-            if user and user.get("school_id"):
-                return str(user["school_id"])
-        except Exception:
-            pass
-    if x_device_id and isinstance(x_device_id, str):
-        rows = await exec_sql(
-            "SELECT school_id FROM public.sms_gateway_devices WHERE device_id = %s LIMIT 1",
-            (x_device_id,),
-        )
-        if rows:
-            return str(rows[0]["school_id"])
-    return DEFAULT_SCHOOL_ID
+        user = await get_current_user_optional(request)
+        if user:
+            return _auth_resolve_school_id(user, explicit_school_id=explicit_school)
+
+    raise HTTPException(status_code=401, detail="Authentication or valid X-Device-Token required")
 
 
 def resolve_device_id(request: Request = None, explicit_device_id: Optional[str] = None) -> str:
@@ -540,19 +531,19 @@ async def sms_gateway_health():
 
 @router.get("/sms-gateway/school-info")
 async def sms_gateway_school_info(request: Request, school_id: Optional[str] = None):
-    sid = school_id or await resolve_school_id(request)
+    sid = await resolve_school_id(request, x_school_id=school_id)
     rows = await exec_sql(
-        "SELECT id, name, address, phone FROM public.schools WHERE id = %s LIMIT 1",
+        "SELECT id, name, address, phone FROM public.schools WHERE id = %s::UUID LIMIT 1",
         (sid,),
     )
-    if rows:
-        return {"school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
-    return {"school_id": sid, "school_name": "Shami Innovation Academy"}
+    if not rows:
+        raise HTTPException(status_code=404, detail="Institute not found")
+    return {"school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
 
 
 @router.post("/sms-gateway/sims/verify")
 async def verify_sms_gateway_sender_sim(payload: VerifySimSenderRequest, request: Request):
-    sid = payload.school_id or await resolve_school_id(request)
+    sid = await resolve_school_id(request, x_school_id=payload.school_id if payload.school_id != "All Institutions" else None)
     rows = await exec_sql(
         "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS result;",
         (sid if sid and sid != "All Institutions" else None, payload.phone_number),
@@ -2293,14 +2284,48 @@ async def delete_template(template_id: str, request: Request):
 # REAL-TIME WEBSOCKET ENDPOINT
 # ============================================================================
 @router.websocket("/sms-gateway/ws")
-async def sms_gateway_websocket(websocket: WebSocket, school_id: str = DEFAULT_SCHOOL_ID):
-    await ws_manager.connect(websocket, school_id)
+async def sms_gateway_websocket(
+    websocket: WebSocket,
+    school_id: Optional[str] = Query(None),
+    token: Optional[str] = Query(None),
+    device_token: Optional[str] = Query(None),
+):
+    from jose import jwt as jose_jwt, JWTError
+
+    resolved_sid = None
+    if token:
+        try:
+            jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
+            claims = jose_jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
+            resolved_sid = claims.get("school_id") or school_id
+        except JWTError:
+            await websocket.close(code=1008)
+            return
+    elif device_token:
+        tok_hash = hashlib.sha256(device_token.strip().encode()).hexdigest()
+        rows = await exec_sql(
+            "SELECT school_id FROM public.sms_gateway_devices WHERE device_token_hash = %s LIMIT 1",
+            (tok_hash,),
+        )
+        if not rows:
+            await websocket.close(code=1008)
+            return
+        resolved_sid = str(rows[0]["school_id"])
+    else:
+        await websocket.close(code=1008)
+        return
+
+    if not resolved_sid:
+        await websocket.close(code=1008)
+        return
+    sid = str(resolved_sid)
+    await ws_manager.connect(websocket, sid)
     try:
         while True:
             data = await websocket.receive_text()
             if "PING" in data:
                 await websocket.send_json({"type": "PONG", "ts": datetime.now(timezone.utc).isoformat()})
     except WebSocketDisconnect:
-        ws_manager.disconnect(websocket, school_id)
+        ws_manager.disconnect(websocket, sid)
     except Exception:
-        ws_manager.disconnect(websocket, school_id)
+        ws_manager.disconnect(websocket, sid)

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/campus_models.dart';
 import '../../services/campus_api_service.dart';
 import '../../services/campus_lookup_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class AssignClassSectionDialog extends StatefulWidget {
   final BuildingModel building;
@@ -144,7 +145,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
   String _formatDisplayTime(TimeOfDay tod) {
     final now = DateTime.now();
     final dt = DateTime(now.year, now.month, now.day, tod.hour, tod.minute);
-    return DateFormat('hh:mm a').format(dt);
+    return DateFormatter.formatTime(dt);
   }
 
   Future<void> _pickDate() async {
@@ -610,8 +611,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                                           prefixIcon:
                                               Icons.calendar_today_rounded),
                                       child: Text(
-                                        DateFormat('EEE, dd MMM yyyy')
-                                            .format(_bookingDate),
+                                        DateFormatter.formatDateWithWeekday(_bookingDate),
                                         style: const TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w600),
@@ -731,10 +731,10 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                                       ),
                                       Switch(
                                         value: _isRecurring,
-                                        activeThumbColor:
-                                            Theme.of(context).colorScheme.primary,
+                                        activeThumbColor: Colors.white,
                                         onChanged: (val) =>
                                             setState(() => _isRecurring = val),
+                                        activeTrackColor: Theme.of(context).colorScheme.primary,
                                       ),
                                     ],
                                   ),

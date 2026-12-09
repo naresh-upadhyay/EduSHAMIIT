@@ -102,9 +102,13 @@ async def list_subscriptions_and_plans(
     search: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     plan_code: Optional[str] = Query(None),
+    sort_by: str = Query("current_period_end"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     _: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
-    data = await call_sp("fn_platform_list_subscriptions", "%s, %s, %s", (search, status, plan_code))
+    sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
+    data = await call_sp("fn_platform_list_subscriptions", "%s, %s, %s, %s, %s", (search, status, plan_code, sort_by or "current_period_end", sd))
     return {"success": True, "data": data or {"subscriptions": [], "plans": [], "features_catalog": []}}
 
 
@@ -279,11 +283,17 @@ async def get_school_entitlement_view(
 async def list_billing_invoices_and_payments(
     school_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    inv_sort_by: str = Query("created_at"),
+    inv_sort_dir: str = Query("DESC"),
+    pay_sort_by: str = Query("created_at"),
+    pay_sort_dir: str = Query("DESC"),
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
     if school_id:
         enforce_platform_school_scope(actor, school_id)
-    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s", (school_id, status))
+    isd = "ASC" if (inv_sort_dir or "DESC").upper() == "ASC" else "DESC"
+    psd = "ASC" if (pay_sort_dir or "DESC").upper() == "ASC" else "DESC"
+    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (school_id, status, inv_sort_by or "created_at", isd, pay_sort_by or "created_at", psd))
     return {"success": True, "data": data or {"invoices": [], "payments": []}}
 
 

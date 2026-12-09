@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class CreateJobDialog extends StatefulWidget {
@@ -404,7 +405,7 @@ class _CreateJobDialogState extends State<CreateJobDialog> {
                                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                 ),
                                 child: Text(
-                                  DateFormat('dd MMM yyyy').format(_deadline),
+                                  DateFormatter.formatDate(_deadline),
                                   style: const TextStyle(fontSize: 13),
                                 ),
                               ),
@@ -441,9 +442,10 @@ class _CreateJobDialogState extends State<CreateJobDialog> {
                                 title: const Text('Public Visibility', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                                 subtitle: const Text('Publish this job opening on the public /careers portal', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                 value: _isPublic,
-                                activeThumbColor: Theme.of(context).colorScheme.primary,
+                                activeThumbColor: Colors.white,
                                 contentPadding: EdgeInsets.zero,
                                 onChanged: (val) => setState(() => _isPublic = val),
+                                activeTrackColor: Theme.of(context).colorScheme.primary,
                               ),
                               const Divider(height: 16),
                               Row(
@@ -470,9 +472,10 @@ class _CreateJobDialogState extends State<CreateJobDialog> {
                                       title: const Text('Featured Role', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                                       subtitle: const Text('Highlight with green Featured pill', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                       value: _isFeatured,
-                                      activeThumbColor: const Color(0xFF10B981),
+                                      activeThumbColor: Colors.white,
                                       contentPadding: EdgeInsets.zero,
                                       onChanged: (val) => setState(() => _isFeatured = val),
+                                      activeTrackColor: const Color(0xFF10B981),
                                     ),
                                   ),
                                 ],
@@ -482,9 +485,10 @@ class _CreateJobDialogState extends State<CreateJobDialog> {
                                 title: const Text('Display Salary Publicly', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                                 subtitle: const Text('Allow candidates to see the salary range on the Careers page', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                 value: _isSalaryPublic,
-                                activeThumbColor: Theme.of(context).colorScheme.primary,
+                                activeThumbColor: Colors.white,
                                 contentPadding: EdgeInsets.zero,
                                 onChanged: (val) => setState(() => _isSalaryPublic = val),
+                                activeTrackColor: Theme.of(context).colorScheme.primary,
                               ),
                             ],
                           ),

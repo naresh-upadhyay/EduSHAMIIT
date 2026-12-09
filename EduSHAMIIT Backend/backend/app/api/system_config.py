@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 import asyncio
 import json
 import os
@@ -107,18 +107,24 @@ class SystemConfigSave(BaseModel):
 # ===========================================================
 
 @router.get("/public")
-async def get_public_system_config(school_id: Optional[str] = Query(None)):
+async def get_public_system_config(request: Request, school_id: Optional[str] = Query(None)):
     sb = get_supabase()
     try:
-        if school_id and school_id != "All Institutions":
+        eff_sid = school_id
+        if not eff_sid or eff_sid == "All Institutions":
+            hdr_sid = (request.headers.get("X-School-Id") or "").strip()
+            if hdr_sid and hdr_sid != "All Institutions":
+                eff_sid = hdr_sid
+        pub_cols = "system_name, system_title, system_logo, favicon, login_page_message, appearance_settings, default_language, default_timezone, date_format, time_format, contact_email, contact_phone, contact_address, live_chat_info"
+        if eff_sid and eff_sid != "All Institutions":
             res = await sb.table("system_configurations").select(
-                "system_name, system_title, system_logo, favicon, login_page_message, appearance_settings, default_language, contact_email, contact_phone, contact_address, live_chat_info"
-            ).eq("school_id", school_id).maybe_single().aexecute()
+                pub_cols
+            ).eq("school_id", eff_sid).maybe_single().aexecute()
             if res.data:
                 return {"success": True, "data": res.data}
         
         res = await sb.table("system_configurations").select(
-            "system_name, system_title, system_logo, favicon, login_page_message, appearance_settings, default_language, contact_email, contact_phone, contact_address, live_chat_info"
+            pub_cols
         ).is_("school_id", "null").maybe_single().aexecute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Global system configuration not found")
@@ -221,7 +227,7 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
         "contact_phone": payload.contact_phone or '+91 98765 43210',
         "contact_address": payload.contact_address or 'School ERP Solutions Pvt. Ltd., Plot No. 123, Tech Park, Sector 62, Noida, Uttar Pradesh - 201309, India',
         "live_chat_info": payload.live_chat_info or 'Available in the application',
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
     if payload.security_settings is not None:
@@ -310,6 +316,12 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
                     (sid, user.get("id"), json.dumps({k: v for k, v in sms_cfg_payload.items() if v is not None})),
                 )
 
+        try:
+            from app.main import invalidate_maintenance_cache
+            invalidate_maintenance_cache()
+        except Exception:
+            pass
+
         return {"success": True, "data": saved_row}
     except Exception as e:
         if isinstance(e, HTTPException):
@@ -340,7 +352,7 @@ async def upload_system_file(
     # Generate a unique path/filename
     ext_map = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg"}
     ext = ext_map.get(content_type, "jpg")
-    timestamp = int(datetime.utcnow().timestamp())
+    timestamp = int(datetime.now(timezone.utc).timestamp())
     storage_path = f"system/{file_type}_{timestamp}.{ext}"
     
     # Upload via httpx to Supabase storage REST API
@@ -444,7 +456,23 @@ async def get_system_config_stats(school_id: Optional[str] = Query(None), user=D
         elif v is False:
             disabled += 1
 
-    total_settings = 18
+    # Backup & Restore settings
+    bkp_settings = config.get("backup_restore_settings") or {}
+    for k, v in bkp_settings.items():
+        if v is True:
+            enabled += 1
+        elif v is False:
+            disabled += 1
+
+    # Advanced settings
+    adv_settings = config.get("advanced_settings") or {}
+    for k, v in adv_settings.items():
+        if v is True:
+            enabled += 1
+        elif v is False:
+            disabled += 1
+
+    total_settings = 22
     current_total = enabled + disabled
     not_configured = max(0, total_settings - current_total)
     if current_total > total_settings:
@@ -504,7 +532,7 @@ async def get_system_config_stats(school_id: Optional[str] = Query(None), user=D
         "data": {
             "version": "v2.6.1",
             "environment": settings.ENVIRONMENT,
-            "last_updated": config.get("updated_at") or datetime.utcnow().isoformat(),
+            "last_updated": config.get("updated_at") or datetime.now(timezone.utc).isoformat(),
             "uptime": uptime,
             "active_sessions": active_sessions,
             "storage_used_gb": storage_used_gb,
@@ -527,9 +555,10 @@ async def clear_system_cache(user=Depends(require_super_admin_or_director)):
         from app.cache.redis_client import get_redis
         rc = get_redis()
         if rc:
+            keys_before = int(await rc.dbsize())
             await rc.flushdb()
-            return {"success": True, "message": "System cache cleared successfully"}
-        return {"success": True, "message": "Cache is not active, but checked successfully"}
+            return {"success": True, "keys_cleared": keys_before, "message": f"System cache cleared ({keys_before} keys purged)"}
+        return {"success": True, "keys_cleared": 0, "message": "Cache is not active, checked successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to clear cache: {e}")
 
@@ -537,25 +566,32 @@ async def clear_system_cache(user=Depends(require_super_admin_or_director)):
 @router.post("/maintenance/health-check")
 async def system_health_check(user=Depends(require_super_admin_or_director)):
     try:
-        # Check DB connection
+        import time as _t
+        # Check DB connection & measure latency
         db_ok = False
+        db_latency_ms = None
         try:
+            t0 = _t.perf_counter()
             conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
             with conn.cursor() as cur:
                 cur.execute("SELECT 1;")
                 cur.fetchone()
             conn.close()
+            db_latency_ms = round((_t.perf_counter() - t0) * 1000, 1)
             db_ok = True
         except Exception:
             pass
             
-        # Check Redis connection
+        # Check Redis connection & measure latency
         redis_ok = False
+        redis_latency_ms = None
         try:
             from app.cache.redis_client import get_redis
             rc = get_redis()
             if rc:
+                rt0 = _t.perf_counter()
                 await rc.ping()
+                redis_latency_ms = round((_t.perf_counter() - rt0) * 1000, 1)
                 redis_ok = True
         except Exception:
             pass
@@ -564,7 +600,9 @@ async def system_health_check(user=Depends(require_super_admin_or_director)):
             "success": True,
             "data": {
                 "database": "online" if db_ok else "offline",
+                "db_latency_ms": db_latency_ms,
                 "redis": "online" if redis_ok else "offline",
+                "redis_latency_ms": redis_latency_ms,
                 "services": "healthy" if (db_ok and redis_ok) else "degraded"
             }
         }
@@ -577,7 +615,7 @@ async def regenerate_api_keys(user=Depends(require_super_admin_or_director)):
     try:
         sb = get_supabase()
         res = await sb.table("system_configurations").update({
-            "updated_at": datetime.utcnow().isoformat()
+            "updated_at": datetime.now(timezone.utc).isoformat()
         }).eq("id", "c0f1da7a-0000-0000-0000-000000000000").aexecute()
         
         return {"success": True, "message": "API keys regenerated successfully"}
@@ -766,3 +804,9 @@ async def send_test_sms_via_queue(
     from app.services.message_queue_worker import notify_worker_wakeup
     notify_worker_wakeup()
     return enq_rows[0]["res"] if enq_rows else {"success": True}
+
+
+# Mount enterprise Integrations, Webhooks, Backup/Restore, and Telemetry endpoints
+from app.api.system_config_enterprise import router as _enterprise_cfg_router
+router.include_router(_enterprise_cfg_router)
+

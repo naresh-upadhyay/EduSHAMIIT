@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -757,8 +759,8 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                         icon: const Icon(Icons.more_vert_rounded,
                             size: 16, color: Color(0xFF94A3B8)),
                         padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 28, minHeight: 28),
+                        constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                         onSelected: (val) {
                           if (val == 'fine') {
                             showDialog(
@@ -923,7 +925,42 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6)),
                 ),
-                onPressed: () {},
+                onPressed: () async {
+                  if (state.transactions.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('No circulation records to export.')),
+                    );
+                    return;
+                  }
+                  String esc(String? v) =>
+                      '"${(v ?? '').replaceAll('"', '""')}"';
+                  final rows = <String>[
+                    'Member Name,Member Code,Member Type,Book Title,ISBN,Issue Date,Due Date,Return Date',
+                    ...state.transactions.map((tx) => [
+                          esc(tx.memberName),
+                          esc(tx.memberCode),
+                          esc(tx.memberType),
+                          esc(tx.bookTitle),
+                          esc(tx.bookIsbn),
+                          esc(tx.formattedIssueDate),
+                          esc(tx.formattedDueDate),
+                          esc(tx.formattedReturnDate),
+                        ].join(',')),
+                  ];
+                  await getDownloadHelper().downloadBytes(
+                    utf8.encode(rows.join('\n')),
+                    'library_circulation_export.csv',
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                            'Exported ${state.transactions.length} circulation records to CSV.'),
+                        backgroundColor: const Color(0xFF10B981),
+                      ),
+                    );
+                  }
+                },
               ),
               const SizedBox(width: 8),
               PopupMenuButton<String>(

@@ -120,7 +120,12 @@ class _FakeLookupBoardsWorkApiService extends WorkApiService {
   }
 
   @override
-  Future<List<WorkSprintModel>> getSprints({String? boardId, bool forceRefresh = false}) async => const [];
+  Future<List<WorkSprintModel>> getSprints({
+    String? boardId,
+    bool forceRefresh = false,
+    String sortBy = 'sprint_number',
+    bool sortAsc = true,
+  }) async => const [];
 
   @override
   Future<Map<String, dynamic>> getOverview({String? boardId, String? sprintId, bool forceRefresh = false}) async => {};

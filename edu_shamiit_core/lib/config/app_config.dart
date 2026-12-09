@@ -8,6 +8,9 @@ class AppConfig {
   static String contactPhone = '';
   static String contactAddress = '';
   static String liveChatInfo = 'Available in the application';
+  static String defaultTimezone = '(UTC+05:30) Asia/Kolkata';
+  static String dateFormat = 'May 24, 2025 (MMM DD, YYYY)';
+  static String timeFormat = '12 Hour (hh:mm AM/PM)';
   static String footerDesc = 'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
   static String footerCopyright = '© 2026 EduSHAMIIT. All rights reserved.';
   static List<FooterLink> footerQuickLinks = [

@@ -255,13 +255,15 @@ class _MaintenanceSubtabViewState extends State<MaintenanceSubtabView> {
         const SizedBox(height: 8),
 
         // 4. Maintenance Data Table
+        if (widget.isLoading && filtered.isNotEmpty)
+          const LinearProgressIndicator(minHeight: 2.5),
         Container(
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
-          child: widget.isLoading
+          child: widget.isLoading && filtered.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../models/maintenance_models.dart';
 import '../../../providers/maintenance_provider.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class AddEditVendorContractDialog extends ConsumerStatefulWidget {
   final MaintenanceVendorItem? vendor;
@@ -394,7 +395,7 @@ class _AddEditVendorContractDialogState extends ConsumerState<AddEditVendorContr
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                 ),
-                                child: Text(DateFormat('dd MMM yyyy').format(_startDate), style: TextStyle(fontSize: 12, color: textPrimary)),
+                                child: Text(DateFormatter.formatDate(_startDate), style: TextStyle(fontSize: 12, color: textPrimary)),
                               ),
                             ),
                           ),
@@ -417,7 +418,7 @@ class _AddEditVendorContractDialogState extends ConsumerState<AddEditVendorContr
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                 ),
-                                child: Text(DateFormat('dd MMM yyyy').format(_endDate), style: TextStyle(fontSize: 12, color: textPrimary)),
+                                child: Text(DateFormatter.formatDate(_endDate), style: TextStyle(fontSize: 12, color: textPrimary)),
                               ),
                             ),
                           ),

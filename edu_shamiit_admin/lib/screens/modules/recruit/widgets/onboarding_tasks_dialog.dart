@@ -3,7 +3,7 @@ import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
-import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class OnboardingTasksDialog extends StatefulWidget {
   final VoidCallback onDataChanged;
@@ -381,7 +381,7 @@ class _OnboardingTasksDialogState extends State<OnboardingTasksDialog> {
                                     DataCell(
                                       Text(
                                         t['due_date'] != null
-                                            ? DateFormat('dd MMM yyyy').format(DateTime.parse(t['due_date'].toString()))
+                                            ? DateFormatter.formatDate(t['due_date'], fallback: 'No due date')
                                             : 'No due date',
                                         style: TextStyle(fontSize: 12, color: isOverdue ? const Color(0xFFEF4444) : null),
                                       ),

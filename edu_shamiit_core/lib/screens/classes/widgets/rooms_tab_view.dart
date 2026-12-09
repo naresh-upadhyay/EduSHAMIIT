@@ -30,8 +30,13 @@ class RoomsTabView extends ConsumerWidget {
             _buildFilterToolbar(context, state, notifier, isDark),
 
             // 3. Main Content: Table/Floor Grid + Sidebar
+            if (state.isLoading && state.rooms.isNotEmpty)
+              const LinearProgressIndicator(
+                minHeight: 2.5,
+                backgroundColor: Colors.transparent,
+              ),
             Expanded(
-              child: state.isLoading
+              child: state.isLoading && state.rooms.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : state.rooms.isEmpty
                       ? _buildEmptyState(context, isDark, notifier)

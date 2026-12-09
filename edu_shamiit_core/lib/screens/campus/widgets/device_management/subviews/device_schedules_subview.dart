@@ -290,10 +290,8 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
 
         if (mounted) {
           setState(() {
-            _timelineEvents =
-                events.isNotEmpty ? events : _getFallbackTimeline(schedule);
-            _executionLogs =
-                logs.isNotEmpty ? logs : _getFallbackExecutionLogs(schedule);
+            _timelineEvents = events;
+            _executionLogs = logs;
             _isTimelineLoading = false;
           });
           return;
@@ -3029,72 +3027,12 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
 
   List<DeviceScheduleTimelineEvent> _getFallbackTimeline(
       DeviceScheduleItem sched) {
-    return [
-      DeviceScheduleTimelineEvent(
-        id: 'ev-1',
-        scheduleId: sched.id,
-        eventTitle: '${sched.name} - Turn ON',
-        actionType: 'turn_on',
-        scheduledTimeLabel: 'Tomorrow, 07:00 AM',
-        targetSummary: sched.targetName,
-        status: 'upcoming',
-      ),
-      DeviceScheduleTimelineEvent(
-        id: 'ev-2',
-        scheduleId: sched.id,
-        eventTitle: '${sched.name} - Turn OFF',
-        actionType: 'turn_off',
-        scheduledTimeLabel: 'Tomorrow, 06:00 PM',
-        targetSummary: sched.targetName,
-        status: 'upcoming',
-      ),
-      DeviceScheduleTimelineEvent(
-        id: 'ev-3',
-        scheduleId: sched.id,
-        eventTitle: '${sched.name} - Turn ON',
-        actionType: 'turn_on',
-        scheduledTimeLabel: 'Fri, 17 Jan 07:00 AM',
-        targetSummary: sched.targetName,
-        status: 'upcoming',
-      ),
-      DeviceScheduleTimelineEvent(
-        id: 'ev-4',
-        scheduleId: sched.id,
-        eventTitle: '${sched.name} - Turn OFF',
-        actionType: 'turn_off',
-        scheduledTimeLabel: 'Fri, 17 Jan 06:00 PM',
-        targetSummary: sched.targetName,
-        status: 'upcoming',
-      ),
-    ];
+    return const [];
   }
 
   List<DeviceScheduleExecutionLog> _getFallbackExecutionLogs(
       DeviceScheduleItem sched) {
-    return [
-      DeviceScheduleExecutionLog(
-        id: 'ex-1',
-        scheduleId: sched.id,
-        executionCode: 'RUN-20250112-180000',
-        triggerTimeLabel: 'Today, 06:00 PM',
-        actionExecuted: 'Turn OFF (Auto Routine)',
-        status: 'success',
-        affectedDevicesCount: sched.targetCount,
-        successCount: sched.targetCount,
-        failedCount: 0,
-      ),
-      DeviceScheduleExecutionLog(
-        id: 'ex-2',
-        scheduleId: sched.id,
-        executionCode: 'RUN-20250112-070000',
-        triggerTimeLabel: 'Today, 07:00 AM',
-        actionExecuted: 'Turn ON (Auto Routine)',
-        status: 'success',
-        affectedDevicesCount: sched.targetCount,
-        successCount: sched.targetCount,
-        failedCount: 0,
-      ),
-    ];
+    return const [];
   }
 }
 
@@ -4904,7 +4842,8 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
               Switch(
                 value: _isActive,
                 onChanged: (v) => setState(() => _isActive = v),
-                activeThumbColor: const Color(0xFF10B981),
+                activeThumbColor: Colors.white,
+                activeTrackColor: const Color(0xFF10B981),
               ),
               const SizedBox(width: 6),
               Text(
@@ -5079,54 +5018,9 @@ class _ScheduleHistoryDialogState extends State<_ScheduleHistoryDialog> {
     } catch (_) {}
 
     setState(() {
-      _logs = _getFallbackLogs();
+      _logs = const [];
       _isLoading = false;
     });
-  }
-
-  List<DeviceScheduleExecutionLog> _getFallbackLogs() {
-    return const [
-      DeviceScheduleExecutionLog(
-        id: 'h-1',
-        scheduleId: 'sch-001',
-        executionCode: 'RUN-20250112-180000',
-        triggerTimeLabel: '12 Jan 2025, 06:00 PM',
-        actionExecuted: 'Turn OFF (Classroom Lights)',
-        status: 'success',
-        affectedDevicesCount: 96,
-        successCount: 96,
-      ),
-      DeviceScheduleExecutionLog(
-        id: 'h-2',
-        scheduleId: 'sch-001',
-        executionCode: 'RUN-20250112-070000',
-        triggerTimeLabel: '12 Jan 2025, 07:00 AM',
-        actionExecuted: 'Turn ON (Classroom Lights)',
-        status: 'success',
-        affectedDevicesCount: 96,
-        successCount: 96,
-      ),
-      DeviceScheduleExecutionLog(
-        id: 'h-3',
-        scheduleId: 'sch-002',
-        executionCode: 'RUN-20250112-080000',
-        triggerTimeLabel: '12 Jan 2025, 08:00 AM',
-        actionExecuted: 'Set Temp 24°C (Academic Block)',
-        status: 'success',
-        affectedDevicesCount: 48,
-        successCount: 48,
-      ),
-      DeviceScheduleExecutionLog(
-        id: 'h-4',
-        scheduleId: 'sch-005',
-        executionCode: 'RUN-20250111-190000',
-        triggerTimeLabel: '11 Jan 2025, 07:00 PM',
-        actionExecuted: 'Lock Doors (Main Block)',
-        status: 'success',
-        affectedDevicesCount: 18,
-        successCount: 18,
-      ),
-    ];
   }
 
   @override
@@ -5324,45 +5218,7 @@ class _FullScheduleTimelineDialogState
   }
 
   List<DeviceScheduleTimelineEvent> _getFallbackEvents() {
-    final title = widget.schedule?.name ?? 'Classroom Routine';
-    return [
-      DeviceScheduleTimelineEvent(
-          id: 't-1',
-          scheduleId: '1',
-          eventTitle: '$title - Turn ON',
-          actionType: 'turn_on',
-          scheduledTimeLabel: 'Tomorrow, 07:00 AM'),
-      DeviceScheduleTimelineEvent(
-          id: 't-2',
-          scheduleId: '1',
-          eventTitle: '$title - Turn OFF',
-          actionType: 'turn_off',
-          scheduledTimeLabel: 'Tomorrow, 06:00 PM'),
-      DeviceScheduleTimelineEvent(
-          id: 't-3',
-          scheduleId: '1',
-          eventTitle: '$title - Turn ON',
-          actionType: 'turn_on',
-          scheduledTimeLabel: 'Fri, 17 Jan, 07:00 AM'),
-      DeviceScheduleTimelineEvent(
-          id: 't-4',
-          scheduleId: '1',
-          eventTitle: '$title - Turn OFF',
-          actionType: 'turn_off',
-          scheduledTimeLabel: 'Fri, 17 Jan, 06:00 PM'),
-      DeviceScheduleTimelineEvent(
-          id: 't-5',
-          scheduleId: '1',
-          eventTitle: '$title - Turn ON',
-          actionType: 'turn_on',
-          scheduledTimeLabel: 'Mon, 20 Jan, 07:00 AM'),
-      DeviceScheduleTimelineEvent(
-          id: 't-6',
-          scheduleId: '1',
-          eventTitle: '$title - Turn OFF',
-          actionType: 'turn_off',
-          scheduledTimeLabel: 'Mon, 20 Jan, 06:00 PM'),
-    ];
+    return const [];
   }
 
   @override

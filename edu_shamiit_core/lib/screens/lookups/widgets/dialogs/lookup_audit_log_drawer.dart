@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/lookup_models.dart';
 import '../../providers/lookup_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class LookupAuditLogDrawer extends ConsumerStatefulWidget {
   final LookupKeyModel lookupKey;
@@ -34,12 +35,7 @@ class _LookupAuditLogDrawerState extends ConsumerState<LookupAuditLogDrawer> {
 
   String _formatDate(DateTime? dt) {
     if (dt == null) return 'N/A';
-    final local = dt.toLocal();
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final hour = local.hour > 12 ? local.hour - 12 : (local.hour == 0 ? 12 : local.hour);
-    final ampm = local.hour >= 12 ? 'PM' : 'AM';
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '${local.day} ${months[local.month - 1]} ${local.year}, $hour:$minute $ampm';
+    return DateFormatter.formatDateTime(dt, fallback: 'N/A');
   }
 
   Color _getActionColor(String action) {

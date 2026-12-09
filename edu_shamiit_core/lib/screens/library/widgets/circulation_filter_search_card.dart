@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../providers/circulation_provider.dart';
 import 'dialogs/premium_date_range_dialog.dart';
 import 'dialogs/advanced_circulation_filters_dialog.dart';
+import '../../../utils/date_formatter.dart';
 
 class CirculationFilterSearchCard extends ConsumerStatefulWidget {
   const CirculationFilterSearchCard({super.key});
@@ -227,7 +228,7 @@ class _CirculationFilterSearchCardState extends ConsumerState<CirculationFilterS
                           Expanded(
                             child: Text(
                               hasDateFilter
-                                  ? '${DateFormat('dd MMM').format(DateTime.parse(state.dateFrom!))} - ${DateFormat('dd MMM yyyy').format(DateTime.parse(state.dateTo!))}'
+                                  ? '${DateFormatter.formatShortDate(DateTime.parse(state.dateFrom!))} - ${DateFormatter.formatDate(DateTime.parse(state.dateTo!))}'
                                   : 'Select Date Range',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

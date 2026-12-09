@@ -163,6 +163,10 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     }
   }
 
+  void cancelMfa() {
+    state = PlatformAuthState();
+  }
+
   Future<bool> verifyMfa(String totpCode) async {
     final mfaToken = state.mfaToken;
     if (mfaToken == null) return false;
@@ -171,6 +175,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       final res = await ApiService().post('/platform/auth/verify-mfa', {
         'mfa_token': mfaToken,
         'totp_code': totpCode.trim(),
+        'code': totpCode.trim(),
       });
       if (res['success'] == true && res['data'] is Map) {
         await _persistLogin(Map<String, dynamic>.from(res['data'] as Map));
@@ -179,7 +184,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       state = PlatformAuthState(
         mfaRequired: true,
         mfaToken: mfaToken,
-        error: (res['detail'] ?? 'Invalid authenticator code').toString(),
+        error: (res['detail'] ?? 'Invalid authenticator or backup code').toString(),
       );
       return false;
     } catch (e) {

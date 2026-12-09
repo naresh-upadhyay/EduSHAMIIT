@@ -6,6 +6,7 @@ import '../../models/circulation_models.dart';
 import '../../models/book_models.dart';
 import '../../providers/circulation_provider.dart';
 import '../../providers/book_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class ProcessIssueRequestDialog extends ConsumerStatefulWidget {
   final LibraryTransactionModel transaction;
@@ -544,8 +545,7 @@ class _ProcessIssueRequestDialogState
                                               color: Color(0xFF10B981)),
                                           const SizedBox(width: 8),
                                           Text(
-                                              DateFormat('dd MMM yyyy')
-                                                  .format(_issueDate),
+                                              DateFormatter.formatDate(_issueDate),
                                               style: const TextStyle(
                                                   fontSize: 13)),
                                         ],
@@ -601,8 +601,7 @@ class _ProcessIssueRequestDialogState
                                                   .primary),
                                           const SizedBox(width: 8),
                                           Text(
-                                              DateFormat('dd MMM yyyy')
-                                                  .format(_dueDate),
+                                              DateFormatter.formatDate(_dueDate),
                                               style: const TextStyle(
                                                   fontSize: 13)),
                                         ],

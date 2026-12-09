@@ -13,6 +13,7 @@ import 'edge_label_editor_dialog.dart';
 import 'equation_editor_dialog.dart';
 import 'whiteboard_canvas_engine.dart';
 import 'whiteboard_dialogs.dart';
+import '../../../../utils/date_formatter.dart';
 
 const _uuid = Uuid();
 
@@ -429,25 +430,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
 
   String _formatHistoryTimestamp(dynamic raw) {
     if (raw == null) return 'Saved';
-    final dt = DateTime.tryParse(raw.toString())?.toLocal();
-    if (dt == null) return 'Saved';
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    final hh = dt.hour.toString().padLeft(2, '0');
-    final mm = dt.minute.toString().padLeft(2, '0');
-    return '${dt.day} ${months[dt.month - 1]} • $hh:$mm';
+    return DateFormatter.formatShortDateTime(raw, separator: ' • ', fallback: 'Saved');
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {

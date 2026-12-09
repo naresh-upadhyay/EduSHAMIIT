@@ -31,6 +31,12 @@ class StudentFeeState {
   final Set<String> selectedStudentIds;
   final String? sortColumn;
   final bool sortAscending;
+  final String structureSortBy;
+  final bool structureSortAscending;
+  final String invoiceSortBy;
+  final bool invoiceSortAscending;
+  final String paymentSortBy;
+  final bool paymentSortAscending;
   final List<Map<String, dynamic>> scheduleRules;
   final List<Map<String, dynamic>> scheduleRuns;
   final bool loadingRules;
@@ -65,6 +71,12 @@ class StudentFeeState {
     this.selectedStudentIds = const {},
     this.sortColumn,
     this.sortAscending = true,
+    this.structureSortBy = 'fee_name',
+    this.structureSortAscending = true,
+    this.invoiceSortBy = 'due_date',
+    this.invoiceSortAscending = false,
+    this.paymentSortBy = 'payment_date',
+    this.paymentSortAscending = false,
     this.scheduleRules = const [],
     this.scheduleRuns = const [],
     this.loadingRules = false,
@@ -101,6 +113,12 @@ class StudentFeeState {
     Set<String>? selectedStudentIds,
     String? sortColumn,
     bool? sortAscending,
+    String? structureSortBy,
+    bool? structureSortAscending,
+    String? invoiceSortBy,
+    bool? invoiceSortAscending,
+    String? paymentSortBy,
+    bool? paymentSortAscending,
     List<Map<String, dynamic>>? scheduleRules,
     List<Map<String, dynamic>>? scheduleRuns,
     bool? loadingRules,
@@ -135,6 +153,12 @@ class StudentFeeState {
       selectedStudentIds: selectedStudentIds ?? this.selectedStudentIds,
       sortColumn: sortColumn ?? this.sortColumn,
       sortAscending: sortAscending ?? this.sortAscending,
+      structureSortBy: structureSortBy ?? this.structureSortBy,
+      structureSortAscending: structureSortAscending ?? this.structureSortAscending,
+      invoiceSortBy: invoiceSortBy ?? this.invoiceSortBy,
+      invoiceSortAscending: invoiceSortAscending ?? this.invoiceSortAscending,
+      paymentSortBy: paymentSortBy ?? this.paymentSortBy,
+      paymentSortAscending: paymentSortAscending ?? this.paymentSortAscending,
       scheduleRules: scheduleRules ?? this.scheduleRules,
       scheduleRuns: scheduleRuns ?? this.scheduleRuns,
       loadingRules: loadingRules ?? this.loadingRules,
@@ -290,6 +314,8 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
       sectionName: sectionName,
       frequencyType: frequencyType,
       search: search,
+      sortBy: state.structureSortBy,
+      sortOrder: state.structureSortAscending ? 'ASC' : 'DESC',
     );
     final structures = res['structures'] as List<StudentFeeStructureItem>? ?? [];
     final summary = res['summary'] as FeeStructureCohortSummary?;
@@ -300,13 +326,23 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
   }
 
   Future<void> loadInvoices() async {
-    final res = await _service.getAllStudentInvoices(search: state.searchQuery);
+    final res = await _service.getAllStudentInvoices(
+      search: state.searchQuery,
+      pageSize: 100,
+      sortBy: state.invoiceSortBy,
+      sortOrder: state.invoiceSortAscending ? 'ASC' : 'DESC',
+    );
     final invs = res['invoices'] as List<StudentFeeInvoiceItem>? ?? [];
     state = state.copyWith(invoicesList: invs);
   }
 
   Future<void> loadPayments() async {
-    final res = await _service.getAllStudentPayments(search: state.searchQuery, pageSize: 100);
+    final res = await _service.getAllStudentPayments(
+      search: state.searchQuery,
+      pageSize: 100,
+      sortBy: state.paymentSortBy,
+      sortOrder: state.paymentSortAscending ? 'ASC' : 'DESC',
+    );
     final pays = res['payments'] as List<StudentFeePaymentItem>? ?? [];
     final pendingVerif = (res['pendingVerificationCount'] as num?)?.toInt() ?? 0;
     state = state.copyWith(paymentsList: pays, pendingVerificationCount: pendingVerif);
@@ -408,6 +444,43 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
       state = state.copyWith(sortColumn: column, sortAscending: true, currentPage: 1);
     }
     loadRoster();
+  }
+
+  void toggleStructureSort(String column, {
+    String? classGrade,
+    String? sectionName,
+    String? frequencyType,
+    String? search,
+  }) {
+    if (state.structureSortBy == column) {
+      state = state.copyWith(structureSortAscending: !state.structureSortAscending);
+    } else {
+      state = state.copyWith(structureSortBy: column, structureSortAscending: true);
+    }
+    loadFeeStructures(
+      classGrade: classGrade,
+      sectionName: sectionName,
+      frequencyType: frequencyType,
+      search: search,
+    );
+  }
+
+  void toggleInvoiceSort(String column) {
+    if (state.invoiceSortBy == column) {
+      state = state.copyWith(invoiceSortAscending: !state.invoiceSortAscending);
+    } else {
+      state = state.copyWith(invoiceSortBy: column, invoiceSortAscending: true);
+    }
+    loadInvoices();
+  }
+
+  void togglePaymentSort(String column) {
+    if (state.paymentSortBy == column) {
+      state = state.copyWith(paymentSortAscending: !state.paymentSortAscending);
+    } else {
+      state = state.copyWith(paymentSortBy: column, paymentSortAscending: true);
+    }
+    loadPayments();
   }
 
   void clearSelection() {

@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/services/cache_service.dart';
 
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'package:edu_shamiit_core/providers/system_config_provider.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/call_notification_overlay.dart';
 import 'package:edu_shamiit_academic/core/services/call_service.dart';
@@ -64,6 +65,8 @@ void main() async {
   
   // Sync the role provider with the restored auth state
   final authState = container.read(authProvider);
+  await container.read(systemConfigProvider.notifier).loadConfig(
+      schoolId: authState.userData?['school_id']?.toString());
   if (authState.isAuthenticated) {
     container.read(roleProvider.notifier).setRole(authState.role);
     final currentUserId = authState.userData?['id'] as String? ?? '';

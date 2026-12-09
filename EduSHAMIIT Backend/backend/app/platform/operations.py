@@ -15,17 +15,21 @@ import csv
 import io
 import json
 import secrets
+import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+import httpx
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from app.config import settings
 from app.core.platform_security import (
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
 )
+from app.middleware.auth import get_public_supabase_url
 from app.platform.auth import _verify_totp
 from app.services.db_pool import call_sp
 
@@ -76,9 +80,21 @@ class BackupPolicySaveRequest(BaseModel):
     pitr_wal_enabled: Optional[bool] = None
 
 
+class TicketCreateRequest(BaseModel):
+    subject: str
+    description: Optional[str] = None
+    category: str = "Others"
+    priority: str = "Low"
+    school_id: Optional[str] = None
+    requested_by_id: Optional[str] = None
+    assigned_to_id: Optional[str] = None
+
+
 class TicketUpdateRequest(BaseModel):
     status: Optional[str] = None
     priority: Optional[str] = None
+    category: Optional[str] = None
+    assigned_to_id: Optional[str] = None
     escalated_to: Optional[str] = None
     escalation_level: Optional[int] = None
     resolution_summary: Optional[str] = None
@@ -91,6 +107,12 @@ class TicketNoteRequest(BaseModel):
 
 class TicketReplyRequest(BaseModel):
     message: str
+
+
+class TicketMessagePostRequest(BaseModel):
+    sender_id: Optional[str] = None
+    message: str
+    message_type: str = "conversation"
 
 
 class AgreementUpsertRequest(BaseModel):
@@ -227,6 +249,7 @@ class NotificationSendRequest(BaseModel):
 
 class MfaVerifyBody(BaseModel):
     totp_code: str
+    backup_codes: Optional[List[str]] = None
 
 
 # ============================================================================
@@ -354,12 +377,16 @@ async def list_platform_audit_logs(
     end_date: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.audit.read")),
 ):
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_audit_logs",
-        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT",
-        (search, school_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size),
+        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s",
+        (search, school_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -665,10 +692,50 @@ async def list_platform_tickets(
     priority: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
-    data = await call_sp("fn_platform_list_tickets", "%s::UUID, %s, %s, %s, %s", (school_id, status, priority, category, search))
-    return {"success": True, "data": data or {"tickets": []}}
+    sid = None if not school_id or school_id == "All Institutions" else school_id
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+    data = await call_sp(
+        "fn_platform_tickets_dashboard",
+        "%s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
+        (sid, status, priority, category, search, page, page_size, sort_by or "created_at", sd),
+    )
+    return {"success": True, "data": data or {"tickets": [], "total_records": 0, "stats": {}}}
+
+
+@router.get("/tickets/assignees")
+async def list_platform_ticket_assignees(
+    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+):
+    items = await call_sp("fn_platform_ticket_assignees_list") or []
+    return {"success": True, "data": items}
+
+
+@router.post("/tickets")
+async def create_platform_ticket(
+    body: TicketCreateRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    sid = None if not body.school_id or body.school_id == "All Institutions" else body.school_id
+    req_by = body.requested_by_id or actor["id"]
+    asg_id = body.assigned_to_id if body.assigned_to_id else None
+    res = await call_sp(
+        "fn_platform_create_ticket",
+        "%s::UUID, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::UUID",
+        (sid, body.subject, body.description, body.category, body.priority, req_by, asg_id, actor["id"]),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Failed to create ticket")
+    created = res.get("data") or {}
+    await record_platform_audit(actor, "TICKET_CREATED", "it_support_tickets", str(created.get("id") or ""), target_school_id=sid, request=request)
+    return {"success": True, "data": created}
 
 
 @router.get("/tickets/{ticket_id}")
@@ -689,15 +756,126 @@ async def update_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    clear_assignee = body.assigned_to_id == ""
+    asg_uuid = None if clear_assignee or not body.assigned_to_id else body.assigned_to_id
     res = await call_sp(
-        "fn_platform_update_ticket",
-        "%s::UUID, %s, %s, %s::UUID, %s::INT, %s, %s::UUID",
-        (ticket_id, body.status, body.priority, body.escalated_to, body.escalation_level, body.resolution_summary, actor["id"]),
+        "fn_platform_update_ticket_full",
+        "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID",
+        (
+            ticket_id,
+            body.status,
+            body.priority,
+            body.category,
+            asg_uuid,
+            clear_assignee,
+            body.escalated_to,
+            body.escalation_level,
+            body.resolution_summary,
+            actor["id"],
+        ),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Ticket update failed"))
     await record_platform_audit(actor, "TICKET_UPDATED", "it_support_tickets", ticket_id, request=request)
-    return {"success": True, "data": res}
+    return {"success": True, "data": res.get("data") or res}
+
+
+@router.delete("/tickets/{ticket_id}")
+async def delete_platform_ticket(
+    ticket_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    res = await call_sp("fn_platform_delete_ticket", "%s::UUID, %s::UUID", (ticket_id, actor["id"])) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Ticket not found")
+    await record_platform_audit(actor, "TICKET_DELETED", "it_support_tickets", ticket_id, request=request)
+    return {"success": True, "detail": res.get("detail") or "Ticket deleted successfully"}
+
+
+@router.get("/tickets/{ticket_id}/messages")
+async def list_platform_ticket_messages(
+    ticket_id: str,
+    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+):
+    items = await call_sp("fn_platform_ticket_messages_list", "%s::UUID", (ticket_id,)) or []
+    return {"success": True, "data": items}
+
+
+@router.post("/tickets/{ticket_id}/messages")
+async def post_platform_ticket_message(
+    ticket_id: str,
+    body: TicketMessagePostRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    sender = body.sender_id or actor["id"]
+    res = await call_sp(
+        "fn_platform_ticket_message_post",
+        "%s::UUID, %s::UUID, %s, %s",
+        (ticket_id, sender, body.message, body.message_type),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Failed to post message")
+    await record_platform_audit(actor, "TICKET_MESSAGE_POSTED", "it_support_ticket_messages", ticket_id, request=request)
+    return {"success": True, "data": res.get("data")}
+
+
+@router.get("/tickets/{ticket_id}/attachments")
+async def list_platform_ticket_attachments(
+    ticket_id: str,
+    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+):
+    items = await call_sp("fn_platform_ticket_attachments_list", "%s::UUID", (ticket_id,)) or []
+    return {"success": True, "data": items}
+
+
+@router.post("/tickets/{ticket_id}/attachments")
+async def upload_platform_ticket_attachment(
+    ticket_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    file_bytes = await file.read()
+    file_size = len(file_bytes)
+    if file_size > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
+
+    safe_name = file.filename or "attachment"
+    extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
+    attachment_id = str(uuid.uuid4())
+    storage_path = f"documents/support/{ticket_id}/{attachment_id}.{extension}"
+    supabase_url = settings.SUPABASE_URL.rstrip("/")
+    storage_url = f"{supabase_url}/storage/v1/object/{storage_path}"
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+        "Content-Type": file.content_type or "application/octet-stream",
+        "x-upsert": "true",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            upload_response = await client.post(storage_url, headers=headers, content=file_bytes)
+        if upload_response.status_code not in (200, 201):
+            raise HTTPException(status_code=500, detail=f"Storage upload failed: {upload_response.text}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Storage upload request failed: {str(e)}")
+
+    public_url_base = get_public_supabase_url(supabase_url)
+    file_url = f"{public_url_base}/storage/v1/object/public/{storage_path}"
+    res = await call_sp(
+        "fn_platform_ticket_attachment_add",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s::INT, %s::UUID",
+        (attachment_id, ticket_id, safe_name, file_url, file.content_type or "application/octet-stream", file_size, actor["id"]),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Failed to register attachment")
+    await record_platform_audit(actor, "TICKET_ATTACHMENT_UPLOADED", "it_support_ticket_attachments", attachment_id, request=request)
+    return {"success": True, "data": res.get("data")}
 
 
 @router.post("/tickets/{ticket_id}/notes")
@@ -1237,11 +1415,30 @@ async def setup_platform_mfa(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
+    from urllib.parse import quote
     secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
     res = await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "setup", secret, None))
-    otpauth_uri = f"otpauth://totp/EduSHAMIIT%20Platform:{actor['email']}?secret={secret}&issuer=EduSHAMIIT%20Cloud"
+    account_label = f"{quote('EduSHAMIIT Platform')}:{quote(str(actor.get('email') or 'owner'))}"
+    otpauth_uri = f"otpauth://totp/{account_label}?secret={secret}&issuer=EduSHAMIIT%20Cloud&algorithm=SHA1&digits=6&period=30"
+    backup_codes = [secrets.token_hex(4).upper() for _ in range(8)]
+    qr_code_base64 = None
+    try:
+        from app.api.visitors import generate_qr_base64
+        qr_code_base64 = generate_qr_base64(otpauth_uri)
+    except Exception:
+        qr_code_base64 = None
     await record_platform_audit(actor, "PLATFORM_MFA_SETUP_INITIATED", "platform_users", actor["id"], request=request)
-    return {"success": True, "data": {"secret": secret, "otpauth_uri": otpauth_uri, "email": (res or {}).get("email")}}
+    return {
+        "success": True,
+        "data": {
+            "secret": secret,
+            "otpauth_uri": otpauth_uri,
+            "otpauth_url": otpauth_uri,
+            "qr_code_base64": qr_code_base64,
+            "backup_codes": backup_codes,
+            "email": (res or {}).get("email"),
+        },
+    }
 
 
 @router.post("/security/mfa/verify")
@@ -1255,6 +1452,15 @@ async def verify_and_enable_platform_mfa(
     if not _verify_totp(secret, body.totp_code):
         raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code")
     await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "enable", None, True))
+    if body.backup_codes:
+        import json
+        from app.services.db_pool import exec_sql
+        normalized_codes = [str(c).strip().upper() for c in body.backup_codes if str(c).strip()]
+        await exec_sql(
+            "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
+            (json.dumps(normalized_codes), actor["id"]),
+            fetch=False,
+        )
     await record_platform_audit(actor, "PLATFORM_MFA_ENABLED", "platform_users", actor["id"], request=request)
     return {"success": True, "message": "Two-factor authentication enabled for your platform account."}
 

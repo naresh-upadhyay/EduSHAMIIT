@@ -306,6 +306,7 @@ class _RecordAssessmentResultDialogState extends State<RecordAssessmentResultDia
                   value: _sendEmail,
                   activeTrackColor: resultColor,
                   onChanged: (val) => setState(() => _sendEmail = val),
+                  activeThumbColor: Colors.white,
                 ),
               ),
 

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../../widgets/dropdowns/dropdowns.dart';
 import '../models/message_queue_models.dart';
 import '../providers/message_queue_provider.dart';
 import '../services/message_queue_api_service.dart';
+import '../../../../utils/date_formatter.dart';
 
 class MqConfigPanel extends ConsumerStatefulWidget {
   final VoidCallback? onOpenSchedules;
@@ -586,7 +586,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${DateFormat('dd-MM-yyyy').format(_scheduledDate)} ${_scheduledTimeController.text}',
+                                  '${DateFormatter.formatDate(_scheduledDate)} ${_scheduledTimeController.text}',
                                   style: const TextStyle(fontSize: 12),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -929,10 +929,10 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         ),
                         Switch(
                           value: ch.isEnabled,
-                          activeThumbColor:
-                              Theme.of(context).colorScheme.primary,
+                          activeThumbColor: Colors.white,
                           onChanged: (val) =>
                               notifier.toggleChannelEnabled(ch.channel, val),
+                          activeTrackColor: Theme.of(context).colorScheme.primary,
                         ),
                       ],
                     ),
@@ -1090,8 +1090,9 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
         children: [
           Switch(
             value: val,
-            activeThumbColor: Theme.of(context).colorScheme.primary,
+            activeThumbColor: Colors.white,
             onChanged: onChanged,
+            activeTrackColor: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(width: 6),
           Expanded(

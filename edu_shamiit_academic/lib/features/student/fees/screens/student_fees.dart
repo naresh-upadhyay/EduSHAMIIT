@@ -10,7 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/widgets/upi_qr_code_view.dart';
 import 'package:edu_shamiit_academic/core/providers/student_fees_provider.dart';
@@ -57,9 +59,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
 
   String _fmtDate(String? raw) {
     if (raw == null || raw.isEmpty) return '-';
-    final dt = DateTime.tryParse(raw);
-    if (dt == null) return raw.length >= 10 ? raw.substring(0, 10) : raw;
-    return DateFormat('dd MMM yyyy').format(dt);
+    return DateFormatter.formatDate(raw, fallback: raw.length >= 10 ? raw.substring(0, 10) : raw);
   }
 
   IconData _feeTypeIcon(String feeType) {
@@ -1019,14 +1019,22 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
           if (!isReceipts)
             OutlinedButton.icon(
               onPressed: () async {
-                final picked = await showDateRangePicker(
-                  context: context,
+                final res = await PremiumDateRangeDialog.show(
+                  context,
                   firstDate: DateTime(2024),
                   lastDate: DateTime(2030),
                   initialDateRange: (state.fromDate != null && state.toDate != null)
                       ? DateTimeRange(start: state.fromDate!, end: state.toDate!)
                       : null,
+                  title: 'Due Date Range',
                 );
+                if (res == null) return;
+                if (res.isCleared) {
+                  notifier.setDateRange(null, null);
+                  setState(() => _page = 1);
+                  return;
+                }
+                final picked = res.toDateTimeRange();
                 if (picked != null) {
                   notifier.setDateRange(picked.start, picked.end);
                   setState(() => _page = 1);
@@ -1035,7 +1043,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
               icon: const Icon(Icons.date_range_rounded, size: 16),
               label: Text(
                 (state.fromDate != null && state.toDate != null)
-                    ? '${DateFormat('dd MMM').format(state.fromDate!)} - ${DateFormat('dd MMM').format(state.toDate!)}'
+                    ? '${DateFormatter.formatShortDate(state.fromDate!)} - ${DateFormatter.formatShortDate(state.toDate!)}'
                     : 'Due Date Range',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
@@ -33,7 +34,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   void _syncTabUrl(int index) {
     if (kIsWeb) {
       Future.microtask(() {
-        syncAdminTabUrl('/admin/modules', index);
+        syncAdminTabUrl('/platform/modules', index);
       });
     }
   }
@@ -64,6 +65,91 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   // Module Requests Pagination
   int _requestsCurrentPage = 1;
   int _requestsPageSize = 10;
+
+  String _modSortBy = 'name';
+  String _modSortDir = 'ASC';
+  String _catSortBy = 'name';
+  String _catSortDir = 'ASC';
+  String _reqSortBy = 'created_at';
+  String _reqSortDir = 'DESC';
+
+  int? get _modSortColIdx => switch (_modSortBy) {
+        'name' => 0,
+        'category' => 1,
+        'type' => 2,
+        'is_enabled' => 3,
+        _ => null,
+      };
+
+  int? get _catSortColIdx => switch (_catSortBy) {
+        'name' => 0,
+        'description' => 1,
+        'status' => 2,
+        'created_at' => 4,
+        _ => null,
+      };
+
+  int? get _assignModSortColIdx => switch (_modSortBy) {
+        'name' => 0,
+        'category' => 1,
+        'type' => 2,
+        'description' => 3,
+        'is_enabled' => 4,
+        _ => null,
+      };
+
+  int? get _reqSortColIdx {
+    final p = ApiService.isPlatformMode;
+    return switch (_reqSortBy) {
+      'id' => 0,
+      'module_name' => 1,
+      'school_name' => p ? 2 : null,
+      'requested_by' => p ? 3 : 2,
+      'created_at' => p ? 4 : 3,
+      'status' => p ? 5 : 4,
+      _ => null,
+    };
+  }
+
+  void _onSortModules(String sortKey, bool ascending) {
+    setState(() {
+      if (_modSortBy == sortKey) {
+        _modSortDir = _modSortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _modSortBy = sortKey;
+        _modSortDir = ascending ? 'ASC' : 'DESC';
+      }
+      _currentPage = 1;
+      _assignCurrentPage = 1;
+    });
+    _fetchData(silent: true);
+  }
+
+  void _onSortCategories(String sortKey, bool ascending) {
+    setState(() {
+      if (_catSortBy == sortKey) {
+        _catSortDir = _catSortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _catSortBy = sortKey;
+        _catSortDir = ascending ? 'ASC' : 'DESC';
+      }
+      _categoriesCurrentPage = 1;
+    });
+    _fetchData(silent: true);
+  }
+
+  void _onSortRequests(String sortKey, bool ascending) {
+    setState(() {
+      if (_reqSortBy == sortKey) {
+        _reqSortDir = _reqSortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _reqSortBy = sortKey;
+        _reqSortDir = ascending ? 'ASC' : 'DESC';
+      }
+      _requestsCurrentPage = 1;
+    });
+    _fetchData(silent: true);
+  }
 
   // Sidebar selection
   Map<String, dynamic>? _selectedModule;
@@ -133,6 +219,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     },
   ];
   late List<Map<String, dynamic>> _categoriesList;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
@@ -141,6 +228,13 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     _activeTab = _tabNames[idx];
     _categoriesList = List<Map<String, dynamic>>.from(_predefinedCategories);
     _fetchData();
+    _tabSyncSub = listenTabSyncForPath('/platform/modules', (tab) {
+      if (!mounted) return;
+      final idx = tab.clamp(0, _tabNames.length - 1);
+      if (_activeTab != _tabNames[idx]) {
+        setState(() => _activeTab = _tabNames[idx]);
+      }
+    });
   }
 
   @override
@@ -160,6 +254,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _requestsSearchController.dispose();
     super.dispose();
   }
@@ -239,7 +334,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   try {
                     if (isEdit) {
                       final res = await ApiService().put(
-                        '/admin/schools/modules/categories/${category['name']}',
+                        '/platform/modules/categories/${Uri.encodeComponent(category['name'].toString())}',
                         {
                           'description': desc,
                           'status': status,
@@ -255,7 +350,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       }
                     } else {
                       final res = await ApiService().post(
-                        '/admin/schools/modules/categories',
+                        '/platform/modules/categories',
                         {
                           'name': name,
                           'description': desc,
@@ -572,7 +667,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 Future<void> deleteProcess() async {
                   try {
                     final res = await ApiService().delete(
-                        '/admin/schools/modules/categories/${category['name']}');
+                        '/platform/modules/categories/${Uri.encodeComponent(category['name'].toString())}');
                     if (res['success'] == true) {
                       _showSnackBar('Category deleted successfully');
                       _fetchData();
@@ -597,19 +692,24 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
-  Future<void> _fetchData() async {
-    setState(() {
-      _isLoading = true;
-    });
+  Future<void> _fetchData({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
     try {
       final schoolsRes =
-          await ApiService().get('/admin/schools', useCache: false);
-      final modulesRes =
-          await ApiService().get('/admin/schools/modules/all', useCache: false);
-      final requestsRes = await ApiService()
-          .get('/admin/schools/modules/requests', useCache: false);
-      final categoriesRes = await ApiService()
-          .get('/admin/schools/modules/categories', useCache: false);
+          await ApiService().get('/platform/modules/schools', useCache: false);
+      final modulesRes = await ApiService().get(
+          '/platform/modules/catalog?sort_by=$_modSortBy&sort_dir=$_modSortDir',
+          useCache: false);
+      final requestsRes = await ApiService().get(
+          '/platform/modules/requests?sort_by=$_reqSortBy&sort_dir=$_reqSortDir',
+          useCache: false);
+      final categoriesRes = await ApiService().get(
+          '/platform/modules/categories?sort_by=$_catSortBy&sort_dir=$_catSortDir',
+          useCache: false);
 
       if (schoolsRes['success'] == true && modulesRes['success'] == true) {
         setState(() {
@@ -686,7 +786,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     });
     try {
       final res =
-          await ApiService().put('/admin/schools/modules/requests/$requestId', {
+          await ApiService().put('/platform/modules/requests/$requestId', {
         'status': status,
       });
       if (res['success'] == true) {
@@ -740,10 +840,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     });
     try {
       if (id == null) {
-        await ApiService().post('/admin/schools/modules/all', data);
+        await ApiService().post('/platform/modules/catalog', data);
         _showSnackBar('Module created successfully');
       } else {
-        await ApiService().put('/admin/schools/modules/all/$id', data);
+        await ApiService().put('/platform/modules/catalog/$id', data);
         _showSnackBar('Module updated successfully');
       }
       await _fetchData();
@@ -766,7 +866,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       _isLoading = true;
     });
     try {
-      await ApiService().delete('/admin/schools/modules/all/$id');
+      await ApiService().delete('/platform/modules/catalog/$id');
       _showSnackBar('Module deleted successfully');
       if (_selectedModule?['id'] == id) {
         _selectedModule = null;
@@ -805,7 +905,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
         if (isCurrentlyAssigned != shouldBeAssigned) {
           toggles[moduleId] = shouldBeAssigned;
-          await ApiService().put('/admin/schools/$schoolId', {
+          await ApiService().put('/platform/modules/schools/$schoolId/toggles', {
             'module_toggles': toggles,
           });
           school['module_toggles'] = toggles;
@@ -1300,7 +1400,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       data: isDark ? ThemeData.dark() : ThemeData.light(),
       child: Scaffold(
         backgroundColor: scaffoldBg,
-        body: _isLoading
+        body: _isLoading && _modules.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -1361,10 +1461,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
   Widget _buildHeader(
       bool isDark, Color textPrimary, Color textSecondary, Color accentColor) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 640;
+        final titleBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1382,8 +1482,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               style: GoogleFonts.dmSans(color: textSecondary, fontSize: 13),
             ),
           ],
-        ),
-        ElevatedButton.icon(
+        );
+        final actionBtn = ElevatedButton.icon(
           onPressed: () {
             if (_activeTab == 'Module Categories') {
               _showCategoryFormDialog();
@@ -1407,8 +1507,26 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             elevation: 0,
           ),
-        ),
-      ],
+        );
+        if (isCompact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleBlock,
+              const SizedBox(height: 12),
+              actionBtn,
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: 16),
+            actionBtn,
+          ],
+        );
+      },
     );
   }
 
@@ -1497,6 +1615,52 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     );
   }
 
+  Widget _buildResponsiveMetricGrid(List<Widget> cards) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 900) {
+          return Row(
+            children: [
+              for (int i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
+                Expanded(child: cards[i]),
+              ],
+            ],
+          );
+        }
+        if (constraints.maxWidth >= 520) {
+          return Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[1]),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[3]),
+                ],
+              ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            for (int i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              cards[i],
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildMetricsRow(
       bool isDark,
       Color cardBg,
@@ -1507,57 +1671,48 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       int active,
       int disabled,
       int schools) {
-    return Row(
-      children: [
-        Expanded(
-            child: _buildMetricCard(
-                'Total Modules',
-                '$total',
-                'All system modules',
-                Icons.dashboard_outlined,
-                const Color(0xFF3B82F6),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-        const SizedBox(width: 16),
-        Expanded(
-            child: _buildMetricCard(
-                'Active Modules',
-                '$active',
-                'Enabled and in use',
-                Icons.check_circle_outline,
-                const Color(0xFF10B981),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-        const SizedBox(width: 16),
-        Expanded(
-            child: _buildMetricCard(
-                'Disabled Modules',
-                '$disabled',
-                'Currently disabled',
-                Icons.pause_circle_outline,
-                const Color(0xFFF59E0B),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-        const SizedBox(width: 16),
-        Expanded(
-            child: _buildMetricCard(
-                'Assigned Institutions',
-                '$schools',
-                'Have module access',
-                Icons.school_outlined,
-                const Color(0xFF8B5CF6),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-      ],
-    );
+    return _buildResponsiveMetricGrid([
+      _buildMetricCard(
+          'Total Modules',
+          '$total',
+          'All system modules',
+          Icons.dashboard_outlined,
+          const Color(0xFF3B82F6),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+      _buildMetricCard(
+          'Active Modules',
+          '$active',
+          'Enabled and in use',
+          Icons.check_circle_outline,
+          const Color(0xFF10B981),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+      _buildMetricCard(
+          'Disabled Modules',
+          '$disabled',
+          'Currently disabled',
+          Icons.pause_circle_outline,
+          const Color(0xFFF59E0B),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+      _buildMetricCard(
+          'Assigned Institutions',
+          '$schools',
+          'Have module access',
+          Icons.school_outlined,
+          const Color(0xFF8B5CF6),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+    ]);
   }
 
   Widget _buildMetricCard(
@@ -1740,15 +1895,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 20,
+                    sortColumnIndex: _modSortColIdx,
+                    sortAscending: _modSortDir == 'ASC',
                     columns: [
                       _buildTableHeaderColumn('Module Name', textSecondary,
-                          width: col1),
+                          width: col1,
+                          onSort: (_, asc) => _onSortModules('name', asc)),
                       _buildTableHeaderColumn('Category', textSecondary,
-                          width: col2),
+                          width: col2,
+                          onSort: (_, asc) => _onSortModules('category', asc)),
                       _buildTableHeaderColumn('Type', textSecondary,
-                          width: col3),
+                          width: col3,
+                          onSort: (_, asc) => _onSortModules('type', asc)),
                       _buildTableHeaderColumn('Status', textSecondary,
-                          width: col4),
+                          width: col4,
+                          onSort: (_, asc) =>
+                              _onSortModules('is_enabled', asc)),
                       _buildTableHeaderColumn('Assigned Inst.', textSecondary,
                           width: col5),
                       _buildTableHeaderColumn('Actions', textSecondary,
@@ -1866,26 +2028,26 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    isEnabled ? 'Active' : 'Disabled',
-                                    style: GoogleFonts.dmSans(
-                                      color: isEnabled
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFFEF4444),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
+                                  Expanded(
+                                    child: Text(
+                                      isEnabled ? 'Active' : 'Disabled',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.dmSans(
+                                        color: isEnabled
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFFEF4444),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
-                                  const Spacer(),
-                                  Transform.scale(
-                                    scale: 0.75,
-                                    child: Switch(
-                                      value: isEnabled,
-                                      activeThumbColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      onChanged: (val) =>
-                                          _saveModule(id, {'is_enabled': val}),
-                                    ),
+                                  AppGradientSwitch(
+                                    value: isEnabled,
+                                    width: 44,
+                                    height: 24,
+                                    onChanged: (val) =>
+                                        _saveModule(id, {'is_enabled': val}),
                                   ),
                                 ],
                               ),
@@ -1906,37 +2068,48 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                           DataCell(
                             SizedBox(
                               width: col6,
-                              child: Row(
-                                children: [
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(
-                                        Icons.remove_red_eye_outlined,
-                                        size: 16),
-                                    color: accentColor,
-                                    onPressed: () => _selectModule(module),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 16),
-                                    color: const Color(0xFF10B981),
-                                    onPressed: () =>
-                                        _showEditModuleDialog(module),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 16),
-                                    color: const Color(0xFFEF4444),
-                                    onPressed: () => _deleteModule(id),
-                                  ),
-                                ],
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 28, minHeight: 28),
+                                      icon: const Icon(
+                                          Icons.remove_red_eye_outlined,
+                                          size: 16),
+                                      color: accentColor,
+                                      onPressed: () => _selectModule(module),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 28, minHeight: 28),
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 16),
+                                      color: const Color(0xFF10B981),
+                                      onPressed: () =>
+                                          _showEditModuleDialog(module),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 28, minHeight: 28),
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 16),
+                                      color: const Color(0xFFEF4444),
+                                      onPressed: () => _deleteModule(id),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -1972,8 +2145,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   }
 
   DataColumn _buildTableHeaderColumn(String label, Color textSecondary,
-      {required double width}) {
+      {required double width, void Function(int, bool)? onSort}) {
     return DataColumn(
+      onSort: onSort,
       label: SizedBox(
         width: width,
         child: Text(
@@ -1988,84 +2162,103 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
   Widget _buildFilterToolbar(bool isDark, Color cardBg, Color borderColor,
       Color textPrimary, Color textSecondary) {
+    final searchField = SizedBox(
+      height: 40,
+      child: TextField(
+        textAlignVertical: TextAlignVertical.center,
+        style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
+        decoration: InputDecoration(
+          hintText: 'Search modules by name or description...',
+          hintStyle: GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
+          prefixIcon:
+              Icon(Icons.search_rounded, size: 18, color: textSecondary),
+          filled: true,
+          fillColor: isDark
+              ? Colors.white.withValues(alpha: 0.04)
+              : const Color(0xFFF1F5F9),
+          isDense: true,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(
+                color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(
+                color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary, width: 1.5),
+          ),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+        onChanged: (val) {
+          setState(() {
+            _searchQuery = val;
+          });
+        },
+      ),
+    );
+    final filters = <Widget>[
+      _buildFilterDropdown(
+        'Category',
+        _selectedCategoryFilter,
+        ['All', ..._categoriesList.map((c) => c['name'])],
+        (val) => setState(() => _selectedCategoryFilter = val!),
+        cardBg,
+        textSecondary,
+      ),
+      _buildFilterDropdown(
+        'Status',
+        _selectedStatusFilter,
+        ['All', 'Active', 'Disabled'],
+        (val) => setState(() => _selectedStatusFilter = val!),
+        cardBg,
+        textSecondary,
+      ),
+      _buildFilterDropdown(
+        'Type',
+        _selectedTypeFilter,
+        ['All', 'System', 'Feature'],
+        (val) => setState(() => _selectedTypeFilter = val!),
+        cardBg,
+        textSecondary,
+      ),
+    ];
+
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 40,
-              child: TextField(
-                textAlignVertical: TextAlignVertical.center,
-                style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
-                decoration: InputDecoration(
-                  hintText: 'Search modules by name or description...',
-                  hintStyle:
-                      GoogleFonts.dmSans(fontSize: 12, color: textSecondary),
-                  prefixIcon: Icon(Icons.search_rounded,
-                      size: 18, color: textSecondary),
-                  filled: true,
-                  fillColor: isDark
-                      ? Colors.white.withValues(alpha: 0.04)
-                      : const Color(0xFFF1F5F9),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(
-                        color:
-                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(
-                        color:
-                            isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 1.5),
-                  ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _searchQuery = val;
-                  });
-                },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 920) {
+            return Row(
+              children: [
+                Expanded(child: searchField),
+                const SizedBox(width: 12),
+                filters[0],
+                const SizedBox(width: 12),
+                filters[1],
+                const SizedBox(width: 12),
+                filters[2],
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              searchField,
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: filters,
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          _buildFilterDropdown(
-            'Category',
-            _selectedCategoryFilter,
-            ['All', ..._categoriesList.map((c) => c['name'])],
-            (val) => setState(() => _selectedCategoryFilter = val!),
-            cardBg,
-            textSecondary,
-          ),
-          const SizedBox(width: 12),
-          _buildFilterDropdown(
-            'Status',
-            _selectedStatusFilter,
-            ['All', 'Active', 'Disabled'],
-            (val) => setState(() => _selectedStatusFilter = val!),
-            cardBg,
-            textSecondary,
-          ),
-          const SizedBox(width: 12),
-          _buildFilterDropdown(
-            'Type',
-            _selectedTypeFilter,
-            ['All', 'System', 'Feature'],
-            (val) => setState(() => _selectedTypeFilter = val!),
-            cardBg,
-            textSecondary,
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -2442,11 +2635,19 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         children: [
           Text(label,
               style: GoogleFonts.dmSans(color: textSecondary, fontSize: 11)),
-          Text(value,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
               style: GoogleFonts.dmSans(
                   color: textPrimary,
                   fontSize: 11,
-                  fontWeight: FontWeight.bold)),
+                  fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );
@@ -2465,57 +2666,48 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final inactiveCats = totalCats - activeCats;
     final totalMods = _modules.length;
 
-    return Row(
-      children: [
-        Expanded(
-            child: _buildMetricCard(
-                'Total Categories',
-                '$totalCats',
-                'All module categories',
-                Icons.folder_open_outlined,
-                const Color(0xFF3B82F6),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-        const SizedBox(width: 16),
-        Expanded(
-            child: _buildMetricCard(
-                'Active Categories',
-                '$activeCats',
-                'Enabled and in use',
-                Icons.check_circle_outline,
-                const Color(0xFF10B981),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-        const SizedBox(width: 16),
-        Expanded(
-            child: _buildMetricCard(
-                'Inactive Categories',
-                '$inactiveCats',
-                'Currently disabled',
-                Icons.pause_circle_outline,
-                const Color(0xFFF59E0B),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-        const SizedBox(width: 16),
-        Expanded(
-            child: _buildMetricCard(
-                'Total Modules',
-                '$totalMods',
-                'Across all categories',
-                Icons.dashboard_outlined,
-                const Color(0xFF8B5CF6),
-                cardBg,
-                borderColor,
-                textPrimary,
-                textSecondary)),
-      ],
-    );
+    return _buildResponsiveMetricGrid([
+      _buildMetricCard(
+          'Total Categories',
+          '$totalCats',
+          'All module categories',
+          Icons.folder_open_outlined,
+          const Color(0xFF3B82F6),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+      _buildMetricCard(
+          'Active Categories',
+          '$activeCats',
+          'Enabled and in use',
+          Icons.check_circle_outline,
+          const Color(0xFF10B981),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+      _buildMetricCard(
+          'Inactive Categories',
+          '$inactiveCats',
+          'Currently disabled',
+          Icons.pause_circle_outline,
+          const Color(0xFFF59E0B),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+      _buildMetricCard(
+          'Total Modules',
+          '$totalMods',
+          'Across all categories',
+          Icons.dashboard_outlined,
+          const Color(0xFF8B5CF6),
+          cardBg,
+          borderColor,
+          textPrimary,
+          textSecondary),
+    ]);
   }
 
   Widget _buildCategoriesSplitView(
@@ -2697,17 +2889,25 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 24,
+                    sortColumnIndex: _catSortColIdx,
+                    sortAscending: _catSortDir == 'ASC',
                     columns: [
                       _buildTableHeaderColumn('Category Name', textSecondary,
-                          width: col1),
+                          width: col1,
+                          onSort: (_, asc) => _onSortCategories('name', asc)),
                       _buildTableHeaderColumn('Description', textSecondary,
-                          width: col2),
+                          width: col2,
+                          onSort: (_, asc) =>
+                              _onSortCategories('description', asc)),
                       _buildTableHeaderColumn('Status', textSecondary,
-                          width: col3),
+                          width: col3,
+                          onSort: (_, asc) => _onSortCategories('status', asc)),
                       _buildTableHeaderColumn('Modules', textSecondary,
                           width: col4),
                       _buildTableHeaderColumn('Created On', textSecondary,
-                          width: col5),
+                          width: col5,
+                          onSort: (_, asc) =>
+                              _onSortCategories('created_at', asc)),
                       _buildTableHeaderColumn('Actions', textSecondary,
                           width: col6),
                     ],
@@ -2802,41 +3002,52 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                           DataCell(
                             SizedBox(
                               width: col6,
-                              child: Row(
-                                children: [
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(
-                                        Icons.remove_red_eye_outlined,
-                                        size: 16),
-                                    color: accentColor,
-                                    onPressed: () {
-                                      setState(() {
-                                        _selectedCategory = cat;
-                                      });
-                                    },
-                                  ),
-                                  const SizedBox(width: 12),
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.edit_outlined,
-                                        size: 16),
-                                    color: const Color(0xFF10B981),
-                                    onPressed: () =>
-                                        _showCategoryFormDialog(category: cat),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 16),
-                                    color: const Color(0xFFEF4444),
-                                    onPressed: () => _deleteCategory(cat),
-                                  ),
-                                ],
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 28, minHeight: 28),
+                                      icon: const Icon(
+                                          Icons.remove_red_eye_outlined,
+                                          size: 16),
+                                      color: accentColor,
+                                      onPressed: () {
+                                        setState(() {
+                                          _selectedCategory = cat;
+                                        });
+                                      },
+                                    ),
+                                    const SizedBox(width: 6),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 28, minHeight: 28),
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 16),
+                                      color: const Color(0xFF10B981),
+                                      onPressed: () =>
+                                          _showCategoryFormDialog(category: cat),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      constraints: const BoxConstraints(
+                                          minWidth: 28, minHeight: 28),
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 16),
+                                      color: const Color(0xFFEF4444),
+                                      onPressed: () => _deleteCategory(cat),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -3035,7 +3246,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         Future<void> toggleStatus() async {
                           try {
                             final res = await ApiService().put(
-                              '/admin/schools/modules/categories/${cat['name']}',
+                              '/platform/modules/categories/${Uri.encodeComponent(cat['name'].toString())}',
                               {
                                 'description':
                                     cat['desc'] ?? cat['description'] ?? '',
@@ -3248,7 +3459,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               crossAxisCount: 2,
               crossAxisSpacing: 16,
               mainAxisSpacing: 16,
-              mainAxisExtent: 110,
+              mainAxisExtent: 124,
             ),
             itemCount: filteredSchoolsList.length,
             itemBuilder: (context, index) {
@@ -3764,17 +3975,26 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 20,
+                    sortColumnIndex: _assignModSortColIdx,
+                    sortAscending: _modSortDir == 'ASC',
                     columns: [
                       _buildTableHeaderColumn('Module Name', textSecondary,
-                          width: col1),
+                          width: col1,
+                          onSort: (_, asc) => _onSortModules('name', asc)),
                       _buildTableHeaderColumn('Category', textSecondary,
-                          width: col2),
+                          width: col2,
+                          onSort: (_, asc) => _onSortModules('category', asc)),
                       _buildTableHeaderColumn('Type', textSecondary,
-                          width: col3),
+                          width: col3,
+                          onSort: (_, asc) => _onSortModules('type', asc)),
                       _buildTableHeaderColumn('Description', textSecondary,
-                          width: col4),
+                          width: col4,
+                          onSort: (_, asc) =>
+                              _onSortModules('description', asc)),
                       _buildTableHeaderColumn('Status', textSecondary,
-                          width: col5),
+                          width: col5,
+                          onSort: (_, asc) =>
+                              _onSortModules('is_enabled', asc)),
                       _buildTableHeaderColumn('Current Status', textSecondary,
                           width: col6),
                     ],
@@ -4403,7 +4623,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       toggles[mId] = _assignTabCheckedModuleIds.contains(mId);
                     }
                     await ApiService()
-                        .put('/admin/schools/$_selectedSchoolId', {
+                        .put('/platform/modules/schools/$_selectedSchoolId/toggles', {
                       'module_toggles': toggles,
                     });
                     _showSnackBar(
@@ -4990,7 +5210,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           LayoutBuilder(
             builder: (context, constraints) {
               final double containerWidth = constraints.maxWidth - 32;
-              const double baseWidth = 880.0;
+              final double baseWidth = ApiService.isPlatformMode ? 880.0 : 700.0;
               final double scale =
                   containerWidth > baseWidth ? containerWidth / baseWidth : 1.0;
 
@@ -5010,19 +5230,32 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 20,
+                    sortColumnIndex: _reqSortColIdx,
+                    sortAscending: _reqSortDir == 'ASC',
                     columns: [
                       _buildTableHeaderColumn('Request ID', textSecondary,
-                          width: col1),
+                          width: col1,
+                          onSort: (_, asc) => _onSortRequests('id', asc)),
                       _buildTableHeaderColumn('Module Name', textSecondary,
-                          width: col2),
-                      _buildTableHeaderColumn('Institution', textSecondary,
-                          width: col3),
+                          width: col2,
+                          onSort: (_, asc) =>
+                              _onSortRequests('module_name', asc)),
+                      if (ApiService.isPlatformMode)
+                        _buildTableHeaderColumn('Institution', textSecondary,
+                            width: col3,
+                            onSort: (_, asc) =>
+                                _onSortRequests('school_name', asc)),
                       _buildTableHeaderColumn('Requested By', textSecondary,
-                          width: col4),
+                          width: col4,
+                          onSort: (_, asc) =>
+                              _onSortRequests('requested_by', asc)),
                       _buildTableHeaderColumn('Requested On', textSecondary,
-                          width: col5),
+                          width: col5,
+                          onSort: (_, asc) =>
+                              _onSortRequests('created_at', asc)),
                       _buildTableHeaderColumn('Status', textSecondary,
-                          width: col6),
+                          width: col6,
+                          onSort: (_, asc) => _onSortRequests('status', asc)),
                       _buildTableHeaderColumn('Actions', textSecondary,
                           width: col7),
                     ],
@@ -5087,17 +5320,18 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               ),
                             ),
                           ),
-                          DataCell(
-                            SizedBox(
-                              width: col3,
-                              child: Text(
-                                schoolName,
-                                style: GoogleFonts.dmSans(
-                                    color: textSecondary, fontSize: 12),
-                                overflow: TextOverflow.ellipsis,
+                          if (ApiService.isPlatformMode)
+                            DataCell(
+                              SizedBox(
+                                width: col3,
+                                child: Text(
+                                  schoolName,
+                                  style: GoogleFonts.dmSans(
+                                      color: textSecondary, fontSize: 12),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
-                          ),
                           DataCell(
                             SizedBox(
                               width: col4,
@@ -5493,9 +5727,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(title,
-                      style: GoogleFonts.dmSans(
-                          fontSize: 11, fontWeight: FontWeight.bold)),
+                  Expanded(
+                    child: Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.dmSans(
+                            fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 8),
                   Text(time,
                       style:
                           GoogleFonts.dmSans(fontSize: 8, color: Colors.grey)),

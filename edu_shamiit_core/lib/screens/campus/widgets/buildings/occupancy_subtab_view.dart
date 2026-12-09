@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../models/campus_models.dart';
 import '../../providers/campus_provider.dart';
 import '../dialogs/assign_class_section_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class OccupancySubtabView extends ConsumerStatefulWidget {
   final BuildingModel building;
@@ -375,7 +376,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                                     : const Color(0xFF64748B)),
                             const SizedBox(width: 4),
                             Text(
-                              DateFormat('dd MMM').format(_selectedDate),
+                              DateFormatter.formatShortDate(_selectedDate),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,

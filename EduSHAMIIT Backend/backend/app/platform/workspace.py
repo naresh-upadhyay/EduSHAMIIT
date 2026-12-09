@@ -149,12 +149,16 @@ async def list_platform_work(
     assignee_id: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
+    sort_by: str = Query("updated_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(get_platform_user),
 ):
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_work_items",
-        "%s, %s, %s, %s, %s::UUID, %s::INT, %s::INT",
-        (search, status, priority, item_type, assignee_id, page, page_size),
+        "%s, %s, %s, %s, %s::UUID, %s::INT, %s::INT, %s, %s",
+        (search, status, priority, item_type, assignee_id, page, page_size, sort_by or "updated_at", sd),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -242,12 +246,16 @@ async def list_platform_vault_secrets(
     status: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
+    sort_by: str = Query("updated_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.security.read")),
 ):
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_vault_secrets",
-        "%s, %s, %s, %s, %s::INT, %s::INT",
-        (search, secret_type, environment, status, page, page_size),
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
+        (search, secret_type, environment, status, page, page_size, sort_by or "updated_at", sd),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -346,12 +354,16 @@ async def list_platform_calendar_events(
     end_at: Optional[str] = Query(None),
     event_type: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    sort_by: str = Query("start_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     _: dict = Depends(get_platform_user),
 ):
+    sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
     items = await call_sp(
         "fn_platform_list_calendar_events",
-        "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s",
-        (start_at, end_at, event_type, search),
+        "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s, %s",
+        (start_at, end_at, event_type, search, sort_by or "start_at", sd),
     )
     return {"success": True, "data": items if isinstance(items, list) else []}
 
@@ -443,12 +455,16 @@ async def list_platform_announcements(
     status: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.notifications.read")),
 ):
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_announcements",
-        "%s, %s, %s, %s, %s::INT, %s::INT",
-        (search, category, priority, status, page, page_size),
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
+        (search, category, priority, status, page, page_size, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 

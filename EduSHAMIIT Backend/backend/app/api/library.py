@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Union
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from decimal import Decimal
 import json
 import uuid
@@ -219,7 +219,7 @@ STREAM_SECRET_KEY = getattr(settings, "SECRET_KEY", "edushamiit_secure_digital_s
 def generate_stream_token(payload: dict, expires_in_seconds: int = 1800) -> str:
     """Generate a tamper-proof HMAC-SHA256 signed URL stream token for DRM-lite in-app viewing."""
     payload_copy = dict(payload)
-    payload_copy["exp"] = int(datetime.utcnow().timestamp()) + expires_in_seconds
+    payload_copy["exp"] = int(datetime.now(timezone.utc).timestamp()) + expires_in_seconds
     raw_json = json.dumps(payload_copy, sort_keys=True).encode("utf-8")
     b64_payload = base64.urlsafe_b64encode(raw_json).decode("utf-8").rstrip("=")
     sig = hmac.new(STREAM_SECRET_KEY.encode("utf-8"), b64_payload.encode("utf-8"), hashlib.sha256).hexdigest()
@@ -242,7 +242,7 @@ def verify_stream_token(token: str) -> Optional[dict]:
             b64_payload += "=" * padding
         raw_json = base64.urlsafe_b64decode(b64_payload.encode("utf-8")).decode("utf-8")
         data = json.loads(raw_json)
-        if data.get("exp", 0) < int(datetime.utcnow().timestamp()):
+        if data.get("exp", 0) < int(datetime.now(timezone.utc).timestamp()):
             return None
         return data
     except Exception as e:
@@ -538,7 +538,7 @@ async def upload_book_cover(
     ext_map = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
     ext = ext_map.get(content_type, "jpg")
     
-    filename = f"cover_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
+    filename = f"cover_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
     storage_path = f"library_covers/{filename}"
 
     supabase_url = settings.SUPABASE_URL.rstrip("/")
@@ -619,7 +619,7 @@ async def upload_digital_file(
         content_type = "application/pdf"
 
     clean_name = re.sub(r'[^a-zA-Z0-9_\.-]', '_', orig_name)
-    storage_filename = f"{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:6]}_{clean_name}"
+    storage_filename = f"{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:6]}_{clean_name}"
     storage_path = f"library_assets/{school_id}/{storage_filename}"
 
     supabase_url = settings.SUPABASE_URL.rstrip("/")
@@ -1059,18 +1059,7 @@ async def stream_digital_content(token: str, request: Request):
         except Exception as e:
             logger.error(f"Error proxying stream URL: {e}")
 
-    # Fallback to local or sample buffer
-    dummy_payload = f"Secure Stream for {digital_file.get('file_name', 'Resource')}\nWatermark: {user_name} ({school_id})"
-    return Response(
-        content=dummy_payload.encode("utf-8"),
-        media_type=mime_type,
-        headers={
-            "Content-Disposition": "inline",
-            "Cache-Control": "private, no-store, no-cache",
-            "X-Content-Type-Options": "nosniff",
-            "X-EduSHAMIIT-Watermark": user_name
-        }
-    )
+    raise HTTPException(status_code=404, detail="Digital resource stream unavailable")
 
 
 @router.get("/me/digital-shelf")
@@ -1729,7 +1718,7 @@ async def ai_reading_assistant(
         "action": action,
         "data": {
             "result": response_text,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat()
         }
     }
 
@@ -2825,6 +2814,87 @@ async def list_library_members(
     }
 
 
+@router.get("/members/export")
+async def export_members_csv(
+    search: Optional[str] = Query(None),
+    member_type: Optional[str] = Query(None),
+    class_name: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    school_id: str = Depends(require_school_id),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Stream CSV file of library members with profile info."""
+    params: List[Any] = [school_id]
+    where_clauses = ["m.school_id = %s", "m.archived_at IS NULL"]
+
+    s_str = str(search).strip() if (search is not None and isinstance(search, str)) else None
+    mt_str = str(member_type).strip() if (member_type is not None and isinstance(member_type, str)) else None
+    cn_str = str(class_name).strip() if (class_name is not None and isinstance(class_name, str)) else None
+    st_str = str(status).strip() if (status is not None and isinstance(status, str)) else None
+
+    if s_str:
+        q_term = f"%{s_str}%"
+        where_clauses.append("(m.member_code ILIKE %s OR p.full_name ILIKE %s OR p.email ILIKE %s)")
+        params.extend([q_term, q_term, q_term])
+
+    if mt_str and mt_str.upper() != "ALL":
+        where_clauses.append("m.membership_type ILIKE %s")
+        params.append(mt_str)
+
+    if cn_str and cn_str.upper() != "ALL":
+        where_clauses.append("p.class ILIKE %s")
+        params.append(cn_str)
+
+    if st_str and st_str.upper() != "ALL":
+        where_clauses.append("m.status = %s")
+        params.append(st_str.upper())
+
+    sql = f"""
+        SELECT
+            m.member_code,
+            p.full_name,
+            m.membership_type,
+            p.role,
+            COALESCE(p.class, p.department, 'N/A') AS class_or_dept,
+            p.email,
+            p.phone,
+            m.current_borrowed_count AS books_issued,
+            m.outstanding_fine,
+            m.borrowing_limit,
+            m.membership_start_date,
+            m.membership_expiry_date,
+            m.status
+        FROM public.library_members m
+        JOIN public.profiles p ON m.profile_id = p.id
+        WHERE {" AND ".join(where_clauses)}
+        ORDER BY m.member_code ASC;
+    """
+    rows = await exec_sql(sql, tuple(params))
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Member Code", "Full Name", "Membership Type", "Role", "Class/Department",
+        "Email", "Phone", "Books Issued", "Outstanding Fine (INR)", "Borrowing Limit",
+        "Membership Start", "Membership Expiry", "Status"
+    ])
+
+    for r in rows:
+        writer.writerow([
+            r["member_code"], r["full_name"], r["membership_type"], r["role"],
+            r["class_or_dept"], r["email"], r["phone"], r["books_issued"],
+            r["outstanding_fine"], r["borrowing_limit"], r["membership_start_date"],
+            r["membership_expiry_date"], r["status"]
+        ])
+
+    output.seek(0)
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=library_members_{date.today().isoformat()}.csv"}
+    )
+
+
 @router.get("/members/{member_id}")
 async def get_member_detail(
     member_id: str,
@@ -3189,85 +3259,7 @@ async def bulk_member_action(
     }
 
 
-@router.get("/members/export")
-async def export_members_csv(
-    search: Optional[str] = Query(None),
-    member_type: Optional[str] = Query(None),
-    class_name: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
-    current_user: Dict[str, Any] = Depends(get_current_user),
-):
-    """Stream CSV file of library members with profile info."""
-    params: List[Any] = [school_id]
-    where_clauses = ["m.school_id = %s", "m.archived_at IS NULL"]
 
-    s_str = str(search).strip() if (search is not None and isinstance(search, str)) else None
-    mt_str = str(member_type).strip() if (member_type is not None and isinstance(member_type, str)) else None
-    cn_str = str(class_name).strip() if (class_name is not None and isinstance(class_name, str)) else None
-    st_str = str(status).strip() if (status is not None and isinstance(status, str)) else None
-
-    if s_str:
-        q_term = f"%{s_str}%"
-        where_clauses.append("(m.member_code ILIKE %s OR p.full_name ILIKE %s OR p.email ILIKE %s)")
-        params.extend([q_term, q_term, q_term])
-
-    if mt_str and mt_str.upper() != "ALL":
-        where_clauses.append("m.membership_type ILIKE %s")
-        params.append(mt_str)
-
-    if cn_str and cn_str.upper() != "ALL":
-        where_clauses.append("p.class ILIKE %s")
-        params.append(cn_str)
-
-    if st_str and st_str.upper() != "ALL":
-        where_clauses.append("m.status = %s")
-        params.append(st_str.upper())
-
-    sql = f"""
-        SELECT
-            m.member_code,
-            p.full_name,
-            m.membership_type,
-            p.role,
-            COALESCE(p.class, p.department, 'N/A') AS class_or_dept,
-            p.email,
-            p.phone,
-            m.current_borrowed_count AS books_issued,
-            m.outstanding_fine,
-            m.borrowing_limit,
-            m.membership_start_date,
-            m.membership_expiry_date,
-            m.status
-        FROM public.library_members m
-        JOIN public.profiles p ON m.profile_id = p.id
-        WHERE {" AND ".join(where_clauses)}
-        ORDER BY m.member_code ASC;
-    """
-    rows = await exec_sql(sql, tuple(params))
-
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "Member Code", "Full Name", "Membership Type", "Role", "Class/Department",
-        "Email", "Phone", "Books Issued", "Outstanding Fine (INR)", "Borrowing Limit",
-        "Membership Start", "Membership Expiry", "Status"
-    ])
-
-    for r in rows:
-        writer.writerow([
-            r["member_code"], r["full_name"], r["membership_type"], r["role"],
-            r["class_or_dept"], r["email"], r["phone"], r["books_issued"],
-            r["outstanding_fine"], r["borrowing_limit"], r["membership_start_date"],
-            r["membership_expiry_date"], r["status"]
-        ])
-
-    output.seek(0)
-    return StreamingResponse(
-        io.BytesIO(output.getvalue().encode("utf-8")),
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=library_members_{date.today().isoformat()}.csv"}
-    )
 
 
 @router.post("/members/import")
@@ -3904,6 +3896,58 @@ async def delete_borrow_transaction(
 
 
 
+@router.get("/transactions/export")
+async def export_transactions_csv(
+    search: Optional[str] = Query(None),
+    subtab: Optional[str] = Query("ALL"),
+    status: Optional[str] = Query("ALL"),
+    school_id: str = Depends(require_school_id),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Stream CSV export of circulation transactions."""
+    subtab_val = (subtab if isinstance(subtab, str) else "ALL") or "ALL"
+    status_val = (status if isinstance(status, str) else "ALL") or "ALL"
+    search_val = search if isinstance(search, str) else None
+
+    res = await exec_sql(
+        """
+        SELECT public.fn_library_list_transactions(
+            %s::uuid, %s::text, 'All Transactions'::text, %s::text, %s::text, 'ALL'::text,
+            NULL::date, NULL::date, 1::int, 5000::int, 'created_at'::text, 'DESC'::text,
+            NULL::text, NULL::text, 'issue_date'::text
+        ) AS result;
+        """,
+        (school_id, search_val, subtab_val.upper(), status_val.upper())
+    )
+
+    items = res[0]["result"]["items"] if (res and res[0].get("result")) else []
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Transaction ID", "Member Name", "Member Code", "Role", "Class/Dept",
+        "Book Title", "ISBN", "Barcode", "Issue Date", "Due Date", "Return Date",
+        "Status", "Days Overdue", "Fine (INR)", "Transaction Type", "Issued By"
+    ])
+
+    for r in items:
+        writer.writerow([
+            r.get("transaction_code"), r.get("member_name"), r.get("member_code"),
+            r.get("member_role"), r.get("member_class"), r.get("book_title"),
+            r.get("book_isbn"), r.get("copy_barcode"), r.get("issue_date"),
+            r.get("due_date"), r.get("return_date") or "-", r.get("status"),
+            r.get("days_overdue"), r.get("fine_amount"), r.get("transaction_type"),
+            r.get("issued_by_name") or "-"
+        ])
+
+    output.seek(0)
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=circulation_transactions_{date.today().isoformat()}.csv"}
+    )
+
+
 @router.get("/transactions/{transaction_id}")
 async def get_transaction_detail(
     transaction_id: str,
@@ -4017,56 +4061,7 @@ async def renew_book_loan(
         raise HTTPException(status_code=400, detail=err_msg)
 
 
-@router.get("/transactions/export")
-async def export_transactions_csv(
-    search: Optional[str] = Query(None),
-    subtab: Optional[str] = Query("ALL"),
-    status: Optional[str] = Query("ALL"),
-    school_id: str = Depends(require_school_id),
-    current_user: Dict[str, Any] = Depends(get_current_user),
-):
-    """Stream CSV export of circulation transactions."""
-    subtab_val = (subtab if isinstance(subtab, str) else "ALL") or "ALL"
-    status_val = (status if isinstance(status, str) else "ALL") or "ALL"
-    search_val = search if isinstance(search, str) else None
 
-    res = await exec_sql(
-        """
-        SELECT public.fn_library_list_transactions(
-            %s::uuid, %s::text, 'All Transactions'::text, %s::text, %s::text, 'ALL'::text,
-            NULL::date, NULL::date, 1::int, 5000::int, 'created_at'::text, 'DESC'::text,
-            NULL::text, NULL::text, 'issue_date'::text
-        ) AS result;
-        """,
-        (school_id, search_val, subtab_val.upper(), status_val.upper())
-    )
-
-    items = res[0]["result"]["items"] if (res and res[0].get("result")) else []
-
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "Transaction ID", "Member Name", "Member Code", "Role", "Class/Dept",
-        "Book Title", "ISBN", "Barcode", "Issue Date", "Due Date", "Return Date",
-        "Status", "Days Overdue", "Fine (INR)", "Transaction Type", "Issued By"
-    ])
-
-    for r in items:
-        writer.writerow([
-            r.get("transaction_code"), r.get("member_name"), r.get("member_code"),
-            r.get("member_role"), r.get("member_class"), r.get("book_title"),
-            r.get("book_isbn"), r.get("copy_barcode"), r.get("issue_date"),
-            r.get("due_date"), r.get("return_date") or "-", r.get("status"),
-            r.get("days_overdue"), r.get("fine_amount"), r.get("transaction_type"),
-            r.get("issued_by_name") or "-"
-        ])
-
-    output.seek(0)
-    return StreamingResponse(
-        io.BytesIO(output.getvalue().encode("utf-8")),
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=circulation_transactions_{date.today().isoformat()}.csv"}
-    )
 
 
 @router.post("/transactions/bulk-action")

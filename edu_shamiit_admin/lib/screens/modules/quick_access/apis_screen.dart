@@ -733,7 +733,35 @@ class _ApisScreenState extends State<ApisScreen> {
           const SizedBox(height: 10),
           Center(
             child: TextButton(
-              onPressed: () {},
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('API Gateway Category Analytics'),
+                    content: SizedBox(
+                      width: 420,
+                      child: _categoryData.isEmpty
+                          ? const Text('No gateway category analytics recorded yet.')
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: _categoryData.map((c) {
+                                final cat = c['category'] ?? 'Other';
+                                final cnt = c['count'] ?? 0;
+                                final pct = c['percentage'] ?? 0;
+                                return ListTile(
+                                  dense: true,
+                                  title: Text('$cat'),
+                                  trailing: Text('$cnt reqs ($pct%)'),
+                                );
+                              }).toList(),
+                            ),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                    ],
+                  ),
+                );
+              },
               child: Text('View full analytics →', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11)),
             ),
           )
@@ -1330,7 +1358,35 @@ class _ApisScreenState extends State<ApisScreen> {
               ),
               const SizedBox(width: 6),
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('All Recent Gateway Activity'),
+                      content: SizedBox(
+                        width: 480,
+                        child: _recentActivity.isEmpty
+                            ? const Text('No gateway activity recorded yet.')
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: _recentActivity.length,
+                                separatorBuilder: (_, __) => const Divider(),
+                                itemBuilder: (_, i) {
+                                  final act = _recentActivity[i];
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text('${act['title'] ?? act['action'] ?? act['event'] ?? 'Activity'}'),
+                                    subtitle: Text('${act['timestamp'] ?? act['created_at'] ?? ''}'),
+                                  );
+                                },
+                              ),
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                      ],
+                    ),
+                  );
+                },
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
                 child: Text('View All', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 10)),
               )
@@ -1855,9 +1911,9 @@ class _ApisScreenState extends State<ApisScreen> {
                               fontFamily: 'Outfit',
                             ),
                           ),
-                          Switch(
+                          AppGradientSwitch(
                             value: isActive,
-                            activeThumbColor: const Color(0xFF10B981),
+                            activeColor: const Color(0xFF10B981),
                             onChanged: (val) {
                               setDialogState(() {
                                 isActive = val;

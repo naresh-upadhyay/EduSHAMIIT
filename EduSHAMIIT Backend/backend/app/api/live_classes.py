@@ -86,6 +86,26 @@ async def _ensure_ssot_procs() -> None:
             from app.api.live_class_ssot_sql import SSOT_PROCS_SQL
             if SSOT_PROCS_SQL.strip():
                 await exec_sql(SSOT_PROCS_SQL, fetch=False)
+                await exec_sql(
+                    """
+                    DO $$
+                    DECLARE fn RECORD;
+                    BEGIN
+                        FOR fn IN
+                            SELECT p.oid::regprocedure AS regproc
+                            FROM pg_proc p
+                            JOIN pg_namespace n ON n.oid = p.pronamespace
+                            WHERE n.nspname = 'public'
+                              AND p.prosecdef = TRUE
+                              AND p.prokind = 'f'
+                              AND (p.proconfig IS NULL OR array_to_string(p.proconfig, ',') !~ 'search_path=')
+                        LOOP
+                            EXECUTE format('ALTER FUNCTION %s SET search_path = public, auth, vault, storage, extensions, pg_catalog;', fn.regproc);
+                        END LOOP;
+                    END $$;
+                    """,
+                    fetch=False,
+                )
             _SSOT_PROCS_READY = True
         except Exception as e:
             logger.warning(f"[_ensure_ssot_procs] Skipped auto-upgrade of SSOT procs: {e}")
@@ -2816,8 +2836,41 @@ async def get_conduct_session_data(
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Session data could not be retrieved")
-    
-    return {"success": True, "data": rows[0]["data"]}
+
+    data = rows[0]["data"]
+    if isinstance(data, dict) and not session_id:
+        active_sess = data.get("active_session")
+        if isinstance(active_sess, dict):
+            st = str(active_sess.get("status", "")).lower().strip()
+            is_really_live = bool(active_sess.get("is_live")) or st in ("live", "ongoing")
+            if not is_really_live:
+                data["active_session"] = None
+                data["participants"] = []
+                data["questions"] = []
+                data["active_poll"] = None
+                data["poll_history"] = []
+                data["whiteboard"] = None
+                data["breakout_rooms"] = []
+                data["waiting_room"] = []
+                stats = data.get("stats") or {}
+                stats["live_now"] = 0
+                stats["total_live_participants"] = 0
+                stats["recording_in_progress"] = 0
+                stats["class_quality_label"] = "Standby"
+                data["stats"] = stats
+                data["engagement"] = {
+                    "overall_score": 0,
+                    "active_participants_pct": 0,
+                    "interaction_pct": 0,
+                    "poll_response_pct": 0,
+                    "content_focus_pct": 0,
+                    "attendance_rate": 0,
+                    "attention_score": 0,
+                    "poll_participation": 0,
+                    "questions_count": 0,
+                }
+
+    return {"success": True, "data": data}
 
 
 @router.post("/live-classes/sessions/{session_id}/questions")
@@ -3069,6 +3122,36 @@ async def remove_participant(
             except Exception:
                 pass
     return {"success": True, "message": "Participant removed from live class"}
+
+
+@router.post("/live-classes/{session_id}/recording/start")
+async def start_recording_alias(
+    session_id: str,
+    background_tasks: BackgroundTasks,
+    user=Depends(require_live_class_host),
+):
+    return await toggle_recording(
+        session_id=session_id,
+        background_tasks=background_tasks,
+        action="start",
+        payload={"action": "start"},
+        user=user,
+    )
+
+
+@router.post("/live-classes/{session_id}/recording/stop")
+async def stop_recording_alias(
+    session_id: str,
+    background_tasks: BackgroundTasks,
+    user=Depends(require_live_class_host),
+):
+    return await toggle_recording(
+        session_id=session_id,
+        background_tasks=background_tasks,
+        action="stop",
+        payload={"action": "stop"},
+        user=user,
+    )
 
 
 @router.post("/live-classes/sessions/{session_id}/recordings/toggle")
@@ -3528,6 +3611,10 @@ async def get_session_settings(
     school_id=Depends(require_school_id),
 ):
     """Fetch active or scheduled session settings and permissions."""
+    try:
+        uuid.UUID(session_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid session_id UUID")
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_session_settings(%s::UUID, %s::UUID) AS data;",
         (school_id, session_id)
@@ -3545,6 +3632,10 @@ async def update_session_settings(
     school_id=Depends(require_school_id),
 ):
     """Update session live controls and permissions."""
+    try:
+        uuid.UUID(session_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid session_id UUID")
     rows = await exec_sql(
         "SELECT public.sp_update_live_class_session_settings(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS data;",
         (school_id, user["id"], session_id, json.dumps(payload))

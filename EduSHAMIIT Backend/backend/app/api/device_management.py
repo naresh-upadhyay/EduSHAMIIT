@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Union
-from datetime import datetime, date, time, timezone
+from datetime import datetime, date, time, timedelta, timezone
 import io
 import csv
 import json
@@ -947,7 +947,7 @@ async def export_device_groups(
             (sid,)
         )
         items = rows[0]["result"]["groups"] if rows and rows[0]["result"] else []
-        return {"groups": items, "count": len(items), "exported_at": datetime.utcnow().isoformat()}
+        return {"groups": items, "count": len(items), "exported_at": datetime.now(timezone.utc).isoformat()}
     except Exception as e:
         logger.error(f"[Export Groups Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1834,7 +1834,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
     Cron job execution engine evaluating all active IoT automation rules against campus state,
     executing device commands, updating states, publishing MQTT messages, and logging audits.
     """
-    sid = school_id or "11111111-1111-1111-1111-111111111111"
+    sid = school_id
     now_utc = datetime.now(timezone.utc)
 
     try:
@@ -1852,7 +1852,8 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
         devices = await exec_sql(
             """
             SELECT 
-                d.id, 
+                d.id,
+                d.school_id,
                 d.device_code, 
                 d.device_name, 
                 COALESCE(dt.name, '') as device_type, 
@@ -1874,6 +1875,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
 
         for rule in rules:
             r_id = str(rule["id"])
+            rule_sid = str(rule.get("school_id") or sid or "")
             r_name = rule["name"]
             cond_data = rule.get("trigger_condition") or {}
             action_data = rule.get("action_payload") or {}
@@ -1919,9 +1921,11 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                     action_cmd = str(act.get("action") or "").lower()
                     param = str(act.get("parameter") or "")
 
-                    # Map target to matching devices
+                    # Map target to matching devices within the same rule institute
                     matching_devs = []
                     for dev in devices:
+                        if rule_sid and str(dev.get("school_id") or "") != rule_sid:
+                            continue
                         dtype = str(dev.get("device_type") or "").lower()
                         dname = str(dev.get("device_name") or "").lower()
                         if "door" in target_name or "gate" in target_name:
@@ -1964,7 +1968,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                         )
 
                         # Publish MQTT command
-                        topic = f"campus/{sid}/cron/{dev_code}/cmd"
+                        topic = f"campus/{rule_sid}/cron/{dev_code}/cmd"
                         dispatch_mqtt_command(topic, {
                             "command": action_cmd,
                             "parameter": param,
@@ -1976,7 +1980,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                         mqtt_messages_sent += 1
 
                     # Send notification / alert if required
-                    if "notification" in target_name or "notify" in action_cmd:
+                    if ("notification" in target_name or "notify" in action_cmd) and rule_sid:
                         alert_title = f"[Automation Cron] {r_name}"
                         alert_desc = f"Action: {act.get('action')} - {param or 'Routine executed'}"
                         await exec_sql(
@@ -1984,7 +1988,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                             INSERT INTO device_alerts (school_id, alert_type, severity, title, description, is_resolved, created_at)
                             VALUES (%s, 'Automation Notice', 'info', %s, %s, FALSE, NOW());
                             """,
-                            (sid, alert_title, alert_desc),
+                            (rule_sid, alert_title, alert_desc),
                             fetch=False
                         )
 
@@ -2161,7 +2165,7 @@ async def list_schedule_timeline(
     """List upcoming 7-day timeline projections."""
     sid = resolve_school_id(school_id, current_user)
     try:
-        where_clauses = ["t.school_id = %s", "t.scheduled_time >= now() - INTERVAL '1 day'"]
+        where_clauses = ["s.school_id = %s", "t.scheduled_at >= now() - INTERVAL '1 day'"]
         params = [sid]
         if schedule_id:
             where_clauses.append("t.schedule_id = %s::UUID")
@@ -2172,7 +2176,7 @@ async def list_schedule_timeline(
             FROM public.device_schedule_timeline_events t
             LEFT JOIN public.device_schedules s ON t.schedule_id = s.id
             WHERE {" AND ".join(where_clauses)}
-            ORDER BY t.scheduled_time ASC
+            ORDER BY t.scheduled_at ASC
             LIMIT 50;
         """
         rows = await exec_sql(sql, tuple(params))
@@ -2519,73 +2523,142 @@ async def get_audit_dashboard_summary(
             ORDER BY updated_at DESC LIMIT 1;
         """, (sid,))
 
+        def _pct(val: int, total: int) -> float:
+            return round((val / total) * 100.0, 1) if total > 0 else 0.0
+
         if metrics_rows:
             m = metrics_rows[0]
+            total_logs = int(m.get("total_logs") or 0)
+            dev_cmd = int(m.get("device_commands") or 0)
+            acc_chg = int(m.get("access_changes") or 0)
+            cfg_chg = int(m.get("configuration_changes") or 0)
+            sys_evt = int(m.get("system_events") or 0)
+            sec_evt = int(m.get("security_events") or 0)
             kpis = {
-                "total_logs": m.get("total_logs", 24860),
-                "device_commands": m.get("device_commands", 12430),
-                "device_commands_pct": 50.0,
-                "access_changes": m.get("access_changes", 1820),
-                "access_changes_pct": 7.3,
-                "configuration_changes": m.get("configuration_changes", 3610),
-                "configuration_changes_pct": 14.5,
-                "system_events": m.get("system_events", 5720),
-                "system_events_pct": 23.0,
-                "security_events": m.get("security_events", 280),
-                "security_events_pct": 1.1
+                "total_logs": total_logs,
+                "device_commands": dev_cmd,
+                "device_commands_pct": _pct(dev_cmd, total_logs),
+                "access_changes": acc_chg,
+                "access_changes_pct": _pct(acc_chg, total_logs),
+                "configuration_changes": cfg_chg,
+                "configuration_changes_pct": _pct(cfg_chg, total_logs),
+                "system_events": sys_evt,
+                "system_events_pct": _pct(sys_evt, total_logs),
+                "security_events": sec_evt,
+                "security_events_pct": _pct(sec_evt, total_logs),
             }
             trend_data = m.get("trend_data") or []
             top_activities = m.get("top_activities") or []
             user_summary = m.get("user_summary") or []
             device_summary = m.get("device_summary") or []
         else:
+            agg_rows = await exec_sql(
+                """
+                SELECT
+                    COUNT(*)::int AS total_logs,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%command%%' OR LOWER(COALESCE(event_type, '')) LIKE '%%command%%')::int AS device_commands,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%access%%')::int AS access_changes,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%config%%')::int AS configuration_changes,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%system%%')::int AS system_events,
+                    COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%security%%')::int AS security_events
+                FROM public.enterprise_audit_logs
+                WHERE school_id = %s::uuid
+                  AND occurred_at >= NOW() - INTERVAL '30 days';
+                """,
+                (sid,),
+            )
+            a = agg_rows[0] if agg_rows else {}
+            total_logs = int(a.get("total_logs") or 0)
+            dev_cmd = int(a.get("device_commands") or 0)
+            acc_chg = int(a.get("access_changes") or 0)
+            cfg_chg = int(a.get("configuration_changes") or 0)
+            sys_evt = int(a.get("system_events") or 0)
+            sec_evt = int(a.get("security_events") or 0)
             kpis = {
-                "total_logs": 24860,
-                "device_commands": 12430,
-                "device_commands_pct": 50.0,
-                "access_changes": 1820,
-                "access_changes_pct": 7.3,
-                "configuration_changes": 3610,
-                "configuration_changes_pct": 14.5,
-                "system_events": 5720,
-                "system_events_pct": 23.0,
-                "security_events": 280,
-                "security_events_pct": 1.1
+                "total_logs": total_logs,
+                "device_commands": dev_cmd,
+                "device_commands_pct": _pct(dev_cmd, total_logs),
+                "access_changes": acc_chg,
+                "access_changes_pct": _pct(acc_chg, total_logs),
+                "configuration_changes": cfg_chg,
+                "configuration_changes_pct": _pct(cfg_chg, total_logs),
+                "system_events": sys_evt,
+                "system_events_pct": _pct(sys_evt, total_logs),
+                "security_events": sec_evt,
+                "security_events_pct": _pct(sec_evt, total_logs),
             }
-            trend_data = [
-                {"date": "12 Dec", "count": 580},
-                {"date": "15 Dec", "count": 740},
-                {"date": "18 Dec", "count": 690},
-                {"date": "21 Dec", "count": 780},
-                {"date": "24 Dec", "count": 830},
-                {"date": "27 Dec", "count": 760},
-                {"date": "30 Dec", "count": 790},
-                {"date": "02 Jan", "count": 920},
-                {"date": "05 Jan", "count": 840},
-                {"date": "08 Jan", "count": 890},
-                {"date": "10 Jan", "count": 960}
-            ]
+            trend_rows = await exec_sql(
+                """
+                SELECT TO_CHAR(occurred_at::date, 'DD Mon') AS date, COUNT(*)::int AS count
+                FROM public.enterprise_audit_logs
+                WHERE school_id = %s::uuid
+                  AND occurred_at >= NOW() - INTERVAL '30 days'
+                GROUP BY occurred_at::date
+                ORDER BY occurred_at::date ASC;
+                """,
+                (sid,),
+            )
+            trend_data = [dict(r) for r in trend_rows]
+
+            palette = ["0xFF2563EB", "0xFF0284C7", "0xFF0D9488", "0xFF7C3AED", "0xFFD97706"]
+            act_rows = await exec_sql(
+                """
+                SELECT COALESCE(NULLIF(action, ''), event_type, 'Activity') AS activity, COUNT(*)::int AS count
+                FROM public.enterprise_audit_logs
+                WHERE school_id = %s::uuid
+                  AND occurred_at >= NOW() - INTERVAL '30 days'
+                GROUP BY 1
+                ORDER BY count DESC
+                LIMIT 5;
+                """,
+                (sid,),
+            )
             top_activities = [
-                {"activity": "Device ON/OFF", "count": 4320, "percentage": 17.4, "color": "0xFF2563EB"},
-                {"activity": "Parameter Change", "count": 3210, "percentage": 12.9, "color": "0xFF0284C7"},
-                {"activity": "Scene / Preset Run", "count": 1980, "percentage": 8.0, "color": "0xFF0D9488"},
-                {"activity": "Schedule Execution", "count": 1650, "percentage": 6.6, "color": "0xFF7C3AED"},
-                {"activity": "User Login / Logout", "count": 1420, "percentage": 5.7, "color": "0xFFD97706"}
+                {
+                    "activity": r["activity"],
+                    "count": int(r["count"]),
+                    "percentage": _pct(int(r["count"]), total_logs),
+                    "color": palette[i % len(palette)],
+                }
+                for i, r in enumerate(act_rows)
             ]
-            user_summary = [
-                {"user": "Admin", "role": "Super Admin", "operations": 10480, "success_rate": 99.4, "last_active": "10 Jan 2025, 02:18 PM"},
-                {"user": "Vikas Singh", "role": "View Only", "operations": 4120, "success_rate": 99.8, "last_active": "10 Jan 2025, 01:40 PM"},
-                {"user": "Neha Kapoor", "role": "Maintenance Staff", "operations": 3650, "success_rate": 98.7, "last_active": "10 Jan 2025, 02:10 PM"},
-                {"user": "Rohan Mehta", "role": "Teacher", "operations": 2890, "success_rate": 99.1, "last_active": "10 Jan 2025, 02:16 PM"},
-                {"user": "Priya Verma", "role": "Facility Manager", "operations": 2300, "success_rate": 100.0, "last_active": "10 Jan 2025, 02:17 PM"},
-                {"user": "System", "role": "Automated Engine", "operations": 1420, "success_rate": 100.0, "last_active": "10 Jan 2025, 02:15 PM"}
-            ]
-            device_summary = [
-                {"category": "AC / HVAC Units", "commands": 6420, "success_rate": 99.2, "status": "Healthy", "online_devices": "24/26"},
-                {"category": "Classroom Lighting", "commands": 4110, "success_rate": 99.8, "status": "Healthy", "online_devices": "36/40"},
-                {"category": "Projectors & Displays", "commands": 1900, "success_rate": 97.4, "status": "Warning", "online_devices": "20/23"},
-                {"category": "IoT Gateways & Hubs", "commands": 820, "success_rate": 100.0, "status": "Healthy", "online_devices": "7/8"}
-            ]
+
+            user_rows = await exec_sql(
+                """
+                SELECT
+                    COALESCE(NULLIF(actor_name, ''), 'System') AS "user",
+                    COALESCE(NULLIF(actor_role, ''), 'Staff') AS role,
+                    COUNT(*)::int AS operations,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE LOWER(result) = 'success') / GREATEST(COUNT(*), 1), 1)::float AS success_rate,
+                    TO_CHAR(MAX(occurred_at), 'DD Mon YYYY, HH12:MI AM') AS last_active
+                FROM public.enterprise_audit_logs
+                WHERE school_id = %s::uuid
+                  AND occurred_at >= NOW() - INTERVAL '30 days'
+                GROUP BY 1, 2
+                ORDER BY operations DESC
+                LIMIT 10;
+                """,
+                (sid,),
+            )
+            user_summary = [dict(r) for r in user_rows]
+
+            dev_rows = await exec_sql(
+                """
+                SELECT
+                    COALESCE(dt.name, 'Uncategorized') AS category,
+                    COUNT(d.id)::int AS commands,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE d.is_online) / GREATEST(COUNT(d.id), 1), 1)::float AS success_rate,
+                    CASE WHEN COUNT(*) FILTER (WHERE d.health_status IN ('warning','critical','error')) > 0 THEN 'Warning' ELSE 'Healthy' END AS status,
+                    CONCAT(COUNT(*) FILTER (WHERE d.is_online), '/', COUNT(d.id)) AS online_devices
+                FROM public.devices d
+                LEFT JOIN public.device_types dt ON dt.id = d.device_type_id
+                WHERE d.school_id = %s::uuid
+                GROUP BY 1
+                ORDER BY COUNT(d.id) DESC;
+                """,
+                (sid,),
+            )
+            device_summary = [dict(r) for r in dev_rows]
 
         distribution = [
             {"name": "Device Commands", "count": kpis["device_commands"], "percentage": kpis["device_commands_pct"], "color": "0xFF2563EB"},
@@ -4763,6 +4836,38 @@ async def list_bulk_operations(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/bulk-operations/templates")
+async def list_bulk_templates(
+    school_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+):
+    sid = resolve_school_id(school_id, current_user)
+    rows = await exec_sql("SELECT public.fn_list_bulk_templates(%s::UUID) AS templates;", (sid,))
+    return {"templates": rows[0]["templates"] if rows else []}
+
+
+@router.post("/bulk-operations/templates")
+async def create_bulk_template(
+    req: CreateBulkTemplateRequest,
+    school_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
+):
+    sid = resolve_school_id(school_id, current_user)
+    await exec_sql(
+        """
+        CALL public.sp_create_bulk_template(
+            %s::UUID, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s, %s
+        );
+        """,
+        (
+            sid, req.template_name, req.description, req.operation_type, req.target_type,
+            json.dumps(req.target_rules), json.dumps(req.action_configuration),
+            json.dumps(req.execution_configuration), req.icon, req.color
+        )
+    )
+    return {"success": True}
+
+
 @router.get("/bulk-operations/{operation_id}")
 async def get_bulk_operation_details(
     operation_id: str,
@@ -4839,36 +4944,7 @@ async def retry_failed_bulk_operation(
     return {"success": True, "status": "completed"}
 
 
-@router.get("/bulk-operations/templates")
-async def list_bulk_templates(
-    school_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
-):
-    sid = resolve_school_id(school_id, current_user)
-    rows = await exec_sql("SELECT public.fn_list_bulk_templates(%s::UUID) AS templates;", (sid,))
-    return {"templates": rows[0]["templates"] if rows else []}
 
-
-@router.post("/bulk-operations/templates")
-async def create_bulk_template(
-    req: CreateBulkTemplateRequest,
-    school_id: Optional[str] = Query(None),
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
-):
-    sid = resolve_school_id(school_id, current_user)
-    await exec_sql(
-        """
-        CALL public.sp_create_bulk_template(
-            %s::UUID, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s, %s
-        );
-        """,
-        (
-            sid, req.template_name, req.description, req.operation_type, req.target_type,
-            json.dumps(req.target_rules), json.dumps(req.action_configuration),
-            json.dumps(req.execution_configuration), req.icon, req.color
-        )
-    )
-    return {"success": True}
 
 
 @router.delete("/bulk-operations/templates/{template_id}")
@@ -5344,55 +5420,80 @@ async def get_energy_usage_overview(
         if rows and rows[0]["overview"]:
             return {"success": True, "data": rows[0]["overview"]}
         
-        # Fallback to default canonical structure if SP returned null
+        # Compute real device counts & zeroed telemetry fallback when SP returned null
+        dev_counts = await exec_sql(
+            """
+            SELECT
+                COUNT(*)::int AS total_devices,
+                COUNT(*) FILTER (WHERE is_online = TRUE AND power_state = TRUE)::int AS active_count,
+                COUNT(*) FILTER (WHERE is_online = TRUE AND COALESCE(power_state, FALSE) = FALSE)::int AS idle_count,
+                COUNT(*) FILTER (WHERE COALESCE(is_online, FALSE) = FALSE)::int AS offline_count
+            FROM public.devices
+            WHERE school_id = %s::uuid;
+            """,
+            (sid,),
+        )
+        dc = dev_counts[0] if dev_counts else {}
+        total_devs = int(dc.get("total_devices") or 0)
+        act_cnt = int(dc.get("active_count") or 0)
+        idl_cnt = int(dc.get("idle_count") or 0)
+        off_cnt = int(dc.get("offline_count") or 0)
+        uptime_pct = round((act_cnt / total_devs) * 100.0, 1) if total_devs > 0 else 0.0
+        idle_pct = round((idl_cnt / total_devs) * 100.0, 1) if total_devs > 0 else 0.0
+        off_pct = round((off_cnt / total_devs) * 100.0, 1) if total_devs > 0 else 0.0
+
+        now_utc = datetime.now(timezone.utc)
+        start_lbl = (now_utc - timedelta(days=30)).strftime("%d %b %Y") if "timedelta" in globals() else now_utc.strftime("%d %b %Y")
+        end_lbl = now_utc.strftime("%d %b %Y")
+
         return {
             "success": True,
             "data": {
                 "kpis": {
-                    "total_energy_today_kwh": 482.7,
-                    "total_energy_today_trend": -12.4,
-                    "total_cost_today_inr": 5795.0,
-                    "total_cost_today_trend": -12.4,
-                    "monthly_energy_kwh": 14860.0,
-                    "monthly_energy_trend": -8.9,
-                    "monthly_cost_inr": 178320.0,
-                    "monthly_cost_trend": -8.9,
-                    "co2_emission_monthly_tonnes": 11.2,
-                    "co2_emission_trend": -8.9,
-                    "active_devices_count": 132,
-                    "total_devices_count": 136,
-                    "uptime_pct": 97.1
+                    "total_energy_today_kwh": 0.0,
+                    "total_energy_today_trend": 0.0,
+                    "total_cost_today_inr": 0.0,
+                    "total_cost_today_trend": 0.0,
+                    "monthly_energy_kwh": 0.0,
+                    "monthly_energy_trend": 0.0,
+                    "monthly_cost_inr": 0.0,
+                    "monthly_cost_trend": 0.0,
+                    "co2_emission_monthly_tonnes": 0.0,
+                    "co2_emission_trend": 0.0,
+                    "active_devices_count": act_cnt,
+                    "total_devices_count": total_devs,
+                    "uptime_pct": uptime_pct
                 },
                 "trend": {
-                    "period_label": "Last 30 Days",
-                    "period_range": "12 Dec 2024 – 10 Jan 2025",
-                    "total_kwh": 14860.0,
-                    "trend_vs_prev_pct": -8.9,
+                    "period_label": f"Period ({period})",
+                    "period_range": f"{start_lbl} – {end_lbl}",
+                    "total_kwh": 0.0,
+                    "trend_vs_prev_pct": 0.0,
                     "points": []
                 },
                 "device_types": [],
                 "locations_top5": [],
                 "device_usage": {
-                    "uptime_pct": 97.1,
-                    "active_count": 132,
-                    "active_pct": 97.1,
-                    "idle_count": 2,
-                    "idle_pct": 1.5,
-                    "offline_count": 2,
-                    "offline_pct": 1.5,
-                    "total_devices": 136
+                    "uptime_pct": uptime_pct,
+                    "active_count": act_cnt,
+                    "active_pct": uptime_pct,
+                    "idle_count": idl_cnt,
+                    "idle_pct": idle_pct,
+                    "offline_count": off_cnt,
+                    "offline_pct": off_pct,
+                    "total_devices": total_devs
                 },
                 "insights": [],
                 "goals": {
-                    "monthly_target_kwh": 16000.0,
-                    "monthly_actual_kwh": 14860.0,
-                    "monthly_kwh_pct": 92.9,
-                    "cost_target_inr": 190000.0,
-                    "cost_actual_inr": 178320.0,
-                    "cost_pct": 93.8,
-                    "emission_target_tonnes": 12.5,
-                    "emission_actual_tonnes": 11.2,
-                    "emission_pct": 89.6
+                    "monthly_target_kwh": 0.0,
+                    "monthly_actual_kwh": 0.0,
+                    "monthly_kwh_pct": 0.0,
+                    "cost_target_inr": 0.0,
+                    "cost_actual_inr": 0.0,
+                    "cost_pct": 0.0,
+                    "emission_target_tonnes": 0.0,
+                    "emission_actual_tonnes": 0.0,
+                    "emission_pct": 0.0
                 }
             }
         }
@@ -6138,6 +6239,59 @@ async def get_device_health_profile(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/health-diagnostics/run-diagnostic")
+async def run_device_diagnostics_body(
+    payload: dict,
+    school_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
+):
+    device_id = str(payload.get("device_id") or "").strip()
+    if not device_id:
+        raise HTTPException(status_code=422, detail="device_id is required")
+    req = RunDeviceDiagnosticsRequest(tests=payload.get("tests"))
+    return await run_device_diagnostics(
+        device_id=device_id,
+        req=req,
+        school_id=payload.get("school_id") or school_id,
+        current_user=current_user,
+    )
+
+
+@router.post("/health-diagnostics/reboot")
+async def reboot_device_body(
+    payload: dict,
+    school_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
+):
+    device_id = str(payload.get("device_id") or "").strip()
+    if not device_id:
+        raise HTTPException(status_code=422, detail="device_id is required")
+    return await restart_device(
+        device_id=device_id,
+        req=None,
+        school_id=payload.get("school_id") or school_id,
+        current_user=current_user,
+    )
+
+
+@router.post("/health-diagnostics/update-firmware")
+async def update_device_firmware_body(
+    payload: dict,
+    school_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
+):
+    device_id = str(payload.get("device_id") or "").strip()
+    if not device_id:
+        raise HTTPException(status_code=422, detail="device_id is required")
+    req = UpdateDeviceFirmwareRequest(target_version=str(payload.get("target_version") or "v2.5.0"))
+    return await update_device_firmware(
+        device_id=device_id,
+        req=req,
+        school_id=payload.get("school_id") or school_id,
+        current_user=current_user,
+    )
+
+
 @router.post("/health-diagnostics/devices/{device_id}/diagnostics")
 async def run_device_diagnostics(
     device_id: str,
@@ -6194,11 +6348,16 @@ async def restart_device(
     sid = resolve_school_id(school_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
+        dev_chk = await exec_sql("SELECT id FROM public.devices WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;", (device_id, sid))
+        if not dev_chk:
+            raise HTTPException(status_code=404, detail="Device not found.")
         rows = await exec_sql("SELECT public.sp_bulk_device_health_action(%s::UUID, ARRAY[%s::UUID]::UUID[], 'restart', %s) AS result;", (sid, device_id, uname))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             return {"success": True, "device_id": device_id, **res}
         return {"success": True, "message": f"Restart signal transmitted to device."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Device Restart Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -6215,12 +6374,17 @@ async def update_device_firmware(
     sid = resolve_school_id(school_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
+        dev_chk = await exec_sql("SELECT id FROM public.devices WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;", (device_id, sid))
+        if not dev_chk:
+            raise HTTPException(status_code=404, detail="Device not found.")
         payload = json.dumps({"target_version": req.target_version})
         rows = await exec_sql("SELECT public.sp_bulk_device_health_action(%s::UUID, ARRAY[%s::UUID]::UUID[], 'update_firmware', %s, %s::JSONB) AS result;", (sid, device_id, uname, payload))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             return {"success": True, "device_id": device_id, "new_firmware_version": req.target_version, **res}
         return {"success": True, "message": f"Firmware updated to {req.target_version}."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Firmware Update Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -6436,14 +6600,27 @@ async def get_health_reports(
     school_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    """Retrieve operational reports repository for Device Health & Diagnostics."""
-    reports = [
-        {"id": "1", "report_title": "Monthly Institutional IoT Device Availability & Uptime Report", "date_range": "12 Dec 2024 - 10 Jan 2025", "file_format": "PDF", "file_size": "640 KB", "status": "Ready", "generated_by": "King Doe (Admin)"},
-        {"id": "2", "report_title": "Device Failure Frequency & MTBF Analysis", "date_range": "01 Jan 2024 - 31 Dec 2024", "file_format": "Excel", "file_size": "420 KB", "status": "Ready", "generated_by": "Facility Manager"},
-        {"id": "3", "report_title": "Campus IoT Gateways Health & Communication Reliability", "date_range": "01 Dec 2024 - 31 Dec 2024", "file_format": "PDF", "file_size": "510 KB", "status": "Ready", "generated_by": "IoT Systems Architect"},
-        {"id": "4", "report_title": "Diagnostic Sessions & Automated Fault Resolution Log", "date_range": "01 Jan 2025 - 10 Jan 2025", "file_format": "CSV", "file_size": "195 KB", "status": "Ready", "generated_by": "King Doe (Admin)"}
-    ]
-    return {"success": True, "reports": reports}
+    """Retrieve operational reports from real device diagnostic sessions for this institute."""
+    sid = resolve_school_id(school_id, current_user)
+    rows = await exec_sql(
+        """
+        SELECT
+            s.id::text AS id,
+            CONCAT(COALESCE(d.device_name, 'Campus Fleet'), ' Diagnostic Session (', s.session_code, ')') AS report_title,
+            TO_CHAR(COALESCE(s.started_at, s.created_at), 'DD Mon YYYY HH24:MI') AS date_range,
+            'JSON/CSV' AS file_format,
+            CONCAT(GREATEST(s.total_tests, 1), ' tests') AS file_size,
+            INITCAP(COALESCE(s.status, 'completed')) AS status,
+            COALESCE(NULLIF(s.initiated_by_name, ''), 'System') AS generated_by
+        FROM public.device_diagnostic_sessions s
+        LEFT JOIN public.devices d ON d.id = s.device_id
+        WHERE s.school_id = %s::uuid
+        ORDER BY COALESCE(s.started_at, s.created_at) DESC
+        LIMIT 25;
+        """,
+        (sid,),
+    )
+    return {"success": True, "reports": [dict(r) for r in rows]}
 
 
 
@@ -7281,7 +7458,7 @@ async def evaluate_authorization(
             "action": action,
             "resource": resource,
             "reason": reason,
-            "decision_id": f"DEC-{int(datetime.utcnow().timestamp())}"
+            "decision_id": f"DEC-{int(datetime.now(timezone.utc).timestamp())}"
         }
 
         return {"success": True, "decision": decision}
@@ -7294,6 +7471,41 @@ async def evaluate_authorization(
 # ENTERPRISE DATA OPERATIONS (IMPORT / EXPORT) ENDPOINTS
 # All endpoints execute PostgreSQL stored procedures / functions (0 raw queries)
 # ============================================================================
+
+@router.get("/import-export/overview")
+async def get_import_export_overview_alias(
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    return await get_import_export_dashboard(school_id=school_id, current_user=current_user)
+
+
+@router.get("/import-export/operations")
+async def get_import_export_operations_alias(
+    operation_type: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    date_range: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query("started_at"),
+    sort_asc: Optional[bool] = Query(False),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    return await get_import_export_history(
+        operation_type=operation_type,
+        status=status,
+        date_range=date_range,
+        search=search,
+        sort_by=sort_by,
+        sort_asc=sort_asc,
+        page=page,
+        page_size=page_size,
+        school_id=school_id,
+        current_user=current_user,
+    )
+
 
 @router.get("/import-export/dashboard")
 async def get_import_export_dashboard(
@@ -7408,7 +7620,7 @@ async def download_template_file(template_name: str, current_user: dict = Depend
         elif "config" in name_clean:
             sample_json = {
                 "schema_version": "v1.5",
-                "export_date": datetime.utcnow().isoformat(),
+                "export_date": datetime.now(timezone.utc).isoformat(),
                 "devices": [
                     {
                         "device_id": "DEV-AC-001",

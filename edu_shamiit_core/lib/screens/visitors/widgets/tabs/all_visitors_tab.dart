@@ -13,6 +13,7 @@ import '../dialogs/visitors_more_filters_dialog.dart';
 import '../dialogs/visitor_upload_document_dialog.dart';
 import '../../utils/visitor_avatar_helper.dart';
 import '../../../../utils/js_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class AllVisitorsTab extends ConsumerStatefulWidget {
   const AllVisitorsTab({super.key});
@@ -1347,28 +1348,6 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
 
   String _formatDateTime(String? raw) {
     if (raw == null || raw.isEmpty) return '-';
-    try {
-      final dt = DateTime.parse(raw).toLocal();
-      final months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec'
-      ];
-      final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-      final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-      final min = dt.minute.toString().padLeft(2, '0');
-      return '${dt.day} ${months[dt.month - 1]} ${dt.year}, ${hour.toString().padLeft(2, '0')}:$min $ampm';
-    } catch (_) {
-      return raw;
-    }
+    return DateFormatter.formatDateTime(raw, separator: ', ', fallback: raw);
   }
 }

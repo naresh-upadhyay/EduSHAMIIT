@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class PolicyAcknowledgementDialog extends StatefulWidget {
   final Map<String, dynamic> acknowledgement;
@@ -32,7 +32,6 @@ class _PolicyAcknowledgementDialogState
   bool _hasAgreed = false;
   final _signatureController = TextEditingController();
   final _commentController = TextEditingController();
-  final DateFormat _dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
 
   @override
   void initState() {
@@ -165,8 +164,7 @@ class _PolicyAcknowledgementDialogState
         (ack['status'] ?? '').toString().toUpperCase() == 'ACKNOWLEDGED';
 
     final deadlineStr = ack['deadline'] != null
-        ? DateFormat('dd MMM yyyy')
-            .format(DateTime.parse(ack['deadline'].toString()))
+        ? DateFormatter.formatDate(ack['deadline'], fallback: 'Open')
         : 'Open';
 
     final mqSize = MediaQuery.sizeOf(context);
@@ -380,7 +378,7 @@ class _PolicyAcknowledgementDialogState
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Signed By: ${ack['signature_text'] ?? ack['user_name'] ?? 'Employee'} · Date: ${ack['acknowledged_at'] != null ? _dateFormat.format(DateTime.parse(ack['acknowledged_at'].toString())) : 'Completed'}',
+                            'Signed By: ${ack['signature_text'] ?? ack['user_name'] ?? 'Employee'} · Date: ${ack['acknowledged_at'] != null ? DateFormatter.formatDateTime(ack['acknowledged_at'], fallback: 'Completed') : 'Completed'}',
                             style: TextStyle(
                                 fontSize: 12,
                                 color: isDark

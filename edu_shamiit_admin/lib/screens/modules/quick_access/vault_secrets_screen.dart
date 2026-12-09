@@ -27,6 +27,40 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
   // Pagination state
   int _currentPage = 1;
   int _pageSize = 10;
+  String _sortBy = 'name';
+  String _sortDir = 'ASC';
+
+  int? _visibleSortColIndex(bool isMobile) {
+    if (isMobile) {
+      return switch (_sortBy) {
+        'name' => 0,
+        'status' => 1,
+        _ => null,
+      };
+    }
+    return switch (_sortBy) {
+      'name' => 0,
+      'path' => 1,
+      'secret_type' => 2,
+      'updated_at' => 3,
+      'next_rotation' => 4,
+      'status' => 5,
+      _ => null,
+    };
+  }
+
+  void _onSortSecrets(String sortKey, bool ascending) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = ascending ? 'ASC' : 'DESC';
+      }
+      _currentPage = 1;
+    });
+    _fetchSecrets();
+  }
 
   // Decryption & Loading cache
   final Map<String, String> _revealedSecrets = {};
@@ -53,8 +87,9 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
       _isLoading = true;
     });
     try {
-      final res =
-          await ApiService().get('/admin/vault/secrets', useCache: false);
+      final res = await ApiService().get(
+          '/admin/vault/secrets?sort_by=$_sortBy&sort_dir=$_sortDir',
+          useCache: false);
       if (res['success'] == true) {
         setState(() {
           _secrets = res['data'] as List<dynamic>? ?? [];
@@ -909,10 +944,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                     itemBuilder: (context, index) {
                                       final ver = _secretVersions[index];
                                       final dateStr = ver['created_at'] != null
-                                          ? DateFormat('dd MMM yyyy, hh:mm a')
-                                              .format(DateTime.parse(
-                                                      ver['created_at'])
-                                                  .toLocal())
+                                          ? DateFormatter.formatDateTime(ver['created_at'], fallback: '')
                                           : '';
 
                                       return ListTile(
@@ -1110,7 +1142,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
         } else {
           lastRotationAgo = '${diff.inDays} days ago';
         }
-        lastRotationStr = DateFormat('MMM d, yyyy h:mm a').format(latestDate);
+        lastRotationStr = DateFormatter.formatDateTime(latestDate);
       }
     }
 
@@ -1916,23 +1948,36 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                         showCheckboxColumn: false,
                         horizontalMargin: 12,
                         columnSpacing: 12,
+                        sortColumnIndex: _visibleSortColIndex(isMobile),
+                        sortAscending: _sortDir == 'ASC',
                         columns: [
                           _buildTableHeaderColumn('Secret Name', textSecondary,
-                              width: colName),
+                              width: colName,
+                              onSort: (_, asc) => _onSortSecrets('name', asc)),
                           if (!isMobile) ...[
                             _buildTableHeaderColumn('Path', textSecondary,
-                                width: colPath),
+                                width: colPath,
+                                onSort: (_, asc) =>
+                                    _onSortSecrets('path', asc)),
                             _buildTableHeaderColumn('Type', textSecondary,
-                                width: colType),
+                                width: colType,
+                                onSort: (_, asc) =>
+                                    _onSortSecrets('secret_type', asc)),
                             _buildTableHeaderColumn(
                                 'Last Modified', textSecondary,
-                                width: colModified),
+                                width: colModified,
+                                onSort: (_, asc) =>
+                                    _onSortSecrets('updated_at', asc)),
                             _buildTableHeaderColumn(
                                 'Next Rotation', textSecondary,
-                                width: colRotation),
+                                width: colRotation,
+                                onSort: (_, asc) =>
+                                    _onSortSecrets('next_rotation', asc)),
                           ],
                           _buildTableHeaderColumn('Status', textSecondary,
-                              width: colStatus),
+                              width: colStatus,
+                              onSort: (_, asc) =>
+                                  _onSortSecrets('status', asc)),
                           _buildTableHeaderColumn('Actions', textSecondary,
                               width: colActions),
                         ],
@@ -1947,13 +1992,14 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                           final desc = sec['description']?.toString() ?? '';
 
                           final modifiedStr = sec['updated_at'] != null
-                              ? DateFormat('dd MMM yyyy\nkk:mm a').format(
-                                  DateTime.parse(sec['updated_at']).toLocal())
+                              ? DateFormatter.formatDateTime(sec['updated_at'],
+                                  separator: '\n', fallback: '')
                               : '';
                           final rotationStr = sec['next_rotation'] != null
-                              ? DateFormat('dd MMM yyyy\nkk:mm a').format(
-                                  DateTime.parse(sec['next_rotation'])
-                                      .toLocal())
+                              ? DateFormatter.formatDateTime(
+                                  sec['next_rotation'],
+                                  separator: '\n',
+                                  fallback: '-')
                               : '-';
 
                           final isSelected = _selectedSecret != null &&
@@ -2134,7 +2180,8 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                         icon: Icon(Icons.more_vert,
                                             size: 14, color: textSecondary),
                                         padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
+                                        constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                         color: cardBg,
                                         onSelected: (val) {
                                           if (val == 'edit') {
@@ -2224,16 +2271,13 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
     final version = sec['version'] ?? 1;
 
     final createdStr = sec['created_at'] != null
-        ? DateFormat('dd MMM yyyy, hh:mm a')
-            .format(DateTime.parse(sec['created_at']).toLocal())
+        ? DateFormatter.formatDateTime(sec['created_at'], fallback: '')
         : '';
     final modifiedStr = sec['updated_at'] != null
-        ? DateFormat('dd MMM yyyy, hh:mm a')
-            .format(DateTime.parse(sec['updated_at']).toLocal())
+        ? DateFormatter.formatDateTime(sec['updated_at'], fallback: '')
         : '';
     final rotationStr = sec['next_rotation'] != null
-        ? DateFormat('dd MMM yyyy, hh:mm a')
-            .format(DateTime.parse(sec['next_rotation']).toLocal())
+        ? DateFormatter.formatDateTime(sec['next_rotation'], fallback: 'Never')
         : 'Never';
 
     final createdBy = sec['created_by'] ?? 'Super Admin';
@@ -2592,8 +2636,9 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
   }
 
   DataColumn _buildTableHeaderColumn(String label, Color color,
-      {double? width}) {
+      {double? width, void Function(int, bool)? onSort}) {
     return DataColumn(
+      onSort: onSort,
       label: SizedBox(
         width: width,
         child: Text(

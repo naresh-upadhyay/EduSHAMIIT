@@ -93,6 +93,240 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
     return await asyncio.to_thread(_run)
 
 
+WORK_TYPE_XP_DEFAULTS: Dict[str, Dict[str, Any]] = {
+    "TASK": {"rule_code": "WM_TASK_XP", "xp_amount": 20, "category_code": "COLLABORATION", "label": "Task Completed"},
+    "STORY": {"rule_code": "WM_STORY_XP", "xp_amount": 40, "category_code": "COLLABORATION", "label": "Story Delivered"},
+    "BUG": {"rule_code": "WM_BUG_XP", "xp_amount": 30, "category_code": "DIGITAL_INNOVATION", "label": "Bug Resolved"},
+    "EPIC": {"rule_code": "WM_EPIC_XP", "xp_amount": 100, "category_code": "GOALS_OKRS", "label": "Epic Completed"},
+    "HOMEWORK": {"rule_code": "WM_HOMEWORK_XP", "xp_amount": 25, "category_code": "ASSIGNMENTS", "label": "Homework Completed"},
+    "ASSIGNMENT": {"rule_code": "WM_ASSIGNMENT_XP", "xp_amount": 30, "category_code": "ASSIGNMENTS", "label": "Assignment Completed"},
+    "IMPROVEMENT": {"rule_code": "WM_IMPROVEMENT_XP", "xp_amount": 25, "category_code": "DIGITAL_INNOVATION", "label": "Improvement Shipped"},
+    "ISSUE": {"rule_code": "WM_ISSUE_XP", "xp_amount": 20, "category_code": "SERVICE_QUALITY", "label": "Issue Resolved"},
+}
+
+
+async def _get_school_work_xp_defaults(school_id: str) -> Dict[str, Dict[str, Any]]:
+    result: Dict[str, Dict[str, Any]] = {k: dict(v) for k, v in WORK_TYPE_XP_DEFAULTS.items()}
+    try:
+        rows = await exec_sql(
+            """
+            SELECT rule_code, activity_name, activity_category_code, xp_amount, is_active
+            FROM public.xp_rules
+            WHERE school_id = %s::UUID AND rule_code LIKE 'WM_%%_XP';
+            """,
+            (school_id,),
+        )
+        for r in (rows or []):
+            rc = str(r.get("rule_code") or "").upper()
+            for wt, meta in result.items():
+                if meta["rule_code"] == rc:
+                    active = r.get("is_active", True) is not False
+                    meta["xp_amount"] = max(0, int(r.get("xp_amount") or 0)) if active else 0
+                    meta["category_code"] = str(r.get("activity_category_code") or meta["category_code"])
+                    meta["label"] = str(r.get("activity_name") or meta["label"])
+                    meta["is_active"] = active
+    except Exception as e:
+        logger.warning(f"[WorkXP Defaults] Fallback to built-in defaults: {e}")
+    return result
+
+
+async def _resolve_work_item_xp_recipients(wrow: Dict[str, Any], item_id: str) -> List[str]:
+    assignee_rows = await exec_sql(
+        "SELECT user_id FROM public.work_item_assignees WHERE work_item_id = %s::UUID ORDER BY assigned_at ASC;",
+        (item_id,),
+    )
+    recipients: List[str] = []
+    seen = set()
+    for r in (assignee_rows or []):
+        uid = str(r.get("user_id") or "").strip()
+        if uid and uid not in seen:
+            seen.add(uid)
+            recipients.append(uid)
+    # If assigned via ROLE or CLASS_SECTION without explicit rows, resolve active cohort profiles
+    if not recipients:
+        mode = str(wrow.get("assignment_mode") or "INDIVIDUAL").upper()
+        sid = str(wrow.get("school_id") or "")
+        if mode == "ROLE" and wrow.get("target_role"):
+            role_rows = await exec_sql(
+                """
+                SELECT id FROM public.profiles
+                WHERE school_id = %s::UUID
+                  AND LOWER(role) = LOWER(%s)
+                  AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
+                ORDER BY full_name ASC;
+                """,
+                (sid, str(wrow["target_role"]).strip()),
+            )
+            for rr in (role_rows or []):
+                uid = str(rr["id"])
+                if uid not in seen:
+                    seen.add(uid)
+                    recipients.append(uid)
+        elif mode == "CLASS_SECTION" and wrow.get("class_id"):
+            target_r = str(wrow.get("target_role") or "student").strip().lower()
+            if target_r == "student":
+                stu_rows = await exec_sql(
+                    """
+                    SELECT DISTINCT sca.student_id AS id
+                    FROM public.student_class_assignments sca
+                    JOIN public.profiles p ON p.id = sca.student_id
+                    WHERE p.school_id = %s::UUID
+                      AND sca.class_id = %s::UUID
+                      AND (%s::UUID IS NULL OR sca.section_id = %s::UUID)
+                      AND UPPER(COALESCE(sca.status, 'ACTIVE')) = 'ACTIVE';
+                    """,
+                    (sid, str(wrow["class_id"]), safe_uuid(wrow.get("section_id")), safe_uuid(wrow.get("section_id"))),
+                )
+                for sr in (stu_rows or []):
+                    uid = str(sr["id"])
+                    if uid not in seen:
+                        seen.add(uid)
+                        recipients.append(uid)
+    return recipients
+
+
+async def _disburse_work_item_xp(sid: str, item_id: str, actor_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    """
+    When a work item reaches a completed state (DONE/COMPLETED/RESOLVED), evenly split
+    its xp_reward pool across all assigned members and disburse XP idempotently.
+    """
+    try:
+        from app.services.xp_engine import award_xp_event
+
+        item_rows = await exec_sql(
+            """
+            SELECT id, school_id, item_number, title, work_type, assignment_mode,
+                   target_role, class_id, section_id, academic_session, term_code,
+                   COALESCE(xp_reward, 0) AS xp_reward
+            FROM public.work_items
+            WHERE id = %s::UUID AND school_id = %s::UUID;
+            """,
+            (item_id, sid),
+        )
+        if not item_rows:
+            return None
+        wrow = item_rows[0]
+        xp_amt = max(0, int(wrow.get("xp_reward") or 0))
+        if xp_amt <= 0:
+            return {"disbursed": False, "reason": "No XP reward configured", "pool_xp": 0, "recipients_count": 0}
+
+        recipients = await _resolve_work_item_xp_recipients(wrow, item_id)
+        if not recipients:
+            return {"disbursed": False, "reason": "No assignees to disburse XP to", "pool_xp": xp_amt, "recipients_count": 0}
+
+        wtype = str(wrow.get("work_type") or "TASK").strip().upper()
+        defaults = await _get_school_work_xp_defaults(str(wrow["school_id"]))
+        meta = defaults.get(wtype, WORK_TYPE_XP_DEFAULTS["TASK"])
+        cat_code = meta.get("category_code", "COLLABORATION")
+
+        n = len(recipients)
+        per_member = (xp_amt // n) if xp_amt >= n else 1
+        actual_awarded = 0
+        new_awards = 0
+        dup_prevented = 0
+
+        item_code = wrow.get("item_number") or ""
+        title_str = wrow.get("title") or "Work Item"
+        split_note = (
+            f"{per_member} XP equal share of {xp_amt} XP across {n} assignees"
+            if n > 1
+            else f"{per_member} XP reward"
+        )
+        desc = f"Completed {wtype} {item_code}: {title_str} ({split_note})".strip()
+
+        for rid in recipients:
+            tx_res = await award_xp_event(
+                school_id=str(wrow["school_id"]),
+                recipient_id=rid,
+                amount=per_member,
+                source_type="work_item",
+                source_id=item_id,
+                description=desc,
+                rule_code=None,
+                category_code=cat_code,
+                academic_year=wrow.get("academic_session") or "2026-27",
+                term_code=wrow.get("term_code") or "ALL",
+                idempotency_key=f"work_done:{item_id}:{rid}",
+                awarded_by=actor_id,
+            )
+            if isinstance(tx_res, dict) and tx_res.get("success"):
+                if tx_res.get("duplicate_prevented"):
+                    dup_prevented += 1
+                else:
+                    new_awards += 1
+                    actual_awarded += int(tx_res.get("amount") or per_member)
+
+        if new_awards > 0:
+            await exec_sql(
+                """
+                UPDATE public.work_items
+                SET xp_disbursed = TRUE,
+                    xp_disbursed_at = COALESCE(xp_disbursed_at, NOW()),
+                    xp_disbursed_total = COALESCE(xp_disbursed_total, 0) + %s,
+                    xp_disbursed_per_member = %s,
+                    xp_disbursed_count = (
+                        SELECT COUNT(DISTINCT student_id)
+                        FROM public.xp_transactions
+                        WHERE school_id = %s::UUID
+                          AND source_type = 'work_item'
+                          AND source_id = %s::UUID
+                          AND approval_status = 'APPROVED'
+                          AND is_reversed = FALSE
+                          AND amount > 0
+                    ),
+                    updated_at = NOW()
+                WHERE id = %s::UUID;
+                """,
+                (actual_awarded, per_member, str(wrow["school_id"]), item_id, item_id),
+                fetch=False,
+            )
+            await exec_sql(
+                """
+                INSERT INTO public.work_item_activity_logs (
+                    work_item_id, school_id, actor_id, action_type, field_name,
+                    old_value, new_value, message, created_at
+                ) VALUES (
+                    %s::UUID, %s::UUID, %s::UUID, 'XP_DISBURSED', 'xp_reward',
+                    '0', %s, %s, NOW()
+                );
+                """,
+                (
+                    item_id,
+                    str(wrow["school_id"]),
+                    safe_uuid(actor_id),
+                    str(actual_awarded),
+                    f"Disbursed {per_member} XP each to {new_awards} assigned member(s) (Pool: {xp_amt} XP, Total disbursed: {actual_awarded} XP).",
+                ),
+                fetch=False,
+            )
+
+        return {
+            "disbursed": (new_awards > 0 or dup_prevented > 0),
+            "newly_awarded": new_awards > 0,
+            "pool_xp": xp_amt,
+            "per_member_xp": per_member,
+            "recipients_count": n,
+            "awarded_count": new_awards,
+            "already_awarded_count": dup_prevented,
+            "total_awarded_xp": actual_awarded,
+            "category_code": cat_code,
+        }
+    except Exception as ex:
+        logger.error(f"[WorkXP Disburse Error] item={item_id}: {ex}", exc_info=True)
+        return None
+
+
+@router.get("/xp-defaults")
+async def get_work_xp_defaults_endpoint(
+    school_id: Optional[str] = Query(None),
+    current_user: Optional[Dict[str, Any]] = Depends(get_current_user),
+):
+    """Return configured XP reward points and category mapping for every Work Item Type."""
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    defaults = await _get_school_work_xp_defaults(sid)
+    return {"success": True, "defaults": defaults}
+
+
 async def resolve_board_id(board_id: Optional[str], school_id: str) -> Optional[str]:
     """
     Resolves a UUID string (work_boards.id or lookup_values.id), lookup code ('IWB', 'ACB', 'ITB', etc.),
@@ -206,7 +440,7 @@ class CreateWorkItemRequest(BaseModel):
     academic_session: Optional[str] = "2026-27"
     term_code: Optional[str] = None
     counts_toward_result: Optional[bool] = True
-    xp_reward: Optional[int] = 0
+    xp_reward: Optional[int] = None
 
     # Bug specific
     affected_module: Optional[str] = None
@@ -759,7 +993,12 @@ async def reorder_board_card(
             "SELECT public.sp_reorder_kanban(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID) AS result;",
             (sid, clean_board_id, clean_item_id, payload.new_status, payload.new_rank, uid)
         )
-        return rows[0]["result"] if rows else {"success": True}
+        res = rows[0]["result"] if rows else {"success": True}
+        if (payload.new_status or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED"):
+            xp_summary = await _disburse_work_item_xp(sid, clean_item_id, uid)
+            if isinstance(res, dict) and xp_summary is not None:
+                res["xp_disbursement"] = xp_summary
+        return res
     except Exception as e:
         logger.error(f"[Kanban Reorder Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -985,7 +1224,12 @@ async def create_work_item(
                 if is_academic_eval
                 else False
             )
-            clean_xp = max(0, int(payload.xp_reward or 0)) if is_academic_eval else 0
+            wtype_upper = (payload.work_type or "TASK").strip().upper()
+            if payload.xp_reward is None:
+                xp_defs = await _get_school_work_xp_defaults(sid)
+                clean_xp = max(0, int((xp_defs.get(wtype_upper) or {}).get("xp_amount", 20)))
+            else:
+                clean_xp = max(0, int(payload.xp_reward))
             if is_academic_eval:
                 upd_fy_rows = await exec_sql(
                     """
@@ -1010,12 +1254,12 @@ async def create_work_item(
                         subject_id = NULL,
                         max_marks = 0.0,
                         counts_toward_result = FALSE,
-                        xp_reward = 0,
+                        xp_reward = %s,
                         updated_at = NOW()
                     WHERE id = %s::UUID
                     RETURNING academic_session;
                     """,
-                    (clean_ay, safe_uuid(new_id)),
+                    (clean_ay, clean_xp, safe_uuid(new_id)),
                     fetch=True,
                 )
                 res["subject_id"] = None
@@ -1025,6 +1269,10 @@ async def create_work_item(
             res["term_code"] = None
             res["counts_toward_result"] = clean_counts
             res["xp_reward"] = clean_xp
+            if (payload.status or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED"):
+                xp_summary = await _disburse_work_item_xp(sid, str(new_id), uid)
+                if xp_summary is not None:
+                    res["xp_disbursement"] = xp_summary
         return res
     except Exception as e:
         logger.error(f"[Create Work Item Error]: {e}", exc_info=True)
@@ -1068,7 +1316,8 @@ async def update_work_item(
             payload_dict["subject_name"] = None
             payload_dict["max_marks"] = 0.0
             payload_dict["counts_toward_result"] = False
-            payload_dict["xp_reward"] = 0
+        if "xp_reward" in payload_dict and payload_dict["xp_reward"] is not None:
+            payload_dict["xp_reward"] = max(0, int(payload_dict["xp_reward"]))
         if "board_id" in payload_dict and payload_dict["board_id"]:
             resolved_bid = await resolve_board_id(payload_dict["board_id"], sid)
             if resolved_bid:
@@ -1089,7 +1338,6 @@ async def update_work_item(
                 SET subject_id = NULL,
                     max_marks = 0.0,
                     counts_toward_result = FALSE,
-                    xp_reward = 0,
                     updated_at = NOW()
                 WHERE id = %s::UUID;
                 """,
@@ -1103,7 +1351,6 @@ async def update_work_item(
                 detail["subject_name"] = None
                 detail["max_marks"] = 0.0
                 detail["counts_toward_result"] = False
-                detail["xp_reward"] = 0
             if payload.team_id is not None or payload.team_name is not None:
                 t_id = safe_uuid(payload.team_id)
                 t_name = payload.team_name
@@ -1134,6 +1381,10 @@ async def update_work_item(
                 if isinstance(detail, dict):
                     detail["team_id"] = str(t_id) if t_id else None
                     detail["team_name"] = t_name
+            if (payload_dict.get("status") or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED") and clean_item_id:
+                xp_summary = await _disburse_work_item_xp(sid, clean_item_id, uid)
+                if isinstance(detail, dict) and xp_summary is not None:
+                    detail["xp_disbursement"] = xp_summary
             return {"success": True, "item": detail, **detail}
         if payload.team_id is not None or payload.team_name is not None:
             t_id = safe_uuid(payload.team_id)
@@ -1474,50 +1725,12 @@ async def transition_work_item(
             "SELECT public.sp_transition_work_item_status(%s::UUID, %s, %s::UUID, %s) AS result;",
             (clean_item_id, payload.new_status, uid, payload.notes)
         )
-        if (payload.new_status or "").upper() in ("DONE", "COMPLETED", "RESOLVED"):
-            try:
-                from app.services.xp_engine import award_xp_event
-                item_rows = await exec_sql(
-                    """
-                    SELECT school_id, title, assignee_id, work_type, academic_session,
-                           term_code, counts_toward_result, COALESCE(xp_reward, 0) AS xp_reward
-                    FROM public.work_items WHERE id = %s::UUID;
-                    """,
-                    (item_id,),
-                )
-                if item_rows:
-                    wrow = item_rows[0]
-                    xp_amt = int(wrow.get("xp_reward") or 0)
-                    assignee_rows = await exec_sql(
-                        "SELECT user_id FROM public.work_item_assignees WHERE work_item_id = %s::UUID;",
-                        (item_id,),
-                    )
-                    recipients = {str(r["user_id"]) for r in (assignee_rows or []) if r.get("user_id")}
-                    if wrow.get("assignee_id"):
-                        recipients.add(str(wrow["assignee_id"]))
-                    rule_code = (
-                        None if xp_amt > 0
-                        else ("STD_HOMEWORK_ON_TIME" if str(wrow.get("work_type") or "").upper() in ("HOMEWORK", "ASSIGNMENT", "CLASSWORK") else "STF_TASK_RESOLVED")
-                    )
-                    for rid in recipients:
-                        if xp_amt <= 0 and wrow.get("counts_toward_result") is False:
-                            continue
-                        await award_xp_event(
-                            school_id=str(wrow["school_id"]),
-                            recipient_id=rid,
-                            amount=(xp_amt if xp_amt > 0 else None),
-                            source_type="work_item",
-                            source_id=item_id,
-                            description=f"Completed {wrow.get('work_type', 'Work Item')}: {wrow.get('title', 'Work Item')}",
-                            rule_code=rule_code,
-                            academic_year=wrow.get("academic_session") or "2026-27",
-                            term_code=wrow.get("term_code") or "ALL",
-                            idempotency_key=f"work_done:{item_id}:{rid}",
-                            awarded_by=uid,
-                        )
-            except Exception:
-                pass
-        return rows[0]["result"] if rows else {"success": True}
+        res = rows[0]["result"] if rows else {"success": True}
+        if (payload.new_status or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED"):
+            xp_summary = await _disburse_work_item_xp(sid, item_id, uid)
+            if isinstance(res, dict) and xp_summary is not None:
+                res["xp_disbursement"] = xp_summary
+        return res
     except Exception as e:
         logger.error(f"[Transition Status Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1813,6 +2026,9 @@ async def bulk_delete_work_items(
 async def list_sprints(
     board_id: Optional[str] = Query(None),
     school_id: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query("sprint_number"),
+    sort_dir: str = Query("ASC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List all sprints for board/school."""
@@ -1820,11 +2036,27 @@ async def list_sprints(
     clean_board_id = await resolve_board_id(board_id, sid)
     uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, "get")) else None
     is_restricted = _is_restricted_work_user(current_user)
+    eff_dir = "DESC" if (sort_order or sort_dir or "ASC").strip().upper() == "DESC" else "ASC"
+    sb = (sort_by or "sprint_number").strip().lower()
+    sort_cols = {
+        "sprintnumber": "s.sprint_number",
+        "sprint_number": "s.sprint_number",
+        "name": "LOWER(COALESCE(s.team_name, s.name, ''))",
+        "team": "LOWER(COALESCE(s.team_name, ''))",
+        "status": "LOWER(COALESCE(s.status, ''))",
+        "startdate": "s.start_date",
+        "start_date": "s.start_date",
+        "totalitems": "COALESCE(COUNT(DISTINCT w.id), 0)",
+        "total_items": "COALESCE(COUNT(DISTINCT w.id), 0)",
+        "capacity": "COALESCE(s.capacity_hours, 0)",
+        "capacity_hours": "COALESCE(s.capacity_hours, 0)",
+    }
+    order_expr = sort_cols.get(sb, "s.sprint_number")
     try:
         rows = await exec_sql(
-            """
-            SELECT s.id, s.name, s.sprint_number, s.goal, s.status, s.team_id,
-                   COALESCE(s.team_name, t.name, 'All Teams') AS team_name,
+            f"""
+            SELECT s.id, s.name, s.sprint_number, s.goal, s.status, NULL::UUID AS team_id,
+                   COALESCE(s.team_name, 'All Teams') AS team_name,
                    to_char(s.start_date, 'Mon DD, YYYY') AS start_date_fmt,
                    to_char(s.end_date, 'Mon DD, YYYY') AS end_date_fmt,
                    s.start_date, s.end_date, s.capacity_hours, s.total_points,
@@ -1833,7 +2065,6 @@ async def list_sprints(
                    COALESCE(COUNT(DISTINCT w.id), 0) AS total_items,
                    COALESCE(COUNT(DISTINCT CASE WHEN UPPER(w.status) IN ('COMPLETED', 'RESOLVED', 'CLOSED', 'DONE') THEN w.id END), 0) AS completed_items
             FROM public.work_sprints s
-            LEFT JOIN public.work_teams t ON t.id = s.team_id
             LEFT JOIN public.work_items w ON w.sprint_id = s.id
               AND COALESCE(w.is_archived, FALSE) = FALSE
               AND w.deleted_at IS NULL
@@ -1841,9 +2072,9 @@ async def list_sprints(
             WHERE s.school_id = %s::UUID
               AND COALESCE(s.is_archived, FALSE) = FALSE
               AND ( %s::UUID IS NULL OR s.board_id = %s::UUID )
-            GROUP BY s.id, t.name
+            GROUP BY s.id
             HAVING (NOT %s OR COUNT(DISTINCT w.id) > 0)
-            ORDER BY s.sprint_number ASC, s.start_date ASC;
+            ORDER BY {order_expr} {eff_dir} NULLS LAST, s.sprint_number ASC, s.id ASC;
             """,
             (is_restricted, sid, uid, sid, clean_board_id, clean_board_id, is_restricted)
         )
@@ -1936,12 +2167,12 @@ async def create_sprint(
             """
             INSERT INTO public.work_sprints (
                 id, school_id, board_id, name, sprint_number, goal, start_date, end_date, capacity_hours,
-                capacity_unit, working_days, working_hours_per_day, team_id, team_name, owner_id, status
-            ) VALUES (%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s::UUID, %s, %s::UUID, %s);
+                capacity_unit, working_days, working_hours_per_day, team_name, owner_id, status
+            ) VALUES (%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s, %s::UUID, %s);
             """,
             (sprint_id, sid, bid, payload.name, s_num, payload.goal, payload.start_date, payload.end_date,
              payload.capacity_hours, payload.capacity_unit or "HOURS", payload.working_days or 10,
-             payload.working_hours_per_day or 8.0, clean_team_id, team_name, uid or payload.owner_id, sprint_status),
+             payload.working_hours_per_day or 8.0, team_name, uid or payload.owner_id, sprint_status),
             fetch=False
         )
         return {"success": True, "sprint_id": sprint_id, "name": payload.name, "status": sprint_status}
@@ -1985,7 +2216,6 @@ async def update_sprint(
                 end_date = COALESCE(%s::DATE, end_date),
                 capacity_hours = COALESCE(%s, capacity_hours),
                 working_days = COALESCE(%s, working_days),
-                team_id = COALESCE(%s::UUID, team_id),
                 team_name = COALESCE(%s, team_name),
                 owner_id = COALESCE(%s::UUID, owner_id),
                 status = COALESCE(UPPER(%s), status),
@@ -1994,7 +2224,7 @@ async def update_sprint(
             WHERE id = %s::UUID AND school_id = %s::UUID;
             """,
             (payload.name, payload.goal, payload.start_date, payload.end_date,
-             payload.capacity_hours, payload.working_days, clean_team_id, team_name,
+             payload.capacity_hours, payload.working_days, team_name,
              clean_owner_id, payload.status, payload.capacity_unit, clean_sprint_id, sid),
             fetch=False
         )

@@ -67,6 +67,22 @@ class _LmsTeacherStudioScreenState extends State<LmsTeacherStudioScreen> {
     _loadStudio();
   }
 
+  @override
+  void didUpdateWidget(covariant LmsTeacherStudioScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialMainTab != oldWidget.initialMainTab ||
+        widget.initialContentSubView != oldWidget.initialContentSubView ||
+        widget.initialHubMode != oldWidget.initialHubMode ||
+        widget.initialReportKind != oldWidget.initialReportKind) {
+      setState(() {
+        _activeMainTab = widget.initialMainTab;
+        _contentSubView = widget.initialContentSubView;
+        _hubMode = widget.initialHubMode;
+        _activeReportKind = widget.initialReportKind;
+      });
+    }
+  }
+
   Future<void> _loadStudio() async {
     setState(() {
       _loading = true;

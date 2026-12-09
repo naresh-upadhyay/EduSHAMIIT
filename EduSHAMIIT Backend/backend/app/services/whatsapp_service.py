@@ -5,8 +5,13 @@ import os
 async def send_whatsapp_message(phone: str, message: str) -> dict:
     """Send a WhatsApp message via Gupshup API."""
     try:
-        api_key = os.getenv("WHATSAPP_API_KEY", "placeholder_whatsapp_key")
-        source_number = os.getenv("WHATSAPP_NUMBER", "917000000000")
+        api_key = os.getenv("WHATSAPP_API_KEY", "").strip()
+        source_number = os.getenv("WHATSAPP_NUMBER", "").strip()
+        if not api_key or api_key == "placeholder_whatsapp_key" or not source_number:
+            return {
+                "success": False,
+                "error": "WhatsApp provider is not configured (set WHATSAPP_API_KEY and WHATSAPP_NUMBER)",
+            }
 
         async with httpx.AsyncClient() as client:
             response = await client.post(

@@ -231,7 +231,16 @@ class LiveChatApiService {
   // =========================================================================
   Future<Map<String, dynamic>> fetchAdminLookups() => _api.get('/live-chat/admin/lookups', useCache: false);
   Future<Map<String, dynamic>> fetchActiveRings() => _api.get('/live-chat/admin/active-rings', useCache: false);
-  Future<Map<String, dynamic>> fetchInbox({String tab = 'ALL', String? status, String? priority, String? search, int page = 1, int pageSize = 15}) =>
+  Future<Map<String, dynamic>> fetchInbox({
+    String tab = 'ALL',
+    String? status,
+    String? priority,
+    String? search,
+    int page = 1,
+    int pageSize = 15,
+    String sortBy = 'last_activity_at',
+    bool sortAsc = false,
+  }) =>
       _api.get('/live-chat/admin/conversations', useCache: false, query: {
         'tab': tab,
         if (status != null) 'status': status,
@@ -239,6 +248,9 @@ class LiveChatApiService {
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_dir': sortAsc ? 'ASC' : 'DESC',
+        'sort_order': sortAsc ? 'ASC' : 'DESC',
       });
   Future<Map<String, dynamic>> fetchDetail(String convId) => _api.get('/live-chat/admin/conversations/$convId', useCache: false);
   Future<Map<String, dynamic>> acceptHandover(String convId) => _api.post('/live-chat/admin/conversations/$convId/accept', {});
@@ -258,7 +270,19 @@ class LiveChatApiService {
   Future<Map<String, dynamic>> toggleBlockVisitor(String visitorId, bool blocked) =>
       _api.post('/live-chat/admin/visitors/$visitorId/block', {'is_blocked': blocked});
 
-  Future<Map<String, dynamic>> fetchVisitors() => _api.get('/live-chat/admin/visitors', useCache: false);
+  Future<Map<String, dynamic>> fetchVisitors({
+    String sortBy = 'last_seen_at',
+    bool sortAsc = false,
+  }) =>
+      _api.get(
+        '/live-chat/admin/visitors',
+        useCache: false,
+        query: {
+          'sort_by': sortBy,
+          'sort_dir': sortAsc ? 'ASC' : 'DESC',
+          'sort_order': sortAsc ? 'ASC' : 'DESC',
+        },
+      );
   Future<Map<String, dynamic>> fetchAgentsAndTeams() => _api.get('/live-chat/admin/agents', useCache: false);
   Future<Map<String, dynamic>> saveAgentProfile(String profileId, Map<String, dynamic> payload) =>
       _api.post('/live-chat/admin/agents/$profileId', payload);

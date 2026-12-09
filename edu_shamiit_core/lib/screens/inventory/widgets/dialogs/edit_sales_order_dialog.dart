@@ -7,6 +7,7 @@ import '../../models/inventory_models.dart';
 import '../../providers/inventory_provider.dart';
 import '../../services/inventory_api_service.dart';
 import '../inventory_searchable_dropdown.dart';
+import '../../../../utils/date_formatter.dart';
 
 class EditSalesOrderDialog extends ConsumerStatefulWidget {
   final SalesOrder salesOrder;
@@ -492,7 +493,7 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
-                                            DateFormat('dd MMM yyyy').format(_deliveryDate),
+                                            DateFormatter.formatDate(_deliveryDate),
                                             style: TextStyle(
                                               fontSize: 13.5,
                                               color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
@@ -1018,7 +1019,7 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
             discountAmount: _discountAmount,
             totalAmount: _grandTotal,
             status: _status,
-            deliveryDate: DateFormat('dd MMM yyyy').format(_deliveryDate),
+            deliveryDate: DateFormatter.formatDate(_deliveryDate),
             deliveryDateRaw: _deliveryDate.toIso8601String().split('T')[0],
             notes: _notesController.text.trim(),
             termsConditions: _termsConditionsController.text.trim(),

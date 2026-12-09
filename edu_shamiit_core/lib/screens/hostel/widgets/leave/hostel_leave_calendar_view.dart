@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../providers/hostel_provider.dart';
 import '../../models/hostel_leave_outing_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 class HostelLeaveCalendarView extends ConsumerStatefulWidget {
   const HostelLeaveCalendarView({super.key});
@@ -404,7 +405,7 @@ class _HostelLeaveCalendarViewState
                         size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
-                      'Movements for ${DateFormat('EEEE, dd MMMM yyyy').format(_selectedDate!)}',
+                      'Movements for ${DateFormatter.formatDateWithWeekday(_selectedDate!, shortWeekday: false)}',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,

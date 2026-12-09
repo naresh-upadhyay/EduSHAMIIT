@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../models/notice_models.dart';
 import '../providers/notice_provider.dart';
 import 'dialogs/create_edit_notice_dialog.dart';
 import 'dialogs/notice_detail_dialog.dart';
 import 'dialogs/notice_acknowledgements_dialog.dart';
+import '../../../utils/date_formatter.dart';
 
 class NoticeTableView extends ConsumerWidget {
   final List<NoticeModel> notices;
@@ -134,7 +134,6 @@ class NoticeTableView extends ConsumerWidget {
     final state = ref.watch(noticeProvider);
     final notifier = ref.read(noticeProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final df = DateFormat('dd MMM yyyy, hh:mm a');
 
     final allSelected = notices.isNotEmpty &&
         notices.every((n) => state.selectedNoticeIds.contains(n.id));
@@ -799,8 +798,7 @@ class NoticeTableView extends ConsumerWidget {
                                           children: [
                                             if (notice.publishedAt != null)
                                               Text(
-                                                df.format(notice.publishedAt!
-                                                    .toLocal()),
+                                                DateFormatter.formatDateTime(notice.publishedAt!),
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w600,
@@ -813,7 +811,7 @@ class NoticeTableView extends ConsumerWidget {
                                               )
                                             else if (notice.scheduledAt != null)
                                               Text(
-                                                'Sched: ${df.format(notice.scheduledAt!.toLocal())}',
+                                                'Sched: ${DateFormatter.formatDateTime(notice.scheduledAt!)}',
                                                 style: const TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w600,
@@ -824,7 +822,7 @@ class NoticeTableView extends ConsumerWidget {
                                               )
                                             else
                                               Text(
-                                                'Created: ${df.format(notice.createdAt.toLocal())}',
+                                                'Created: ${DateFormatter.formatDateTime(notice.createdAt)}',
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   color: isDark

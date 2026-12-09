@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import '../providers/support_session_provider.dart';
+import '../utils/date_formatter.dart';
 
 /// Persistent, non-dismissible warning banner shown across the entire School ERP
 /// whenever a Platform Support / Platform Owner session is active.
@@ -22,10 +22,10 @@ class SupportSessionBanner extends ConsumerWidget {
     if (!sess.isActive) return const SizedBox.shrink();
 
     final startStr = sess.startedAt != null
-        ? DateFormat('HH:mm').format(sess.startedAt!.toLocal())
+        ? DateFormatter.formatTime(sess.startedAt!)
         : '--';
     final expStr = sess.expiresAt != null
-        ? DateFormat('HH:mm').format(sess.expiresAt!.toLocal())
+        ? DateFormatter.formatTime(sess.expiresAt!)
         : '--';
 
     return Material(

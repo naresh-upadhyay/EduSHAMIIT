@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../models/calendar_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CalendarMonthView extends StatelessWidget {
   final DateTime selectedDate;
@@ -172,7 +172,7 @@ class CalendarMonthView extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    '${DateFormat('hh:mm').format(event.startTime)} ${event.title}',
+                                    '${DateFormatter.formatTime(event.startTime)} ${event.title}',
                                     style: TextStyle(
                                       fontSize: (10 * ts).roundToDouble(),
                                       fontWeight: FontWeight.w700,

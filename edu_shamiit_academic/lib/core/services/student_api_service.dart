@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
-import 'package:edu_shamiit_academic/core/services/mock_data_service.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 
 /// Student API service for communicating with FastAPI backend
@@ -48,12 +47,11 @@ class StudentApiService {
         final data = decoded.containsKey('data') ? decoded['data'] : decoded;
         return StudentProfile.fromJson(data);
       } else {
-        // Fallback to mock data when API fails
-        return StudentProfile.fromJson(MockDataService().getStudentProfile());
+        throw ApiException('Failed to load profile: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return StudentProfile.fromJson(MockDataService().getStudentProfile());
+      if (e is ApiException) rethrow;
+      throw ApiException('Get profile failed: $e');
     }
   }
 
@@ -102,12 +100,12 @@ class StudentApiService {
         final data = decoded.containsKey('data') ? decoded['data'] : decoded;
         return AttendanceSummary.fromJson(data);
       } else {
-        // Fallback to mock data when API fails
-        return AttendanceSummary.fromJson(MockDataService().getAttendanceSummary());
+        throw ApiException(
+            'Failed to load attendance summary: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return AttendanceSummary.fromJson(MockDataService().getAttendanceSummary());
+      if (e is ApiException) rethrow;
+      throw ApiException('Get attendance summary failed: $e');
     }
   }
 
@@ -141,16 +139,12 @@ class StudentApiService {
             .map((e) => AttendanceRecord.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getAttendanceRecords())
-            .map((e) => AttendanceRecord.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load attendance records: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getAttendanceRecords())
-          .map((e) => AttendanceRecord.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get attendance records failed: $e');
     }
   }
 
@@ -187,16 +181,12 @@ class StudentApiService {
             .map((e) => HomeworkAssignment.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getHomeworkAssignments())
-            .map((e) => HomeworkAssignment.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load homework assignments: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getHomeworkAssignments())
-          .map((e) => HomeworkAssignment.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get homework assignments failed: $e');
     }
   }
 
@@ -250,16 +240,12 @@ class StudentApiService {
             .map((e) => ExamSchedule.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getUpcomingExams())
-            .map((e) => ExamSchedule.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load upcoming exams: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getUpcomingExams())
-          .map((e) => ExamSchedule.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get upcoming exams failed: $e');
     }
   }
 
@@ -319,16 +305,12 @@ class StudentApiService {
             .map((e) => ExamResult.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getExamResults())
-            .map((e) => ExamResult.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load exam results: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getExamResults())
-          .map((e) => ExamResult.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get exam results failed: $e');
     }
   }
 
@@ -621,16 +603,11 @@ class StudentApiService {
             .map((e) => FeeRecord.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getFeeRecords())
-            .map((e) => FeeRecord.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException('Failed to load fee records: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getFeeRecords())
-          .map((e) => FeeRecord.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get fee records failed: $e');
     }
   }
 
@@ -806,16 +783,11 @@ class StudentApiService {
             .map((e) => TimetablePeriod.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getTimetable())
-            .map((e) => TimetablePeriod.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException('Failed to load timetable: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getTimetable())
-          .map((e) => TimetablePeriod.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get timetable failed: $e');
     }
   }
 
@@ -896,16 +868,12 @@ class StudentApiService {
             .map((e) => StudentLiveClass.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getLiveClasses())
-            .map((e) => StudentLiveClass.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load live classes: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getLiveClasses())
-          .map((e) => StudentLiveClass.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get live classes failed: $e');
     }
   }
 
@@ -976,16 +944,11 @@ class StudentApiService {
             .map((e) => Notice.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getNotices())
-            .map((e) => Notice.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException('Failed to load notices: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getNotices())
-          .map((e) => Notice.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get notices failed: $e');
     }
   }
 
@@ -1038,16 +1001,12 @@ class StudentApiService {
             .map((e) => StudentNotification.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getNotifications())
-            .map((e) => StudentNotification.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load notifications: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getNotifications())
-          .map((e) => StudentNotification.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get notifications failed: $e');
     }
   }
 
@@ -1117,16 +1076,12 @@ class StudentApiService {
             .map((e) => Achievement.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getAchievements())
-            .map((e) => Achievement.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load achievements: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getAchievements())
-          .map((e) => Achievement.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get achievements failed: $e');
     }
   }
 
@@ -1265,18 +1220,12 @@ class StudentApiService {
                 StudentLeaveApplication.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getLeaveApplications())
-            .map((e) =>
-                StudentLeaveApplication.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load leave applications: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getLeaveApplications())
-          .map((e) =>
-              StudentLeaveApplication.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get leave applications failed: $e');
     }
   }
 
@@ -1343,16 +1292,12 @@ class StudentApiService {
             .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getLibraryBooks())
-            .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load library books: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getLibraryBooks())
-          .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get library books failed: $e');
     }
   }
 
@@ -1377,16 +1322,12 @@ class StudentApiService {
             .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getIssuedBooks())
-            .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load issued books: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getIssuedBooks())
-          .map((e) => LibraryBook.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get issued books failed: $e');
     }
   }
 
@@ -1421,16 +1362,11 @@ class StudentApiService {
             .map((e) => Course.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getCourses())
-            .map((e) => Course.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException('Failed to load courses: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getCourses())
-          .map((e) => Course.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get courses failed: $e');
     }
   }
 
@@ -1469,16 +1405,11 @@ class StudentApiService {
             .map((e) => Message.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getMessages())
-            .map((e) => Message.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException('Failed to load messages: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getMessages())
-          .map((e) => Message.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get messages failed: $e');
     }
   }
 
@@ -1881,18 +1812,12 @@ class StudentApiService {
                 (e) => PerformanceAnalytics.fromJson(e as Map<String, dynamic>))
             .toList();
       } else {
-        // Fallback to mock data when API fails
-        return (MockDataService().getPerformanceAnalytics())
-            .map(
-                (e) => PerformanceAnalytics.fromJson(e as Map<String, dynamic>))
-            .toList();
+        throw ApiException(
+            'Failed to load performance analytics: ${response.statusCode}');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return (MockDataService().getPerformanceAnalytics())
-          .map(
-              (e) => PerformanceAnalytics.fromJson(e as Map<String, dynamic>))
-          .toList();
+      if (e is ApiException) rethrow;
+      throw ApiException('Get performance analytics failed: $e');
     }
   }
 

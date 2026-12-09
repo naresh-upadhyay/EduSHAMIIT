@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/utils/js_helper.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class StaffPayslipDialog extends StatelessWidget {
   final Map<String, dynamic> payslip;
@@ -47,8 +48,9 @@ class StaffPayslipDialog extends StatelessWidget {
         'Direct Bank Transfer (NEFT/RTGS)';
     final txnRef =
         payslip['transaction_reference']?.toString() ?? 'UTR-AUTO-DISBURSED';
-    final pDate = payslip['payment_date']?.toString().split('T')[0] ??
-        DateFormat('dd-MM-yyyy').format(DateTime.now());
+    final pDate = payslip['payment_date'] != null
+        ? DateFormatter.formatDate(payslip['payment_date'])
+        : DateFormatter.formatDate(DateTime.now());
     final bankName = payslip['bank_name']?.toString() ?? 'State Bank of India';
     final accNum = payslip['account_number']?.toString() ?? '•••• •••• 0400';
     final ifsc = payslip['ifsc_code']?.toString() ?? 'SBIN0001234';

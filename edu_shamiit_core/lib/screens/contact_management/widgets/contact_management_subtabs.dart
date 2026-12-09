@@ -841,7 +841,7 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
     final fields = Map<String, dynamic>.from((_draft['fields'] as Map?) ?? {});
-    final previewWidth = _viewport == 'MOBILE' ? 420.0 : (_viewport == 'TABLET' ? 760.0 : double.infinity);
+    final targetPreviewWidth = _viewport == 'MOBILE' ? 390.0 : (_viewport == 'TABLET' ? 760.0 : double.infinity);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -894,8 +894,16 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
                 final f = Map<String, dynamic>.from((fields[k] as Map?) ?? {'visible': true, 'required': false, 'label': k});
                 return Row(
                   children: [
-                    Expanded(child: Text(f['label']?.toString() ?? k, style: const TextStyle(fontSize: 12))),
+                    Expanded(
+                      child: Text(
+                        f['label']?.toString() ?? k,
+                        style: const TextStyle(fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     Checkbox(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       value: f['visible'] != false,
                       onChanged: (v) {
                         setState(() {
@@ -905,8 +913,12 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
                         });
                       },
                     ),
+                    const SizedBox(width: 2),
                     const Text('Vis', style: TextStyle(fontSize: 10.5)),
+                    const SizedBox(width: 6),
                     Checkbox(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       value: f['required'] == true,
                       onChanged: (v) {
                         setState(() {
@@ -916,6 +928,7 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
                         });
                       },
                     ),
+                    const SizedBox(width: 2),
                     const Text('Req', style: TextStyle(fontSize: 10.5)),
                   ],
                 );
@@ -966,7 +979,7 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
                         onSelectionChanged: (s) => setState(() => _viewport = s.first),
                       ),
                       OutlinedButton.icon(
-                        onPressed: () => context.go('/contact'),
+                        onPressed: () => context.push('/contact'),
                         icon: const Icon(Icons.open_in_new, size: 15),
                         label: const Text('Open /contact'),
                       ),
@@ -975,22 +988,41 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
                 ],
               ),
               const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  width: previewWidth,
-                  height: 680,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.indigo.withValues(alpha: 0.3), width: 2),
-                  ),
-                  child: SingleChildScrollView(
-                    child: SharedContactUsScreen(
-                      previewMode: true,
-                      overrideConfig: Map<String, dynamic>.from(_draft),
+              LayoutBuilder(
+                builder: (context, previewConstraints) {
+                  final maxPanelW = previewConstraints.maxWidth.isFinite ? previewConstraints.maxWidth : 900.0;
+                  final effectiveWidth = _viewport == 'DESKTOP'
+                      ? maxPanelW
+                      : math.min(targetPreviewWidth, maxPanelW);
+                  final simulateDesktopWidth = _viewport == 'DESKTOP' && maxPanelW < 1040.0;
+                  final innerScreen = SharedContactUsScreen(
+                    previewMode: true,
+                    overrideConfig: Map<String, dynamic>.from(_draft),
+                  );
+                  return Center(
+                    child: Container(
+                      width: effectiveWidth,
+                      height: 680,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(_viewport == 'MOBILE' ? 24 : 14),
+                        border: Border.all(
+                          color: Colors.indigo.withValues(alpha: _viewport == 'MOBILE' ? 0.45 : 0.3),
+                          width: _viewport == 'MOBILE' ? 4 : 2,
+                        ),
+                      ),
+                      child: SingleChildScrollView(
+                        child: simulateDesktopWidth
+                            ? FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.topCenter,
+                                child: SizedBox(width: 1040.0, child: innerScreen),
+                              )
+                            : innerScreen,
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
           ),

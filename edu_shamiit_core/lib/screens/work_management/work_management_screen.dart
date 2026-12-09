@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,6 +45,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
       GlobalKey<WorkSprintsTabViewState>();
   String? _boardTargetSprint;
   String? _boardTargetSprintId;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   String _resolveBasePath() {
     final path = Uri.base.path;
@@ -70,6 +72,23 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshTabOnSwitch(_activeTabIndex);
     });
+    _tabSyncSub = listenTabSyncForPaths(
+      const ['/admin/work', '/platform/work', '/student/homework', '/student/work'],
+      (tab) {
+        if (!mounted) return;
+        final nextIdx = tab.clamp(0, 4);
+        if (nextIdx != _activeTabIndex) {
+          setState(() {
+            _activeTabIndex = nextIdx;
+            _loadedTabs.add(nextIdx);
+            _activeBoardDrawerItem = null;
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _refreshTabOnSwitch(nextIdx);
+          });
+        }
+      },
+    );
   }
 
   @override
@@ -87,6 +106,12 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
         if (mounted) _refreshTabOnSwitch(nextIdx);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   void _navigateToCapacityTab(String teamName, String? sprintId) {

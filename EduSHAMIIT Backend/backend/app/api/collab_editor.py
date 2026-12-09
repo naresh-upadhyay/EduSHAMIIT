@@ -19,7 +19,7 @@ import hashlib
 import asyncio
 import logging
 import urllib.parse
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from typing import Optional, List, Dict, Any, Tuple
 
 try:
@@ -694,7 +694,7 @@ class DocumentCollabRoom:
             "role": user_dict.get("role") or "User",
             "color": self.get_next_color(),
             "cursor": None,
-            "joined_at": datetime.utcnow().isoformat()
+            "joined_at": datetime.now(timezone.utc).isoformat()
         }
         self.users[conn_id] = user_info
         if ws:

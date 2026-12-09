@@ -18,7 +18,7 @@ import csv
 import json
 import uuid
 import logging
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from typing import Optional, List, Dict, Any, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -775,4 +775,4 @@ async def export_hr_overview_csv(
 # ============================================================================
 @router.get("/health", summary="HR Overview Service Health Check")
 async def hr_overview_health():
-    return {"status": "healthy", "service": "HR Overview API", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "healthy", "service": "HR Overview API", "timestamp": datetime.now(timezone.utc).isoformat()}

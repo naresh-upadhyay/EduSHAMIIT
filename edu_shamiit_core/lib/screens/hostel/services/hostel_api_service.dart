@@ -33,6 +33,8 @@ class HostelApiService {
     String academicYear = '2026-27',
     DateTime? startDate,
     DateTime? endDate,
+    String? sortBy,
+    String? sortOrder,
   }) async {
     final query = <String, dynamic>{
       'report_type': reportType,
@@ -43,6 +45,12 @@ class HostelApiService {
     }
     if (endDate != null) {
       query['end_date'] = endDate.toIso8601String().split('T')[0];
+    }
+    if (sortBy != null && sortBy.trim().isNotEmpty) {
+      query['sort_by'] = sortBy.trim();
+    }
+    if (sortOrder != null && sortOrder.trim().isNotEmpty) {
+      query['sort_order'] = sortOrder.trim();
     }
     final res = await _api.get(
       '/hostel/reports',

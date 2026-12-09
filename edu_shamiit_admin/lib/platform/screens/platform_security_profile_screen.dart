@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import '../platform_providers.dart';
 import '../platform_widgets.dart';
@@ -23,6 +24,8 @@ class _PlatformSecurityProfileScreenState
   bool _savingProfile = false;
   Map<String, dynamic> _security = {};
   String? _pendingSecret;
+  String? _pendingOtpauthUri;
+  List<String> _pendingBackupCodes = [];
   final _totpCtrl = TextEditingController();
 
   // Profile form fields
@@ -160,7 +163,15 @@ class _PlatformSecurityProfileScreenState
     try {
       final res = await ApiService().post('/platform/security/mfa/setup', {});
       if (res['success'] == true && res['data'] is Map) {
-        setState(() => _pendingSecret = res['data']['secret']?.toString());
+        final data = Map<String, dynamic>.from(res['data'] as Map);
+        setState(() {
+          _pendingSecret = data['secret']?.toString();
+          _pendingOtpauthUri = (data['otpauth_uri'] ?? data['otpauth_url'])?.toString();
+          _pendingBackupCodes = (data['backup_codes'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              [];
+        });
       }
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
@@ -169,13 +180,75 @@ class _PlatformSecurityProfileScreenState
 
   Future<void> _verifyMfa() async {
     try {
-      await ApiService().post('/platform/security/mfa/verify', {'totp_code': _totpCtrl.text.trim()});
+      final codesToSave = List<String>.from(_pendingBackupCodes);
+      await ApiService().post('/platform/security/mfa/verify', {
+        'totp_code': _totpCtrl.text.trim(),
+        if (codesToSave.isNotEmpty) 'backup_codes': codesToSave,
+      });
       setState(() {
         _pendingSecret = null;
+        _pendingOtpauthUri = null;
+        _pendingBackupCodes = [];
         _totpCtrl.clear();
       });
       await ref.read(platformAuthProvider.notifier).refreshProfile();
-      if (mounted) showPlatformToast(context, 'MFA enabled on your platform account.');
+      if (mounted) {
+        showPlatformToast(context, 'MFA enabled on your platform account.');
+        if (codesToSave.isNotEmpty) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Save Recovery Backup Codes'),
+              content: SizedBox(
+                width: 360,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Store these one-time recovery codes safely in case you lose your authenticator app:',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: codesToSave
+                          .map((c) => Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: SelectableText(
+                                  c,
+                                  style: GoogleFonts.jetBrainsMono(
+                                    color: const Color(0xFF34D399),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton.icon(
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy All'),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: codesToSave.join('\n')));
+                    showPlatformToast(context, 'Backup codes copied.');
+                  },
+                ),
+                ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+              ],
+            ),
+          );
+        }
+      }
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
     }
@@ -495,11 +568,33 @@ class _PlatformSecurityProfileScreenState
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('1. Add this TOTP secret key to Google Authenticator / Authy:', style: TextStyle(fontWeight: FontWeight.w700)),
+                            const Text('1. Scan this QR code in Google Authenticator / Microsoft Authenticator / Authy:', style: TextStyle(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 12),
+                            if ((_pendingOtpauthUri ?? '').isNotEmpty || (_pendingSecret ?? '').isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+                                ),
+                                child: QrImageView(
+                                  data: (_pendingOtpauthUri != null && _pendingOtpauthUri!.isNotEmpty)
+                                      ? _pendingOtpauthUri!
+                                      : _pendingSecret!,
+                                  version: QrVersions.auto,
+                                  size: 168,
+                                  backgroundColor: Colors.white,
+                                ),
+                              ),
+                            const SizedBox(height: 12),
+                            const Text('Or enter this TOTP secret key manually:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                SelectableText(_pendingSecret!, style: GoogleFonts.jetBrainsMono(fontSize: 14, fontWeight: FontWeight.w700, color: cs.primary)),
+                                Flexible(
+                                  child: SelectableText(_pendingSecret!, style: GoogleFonts.jetBrainsMono(fontSize: 14, fontWeight: FontWeight.w700, color: cs.primary)),
+                                ),
                                 IconButton(
                                   icon: const Icon(Icons.copy, size: 18),
                                   onPressed: () {
@@ -510,13 +605,21 @@ class _PlatformSecurityProfileScreenState
                               ],
                             ),
                             const SizedBox(height: 10),
-                            Row(
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 10,
+                              runSpacing: 10,
                               children: [
                                 SizedBox(
-                                  width: 200,
-                                  child: TextField(controller: _totpCtrl, maxLength: 6, decoration: const InputDecoration(labelText: '6-Digit TOTP Code')),
+                                  width: 210,
+                                  child: TextField(
+                                    controller: _totpCtrl,
+                                    maxLength: 6,
+                                    keyboardType: TextInputType.number,
+                                    onSubmitted: (_) => _verifyMfa(),
+                                    decoration: const InputDecoration(counterText: '', labelText: '6-Digit TOTP Code'),
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
                                 PlatformPageHeader.primaryButton(onPressed: _verifyMfa, icon: Icons.verified_user, label: 'Verify & Enable'),
                               ],
                             ),

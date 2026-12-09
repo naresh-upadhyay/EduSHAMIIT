@@ -38,6 +38,12 @@ async def get_platform_infra_overview(
     region: Optional[str] = Query(None),
     stack: Optional[str] = Query(None),
     refresh: bool = Query(False),
+    c_sort_by: Optional[str] = Query(None),
+    c_sort_dir: str = Query("ASC"),
+    ep_sort_by: Optional[str] = Query(None),
+    ep_sort_dir: str = Query("DESC"),
+    inst_sort_by: Optional[str] = Query(None),
+    inst_sort_dir: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.dashboard.read")),
 ):
     return await build_infra_payload(
@@ -46,6 +52,12 @@ async def get_platform_infra_overview(
         region=region,
         stack=stack,
         force_refresh=refresh,
+        c_sort_by=c_sort_by,
+        c_sort_dir=c_sort_dir,
+        ep_sort_by=ep_sort_by,
+        ep_sort_dir=ep_sort_dir,
+        inst_sort_by=inst_sort_by,
+        inst_sort_dir=inst_sort_dir,
     )
 
 
@@ -110,8 +122,12 @@ async def get_platform_api_gateway_overview(
     status: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(15, ge=1, le=200),
+    sort_by: str = Query("requests"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     # Ensure newly added /api/platform prefixes are also cataloged dynamically
     discovered = set()
     for route in request.app.routes:
@@ -124,8 +140,8 @@ async def get_platform_api_gateway_overview(
     # First read current overview
     data = await call_sp(
         "fn_platform_get_api_gateway_overview",
-        "%s, %s, %s, %s::INT, %s::INT",
-        (search, category, status, page, page_size),
+        "%s, %s, %s, %s::INT, %s::INT, %s, %s",
+        (search, category, status, page, page_size, sort_by or "requests", sd),
     ) or {}
     existing = {str(it.get("path_prefix") or "") for it in (data.get("items") or [])}
     missing = [p for p in sorted(discovered) if p and p.startswith("/api/platform") and p not in existing]
@@ -139,8 +155,8 @@ async def get_platform_api_gateway_overview(
             )
         data = await call_sp(
             "fn_platform_get_api_gateway_overview",
-            "%s, %s, %s, %s::INT, %s::INT",
-            (search, category, status, page, page_size),
+            "%s, %s, %s, %s::INT, %s::INT, %s, %s",
+            (search, category, status, page, page_size, sort_by or "requests", sd),
         ) or {}
 
     return {"success": True, "data": data}

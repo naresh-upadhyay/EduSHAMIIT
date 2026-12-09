@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'searchable_reviewer_picker.dart';
 
@@ -1108,7 +1109,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
                     ),
-                    child: Text(_dateFormat.format(_effectiveDate)),
+                    child: Text(DateFormatter.formatDate(_effectiveDate)),
                   ),
                 ),
               ),
@@ -1122,7 +1123,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
                     ),
-                    child: Text(_dateFormat.format(_reviewDate)),
+                    child: Text(DateFormatter.formatDate(_reviewDate)),
                   ),
                 ),
               ),
@@ -1136,7 +1137,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
                     ),
-                    child: Text(_expiryDate != null ? _dateFormat.format(_expiryDate!) : 'No Expiry'),
+                    child: Text(_expiryDate != null ? DateFormatter.formatDate(_expiryDate!) : 'No Expiry'),
                   ),
                 ),
               ),
@@ -1192,16 +1193,18 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
             title: const Text('Require Employee Acknowledgement'),
             subtitle: const Text('Dispatches reading and sign-off requirements to all applicable staff members upon publishing.'),
             value: _ackRequired,
-            activeThumbColor: Theme.of(context).colorScheme.primary,
+            activeThumbColor: Colors.white,
             onChanged: (v) => setState(() => _ackRequired = v),
+            activeTrackColor: Theme.of(context).colorScheme.primary,
           ),
           const Divider(),
           SwitchListTile(
             title: const Text('Mandatory Compliance'),
             subtitle: const Text('Marks this policy as strictly mandatory with tracking against staff compliance records.'),
             value: _ackMandatory,
-            activeThumbColor: Theme.of(context).colorScheme.primary,
+            activeThumbColor: Colors.white,
             onChanged: _ackRequired ? (v) => setState(() => _ackMandatory = v) : null,
+            activeTrackColor: Theme.of(context).colorScheme.primary,
           ),
           const Divider(),
           const SizedBox(height: 12),
@@ -1214,7 +1217,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   suffixIcon: const Icon(Icons.timer_outlined, size: 18),
                 ),
-                child: Text(_dateFormat.format(_ackDeadline)),
+                child: Text(DateFormatter.formatDate(_ackDeadline)),
               ),
             ),
         ],

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'transport_header_and_tabs.dart';
 
 class StudentMyBusTab extends StatelessWidget {
@@ -603,7 +603,7 @@ class StudentMyBusTab extends StatelessWidget {
                           if (pass.expiresAt != null)
                             _PassRow(
                               label: 'Valid Until',
-                              value: DateFormat('dd MMM yyyy, hh:mm a').format(pass.expiresAt!.toLocal()),
+                              value: DateFormatter.formatDateTime(pass.expiresAt!),
                             ),
                         ],
                       ),

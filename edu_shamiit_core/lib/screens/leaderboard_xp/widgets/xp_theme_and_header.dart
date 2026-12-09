@@ -407,10 +407,9 @@ class XpHeaderAndTabs extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (showAllPill) _subPill(c, 'ALL', isMobile ? 'All' : 'All (Institution)', Icons.public_rounded),
+                      if (showAllPill) _subPill(c, 'ALL', isMobile ? 'All' : 'All (Students & Staff)', Icons.groups_rounded),
                       _subPill(c, 'STUDENT', 'Students', Icons.school_rounded),
                       _subPill(c, 'STAFF_ALL', isMobile ? 'Staff' : 'Teachers & Staff', Icons.badge_rounded),
-                      _subPill(c, 'INSTITUTION', 'Institutions', Icons.domain_rounded),
                     ],
                   ),
                 )
@@ -1365,7 +1364,7 @@ class XpRadarInsightsChart extends StatelessWidget {
               children: [
                 const Icon(Icons.circle, size: 9, color: XpPalette.purple),
                 const SizedBox(width: 5),
-                Text('Institution Avg.', style: TextStyle(fontSize: 10, color: c.textSecondary, fontWeight: FontWeight.w600)),
+                Text('Target Avg.', style: TextStyle(fontSize: 10, color: c.textSecondary, fontWeight: FontWeight.w600)),
               ],
             ),
           ],

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../utils/date_formatter.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 
@@ -751,7 +752,7 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${DateFormat('dd MMM').format(tempStart)} – ${DateFormat('dd MMM yyyy').format(tempEnd)} (${breakdown.totalCalendarDays} Total Days)',
+                                    '${DateFormatter.formatShortDate(tempStart)} – ${DateFormatter.formatDate(tempEnd)} (${breakdown.totalCalendarDays} Total Days)',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
@@ -1437,8 +1438,7 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                                   .primary),
                                           const SizedBox(width: 8),
                                           Text(
-                                              DateFormat('dd MMM yyyy')
-                                                  .format(_startDate),
+                                              DateFormatter.formatDate(_startDate),
                                               style: TextStyle(
                                                   fontSize: 12.5,
                                                   color: isDark
@@ -1475,8 +1475,7 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                                   .primary),
                                           const SizedBox(width: 8),
                                           Text(
-                                              DateFormat('dd MMM yyyy')
-                                                  .format(_endDate),
+                                              DateFormatter.formatDate(_endDate),
                                               style: TextStyle(
                                                   fontSize: 12.5,
                                                   color: isDark
@@ -1617,7 +1616,7 @@ class _ApplyLeaveDialogState extends ConsumerState<ApplyLeaveDialog> {
                                     const SizedBox(width: 5),
                                     Expanded(
                                       child: Text(
-                                        '➖ ${breakdown.holidayDaysCount} Day(s) Holiday: ${breakdown.holidays.map((h) => '${h.title} (${DateFormat('dd MMM').format(h.startDate)})').join(', ')} (0 deduction)',
+                                        '➖ ${breakdown.holidayDaysCount} Day(s) Holiday: ${breakdown.holidays.map((h) => '${h.title} (${DateFormatter.formatShortDate(h.startDate)})').join(', ')} (0 deduction)',
                                         style: const TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
@@ -2266,7 +2265,7 @@ class _PermissionRequestDialogState
                                 const Icon(Icons.calendar_today,
                                     size: 16, color: Color(0xFF06B6D4)),
                                 const SizedBox(width: 8),
-                                Text(DateFormat('dd MMM yyyy').format(_date),
+                                Text(DateFormatter.formatDate(_date),
                                     style: const TextStyle(fontSize: 13)),
                               ],
                             ),
@@ -2579,7 +2578,7 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                           ),
                         ),
                         Text(
-                          'Applied on ${DateFormat('dd MMM yyyy, hh:mm a').format(req.appliedAt)}',
+                          'Applied on ${DateFormatter.formatDateTime(req.appliedAt)}',
                           style: TextStyle(
                               fontSize: 11.5,
                               color: isDark
@@ -2687,11 +2686,11 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                         highlightColor: req.leaveTypeColor),
                     _buildInfoRow(
                         'From Date',
-                        DateFormat('dd MMM yyyy (EEEE)').format(req.startDate),
+                        DateFormatter.formatDateWithWeekday(req.startDate, shortWeekday: false),
                         isDark),
                     _buildInfoRow(
                         'To Date',
-                        DateFormat('dd MMM yyyy (EEEE)').format(req.endDate),
+                        DateFormatter.formatDateWithWeekday(req.endDate, shortWeekday: false),
                         isDark),
                     _buildInfoRow(
                         'Duration',
@@ -2834,7 +2833,7 @@ class _LeaveDetailDrawerState extends ConsumerState<LeaveDetailDrawer> {
                       stageNumber: 1,
                       title: 'Application Submitted',
                       subtitle:
-                          'By ${req.applicantName} on ${DateFormat('dd MMM yyyy').format(req.appliedAt)}',
+                          'By ${req.applicantName} on ${DateFormatter.formatDate(req.appliedAt)}',
                       isCompleted: true,
                       isDark: isDark,
                     ),
@@ -3215,7 +3214,7 @@ class _PermissionDetailDrawerState
                           ),
                         ),
                         Text(
-                          'Requested on ${DateFormat('dd MMM yyyy, hh:mm a').format(perm.createdAt)}',
+                          'Requested on ${DateFormatter.formatDateTime(perm.createdAt)}',
                           style: TextStyle(
                               fontSize: 11.5,
                               color: isDark
@@ -3319,8 +3318,7 @@ class _PermissionDetailDrawerState
                         highlightColor: permColor),
                     _buildInfoRow(
                         'Date',
-                        DateFormat('dd MMM yyyy (EEEE)')
-                            .format(perm.permissionDate),
+                        DateFormatter.formatDateWithWeekday(perm.permissionDate, shortWeekday: false),
                         isDark),
                     _buildInfoRow(
                         'Time Range',
@@ -3409,7 +3407,7 @@ class _PermissionDetailDrawerState
                       stageNumber: 1,
                       title: 'Permission Requested',
                       subtitle:
-                          'By ${perm.applicantName} on ${DateFormat('dd MMM yyyy').format(perm.createdAt)}',
+                          'By ${perm.applicantName} on ${DateFormatter.formatDate(perm.createdAt)}',
                       isCompleted: true,
                       isDark: isDark,
                     ),
@@ -4309,7 +4307,7 @@ class _LeaveTypeDialogState extends ConsumerState<LeaveTypeDialog> {
                                     const SizedBox(width: 6),
                                     Switch(
                                       value: _allRolesSelected,
-                                      activeThumbColor: const Color(0xFF8B5CF6),
+                                      activeThumbColor: Colors.white,
                                       onChanged: (v) {
                                         setState(() {
                                           _allRolesSelected = v;
@@ -4318,6 +4316,7 @@ class _LeaveTypeDialogState extends ConsumerState<LeaveTypeDialog> {
                                           }
                                         });
                                       },
+                                      activeTrackColor: const Color(0xFF8B5CF6),
                                     ),
                                   ],
                                 ),
@@ -4845,7 +4844,7 @@ class _LeaveCalendarViewDialogState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Leaves on ${DateFormat("dd MMMM yyyy").format(targetDate)}',
+                          'Leaves on ${DateFormatter.formatFullDate(targetDate)}',
                           style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,

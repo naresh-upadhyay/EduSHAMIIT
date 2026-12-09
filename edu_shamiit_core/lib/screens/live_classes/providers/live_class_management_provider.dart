@@ -360,6 +360,7 @@ class LiveClassState {
     bool clearSelectedMyClass = false,
     bool clearConductSession = false,
     bool clearJoinActiveSession = false,
+    bool clearCurrentConductSessionId = false,
   }) {
     final nextJoinConduct = clearJoinActiveSession && (joinConductData != null || this.joinConductData != null)
         ? (() {
@@ -443,7 +444,7 @@ class LiveClassState {
       joinOptionScreenShare: joinOptionScreenShare ?? this.joinOptionScreenShare,
       joinOptionHandRaised: joinOptionHandRaised ?? this.joinOptionHandRaised,
       conductSessionData: clearConductSession ? null : (conductSessionData ?? this.conductSessionData),
-      currentConductSessionId: clearConductSession ? null : (currentConductSessionId ?? this.currentConductSessionId),
+      currentConductSessionId: (clearConductSession || clearCurrentConductSessionId) ? null : (currentConductSessionId ?? this.currentConductSessionId),
       isConductLoading: isConductLoading ?? this.isConductLoading,
       conductErrorMessage: conductErrorMessage,
       isWhiteboardActive: isWhiteboardActive ?? this.isWhiteboardActive,
@@ -486,7 +487,13 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
       if (firstMyClass != null) {
         initialDetails = await _api.fetchSessionDetails(firstMyClass.id);
       }
-      final conductData = await _api.fetchConductSessionData(firstMyClass?.id);
+      final conductData = await _api.fetchConductSessionData(
+        (firstMyClass != null &&
+                (firstMyClass.status.toLowerCase() == 'live' ||
+                    firstMyClass.status.toLowerCase() == 'ongoing'))
+            ? firstMyClass.id
+            : null,
+      );
 
       state = state.copyWith(
         isLoading: false,
@@ -508,7 +515,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
         recentCodes: recentCodes,
         upcomingGuestSessions: upcomingGuestSessions,
         conductSessionData: conductData,
-        currentConductSessionId: conductData?.activeSession.id ?? firstMyClass?.id,
+        currentConductSessionId: conductData?.activeSession?.id ?? firstMyClass?.id,
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
@@ -1113,13 +1120,16 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
 
   /// Instantly activate and prepare a live class session so classroom stage reflects the chosen class immediately.
   Future<void> selectAndActivateLiveClass(MyClassItem item, [MyClassDetails? details]) async {
-    final active = ActiveLiveSession.fromMyClassItem(item, details);
+    final active = ActiveLiveSession.fromMyClassItem(item, details).copyWith(
+      status: 'Live',
+      isLive: true,
+    );
     final fallbackStats = JoinConductKPIs(
       liveNow: 1,
       todaysClasses: state.myClassesTotalCount > 0 ? state.myClassesTotalCount : (state.myClassesList.isNotEmpty ? state.myClassesList.length : 1),
       totalParticipantsLive: item.viewerCount > 0 ? item.viewerCount : 1,
       recordingInProgress: item.recordingEnabled ? 1 : 0,
-      avgClassDurationMin: item.durationMinutes > 0 ? item.durationMinutes : 45,
+      avgClassDurationMin: item.durationMinutes > 0 ? item.durationMinutes : 0,
       classQuality: 'Excellent (98%)',
       systemStatus: 'Online',
     );
@@ -1131,11 +1141,11 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
       questions: const [],
       breakoutRooms: const [],
       engagement: LiveClassEngagementMetrics(
-        overallScore: 92,
-        activeParticipantsPct: 92,
-        interactionPct: 88,
-        pollResponsePct: 95,
-        contentFocusPct: 95,
+        overallScore: 0,
+        activeParticipantsPct: 0,
+        interactionPct: 0,
+        pollResponsePct: 0,
+        contentFocusPct: 0,
       ),
     );
     state = state.copyWith(
@@ -1301,18 +1311,33 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     try {
       final data = await _api.fetchConductSessionData(sessionId);
       if (data != null) {
+        final hasLiveSession = data.activeSession != null &&
+            (data.activeSession!.isLive ||
+                data.activeSession!.status.toLowerCase().trim() == 'live' ||
+                data.activeSession!.status.toLowerCase().trim() == 'ongoing');
         state = state.copyWith(
           conductSessionData: data,
-          currentConductSessionId: data.activeSession.id,
+          currentConductSessionId:
+              hasLiveSession ? data.activeSession?.id : null,
+          clearCurrentConductSessionId: !hasLiveSession,
           isConductLoading: false,
         );
       } else {
-        // Fallback to local session data if available rather than nullifying
+        // Fallback only if a class in local state is genuinely LIVE
         ConductClassSessionData? fallbackData = state.conductSessionData;
         if (fallbackData == null) {
+          final liveFromList = state.myClassesList
+              .where((c) => c.status.toLowerCase() == 'live')
+              .firstOrNull;
+          final selectedLive = (state.selectedMyClass != null &&
+                  state.selectedMyClass!.status.toLowerCase() == 'live')
+              ? state.selectedMyClass
+              : null;
           final targetItem = (sessionId != null && state.myClassesList.isNotEmpty)
-              ? state.myClassesList.where((c) => c.id == sessionId).firstOrNull
-              : (state.selectedMyClass ?? state.myClassesList.where((c) => c.status.toLowerCase() == 'live').firstOrNull);
+              ? state.myClassesList
+                  .where((c) => c.id == sessionId && c.status.toLowerCase() == 'live')
+                  .firstOrNull
+              : (selectedLive ?? liveFromList);
           if (targetItem != null) {
             fallbackData = ConductClassSessionData(
               activeSession: ActiveLiveSession.fromMyClassItem(targetItem, state.selectedMyClassDetails),
@@ -1321,7 +1346,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
                 todaysClasses: state.myClassesTotalCount > 0 ? state.myClassesTotalCount : (state.myClassesList.isNotEmpty ? state.myClassesList.length : 1),
                 totalParticipantsLive: targetItem.viewerCount > 0 ? targetItem.viewerCount : 1,
                 recordingInProgress: targetItem.recordingEnabled ? 1 : 0,
-                avgClassDurationMin: targetItem.durationMinutes > 0 ? targetItem.durationMinutes : 45,
+                avgClassDurationMin: targetItem.durationMinutes > 0 ? targetItem.durationMinutes : 0,
                 classQuality: 'Excellent (98%)',
                 systemStatus: 'Online',
               ),
@@ -1330,20 +1355,20 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
               questions: const [],
               breakoutRooms: const [],
               engagement: LiveClassEngagementMetrics(
-                overallScore: 92,
-                activeParticipantsPct: 92,
-                interactionPct: 88,
-                pollResponsePct: 95,
-                contentFocusPct: 95,
+                overallScore: 0,
+                activeParticipantsPct: 0,
+                interactionPct: 0,
+                pollResponsePct: 0,
+                contentFocusPct: 0,
               ),
             );
           }
         }
         state = state.copyWith(
           conductSessionData: fallbackData,
-          currentConductSessionId: fallbackData?.activeSession.id ?? sessionId,
+          currentConductSessionId: fallbackData?.activeSession?.id ?? sessionId,
           isConductLoading: false,
-          conductErrorMessage: 'Notice: Using offline active session cache',
+          conductErrorMessage: fallbackData != null ? 'Notice: Using offline active session cache' : null,
         );
       }
     } catch (e) {
@@ -1360,7 +1385,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     String? authorRole,
     bool isAnonymous = false,
   }) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) return false;
     final item = await _api.submitQuestion(
       sessId,
@@ -1389,7 +1414,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     String? authorEmail,
     String? authorPhone,
   }) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     final res = await _api.answerQuestion(
       questionId,
       answer,
@@ -1488,20 +1513,10 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
       );
       state = state.copyWith(conductSessionData: updatedData);
     } else {
-      final sess = state.joinDashboard?.activeSession ??
+      final sess = state.trulyLiveSession ??
           (state.selectedMyClass != null
               ? ActiveLiveSession.fromMyClassItem(state.selectedMyClass!, state.selectedMyClassDetails)
-              : ActiveLiveSession.fromJson({
-                  'id': state.currentConductSessionId ?? 'c1000000-0000-0000-0000-000000000014',
-                  'title': 'Class 12 - A : Chemistry',
-                  'class_section': 'Class 12 - A',
-                  'class_name': 'Class 12',
-                  'section_name': 'A',
-                  'subject': 'Chemistry',
-                  'teacher_name': 'Aarav Sharma',
-                  'status': 'LIVE',
-                  'is_live': true,
-                }));
+              : null);
       state = state.copyWith(
         conductSessionData: ConductClassSessionData(
           activeSession: sess,
@@ -1579,7 +1594,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     final targetPollId = pollId ?? state.conductSessionData?.activePoll?.id;
     if (targetPollId == null) return false;
     recordLocalVote(optionId, pollId: targetPollId);
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) return true;
     final ok = await _api.respondToPoll(targetPollId, sessId, optionId);
     if (ok) {
@@ -1591,7 +1606,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   Future<bool> createPoll(Map<String, dynamic> pollData, [String? targetSessionId]) async {
     final sessId = targetSessionId ??
         state.currentConductSessionId ??
-        state.conductSessionData?.activeSession.id ??
+        state.conductSessionData?.activeSession?.id ??
         state.joinDashboard?.activeSession?.id;
     final questionText = (pollData['question'] as String? ?? 'Live Poll').trim();
 
@@ -1633,7 +1648,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   }
 
   Future<bool> saveWhiteboard(Map<String, dynamic> canvasData, {bool teacherOnlyMode = true}) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) return false;
     return await _api.saveWhiteboard(sessId, canvasData, teacherOnlyMode: teacherOnlyMode);
   }
@@ -1699,7 +1714,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
 
   /// Explicitly start recording (idempotent; never toggles OFF if backend row was stale).
   Future<Map<String, dynamic>> startRecordingWithCapture() async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) {
       return {'success': false, 'is_recording': false, 'message': 'No active class session'};
     }
@@ -1760,7 +1775,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
 
   /// Explicitly stop recording, upload captured WebM, and sync Recordings tab.
   Future<Map<String, dynamic>> stopRecordingWithCapture({int? recordedDurationSeconds}) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) {
       return {'success': false, 'is_recording': false, 'message': 'No active class session'};
     }
@@ -1823,7 +1838,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   }
 
   Future<bool> muteParticipant(String participantId, bool isMuted) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) return false;
 
     // Optimistic UI state update
@@ -1847,7 +1862,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   }
 
   Future<bool> removeParticipant(String participantId) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) return false;
 
     // Optimistic UI state update
@@ -1868,7 +1883,7 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   }
 
   Future<bool> reviewGuestRequest(String requestId, String decision, {String? reason}) async {
-    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession.id;
+    final sessId = state.currentConductSessionId ?? state.conductSessionData?.activeSession?.id;
     if (sessId == null) return false;
 
     // Optimistically remove from waitingRoom in state
@@ -1915,8 +1930,8 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
 
   Future<bool> updateSessionSettings(String sessionId, Map<String, dynamic> settings) async {
     final success = await _api.updateSessionSettings(sessionId, settings);
-    if (success && state.conductSessionData != null && state.conductSessionData!.activeSession.id == sessionId) {
-      final curActive = state.conductSessionData!.activeSession;
+    if (success && state.conductSessionData != null && state.conductSessionData!.activeSession?.id == sessionId) {
+      final curActive = state.conductSessionData!.activeSession!;
       final updatedActive = curActive.copyWith(
         allowStudentMic: settings['allow_mic'] ?? settings['allow_student_mic'] ?? curActive.allowStudentMic,
         allowStudentCam: settings['allow_cam'] ?? settings['allow_student_cam'] ?? curActive.allowStudentCam,

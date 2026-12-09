@@ -133,7 +133,7 @@ class RaQuickToggleCard extends StatelessWidget {
               ],
             ),
           ),
-          Switch(value: value, onChanged: onChanged, activeTrackColor: color),
+          Switch(value: value, onChanged: onChanged, activeTrackColor: color, activeThumbColor: Colors.white),
         ],
       ),
     );

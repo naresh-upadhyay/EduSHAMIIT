@@ -1354,7 +1354,19 @@ async def list_contact_channels(user=Depends(get_current_user)):
     )
     cnt_map = {r["channel"]: int(r["total"]) for r in counts}
     mq_rows = await exec_sql(
-        "SELECT channel, is_enabled, sender_identity, provider_type FROM public.communication_channel_configs WHERE (%s::UUID IS NULL OR school_id = %s::UUID);",
+        """
+        SELECT channel,
+               is_enabled,
+               COALESCE(
+                   NULLIF(sender_email, ''),
+                   NULLIF(sender_name, ''),
+                   NULLIF(sms_sender_number, ''),
+                   NULLIF(whatsapp_sender_number, '')
+               ) AS sender_identity,
+               provider_name AS provider_type
+        FROM public.communication_channel_configs
+        WHERE (%s::UUID IS NULL OR school_id = %s::UUID);
+        """,
         (eff_school, eff_school),
     )
     mq_map = {str(r["channel"]).upper(): r for r in mq_rows}
@@ -1896,12 +1908,12 @@ async def get_contact_audit_logs(
     eff_school = _resolve_school_id(user)
     rows = await exec_sql(
         """
-        SELECT a.id, a.event_type, a.table_name, a.endpoint, a.method, a.status,
+        SELECT a.id, a.event_type, a.resource_type AS table_name, a.resource AS endpoint, a.action AS method, a.status,
                a.ip_address, a.created_at, p.full_name AS actor_name, p.email AS actor_email
         FROM public.audit_logs a
         LEFT JOIN public.profiles p ON p.id = a.user_id
         WHERE (%s::UUID IS NULL OR a.school_id = %s::UUID)
-          AND (a.endpoint ILIKE '%%/contact%%' OR a.table_name ILIKE 'contact_%%')
+          AND (a.resource ILIKE '%%/contact%%' OR a.resource_type ILIKE 'contact_%%' OR LOWER(COALESCE(a.module, '')) LIKE '%%contact%%')
         ORDER BY a.created_at DESC
         LIMIT %s;
         """,

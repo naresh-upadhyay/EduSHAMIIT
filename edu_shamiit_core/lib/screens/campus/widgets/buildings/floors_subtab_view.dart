@@ -133,6 +133,8 @@ class _FloorsSubtabViewState extends State<FloorsSubtabView> {
         const SizedBox(height: 10),
 
         // Table container
+        if (widget.isLoading && widget.floors.isNotEmpty)
+          const LinearProgressIndicator(minHeight: 2.5),
         Container(
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -141,7 +143,7 @@ class _FloorsSubtabViewState extends State<FloorsSubtabView> {
               color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             ),
           ),
-          child: widget.isLoading
+          child: widget.isLoading && widget.floors.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),

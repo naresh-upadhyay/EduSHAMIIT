@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class UploadDocumentDialog extends StatefulWidget {
@@ -632,7 +633,7 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                                       Icons.calendar_today_rounded,
                                       size: 18),
                                 ),
-                                child: Text(_dateFormat.format(_issueDate)),
+                                child: Text(DateFormatter.formatDate(_issueDate)),
                               ),
                             ),
                           ),
@@ -650,7 +651,7 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                                       size: 18),
                                 ),
                                 child: Text(_expiryDate != null
-                                    ? _dateFormat.format(_expiryDate!)
+                                    ? DateFormatter.formatDate(_expiryDate!)
                                     : 'None'),
                               ),
                             ),
@@ -669,7 +670,7 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                                       size: 18),
                                 ),
                                 child: Text(_reviewDate != null
-                                    ? _dateFormat.format(_reviewDate!)
+                                    ? DateFormatter.formatDate(_reviewDate!)
                                     : 'None'),
                               ),
                             ),

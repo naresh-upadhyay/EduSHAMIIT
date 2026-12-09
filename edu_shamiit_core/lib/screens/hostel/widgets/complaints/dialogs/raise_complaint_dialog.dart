@@ -2,10 +2,10 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:intl/intl.dart';
 import '../../../providers/hostel_provider.dart';
 import '../../../models/hostel_models.dart';
 import '../../../services/hostel_lookup_helper.dart';
+import '../../../../../utils/date_formatter.dart';
 
 extension _FirstWhereOrNull<T> on Iterable<T> {
   T? firstWhereOrNull(bool Function(T element) test) {
@@ -124,11 +124,11 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
 
   void _generateDynamicVisitTimes([List<String>? lookupOptions]) {
     final now = DateTime.now();
-    final todayFmt = DateFormat('EEE, dd MMM').format(now);
+    final todayFmt = DateFormatter.formatDateWithWeekday(now);
     final tomorrowFmt =
-        DateFormat('EEE, dd MMM').format(now.add(const Duration(days: 1)));
+        DateFormatter.formatDateWithWeekday(now.add(const Duration(days: 1)));
     final dayAfterFmt =
-        DateFormat('EEE, dd MMM').format(now.add(const Duration(days: 2)));
+        DateFormatter.formatDateWithWeekday(now.add(const Duration(days: 2)));
 
     final list = <String>[
       'Any Time (Next Available Working Hour)',
@@ -232,7 +232,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
     );
     if (!mounted || pickedTime == null) return;
 
-    final dateFmt = DateFormat('dd MMM yyyy').format(pickedDate);
+    final dateFmt = DateFormatter.formatDate(pickedDate);
     final timeFmt = pickedTime.format(context);
     final customLabel = 'Custom: $dateFmt at $timeFmt';
 
@@ -778,9 +778,10 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               ),
                               Switch(
                                 value: _markRoomMaintenance,
-                                activeThumbColor: const Color(0xFFDC2626),
+                                activeThumbColor: Colors.white,
                                 onChanged: (v) =>
                                     setState(() => _markRoomMaintenance = v),
+                                activeTrackColor: const Color(0xFFDC2626),
                               ),
                             ],
                           ),

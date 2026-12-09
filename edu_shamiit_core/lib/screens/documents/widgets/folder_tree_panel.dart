@@ -362,7 +362,8 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
                 padding: EdgeInsets.zero,
                 iconSize: 15,
                 tooltip: 'Folder Options',
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 icon: Icon(Icons.more_vert_rounded, size: 14, color: textMuted.withValues(alpha: 0.7)),
                 onSelected: (action) {
                   if (action == 'share') {

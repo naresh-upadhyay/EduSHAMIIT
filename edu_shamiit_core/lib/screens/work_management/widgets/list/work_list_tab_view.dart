@@ -12,6 +12,7 @@ import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
 import '../../utils/work_sprint_date_helper.dart';
 import '../../utils/work_filter_helper.dart';
+import '../../../../utils/date_formatter.dart';
 import '../work_searchable_dropdown.dart';
 import '../drawers/work_item_detail_drawer.dart';
 
@@ -1645,6 +1646,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                           .setSort('progress'),
                       label: const Text('Progress'),
                     ),
+                    const DataColumn(label: Text('XP')),
                     const DataColumn(label: Text('')),
                   ],
                   rows: items.map((item) {
@@ -1879,8 +1881,8 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                         // Due Date
                         DataCell(
                           Text(
-                            item.dueDate != null && item.dueDate!.length >= 10
-                                ? item.dueDate!.substring(0, 10)
+                            item.dueDate != null && item.dueDate!.isNotEmpty
+                                ? DateFormatter.formatDate(item.dueDate!)
                                 : (item.dueDateFmt ??
                                     WorkSprintDateHelper
                                         .defaultItemDueDateFull),
@@ -1936,6 +1938,42 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                               ],
                             ),
                           ),
+                        ),
+
+                        // XP Reward & Split
+                        DataCell(
+                          item.xpReward <= 0
+                              ? const Text('—',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Color(0xFF94A3B8)))
+                              : Tooltip(
+                                  message: item.xpDisbursed
+                                      ? 'Disbursed ${item.xpDisbursedTotal > 0 ? item.xpDisbursedTotal : item.xpReward} XP (${item.xpDisbursedPerMember > 0 ? item.xpDisbursedPerMember : item.effectivePerMemberXp()} XP/ea)'
+                                      : '${item.xpReward} XP pool • ${item.effectivePerMemberXp()} XP/member on completion',
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: (item.xpDisbursed
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFF59E0B))
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      item.assignees.length > 1
+                                          ? '⚡ ${item.xpReward} (${item.effectivePerMemberXp()}/ea)'
+                                          : '⚡ ${item.xpReward}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: item.xpDisbursed
+                                            ? const Color(0xFF059669)
+                                            : const Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                         ),
 
                         // Actions menu

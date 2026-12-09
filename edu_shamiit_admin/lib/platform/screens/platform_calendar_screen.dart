@@ -20,6 +20,30 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
   String _typeFilter = 'all';
   int _page = 1;
   int _pageSize = 12;
+  String _sortBy = 'start_at';
+  String _sortDir = 'ASC';
+
+  int? get _sortColIdx => switch (_sortBy) {
+        'title' => 0,
+        'event_type' => 1,
+        'start_at' => 2,
+        'school_name' => 3,
+        'status' => 4,
+        _ => null,
+      };
+
+  void _onSort(String sortKey, bool asc) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = asc ? 'ASC' : 'DESC';
+      }
+      _page = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -36,6 +60,8 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
       final q = [
         if (_search.isNotEmpty) 'search=${Uri.encodeQueryComponent(_search)}',
         if (_typeFilter != 'all') 'event_type=$_typeFilter',
+        'sort_by=$_sortBy',
+        'sort_dir=$_sortDir',
       ].join('&');
       final res = await ApiService().get('/platform/calendar${q.isEmpty ? '' : '?$q'}', useCache: false);
       if (res['success'] == true && res['data'] is List) {
@@ -271,13 +297,15 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: DataTable(
-                                  columns: const [
-                                    DataColumn(label: Text('Event')),
-                                    DataColumn(label: Text('Category')),
-                                    DataColumn(label: Text('Start (UTC)')),
-                                    DataColumn(label: Text('Location / Scope')),
-                                    DataColumn(label: Text('Status')),
-                                    DataColumn(label: Text('Actions')),
+                                  sortColumnIndex: _sortColIdx,
+                                  sortAscending: _sortDir == 'ASC',
+                                  columns: [
+                                    DataColumn(label: const Text('Event'), onSort: (_, asc) => _onSort('title', asc)),
+                                    DataColumn(label: const Text('Category'), onSort: (_, asc) => _onSort('event_type', asc)),
+                                    DataColumn(label: const Text('Start (UTC)'), onSort: (_, asc) => _onSort('start_at', asc)),
+                                    DataColumn(label: const Text('Location / Scope'), onSort: (_, asc) => _onSort('school_name', asc)),
+                                    DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('status', asc)),
+                                    const DataColumn(label: Text('Actions')),
                                   ],
                                   rows: paged.map((ev) => DataRow(cells: [
                                     DataCell(Column(

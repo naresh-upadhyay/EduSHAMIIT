@@ -1,13 +1,13 @@
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../models/request_models.dart';
 import '../providers/request_provider.dart';
 import 'dialogs/process_request_dialog.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class RequestTable extends ConsumerWidget {
   final Function(String requestId)? onViewRequest;
@@ -414,7 +414,6 @@ class RequestTable extends ConsumerWidget {
     String? currentUserId,
     bool isDark,
   ) {
-    final dateFormat = DateFormat('dd MMM yyyy hh:mm a');
     final isPendingWithoutAction =
         item.status == 'NEW' || item.status == 'PENDING';
     final isCreator = currentUserId != null &&
@@ -643,7 +642,7 @@ class RequestTable extends ConsumerWidget {
               Expanded(
                 flex: 14,
                 child: Text(
-                  dateFormat.format(item.createdAt),
+                  DateFormatter.formatDateTime(item.createdAt),
                   style: TextStyle(
                       fontSize: 11.5,
                       color: isDark
@@ -659,7 +658,7 @@ class RequestTable extends ConsumerWidget {
               Expanded(
                 flex: 14,
                 child: Text(
-                  dateFormat.format(item.updatedAt),
+                  DateFormatter.formatDateTime(item.updatedAt),
                   style: TextStyle(
                       fontSize: 11.5,
                       color: isDark
@@ -730,8 +729,8 @@ class RequestTable extends ConsumerWidget {
                                 : const Color(0xFF64748B)),
                         color: isDark ? const Color(0xFF1E293B) : Colors.white,
                         padding: EdgeInsets.zero,
-                        constraints:
-                            const BoxConstraints(minWidth: 26, minHeight: 26),
+                        constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(26, 26), fixedSize: const Size(26, 26), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                         onSelected: (val) async {

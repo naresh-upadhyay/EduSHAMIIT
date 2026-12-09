@@ -15,394 +15,444 @@ class BroadcastSettingsTabView extends StatefulWidget {
 }
 
 class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
-  bool _isSaving = false;
-  bool _hideStreamKey = true;
-
-  String _quality = '1080p (Full HD)';
-  String _bitrate = 'Auto (Recommended)';
-  String _privacy = 'Public';
-  String _category = 'Education';
+  String _defaultQuality = '1080p (Full HD)';
+  String _defaultBitrate = 'Auto (Recommended)';
+  String _defaultPrivacy = 'Public';
+  String _defaultCategory = 'Education';
   bool _autoRecord = true;
   bool _lowLatency = true;
-  bool _dvr = true;
+  bool _dvrEnabled = true;
   bool _chatRelay = true;
-  final _customRtmpController =
-      TextEditingController(text: 'rtmp://live.edushamiit.internal/stream');
-  final _customKeyController =
-      TextEditingController(text: 'shamiit_live_key_sec_884920');
+  final TextEditingController _rtmpUrlController = TextEditingController();
+  bool _isSaving = false;
+  int? _syncedSettingsId;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _syncFromProvider();
   }
 
-  Future<void> _load() async {
-    await widget.provider.loadSettings();
+  void _syncFromProvider() {
     final s = widget.provider.settings;
-    if (s != null && mounted) {
-      setState(() {
-        _quality = s.defaultQuality;
-        _bitrate = s.defaultBitrateMode;
-        _privacy = s.defaultPrivacy;
-        _category = s.defaultCategory;
-        _autoRecord = s.autoRecordBroadcasts;
-        _lowLatency = s.lowLatencyMode;
-        _dvr = s.dvrEnabled;
-        _chatRelay = s.enableChatRelay;
-        _customRtmpController.text = s.customRtmpUrl;
-        _customKeyController.text = s.customStreamKey;
-      });
+    if (s != null && _syncedSettingsId != s.id) {
+      _syncedSettingsId = s.id;
+      _defaultQuality = s.defaultQuality;
+      _defaultBitrate = s.defaultBitrateMode;
+      _defaultPrivacy = s.defaultPrivacy;
+      _defaultCategory = s.defaultCategory;
+      _autoRecord = s.autoRecordBroadcasts;
+      _lowLatency = s.lowLatencyMode;
+      _dvrEnabled = s.dvrEnabled;
+      _chatRelay = s.enableChatRelay;
+      _rtmpUrlController.text = s.customRtmpUrl;
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _saveSettings() async {
     setState(() => _isSaving = true);
     final updated = BroadcastSettingsData(
       id: widget.provider.settings?.id ?? 1,
-      defaultQuality: _quality,
-      defaultBitrateMode: _bitrate,
-      defaultPrivacy: _privacy,
-      defaultCategory: _category,
+      defaultQuality: _defaultQuality,
+      defaultBitrateMode: _defaultBitrate,
+      defaultPrivacy: _defaultPrivacy,
+      defaultCategory: _defaultCategory,
       autoRecordBroadcasts: _autoRecord,
       lowLatencyMode: _lowLatency,
-      dvrEnabled: _dvr,
+      dvrEnabled: _dvrEnabled,
       enableChatRelay: _chatRelay,
-      customRtmpUrl: _customRtmpController.text.trim(),
-      customStreamKey: _customKeyController.text.trim(),
+      customRtmpUrl: _rtmpUrlController.text.trim(),
+      customStreamKey: widget.provider.settings?.customStreamKey ?? '',
     );
 
     final ok = await widget.provider.updateSettings(updated);
     if (mounted) {
       setState(() => _isSaving = false);
-      if (ok) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Broadcast settings saved!'),
-              backgroundColor: Color(0xFF16A34A)),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Failed to save settings.'),
-              backgroundColor: Color(0xFFDC2626)),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok
+              ? 'Broadcast settings saved successfully!'
+              : 'Failed to save settings.'),
+          backgroundColor:
+              ok ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+        ),
+      );
     }
   }
 
   @override
   void dispose() {
-    _customRtmpController.dispose();
-    _customKeyController.dispose();
+    _rtmpUrlController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    _syncFromProvider();
+    final cs = Theme.of(context).colorScheme;
+    final streamKey = widget.provider.settings?.customStreamKey ?? '';
+
+    if (widget.provider.isLoading && widget.provider.settings == null) {
+      return const Padding(
+        padding: EdgeInsets.all(60),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.tune,
-                        color: Theme.of(context).colorScheme.primary, size: 20),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Broadcast Stream Configuration & Encoder Defaults',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Manage default settings applied when launching new live broadcast sessions.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                ),
-                const Divider(height: 32),
-
-                // Defaults row
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Default Stream Quality',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13)),
-                          const SizedBox(height: 6),
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                            initialValue: _quality,
-                            items: const [
-                              DropdownMenuItem(
-                                  value: '1080p (Full HD)',
-                                  child: Text('1080p (Full HD)')),
-                              DropdownMenuItem(
-                                  value: '720p (HD)', child: Text('720p (HD)')),
-                              DropdownMenuItem(
-                                  value: '4K (Ultra HD)',
-                                  child: Text('4K (Ultra HD)')),
-                            ],
-                            onChanged: (v) => setState(() => _quality = v!),
-                            decoration: InputDecoration(
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8))),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Bitrate Mode',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13)),
-                          const SizedBox(height: 6),
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                            initialValue: _bitrate,
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'Auto (Recommended)',
-                                  child: Text('Auto (Recommended)')),
-                              DropdownMenuItem(
-                                  value: 'Constant (CBR)',
-                                  child: Text('Constant (CBR)')),
-                              DropdownMenuItem(
-                                  value: 'Variable (VBR)',
-                                  child: Text('Variable (VBR)')),
-                            ],
-                            onChanged: (v) => setState(() => _bitrate = v!),
-                            decoration: InputDecoration(
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8))),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Default Privacy',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13)),
-                          const SizedBox(height: 6),
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                            initialValue: _privacy,
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'Public', child: Text('Public')),
-                              DropdownMenuItem(
-                                  value: 'Unlisted', child: Text('Unlisted')),
-                              DropdownMenuItem(
-                                  value: 'Private', child: Text('Private')),
-                            ],
-                            onChanged: (v) => setState(() => _privacy = v!),
-                            decoration: InputDecoration(
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8))),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Default Category',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13)),
-                          const SizedBox(height: 6),
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                            initialValue: _category,
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'Education', child: Text('Education')),
-                              DropdownMenuItem(
-                                  value: 'Science', child: Text('Science')),
-                              DropdownMenuItem(
-                                  value: 'Language', child: Text('Language')),
-                            ],
-                            onChanged: (v) => setState(() => _category = v!),
-                            decoration: InputDecoration(
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8))),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 32),
-
-                // Toggles
-                SwitchListTile(
-                  title: const Text('Auto-record broadcasts',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text(
-                      'Automatically save live broadcast to Recordings tab upon stream completion.',
-                      style: TextStyle(fontSize: 11)),
-                  value: _autoRecord,
-                  activeThumbColor: Theme.of(context).colorScheme.primary,
-                  onChanged: (v) => setState(() => _autoRecord = v),
-                ),
-                SwitchListTile(
-                  title: const Text('Low-Latency Mode',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text(
-                      'Reduces broadcast delay to under 2 seconds for real-time Q&A interaction.',
-                      style: TextStyle(fontSize: 11)),
-                  value: _lowLatency,
-                  activeThumbColor: Theme.of(context).colorScheme.primary,
-                  onChanged: (v) => setState(() => _lowLatency = v),
-                ),
-                SwitchListTile(
-                  title: const Text('DVR Time-Shift Buffer',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text(
-                      'Allows students and viewers to pause and seek back during live stream.',
-                      style: TextStyle(fontSize: 11)),
-                  value: _dvr,
-                  activeThumbColor: Theme.of(context).colorScheme.primary,
-                  onChanged: (v) => setState(() => _dvr = v),
-                ),
-                SwitchListTile(
-                  title: const Text('Live Chat & Reactions Relay',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text(
-                      'Relays YouTube and Facebook comments directly into classroom chat.',
-                      style: TextStyle(fontSize: 11)),
-                  value: _chatRelay,
-                  activeThumbColor: Theme.of(context).colorScheme.primary,
-                  onChanged: (v) => setState(() => _chatRelay = v),
-                ),
-                const Divider(height: 32),
-
-                // Custom RTMP Ingest & Stream Key
-                const Text('Custom RTMP Ingest URL',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _customRtmpController,
-                        decoration: InputDecoration(
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8))),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.copy, size: 20),
-                      tooltip: 'Copy RTMP URL',
-                      onPressed: () {
-                        Clipboard.setData(
-                            ClipboardData(text: _customRtmpController.text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('RTMP URL copied!')));
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                const Text('Stream Key (Secret)',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _customKeyController,
-                        obscureText: _hideStreamKey,
-                        decoration: InputDecoration(
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8))),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(
-                          _hideStreamKey
-                              ? Icons.visibility
-                              : Icons.visibility_off,
-                          size: 20),
-                      onPressed: () =>
-                          setState(() => _hideStreamKey = !_hideStreamKey),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.copy, size: 20),
-                      tooltip: 'Copy Stream Key',
-                      onPressed: () {
-                        Clipboard.setData(
-                            ClipboardData(text: _customKeyController.text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text('Stream key copied!')));
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // Save Button
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ElevatedButton.icon(
-                    onPressed: _isSaving ? null : _save,
-                    icon: _isSaving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.check, size: 16),
-                    label: const Text('Save Changes'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 24, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Broadcast & Encoder Settings',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: cs.onSurface),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Configure default encoding profile, DVR recording, latency, and institute RTMP endpoint',
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+              ElevatedButton.icon(
+                onPressed: _isSaving ? null : _saveSettings,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.save, size: 18),
+                label: const Text('Save Settings'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.7)),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 560;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Default Encoding Profile',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: cs.onSurface),
+                    ),
+                    const SizedBox(height: 16),
+                    if (isCompact) ...[
+                      _dropdownField(
+                        cs,
+                        'Default Stream Quality',
+                        _defaultQuality,
+                        const [
+                          '1080p (Full HD)',
+                          '720p (HD)',
+                          '480p (SD)',
+                          '4K (Ultra HD)'
+                        ],
+                        (v) => setState(() => _defaultQuality = v),
+                      ),
+                      const SizedBox(height: 14),
+                      _dropdownField(
+                        cs,
+                        'Bitrate Strategy',
+                        _defaultBitrate,
+                        const [
+                          'Auto (Recommended)',
+                          'High (6000 Kbps)',
+                          'Medium (3500 Kbps)',
+                          'Low (1500 Kbps)'
+                        ],
+                        (v) => setState(() => _defaultBitrate = v),
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _dropdownField(
+                              cs,
+                              'Default Stream Quality',
+                              _defaultQuality,
+                              const [
+                                '1080p (Full HD)',
+                                '720p (HD)',
+                                '480p (SD)',
+                                '4K (Ultra HD)'
+                              ],
+                              (v) => setState(() => _defaultQuality = v),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _dropdownField(
+                              cs,
+                              'Bitrate Strategy',
+                              _defaultBitrate,
+                              const [
+                                'Auto (Recommended)',
+                                'High (6000 Kbps)',
+                                'Medium (3500 Kbps)',
+                                'Low (1500 Kbps)'
+                              ],
+                              (v) => setState(() => _defaultBitrate = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 14),
+                    if (isCompact) ...[
+                      _dropdownField(
+                        cs,
+                        'Default Privacy',
+                        _defaultPrivacy,
+                        const ['Public', 'Unlisted', 'Private'],
+                        (v) => setState(() => _defaultPrivacy = v),
+                      ),
+                      const SizedBox(height: 14),
+                      _dropdownField(
+                        cs,
+                        'Default Category',
+                        _defaultCategory,
+                        const [
+                          'Education',
+                          'Science',
+                          'Mathematics',
+                          'Exam Prep',
+                          'Workshop'
+                        ],
+                        (v) => setState(() => _defaultCategory = v),
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _dropdownField(
+                              cs,
+                              'Default Privacy',
+                              _defaultPrivacy,
+                              const ['Public', 'Unlisted', 'Private'],
+                              (v) => setState(() => _defaultPrivacy = v),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _dropdownField(
+                              cs,
+                              'Default Category',
+                              _defaultCategory,
+                              const [
+                                'Education',
+                                'Science',
+                                'Mathematics',
+                                'Exam Prep',
+                                'Workshop'
+                              ],
+                              (v) => setState(() => _defaultCategory = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 22),
+                    Divider(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Advanced Stream Controls',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: cs.onSurface),
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      title: const Text('Auto-Record Live Broadcasts',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: const Text(
+                          'Automatically save recordings to archive catalog',
+                          style: TextStyle(fontSize: 12)),
+                      value: _autoRecord,
+                      onChanged: (v) => setState(() => _autoRecord = v),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    SwitchListTile(
+                      title: const Text('Ultra-Low Latency Mode (LL-HLS)',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: const Text(
+                          'Reduce stream delay below 3 seconds for real-time Q&A',
+                          style: TextStyle(fontSize: 12)),
+                      value: _lowLatency,
+                      onChanged: (v) => setState(() => _lowLatency = v),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    SwitchListTile(
+                      title: const Text('Enable Viewer DVR Scrubbing',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: const Text(
+                          'Allow students to rewind up to 30 minutes during live class',
+                          style: TextStyle(fontSize: 12)),
+                      value: _dvrEnabled,
+                      onChanged: (v) => setState(() => _dvrEnabled = v),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    SwitchListTile(
+                      title: const Text('Cross-Platform Chat Relay',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w500)),
+                      subtitle: const Text(
+                          'Bridge comments from YouTube/Facebook into class chat',
+                          style: TextStyle(fontSize: 12)),
+                      value: _chatRelay,
+                      onChanged: (v) => setState(() => _chatRelay = v),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Institute RTMP Ingestion Server',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _rtmpUrlController,
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        suffixIcon: IconButton(
+                          tooltip: 'Copy RTMP URL',
+                          icon: const Icon(Icons.copy, size: 17),
+                          onPressed: () {
+                            Clipboard.setData(
+                                ClipboardData(text: _rtmpUrlController.text));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('RTMP Server URL copied!')),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    if (streamKey.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: cs.outlineVariant.withValues(alpha: 0.6)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.vpn_key_outlined, size: 16),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Institute Stream Key: ••••••••${streamKey.length > 4 ? streamKey.substring(streamKey.length - 4) : streamKey}',
+                                style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                Clipboard.setData(
+                                    ClipboardData(text: streamKey));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Institute stream key copied!')),
+                                );
+                              },
+                              icon: const Icon(Icons.copy, size: 15),
+                              label: const Text('Copy Key'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _dropdownField(
+    ColorScheme cs,
+    String label,
+    String value,
+    List<String> items,
+    ValueChanged<String> onChanged,
+  ) {
+    final safeVal = items.contains(value) ? value : items.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurface),
+        ),
+        const SizedBox(height: 6),
+        AppSearchableDropdownFormField<String>.fromMenuItems(
+          key: ValueKey('bcast-setting-$label-$safeVal'),
+          initialValue: safeVal,
+          items: items
+              .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+          decoration: InputDecoration(
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+        ),
+      ],
     );
   }
 }

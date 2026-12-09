@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class CreateTrainingDialog extends StatefulWidget {
@@ -393,8 +394,9 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                                   ),
                                   Switch(
                                     value: _isMandatory,
-                                    activeThumbColor: Theme.of(context).colorScheme.primary,
+                                    activeThumbColor: Colors.white,
                                     onChanged: (v) => setState(() => _isMandatory = v),
+                                    activeTrackColor: Theme.of(context).colorScheme.primary,
                                   ),
                                 ],
                               ),
@@ -493,7 +495,7 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                                 ),
                                 leading: const Icon(Icons.calendar_today_outlined, size: 20),
                                 title: const Text('Start Date', style: TextStyle(fontSize: 12)),
-                                subtitle: Text(_dateFormat.format(_startDate), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                subtitle: Text(DateFormatter.formatDate(_startDate), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 onTap: () async {
                                   final d = await showDatePicker(
                                     context: context,
@@ -518,7 +520,7 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                                 ),
                                 leading: const Icon(Icons.event_outlined, size: 20),
                                 title: const Text('End Date', style: TextStyle(fontSize: 12)),
-                                subtitle: Text(_dateFormat.format(_endDate), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                subtitle: Text(DateFormatter.formatDate(_endDate), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 onTap: () async {
                                   final d = await showDatePicker(
                                     context: context,
@@ -616,8 +618,9 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                                   ),
                                   Switch(
                                     value: _hasCertificate,
-                                    activeThumbColor: const Color(0xFF10B981),
+                                    activeThumbColor: Colors.white,
                                     onChanged: (v) => setState(() => _hasCertificate = v),
+                                    activeTrackColor: const Color(0xFF10B981),
                                   ),
                                 ],
                               ),

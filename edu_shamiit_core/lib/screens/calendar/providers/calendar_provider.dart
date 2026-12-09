@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import '../models/calendar_models.dart';
+import '../../../utils/date_formatter.dart';
 
 class CalendarState {
   final bool isLoading;
@@ -93,22 +94,22 @@ class CalendarState {
   String get formattedDateRange {
     switch (viewMode) {
       case CalendarViewMode.day:
-        return DateFormat('d MMMM yyyy').format(selectedDate);
+        return DateFormatter.formatDate(selectedDate);
       case CalendarViewMode.threeDay:
         final end3 = selectedDate.add(const Duration(days: 2));
         if (selectedDate.month == end3.month) {
           return '${selectedDate.day} – ${end3.day} ${DateFormat('MMMM yyyy').format(selectedDate)}';
         }
-        return '${DateFormat('d MMM').format(selectedDate)} – ${DateFormat('d MMM yyyy').format(end3)}';
+        return '${DateFormatter.formatShortDate(selectedDate)} – ${DateFormatter.formatDate(end3)}';
       case CalendarViewMode.week:
         final monday = selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
         final sunday = monday.add(const Duration(days: 6));
         if (monday.month == sunday.month) {
           return '${monday.day} – ${sunday.day} ${DateFormat('MMMM yyyy').format(monday)}';
         } else if (monday.year == sunday.year) {
-          return '${DateFormat('d MMM').format(monday)} – ${DateFormat('d MMM yyyy').format(sunday)}';
+          return '${DateFormatter.formatShortDate(monday)} – ${DateFormatter.formatDate(sunday)}';
         }
-        return '${DateFormat('d MMM yyyy').format(monday)} – ${DateFormat('d MMM yyyy').format(sunday)}';
+        return '${DateFormatter.formatDate(monday)} – ${DateFormatter.formatDate(sunday)}';
       case CalendarViewMode.month:
         return DateFormat('MMMM yyyy').format(selectedDate);
       case CalendarViewMode.year:
@@ -117,7 +118,7 @@ class CalendarState {
       case CalendarViewMode.timeline:
         final startW = selectedDate.subtract(Duration(days: selectedDate.weekday - 1));
         final endW = startW.add(const Duration(days: 6));
-        return '${DateFormat('d MMM').format(startW)} – ${DateFormat('d MMM yyyy').format(endW)}';
+        return '${DateFormatter.formatShortDate(startW)} – ${DateFormatter.formatDate(endW)}';
     }
   }
 }

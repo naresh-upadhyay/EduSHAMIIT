@@ -28,6 +28,7 @@ class RouteManagementScreen extends ConsumerStatefulWidget {
 class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     with TickerProviderStateMixin {
   late TabController _tabController;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
   bool _showStopNumbers = true;
 
   // Theme styling constants
@@ -74,9 +75,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     end: DateTime.now(),
   );
 
-  // Pagination
+  // Pagination & DB sorting
   int _currentPage = 1;
   int _pageSize = 8;
+  String _routeSortBy = 'route_code';
+  String _routeSortDir = 'ASC';
+  int? _overviewRouteSortColIdx = 0;
+  int? _routeSortColIdx = 0;
+
+  String _trackingSortBy = 'bus_number';
+  String _trackingSortDir = 'ASC';
+  int? _trackingSortColIdx = 0;
 
   // Map Controller
   final MapController _mapController = MapController();
@@ -89,6 +98,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
   dynamic _selectedPreviewRoute;
   int _stopsCurrentPage = 1;
   int _stopsPageSize = 10;
+  String _stopsSortBy = 'stop_order';
+  String _stopsSortDir = 'ASC';
+  int? _stopsSortColIdx = 3;
 
   final TextEditingController _stopsSearchController = TextEditingController();
   String _stopsSearchQuery = '';
@@ -116,6 +128,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
   bool _saIsSaving = false;
   int _saCurrentPage = 1;
   int _saPageSize = 10;
+  String _saSortBy = 'full_name';
+  String _saSortDir = 'ASC';
+  int? _saSortColIdx = 1;
+
+  String _reportsSortBy = 'route_code';
+  String _reportsSortDir = 'ASC';
+  int? _reportsSortColIdx = 0;
 
   final TextEditingController _saSearchController = TextEditingController();
   String _saSearchQuery = '';
@@ -228,6 +247,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
   List<dynamic> _reportsRoutesPerformance = [];
   Map<String, dynamic> _reportsPerformanceSummary = {};
   bool _isLoadingReports = false;
+  bool _isSortingReportsTable = false;
 
   DateTimeRange _reportsDateRange = DateTimeRange(
     start: DateTime.now().subtract(const Duration(days: 30)),
@@ -249,7 +269,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     super.initState();
     final initIdx = widget.initialIndex.clamp(0, 5);
     _visitedTabs.add(initIdx);
-    // 6 tabs: Overview, Route Management, Live Tracking, Route Reports, Stops, Passenger Assignment
+    // 6 tabs: Overview, Live Tracking, Routes, Stops, Passenger Assignment, Reports
     _tabController =
         TabController(length: 6, vsync: this, initialIndex: initIdx);
     _tabController.addListener(() {
@@ -259,7 +279,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           Future.microtask(() {
             try {
               final idx = _tabController.index;
-              updateTabUrl('/admin/route-management?tab=$idx', idx);
+              updateTabUrl('/admin/route-management', idx);
               dispatchTabChanged();
             } catch (_) {}
           });
@@ -293,6 +313,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     });
     _loadTabIfNeeded(widget.initialIndex.clamp(0, 5), forceReload: true);
     _startAutoRefreshTimer();
+    _tabSyncSub = listenTabSyncForPath('/admin/route-management', (tab) {
+      if (!mounted) return;
+      final idx = tab.clamp(0, 5);
+      _visitedTabs.add(idx);
+      if (_tabController.index != idx) {
+        _tabController.animateTo(idx);
+      }
+      _loadTabIfNeeded(idx);
+    });
   }
 
   void _startAutoRefreshTimer() {
@@ -302,7 +331,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
         timer.cancel();
         return;
       }
-      if (_tabController.index == 2) {
+      if (_tabController.index == 1) {
         _loadLiveTrackingData(isSilent: true);
       }
     });
@@ -310,6 +339,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _autoRefreshTimer?.cancel();
     _tabController.dispose();
     _searchController.dispose();
@@ -352,7 +382,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
       switch (tabIndex) {
         case 0: // Overview
-        case 1: // Route List
+        case 2: // Routes
           if (_routes.isNotEmpty) {
             final match = _routes.firstWhere(
                 (r) => r['id'] == _selectedRoute?['id'],
@@ -364,20 +394,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           }
           break;
 
-        case 2: // Live Tracking
+        case 1: // Live Tracking
           await _loadLiveTrackingData();
           break;
 
-        case 3: // Route Reports
-          await _loadRouteReports();
-          break;
-
-        case 4: // Stops
+        case 3: // Stops
           await _loadStops();
           break;
 
-        case 5: // Student Assignment
+        case 4: // Passenger Assignment
           await _loadStudentAssignmentTab();
+          break;
+
+        case 5: // Reports
+          await _loadRouteReports();
           break;
       }
       _loadedTabs.add(tabIndex);
@@ -743,10 +773,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     }
   }
 
+  Future<void> _onSortPassengers(int colIdx, String field, bool asc) async {
+    setState(() {
+      _saSortColIdx = colIdx;
+      _saSortBy = field;
+      _saSortDir = asc ? 'ASC' : 'DESC';
+      _saCurrentPage = 1;
+    });
+    await _loadAllStudentsList();
+  }
+
   Future<void> _loadAllStudentsList() async {
     try {
-      final res = await ApiService()
-          .get('/transport/passenger-assignment/passengers', useCache: false);
+      final res = await ApiService().get(
+          '/transport/passenger-assignment/passengers?sort_by=$_saSortBy&sort_dir=$_saSortDir',
+          useCache: false);
       final passengers = (res['data'] as List<dynamic>?) ?? [];
       if (mounted) {
         setState(() {
@@ -880,14 +921,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       return;
     }
     final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
+    final hasSchool = schoolId != null && schoolId.isNotEmpty;
     try {
-      final routesPath = schoolId != null
-          ? '/transport/routes?school_id=$schoolId'
-          : '/transport/routes';
-      final vehiclesPath = schoolId != null
+      final routesPath = hasSchool
+          ? '/transport/routes?school_id=$schoolId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
+          : '/transport/routes?sort_by=$_routeSortBy&sort_dir=$_routeSortDir';
+      final vehiclesPath = hasSchool
           ? '/transport/vehicles?page_size=100&school_id=$schoolId'
           : '/transport/vehicles?page_size=100';
-      final driversPath = schoolId != null
+      final driversPath = hasSchool
           ? '/transport/drivers?page_size=100&school_id=$schoolId'
           : '/transport/drivers?page_size=100';
 
@@ -932,13 +974,62 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     }
   }
 
+  Future<void> _onSortRoutes(
+      int colIdx, String field, bool asc, bool isOverview) async {
+    setState(() {
+      if (isOverview) {
+        _overviewRouteSortColIdx = colIdx;
+        _routeSortColIdx = null;
+      } else {
+        _routeSortColIdx = colIdx;
+        _overviewRouteSortColIdx = null;
+      }
+      _routeSortBy = field;
+      _routeSortDir = asc ? 'ASC' : 'DESC';
+      _currentPage = 1;
+    });
+    final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
+    final hasSchool = schoolId != null && schoolId.isNotEmpty;
+    final path = hasSchool
+        ? '/transport/routes?school_id=$schoolId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
+        : '/transport/routes?sort_by=$_routeSortBy&sort_dir=$_routeSortDir';
+    try {
+      final res = await ApiService().get(path, useCache: false);
+      if (mounted) {
+        setState(() {
+          _routes = (res['data'] as List<dynamic>?) ?? _routes;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _onSortStops(int colIdx, String field, bool asc) async {
+    setState(() {
+      _stopsSortColIdx = colIdx;
+      _stopsSortBy = field;
+      _stopsSortDir = asc ? 'ASC' : 'DESC';
+      _stopsCurrentPage = 1;
+    });
+    await _loadStops();
+  }
+
+  Future<void> _onSortTracking(int colIdx, String field, bool asc) async {
+    setState(() {
+      _trackingSortColIdx = colIdx;
+      _trackingSortBy = field;
+      _trackingSortDir = asc ? 'ASC' : 'DESC';
+    });
+    await _loadLiveTrackingData(isSilent: true);
+  }
+
   Future<void> _loadStops() async {
     setState(() => _isLoadingStopsTab = true);
     try {
       final schoolId =
           ref.read(authProvider).userData?['school_id']?.toString();
-      String path = '/transport/stops?page_size=200&include_deleted=true';
-      if (schoolId != null) path += '&school_id=$schoolId';
+      String path =
+          '/transport/stops?page_size=200&include_deleted=true&sort_by=$_stopsSortBy&sort_dir=$_stopsSortDir';
+      if (schoolId != null && schoolId.isNotEmpty) path += '&school_id=$schoolId';
       if (_stopsRouteFilter != 'All') path += '&route_id=$_stopsRouteFilter';
       if (_stopsTypeFilter != 'All')
         path += '&stop_type=${Uri.encodeQueryComponent(_stopsTypeFilter)}';
@@ -1394,7 +1485,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     String selectedAddress = existing?['landmark'] != null &&
             existing['landmark'].toString().isNotEmpty
         ? existing['landmark']
-        : 'Sector 62, Phase 2, Community Center, Noida, Uttar Pradesh 201309';
+        : '';
 
     showDialog(
       context: context,
@@ -2527,6 +2618,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             if (_tabController.index != index) {
               _tabController.animateTo(index);
             }
+            if (kIsWeb) {
+              updateTabUrl('/admin/route-management', index);
+              dispatchTabChanged();
+            }
           },
           isScrollable: true,
           tabAlignment: TabAlignment.start,
@@ -2542,11 +2637,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
               GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: [
             _buildTabItem(Icons.grid_view_outlined, 'Overview'),
-            _buildTabItem(Icons.alt_route_rounded, 'Route Management'),
             _buildTabItem(Icons.my_location_rounded, 'Live Tracking'),
-            _buildTabItem(Icons.assessment_outlined, 'Route Reports'),
+            _buildTabItem(Icons.alt_route_rounded, 'Routes'),
             _buildTabItem(Icons.place_rounded, 'Stops'),
             _buildTabItem(Icons.badge_outlined, 'Passenger Assignment'),
+            _buildTabItem(Icons.assessment_outlined, 'Reports'),
           ],
         ),
       ),
@@ -2564,17 +2659,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             ? _buildOverviewTab()
             : const SizedBox.shrink(),
         _visitedTabs.contains(1)
-            ? _buildRouteManagementTab()
-            : const SizedBox.shrink(),
-        _visitedTabs.contains(2)
             ? _buildLiveTrackingTab()
             : const SizedBox.shrink(),
-        _visitedTabs.contains(3)
-            ? _buildRouteReportsTab()
+        _visitedTabs.contains(2)
+            ? _buildRouteManagementTab()
             : const SizedBox.shrink(),
-        _visitedTabs.contains(4) ? _buildStopsTab() : const SizedBox.shrink(),
-        _visitedTabs.contains(5)
+        _visitedTabs.contains(3) ? _buildStopsTab() : const SizedBox.shrink(),
+        _visitedTabs.contains(4)
             ? _buildStudentAssignmentTab()
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(5)
+            ? _buildRouteReportsTab()
             : const SizedBox.shrink(),
       ],
     );
@@ -2629,7 +2724,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
   }
 
   void _openBulkTransferDialog() {
-    final initialKey = _tabController.index == 4 ? 'stops' : 'routes';
+    final initialKey = _tabController.index == 3 ? 'stops' : 'routes';
     showDialog(
       context: context,
       builder: (_) => BulkDataTransferDialog(
@@ -2898,26 +2993,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             'Get a real-time overview of your entire route operations and performance.';
         break;
       case 1:
-        title = 'Route Management';
-        desc = 'Create, manage and monitor all routes, stops and schedules.';
-        break;
-      case 2:
         title = 'Live Tracking';
         desc = 'Real-time GPS vehicle location tracking and route telemetry.';
         break;
-      case 3:
-        title = 'Route Reports';
-        desc =
-            'Comprehensive route analytics, delay metrics, and distance logs.';
+      case 2:
+        title = 'Routes';
+        desc = 'Create, manage and monitor all routes, stops and schedules.';
         break;
-      case 4:
-        title = 'Stops Management';
+      case 3:
+        title = 'Stops';
         desc = 'Manage bus stop locations, pickup points, and sequence orders.';
         break;
-      case 5:
+      case 4:
         title = 'Passenger Assignment';
         desc =
             'Assign passengers to stops for route: ${_saSelectedRoute?['route_name'] ?? 'Select Route'}';
+        break;
+      case 5:
+        title = 'Reports';
+        desc =
+            'Comprehensive route analytics, delay metrics, and distance logs.';
         break;
     }
 
@@ -3434,11 +3529,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
           final datePickerWidget = InkWell(
             onTap: () async {
-              final range = await showDateRangePicker(
-                context: context,
+              final range = await PremiumDateRangeDialog.showRange(
+                context,
                 firstDate: DateTime.now().subtract(const Duration(days: 365)),
                 lastDate: DateTime.now(),
                 initialDateRange: _overviewDateRange,
+                title: 'Select Overview Date Range',
               );
               if (range != null) {
                 setState(() => _overviewDateRange = range);
@@ -3987,70 +4083,93 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                   fontSize: 12,
                   color: _textPrimary)),
           const SizedBox(height: 12),
-          DesktopHorizontalScrollbar(
-            controller: _overviewTableScrollController,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+          LayoutBuilder(
+            builder: (context, tableConstraints) => DesktopHorizontalScrollbar(
               controller: _overviewTableScrollController,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 1050),
-                child: DataTable(
-                  columnSpacing: 16,
-                  headingRowColor: WidgetStateProperty.all(_isDark
-                      ? const Color(0xFF0F172A)
-                      : const Color(0xFFF8FAFC)),
-                  dataRowMinHeight: 48,
-                  dataRowMaxHeight: 54,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                controller: _overviewTableScrollController,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      minWidth: math.max(tableConstraints.maxWidth, 1050)),
+                  child: DataTable(
+                    horizontalMargin: 16,
+                    columnSpacing: 16,
+                    headingRowHeight: 44,
+                    sortColumnIndex: _overviewRouteSortColIdx,
+                    sortAscending: _routeSortDir == 'ASC',
+                    headingRowColor: WidgetStateProperty.all(_isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF8FAFC)),
+                    dataRowMinHeight: 48,
+                    dataRowMaxHeight: 54,
                   columns: [
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'route_code', a, true),
                         label: Text('Route Code',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'route_name', a, true),
                         label: Text('Route Name',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'area_zone', a, true),
                         label: Text('Area / Zone',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'route_type', a, true),
                         label: Text('Type',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'distance_km', a, true),
                         label: Text('Distance',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'stops_count', a, true),
                         label: Text('Stops',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'bus_number', a, true),
                         label: Text('Assigned Bus',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) =>
+                            _onSortRoutes(i, 'driver_name', a, true),
                         label: Text('Driver',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 color: _textPrimary))),
                     DataColumn(
+                        onSort: (i, a) => _onSortRoutes(i, 'status', a, true),
                         label: Text('Status',
                             style: GoogleFonts.inter(
                                 fontWeight: FontWeight.bold,
@@ -4146,7 +4265,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                   _selectedRoute = r;
                                 });
                                 _loadStopsForRoute(r['id']);
-                                _tabController.animateTo(1);
+                                _tabController.animateTo(2);
                               },
                             ),
                             const SizedBox(width: 8),
@@ -4164,6 +4283,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                       ],
                     );
                   }).toList(),
+                  ),
                 ),
               ),
             ),
@@ -4187,7 +4307,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                   label: Text('View All Routes',
                       style: GoogleFonts.inter(
                           fontSize: 11, fontWeight: FontWeight.bold)),
-                  onPressed: () => _tabController.animateTo(1),
+                  onPressed: () => _tabController.animateTo(2),
                 ),
               ],
             ),
@@ -4614,17 +4734,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         value: _areaFilter,
                         style: GoogleFonts.inter(
                             fontSize: 12, color: _textPrimary),
-                        items: [
-                          'All',
-                          'Noida',
-                          'Greater Noida',
-                          'Dadri',
-                          'Knowledge Park'
-                        ]
-                            .map((s) => DropdownMenuItem(
-                                value: s,
-                                child: Text(s == 'All' ? 'All Areas' : s)))
-                            .toList(),
+                        items: () {
+                          final zones = <String>{'All'};
+                          for (final r in _routes) {
+                            final z = (r['area_zone'] ?? '').toString().trim();
+                            if (z.isNotEmpty) zones.add(z);
+                          }
+                          if (_areaFilter != 'All') zones.add(_areaFilter);
+                          return zones
+                              .map((s) => DropdownMenuItem(
+                                  value: s,
+                                  child: Text(s == 'All' ? 'All Areas' : s)))
+                              .toList();
+                        }(),
                         onChanged: (val) => setState(() {
                           _areaFilter = val!;
                           _currentPage = 1;
@@ -4810,7 +4932,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                 color: _textPrimary)),
                       ),
                       const Divider(height: 1),
-                      if (_isLoading)
+                      if (_isLoading && _routes.isEmpty)
                         const Padding(
                             padding: EdgeInsets.all(24),
                             child: Center(child: CircularProgressIndicator()))
@@ -4938,34 +5060,71 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         ),
                     ] else
                       Expanded(
-                        child: _isLoading
+                        child: (_isLoading && _routes.isEmpty)
                             ? const Center(child: CircularProgressIndicator())
-                            : DesktopHorizontalScrollbar(
-                                controller: _routeTableScrollController,
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
+                            : LayoutBuilder(
+                                builder: (context, tableConstraints) =>
+                                    DesktopHorizontalScrollbar(
                                   controller: _routeTableScrollController,
                                   child: SingleChildScrollView(
-                                    child: ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(minWidth: 960),
-                                      child: DataTable(
-                                        showCheckboxColumn: false,
-                                        columnSpacing: 16,
-                                        horizontalMargin: 10,
-                                        columns: const [
-                                          DataColumn(label: Text('Route Code')),
-                                          DataColumn(label: Text('Route Name')),
+                                    scrollDirection: Axis.horizontal,
+                                    controller: _routeTableScrollController,
+                                    child: SingleChildScrollView(
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                            minWidth: math.max(
+                                                tableConstraints.maxWidth, 980)),
+                                        child: DataTable(
+                                          showCheckboxColumn: false,
+                                          sortColumnIndex: _routeSortColIdx,
+                                          sortAscending: _routeSortDir == 'ASC',
+                                          headingRowColor:
+                                              WidgetStateProperty.all(_isDark
+                                                  ? const Color(0xFF0F172A)
+                                                  : const Color(0xFFF8FAFC)),
+                                          headingRowHeight: 44,
+                                          headingTextStyle: GoogleFonts.inter(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 11,
+                                              color: _textPrimary),
+                                          columnSpacing: 16,
+                                          horizontalMargin: 16,
+                                        columns: [
                                           DataColumn(
-                                              label: Text('Area / Zone')),
-                                          DataColumn(label: Text('Distance')),
-                                          DataColumn(label: Text('Stops')),
+                                              label: const Text('Route Code'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'route_code', a, false)),
                                           DataColumn(
-                                              label: Text('Assigned Bus')),
+                                              label: const Text('Route Name'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'route_name', a, false)),
                                           DataColumn(
-                                              label: Text('Assigned Driver')),
-                                          DataColumn(label: Text('Status')),
-                                          DataColumn(label: Text('Actions')),
+                                              label: const Text('Area / Zone'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'area_zone', a, false)),
+                                          DataColumn(
+                                              label: const Text('Distance'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'distance_km', a, false)),
+                                          DataColumn(
+                                              label: const Text('Stops'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'stops_count', a, false)),
+                                          DataColumn(
+                                              label: const Text('Assigned Bus'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'bus_number', a, false)),
+                                          DataColumn(
+                                              label:
+                                                  const Text('Assigned Driver'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'driver_name', a, false)),
+                                          DataColumn(
+                                              label: const Text('Status'),
+                                              onSort: (i, a) => _onSortRoutes(
+                                                  i, 'status', a, false)),
+                                          const DataColumn(
+                                              label: Text('Actions')),
                                         ],
                                         rows: paginatedRoutes.map((r) {
                                           final isSelected =
@@ -5087,6 +5246,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                   ),
                                 ),
                               ),
+                            ),
                       ),
                     const Divider(height: 1),
                     paginationFooter,
@@ -5183,9 +5343,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                       value: _showStopNumbers,
                                       onChanged: (val) => setState(
                                           () => _showStopNumbers = val),
-                                      activeThumbColor: _accent,
+                                      activeThumbColor: Colors.white,
                                       materialTapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
+                                      activeTrackColor: _accent,
                                     ),
                                     if (_selectedRouteStops.isNotEmpty) ...[
                                       const SizedBox(width: 4),
@@ -6783,15 +6944,16 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     try {
       final schoolId =
           ref.read(authProvider).userData?['school_id']?.toString();
-      final summaryPath = schoolId != null
+      final hasSchool = schoolId != null && schoolId.isNotEmpty;
+      final summaryPath = hasSchool
           ? '/transport/dashboard/summary?school_id=$schoolId'
           : '/transport/dashboard/summary';
-      final alertsPath = schoolId != null
+      final alertsPath = hasSchool
           ? '/transport/alerts?page_size=10&school_id=$schoolId'
           : '/transport/alerts?page_size=10';
-      final vehiclesPath = schoolId != null
-          ? '/transport/vehicles?page_size=100&school_id=$schoolId'
-          : '/transport/vehicles?page_size=100';
+      final vehiclesPath = hasSchool
+          ? '/transport/vehicles?page_size=100&school_id=$schoolId&sort_by=$_trackingSortBy&sort_dir=$_trackingSortDir'
+          : '/transport/vehicles?page_size=100&sort_by=$_trackingSortBy&sort_dir=$_trackingSortDir';
 
       final results = await Future.wait([
         ApiService().get(summaryPath, useCache: false),
@@ -8316,6 +8478,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                     minWidth: tableWidth),
                                                 child: DataTable(
                                                   showCheckboxColumn: false,
+                                                  sortColumnIndex:
+                                                      _trackingSortColIdx,
+                                                  sortAscending:
+                                                      _trackingSortDir == 'ASC',
                                                   headingRowColor:
                                                       WidgetStateProperty.all(
                                                           _isDark
@@ -8327,6 +8493,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                   dataRowMaxHeight: 64,
                                                   columns: [
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(i,
+                                                                'bus_number', a),
                                                         label: Text('Bus',
                                                             style: GoogleFonts.inter(
                                                                 fontWeight:
@@ -8336,6 +8505,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                                 color:
                                                                     _textPrimary))),
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(i,
+                                                                'route_name', a),
                                                         label: Text('Route',
                                                             style: GoogleFonts.inter(
                                                                 fontWeight:
@@ -8345,6 +8517,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                                 color:
                                                                     _textPrimary))),
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(
+                                                                i,
+                                                                'driver_name',
+                                                                a),
                                                         label: Text('Driver',
                                                             style: GoogleFonts.inter(
                                                                 fontWeight:
@@ -8354,6 +8531,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                                 color:
                                                                     _textPrimary))),
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(
+                                                                i,
+                                                                'live_status',
+                                                                a),
                                                         label: Text('Status',
                                                             style: GoogleFonts.inter(
                                                                 fontWeight:
@@ -8363,6 +8545,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                                 color:
                                                                     _textPrimary))),
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(
+                                                                i,
+                                                                'current_location',
+                                                                a),
                                                         label: Text(
                                                             'Current Location',
                                                             style: GoogleFonts.inter(
@@ -8373,6 +8560,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                                 color:
                                                                     _textPrimary))),
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(i,
+                                                                'speed', a),
                                                         label: Text('Speed',
                                                             style: GoogleFonts.inter(
                                                                 fontWeight:
@@ -8382,6 +8572,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                                                 color:
                                                                     _textPrimary))),
                                                     DataColumn(
+                                                        onSort: (i, a) =>
+                                                            _onSortTracking(
+                                                                i,
+                                                                'recorded_at',
+                                                                a),
                                                         label: Text(
                                                             'Last Updated',
                                                             style: GoogleFonts.inter(
@@ -8666,10 +8861,26 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     );
   }
 
+  Future<void> _onSortReports(int colIdx, String field, bool asc) async {
+    setState(() {
+      _reportsSortColIdx = colIdx;
+      _reportsSortBy = field;
+      _reportsSortDir = asc ? 'ASC' : 'DESC';
+      _reportsTableCurrentPage = 1;
+    });
+    await _loadRouteReports(gridOnly: true);
+  }
+
   // --- ROUTE REPORTS END-TO-END IMPLEMENTATION ---
-  Future<void> _loadRouteReports() async {
-    if (_isLoadingReports) return;
-    setState(() => _isLoadingReports = true);
+  Future<void> _loadRouteReports({bool gridOnly = false}) async {
+    if (_isLoadingReports || (gridOnly && _isSortingReportsTable)) return;
+    setState(() {
+      if (gridOnly && _reportsRoutesPerformance.isNotEmpty) {
+        _isSortingReportsTable = true;
+      } else {
+        _isLoadingReports = true;
+      }
+    });
     try {
       final schoolId =
           ref.read(authProvider).userData?['school_id']?.toString();
@@ -8679,8 +8890,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           "${_reportsDateRange.end.year}-${_reportsDateRange.end.month.toString().padLeft(2, '0')}-${_reportsDateRange.end.day.toString().padLeft(2, '0')}";
 
       String reportsPath =
-          '/transport/reports?start_date=$startStr&end_date=$endStr';
-      if (schoolId != null) {
+          '/transport/reports?start_date=$startStr&end_date=$endStr&sort_by=$_reportsSortBy&sort_dir=$_reportsSortDir';
+      if (schoolId != null && schoolId.isNotEmpty) {
         reportsPath += '&school_id=$schoolId';
       }
       if (_reportsRouteFilter != 'All') {
@@ -8709,11 +8920,15 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
               ? Map<String, dynamic>.from(data['performance_summary'])
               : {};
           _isLoadingReports = false;
+          _isSortingReportsTable = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoadingReports = false);
+        setState(() {
+          _isLoadingReports = false;
+          _isSortingReportsTable = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text('Failed to load reports: $e'),
@@ -8828,11 +9043,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
         builder: (context, constraints) {
           final datePickerWidget = InkWell(
             onTap: () async {
-              final picked = await showDateRangePicker(
-                context: context,
+              final picked = await PremiumDateRangeDialog.showRange(
+                context,
                 initialDateRange: _reportsDateRange,
                 firstDate: DateTime(2020),
                 lastDate: DateTime.now().add(const Duration(days: 365)),
+                title: 'Select Reports Date Range',
               );
               if (picked != null) {
                 setState(() {
@@ -9279,7 +9495,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
     final legendColumn = Column(
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildLegendRow('Completed', completed, total, _green),
@@ -9294,12 +9510,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 300) {
+        if (constraints.maxWidth < 340) {
           return Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(child: donutGraphic),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               legendColumn,
             ],
           );
@@ -9307,6 +9524,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
         return SizedBox(
           height: 210,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               donutGraphic,
               const SizedBox(width: 16),
@@ -9335,20 +9553,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color: _textSecondary),
           ),
         ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            '${value.toInt()} ($pct%)',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-                fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary),
-          ),
+        const SizedBox(width: 8),
+        Text(
+          '${value.toInt()} ($pct%)',
+          maxLines: 1,
+          textAlign: TextAlign.right,
+          style: GoogleFonts.inter(
+              fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary),
         ),
       ],
     );
@@ -9834,6 +10050,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                     color: _textPrimary)),
           ),
           const Divider(height: 1),
+          if (_isSortingReportsTable)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+              valueColor: AlwaysStoppedAnimation<Color>(_accent),
+            ),
 
           LayoutBuilder(
             builder: (context, constraints) {
@@ -9848,6 +10070,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                     constraints: BoxConstraints(minWidth: tableWidth),
                     child: DataTable(
                       columnSpacing: 18,
+                      sortColumnIndex: _reportsSortColIdx,
+                      sortAscending: _reportsSortDir == 'ASC',
                       headingRowColor: WidgetStateProperty.all(_isDark
                           ? const Color(0xFF0F172A)
                           : const Color(0xFFF8FAFC)),
@@ -9855,54 +10079,71 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                       dataRowMaxHeight: 58,
                       columns: [
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'route_code', a),
                             label: Text('Route Code',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'route_name', a),
                             label: Text('Route Name',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'total_trips', a),
                             label: Text('Total Trips',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'completed_trips', a),
                             label: Text('Completed Trips',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'cancelled_trips', a),
                             label: Text('Cancelled Trips',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'on_time_pct', a),
                             label: Text('On-Time %',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) => _onSortReports(i, 'avg_delay', a),
                             label: Text('Avg Delay',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'total_distance', a),
                             label: Text('Total Distance',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                     color: _textPrimary))),
                         DataColumn(
+                            onSort: (i, a) =>
+                                _onSortReports(i, 'students_transported', a),
                             label: Text('Students Transported',
                                 style: GoogleFonts.inter(
                                     fontWeight: FontWeight.bold,
@@ -10148,7 +10389,30 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           const SizedBox(height: 10),
           ...reportsList.map((rep) {
             return InkWell(
-              onTap: () {},
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: _cardBg,
+                    title: Text(rep,
+                        style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
+                    content: Text(
+                      'Viewing quick preview for $rep across active routes. Use the Report Export controls or Route Performance table filters to scope this report.',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, color: _textSecondary),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              },
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -10698,7 +10962,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                       ),
                     ),
                     const Divider(height: 1),
-                    if (_isLoadingStopsTab)
+                    if (_isLoadingStopsTab && _stops.isEmpty)
                       const Padding(
                           padding: EdgeInsets.all(32),
                           child: Center(child: CircularProgressIndicator()))
@@ -10880,54 +11144,82 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_isLoadingStopsTab && _stops.isNotEmpty)
+                      const LinearProgressIndicator(
+                        minHeight: 2.5,
+                        backgroundColor: Colors.transparent,
+                        valueColor: AlwaysStoppedAnimation<Color>(_accent),
+                      ),
                     Expanded(
-                      child: _isLoadingStopsTab
+                      child: (_isLoadingStopsTab && _stops.isEmpty)
                           ? const Center(child: CircularProgressIndicator())
-                          : DesktopHorizontalScrollbar(
-                              controller: _stopsTableScrollController,
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
+                          : LayoutBuilder(
+                              builder: (context, tableConstraints) =>
+                                  DesktopHorizontalScrollbar(
                                 controller: _stopsTableScrollController,
                                 child: SingleChildScrollView(
-                                  child: ConstrainedBox(
-                                    constraints:
-                                        const BoxConstraints(minWidth: 980),
-                                    child: DataTable(
-                                      showCheckboxColumn: false,
-                                      columnSpacing: 14,
-                                      horizontalMargin: 12,
+                                  scrollDirection: Axis.horizontal,
+                                  controller: _stopsTableScrollController,
+                                  child: SingleChildScrollView(
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                          minWidth: math.max(
+                                              tableConstraints.maxWidth, 980)),
+                                      child: DataTable(
+                                        showCheckboxColumn: false,
+                                        sortColumnIndex: _stopsSortColIdx,
+                                        sortAscending: _stopsSortDir == 'ASC',
+                                        headingRowColor:
+                                            WidgetStateProperty.all(_isDark
+                                                ? const Color(0xFF0F172A)
+                                                : const Color(0xFFF8FAFC)),
+                                        headingRowHeight: 44,
+                                        columnSpacing: 14,
+                                        horizontalMargin: 16,
                                       columns: [
                                         DataColumn(
+                                            onSort: (i, a) => _onSortStops(
+                                                i, 'stop_code', a),
                                             label: Text('Stop Code',
                                                 style: GoogleFonts.inter(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 11,
                                                     color: _textPrimary))),
                                         DataColumn(
+                                            onSort: (i, a) => _onSortStops(
+                                                i, 'stop_name', a),
                                             label: Text('Stop Name',
                                                 style: GoogleFonts.inter(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 11,
                                                     color: _textPrimary))),
                                         DataColumn(
+                                            onSort: (i, a) => _onSortStops(
+                                                i, 'route_name', a),
                                             label: Text('Route Name',
                                                 style: GoogleFonts.inter(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 11,
                                                     color: _textPrimary))),
                                         DataColumn(
+                                            onSort: (i, a) => _onSortStops(
+                                                i, 'stop_order', a),
                                             label: Text('Sequence',
                                                 style: GoogleFonts.inter(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 11,
                                                     color: _textPrimary))),
                                         DataColumn(
+                                            onSort: (i, a) => _onSortStops(
+                                                i, 'stop_type', a),
                                             label: Text('Stop Type',
                                                 style: GoogleFonts.inter(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 11,
                                                     color: _textPrimary))),
                                         DataColumn(
+                                            onSort: (i, a) =>
+                                                _onSortStops(i, 'status', a),
                                             label: Text('Status',
                                                 style: GoogleFonts.inter(
                                                     fontWeight: FontWeight.bold,
@@ -11054,6 +11346,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                           ],
                                         );
                                       }).toList(),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -11208,13 +11501,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                       'Area / Zone',
                                       (_selectedStop['transport_routes'] ??
                                               {})['area_zone'] ??
-                                          'Noida')),
+                                          '—')),
                               SizedBox(
                                   width: 135,
                                   child: _buildStopInfoDetailItem(
                                       'Landmark',
                                       _selectedStop['landmark'] ??
-                                          'Near Location')),
+                                          '—')),
                               SizedBox(
                                   width: 135,
                                   child: _buildStopInfoDetailItem('Sequence',
@@ -11377,7 +11670,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                   if (_selectedPreviewRoute != null) {
                                     setState(() {
                                       _selectedRoute = _selectedPreviewRoute;
-                                      _tabController.animateTo(1);
+                                      _tabController.animateTo(2);
                                     });
                                     _loadStopsForRoute(
                                         _selectedPreviewRoute['id']);
@@ -11600,33 +11893,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
   String _formatDateCreated(dynamic dateStr) {
     if (dateStr == null || dateStr.toString().isEmpty) return '—';
-    try {
-      final dt = DateTime.parse(dateStr.toString()).toLocal();
-      final months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec'
-      ];
-      final day = dt.day.toString().padLeft(2, '0');
-      final month = months[dt.month - 1];
-      final year = dt.year;
-      final hourInt = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-      final hour = hourInt.toString().padLeft(2, '0');
-      final min = dt.minute.toString().padLeft(2, '0');
-      final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-      return '$day $month $year, $hour:$min $ampm';
-    } catch (_) {
-      return dateStr.toString();
-    }
+    return DateFormatter.formatDateTime(dateStr, fallback: dateStr.toString());
   }
 
   // --- 7. PASSENGER ASSIGNMENT TAB ---
@@ -12314,17 +12581,25 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                           fontSize: 13, color: _textSecondary)),
                 )
               else ...[
-                DesktopHorizontalScrollbar(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 920),
-                      child: DataTable(
-                        showCheckboxColumn: false,
-                        columnSpacing: 16,
-                        headingRowColor: WidgetStateProperty.all(_isDark
-                            ? const Color(0xFF0F172A)
-                            : const Color(0xFFF8FAFC)),
+                LayoutBuilder(
+                  builder: (context, tableConstraints) =>
+                      DesktopHorizontalScrollbar(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                            minWidth:
+                                math.max(tableConstraints.maxWidth, 920)),
+                        child: DataTable(
+                          showCheckboxColumn: false,
+                          sortColumnIndex: _saSortColIdx,
+                          sortAscending: _saSortDir == 'ASC',
+                          headingRowHeight: 44,
+                          horizontalMargin: 16,
+                          columnSpacing: 16,
+                          headingRowColor: WidgetStateProperty.all(_isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC)),
                         dataRowMinHeight: 48,
                         dataRowMaxHeight: 56,
                         columns: [
@@ -12351,31 +12626,42 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                             ),
                           ),
                           DataColumn(
+                              onSort: (i, a) =>
+                                  _onSortPassengers(i, 'full_name', a),
                               label: Text('Passenger Name',
                                   style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11))),
                           DataColumn(
+                              onSort: (i, a) =>
+                                  _onSortPassengers(i, 'email', a),
                               label: Text('Email',
                                   style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11))),
                           DataColumn(
+                              onSort: (i, a) => _onSortPassengers(i, 'role', a),
                               label: Text('Role',
                                   style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11))),
                           DataColumn(
+                              onSort: (i, a) =>
+                                  _onSortPassengers(i, 'class_name', a),
                               label: Text('Class / Section',
                                   style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11))),
                           DataColumn(
+                              onSort: (i, a) =>
+                                  _onSortPassengers(i, 'status', a),
                               label: Text('Status',
                                   style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 11))),
                           DataColumn(
+                              onSort: (i, a) =>
+                                  _onSortPassengers(i, 'phone', a),
                               label: Text('Contact',
                                   style: GoogleFonts.inter(
                                       fontWeight: FontWeight.bold,
@@ -12523,6 +12809,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                             ],
                           );
                         }).toList(),
+                        ),
                       ),
                     ),
                   ),
@@ -13332,10 +13619,17 @@ class CustomDonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (total <= 0) return;
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 8;
     final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final trackPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..color = const Color(0xFFE2E8F0);
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (total <= 0) return;
 
     final paint = Paint()
       ..style = PaintingStyle.stroke

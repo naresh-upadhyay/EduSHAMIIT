@@ -58,6 +58,131 @@ class _TestSupportSessionNotifier extends SupportSessionNotifier {
 
 Map<String, dynamic> _mockPayloadForPath(String path) {
   const sid = '11111111-1111-1111-1111-111111111111';
+  if (path.contains('/platform/modules/schools')) {
+    return {
+      'success': true,
+      'data': {
+        'schools': [
+          {
+            'id': sid,
+            'name': 'EduSHAMIIT Institute',
+            'code': 'EDU-01',
+            'status': 'Active',
+            'module_toggles': {'students': true, 'fees': false},
+          }
+        ],
+      },
+    };
+  }
+  if (path.contains('/platform/modules/catalog')) {
+    return {
+      'success': true,
+      'data': [
+        {
+          'id': 'students',
+          'name': 'Student Management',
+          'description': 'Core student records',
+          'category': 'Core',
+          'type': 'Core',
+          'is_enabled': true,
+          'icon': 'people',
+          'version': '1.0.0',
+          'developed_by': 'School ERP Team',
+          'screens': ['StudentsScreen'],
+          'endpoints': ['/api/students'],
+        },
+        {
+          'id': 'fees',
+          'name': 'Fee Collection',
+          'description': 'Fees & Billing',
+          'category': 'Finance',
+          'type': 'Feature',
+          'is_enabled': false,
+          'icon': 'payments',
+          'version': '1.0.0',
+          'developed_by': 'School ERP Team',
+          'screens': ['FeesTab'],
+          'endpoints': ['/api/fees'],
+        },
+      ],
+    };
+  }
+  if (path.contains('/platform/modules/categories')) {
+    return {
+      'success': true,
+      'data': [
+        {'name': 'Core', 'description': 'Core academic modules', 'status': 'Active'},
+        {'name': 'Finance', 'description': 'Finance & Payroll', 'status': 'Active'},
+      ],
+    };
+  }
+  if (path.contains('/platform/modules/requests')) {
+    return {
+      'success': true,
+      'data': [
+        {
+          'id': 'req-1',
+          'school_id': sid,
+          'school_name': 'EduSHAMIIT Institute',
+          'module_id': 'fees',
+          'module_name': 'Fee Collection',
+          'status': 'Pending',
+          'created_at': '2026-12-06T10:00:00Z',
+        }
+      ],
+    };
+  }
+  if (path.contains('/platform/tickets/assignees')) {
+    return {
+      'success': true,
+      'data': [
+        {
+          'id': '00000000-0000-0000-0000-000000000001',
+          'full_name': 'Aarav Sharma',
+          'email': 'owner@edushamiit.com',
+        }
+      ],
+    };
+  }
+  if (path.contains('/platform/tickets/') &&
+      (path.contains('/messages') || path.contains('/attachments'))) {
+    return {'success': true, 'data': []};
+  }
+  if (path.endsWith('/platform/tickets')) {
+    return {
+      'success': true,
+      'data': {
+        'tickets': [
+          {
+            'id': 'tkt-1',
+            'ticket_code': 'TKT-101',
+            'subject': 'SSO Redirect Check',
+            'description': 'Verify SSO metadata',
+            'category': 'Login / Access',
+            'priority': 'High',
+            'status': 'Open',
+            'school_id': sid,
+            'school_name': 'EduSHAMIIT Institute',
+            'requested_by': {'id': 'u1', 'full_name': 'Principal User'},
+            'assigned_to': {
+              'id': '00000000-0000-0000-0000-000000000001',
+              'full_name': 'Aarav Sharma',
+            },
+            'created_at': '2026-12-06T09:00:00Z',
+          }
+        ],
+        'total_records': 1,
+        'stats': {
+          'total': {'value': 1, 'trend': '0.0%', 'is_up': true},
+          'open': {'value': 1, 'trend': '0.0%', 'is_up': true},
+          'in_progress': {'value': 0, 'trend': '0.0%', 'is_up': true},
+          'pending': {'value': 0, 'trend': '0.0%', 'is_up': true},
+          'resolved': {'value': 0, 'trend': '0.0%', 'is_up': true},
+          'closed': {'value': 0, 'trend': '0.0%', 'is_up': true},
+        },
+      },
+    };
+  }
   if (path.contains('/platform/compliance')) {
     return {
       'success': true,
@@ -842,6 +967,12 @@ void main() {
       ('PlatformLookupsScreen', () => const PlatformLookupsScreen()),
       ('PlatformSupportSessionsScreen', () => const PlatformSupportSessionsScreen()),
       ('PlatformTicketsScreen', () => const PlatformTicketsScreen()),
+      ('Shell + PlatformTicketsScreen', () => const PlatformShellScreen(child: PlatformTicketsScreen())),
+      ('ModuleToggle Tab 0 All', () => const ModuleToggleScreen(initialTab: 0)),
+      ('Shell + ModuleToggle Tab 0', () => const PlatformShellScreen(child: ModuleToggleScreen(initialTab: 0))),
+      ('ModuleToggle Tab 1 Categories', () => const ModuleToggleScreen(initialTab: 1)),
+      ('ModuleToggle Tab 2 Assign', () => const ModuleToggleScreen(initialTab: 2)),
+      ('ModuleToggle Tab 3 Requests', () => const ModuleToggleScreen(initialTab: 3)),
       ('PlatformWorkScreen', () => const PlatformWorkScreen()),
       ('PlatformCalendarScreen', () => const PlatformCalendarScreen()),
       ('PlatformMessagesScreen', () => const PlatformMessagesScreen()),

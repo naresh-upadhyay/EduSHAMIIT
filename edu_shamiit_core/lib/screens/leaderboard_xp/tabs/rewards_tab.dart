@@ -387,7 +387,6 @@ class _RewardsTabState extends ConsumerState<RewardsTab> {
                       slices: [
                         (label: 'Students', value: (stats['student_rewards'] as num?)?.toDouble() ?? 0.0, color: XpPalette.primary),
                         (label: 'Teachers & Staff', value: (stats['staff_rewards'] as num?)?.toDouble() ?? 0.0, color: XpPalette.purple),
-                        (label: 'Institutions', value: (stats['institution_rewards'] as num?)?.toDouble() ?? 0.0, color: XpPalette.emerald),
                       ],
                     ),
                   ),

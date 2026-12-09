@@ -1,8 +1,8 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/utils/js_helper.dart';
+import '../../../../utils/date_formatter.dart';
 import '../../models/student_fee_models.dart';
 import '../../providers/student_fee_provider.dart';
 import 'dialogs/collect_student_payment_dialog.dart';
@@ -872,7 +872,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer>
                                   ),
                                 ),
                                 Text(
-                                  'Date: ${DateFormat('dd MMM yyyy, hh:mm a').format(date)}',
+                                  'Date: ${DateFormatter.formatDateTime(date)}',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: isDark
@@ -932,8 +932,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer>
                                           paymentMethod: method,
                                           transactionRef: txnRef,
                                           paymentDate:
-                                              DateFormat('dd MMM yyyy, hh:mm a')
-                                                  .format(date),
+                                              DateFormatter.formatDateTime(date),
                                         );
                                         ScaffoldMessenger.of(context)
                                             .showSnackBar(
@@ -1172,7 +1171,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer>
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Processed by $officer on ${DateFormat('dd MMM yyyy, hh:mm a').format(date)}',
+                                  'Processed by $officer on ${DateFormatter.formatDateTime(date)}',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     color: isDark
@@ -1400,8 +1399,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer>
                                       ],
                                     ),
                                     Text(
-                                      DateFormat('dd MMM, hh:mm a')
-                                          .format(createdAt),
+                                      DateFormatter.formatShortDateTime(createdAt),
                                       style: TextStyle(
                                         fontSize: 10,
                                         color: isDark

@@ -3761,7 +3761,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     ),
                     Switch(
                       value: s.isEnabled,
-                      activeThumbColor: Theme.of(context).colorScheme.primary,
+                      activeThumbColor: Colors.white,
                       onChanged: (val) {
                         setState(() => s.isEnabled = val);
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -3770,6 +3770,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                                   '${s.name} set to ${val ? "Enabled" : "Disabled"}.')),
                         );
                       },
+                      activeTrackColor: Theme.of(context).colorScheme.primary,
                     ),
                   ],
                 ),

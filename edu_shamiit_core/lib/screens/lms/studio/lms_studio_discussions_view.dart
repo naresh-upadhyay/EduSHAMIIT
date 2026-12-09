@@ -4,6 +4,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Module 11: Enterprise LMS Discussions, Doubt Solving & Moderation Workspace.
 class StudioDiscussionsView extends StatefulWidget {
@@ -23,6 +24,8 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
   int _page = 1;
   int _totalPages = 1;
   int _totalCount = 0;
+  String? _sortBy;
+  bool _sortAsc = false;
 
   String? _courseId;
   String? _subjectId;
@@ -69,6 +72,9 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
         'scope': _scope,
         'page': _page,
         'page_size': 15,
+        if (_sortBy != null) 'sort_by': _sortBy,
+        if (_sortBy != null) 'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        if (_sortBy != null) 'sort_order': _sortAsc ? 'ASC' : 'DESC',
         if (_searchCtrl.text.trim().isNotEmpty) 'search': _searchCtrl.text.trim(),
         if (_courseId != null) 'course_id': _courseId,
         if (_subjectId != null) 'subject_id': _subjectId,
@@ -328,7 +334,7 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
                                     children: [
                                       Text('${r['author_name']} (${r['author_role']})', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12)),
                                       const Spacer(),
-                                      Text(r['created_at']?.toString().substring(0, 16) ?? '', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                                      Text(DateFormatter.formatDateTime(r['created_at'], fallback: ''), style: TextStyle(color: p.textMuted, fontSize: 11)),
                                     ],
                                   ),
                                   const SizedBox(height: 4),
@@ -607,7 +613,20 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
                     decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: DataTable(
+                      child: Builder(builder: (context) {
+                        const colKeys = [null, 'title', 'course_title', 'discussion_type', 'author_name', 'replies_count', 'views_count', 'status', null];
+                        final sIdx = _sortBy != null ? colKeys.indexOf(_sortBy) : -1;
+                        void toggleSort(String key) {
+                          setState(() {
+                            _sortAsc = _sortBy == key ? !_sortAsc : true;
+                            _sortBy = key;
+                            _page = 1;
+                          });
+                          _load();
+                        }
+                        return DataTable(
+                        sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                        sortAscending: _sortAsc,
                         showCheckboxColumn: false,
                         headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                         columns: [
@@ -638,13 +657,13 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
                               },
                             ),
                           ),
-                          const DataColumn(label: Text('Discussion Title')),
-                          const DataColumn(label: Text('Course / Subject')),
-                          const DataColumn(label: Text('Type')),
-                          const DataColumn(label: Text('Started By')),
-                          const DataColumn(label: Text('Replies')),
-                          const DataColumn(label: Text('Views')),
-                          const DataColumn(label: Text('Status')),
+                          DataColumn(onSort: (_, __) => toggleSort('title'), label: const Text('Discussion Title')),
+                          DataColumn(onSort: (_, __) => toggleSort('course_title'), label: const Text('Course / Subject')),
+                          DataColumn(onSort: (_, __) => toggleSort('discussion_type'), label: const Text('Type')),
+                          DataColumn(onSort: (_, __) => toggleSort('author_name'), label: const Text('Started By')),
+                          DataColumn(numeric: true, onSort: (_, __) => toggleSort('replies_count'), label: const Text('Replies')),
+                          DataColumn(numeric: true, onSort: (_, __) => toggleSort('views_count'), label: const Text('Views')),
+                          DataColumn(onSort: (_, __) => toggleSort('status'), label: const Text('Status')),
                           const DataColumn(label: Text('Actions')),
                         ],
                         rows: _posts.map((post) {
@@ -697,7 +716,8 @@ class _StudioDiscussionsViewState extends State<StudioDiscussionsView> {
                             ],
                           );
                         }).toList(),
-                      ),
+                      );
+                      }),
                     ),
                   ),
                 const SizedBox(height: 12),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../providers/message_queue_provider.dart';
 import '../../services/message_queue_api_service.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class MessageDetailDialog extends ConsumerStatefulWidget {
   final String queueId;
@@ -51,9 +51,8 @@ class _MessageDetailDialogState extends ConsumerState<MessageDetailDialog> {
 
   String _fmtDt(dynamic v) {
     if (v == null) return '-';
-    final dt = DateTime.tryParse(v.toString());
-    if (dt == null) return v.toString();
-    return DateFormat('dd MMM yyyy, hh:mm:ss a').format(dt.toLocal());
+    return DateFormatter.formatDateTime(v,
+        withSeconds: true, fallback: v.toString());
   }
 
   @override

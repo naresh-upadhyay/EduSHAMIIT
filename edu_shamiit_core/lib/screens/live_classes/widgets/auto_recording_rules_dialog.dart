@@ -448,7 +448,6 @@ class _AutoRecordingRulesDialogState
                 ),
                 Switch.adaptive(
                   value: _globalAutoRecordAll,
-                  activeColor: const Color(0xFF2563EB),
                   onChanged: (val) {
                     setState(() {
                       _globalAutoRecordAll = val;
@@ -459,6 +458,8 @@ class _AutoRecordingRulesDialogState
                       }
                     });
                   },
+                  activeTrackColor: const Color(0xFF2563EB),
+                  activeThumbColor: Colors.white,
                 ),
               ],
             ),
@@ -577,7 +578,6 @@ class _AutoRecordingRulesDialogState
                   ),
                   Switch.adaptive(
                     value: isEnabled,
-                    activeColor: const Color(0xFF2563EB),
                     onChanged: (val) {
                       setState(() {
                         if (val) {
@@ -588,6 +588,8 @@ class _AutoRecordingRulesDialogState
                         }
                       });
                     },
+                    activeTrackColor: const Color(0xFF2563EB),
+                    activeThumbColor: Colors.white,
                   ),
                 ],
               ),

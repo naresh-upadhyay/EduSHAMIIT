@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../providers/circulation_provider.dart';
 import 'premium_date_range_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class AdvancedCirculationFiltersDialog extends ConsumerStatefulWidget {
   const AdvancedCirculationFiltersDialog({super.key});
@@ -388,7 +389,7 @@ class _AdvancedCirculationFiltersDialogState
           Expanded(
             child: Text(
               hasDates
-                  ? '${DateFormat('dd MMM yyyy').format(DateTime.parse(_dateFrom!))} — ${DateFormat('dd MMM yyyy').format(DateTime.parse(_dateTo!))}'
+                  ? '${DateFormatter.formatDate(DateTime.parse(_dateFrom!))} — ${DateFormatter.formatDate(DateTime.parse(_dateTo!))}'
                   : 'No date range selected (All transactions)',
               style: TextStyle(
                 fontSize: 12,

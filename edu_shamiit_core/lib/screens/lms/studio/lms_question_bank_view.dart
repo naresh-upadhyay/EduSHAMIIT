@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Module 3: Enterprise Question Bank (Single Source of Truth backed by public.question_bank)
 /// Matching Screenshot 4 + all 12 tabs, lookup-driven filters, rich math/media editor,
@@ -38,6 +39,8 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
   bool _gridMode = false;
   String _tab = 'all';
   String _sort = 'recently_added';
+  String? _sortBy;
+  bool _sortAsc = false;
   int _page = 1;
   final int _pageSize = 12;
   int _total = 0;
@@ -88,6 +91,9 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
         'tab': _tab,
         'search': _searchCtrl.text.trim(),
         'sort': _sort,
+        if (_sortBy != null) 'sort_by': _sortBy,
+        if (_sortBy != null) 'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        if (_sortBy != null) 'sort_order': _sortAsc ? 'ASC' : 'DESC',
         'page': _page,
         'page_size': _pageSize,
         if (_academicSession != null) 'academic_session': _academicSession,
@@ -370,7 +376,7 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                               fontWeight: FontWeight.w600,
                               fontSize: 12.5)),
                       subtitle: Text(
-                          '${v['change_summary']} • ${v['changed_by']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}',
+                          '${v['change_summary']} • ${v['changed_by']} • ${DateFormatter.formatDate(v['created_at'], fallback: '')}',
                           style: TextStyle(color: p.textMuted, fontSize: 11)),
                     );
                   },
@@ -1005,6 +1011,11 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (_loading && _items.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: LinearProgressIndicator(minHeight: 2.5),
+                  ),
                 if (_error != null)
                   Container(
                       width: double.infinity,
@@ -1015,7 +1026,7 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                       child: Text(_error!,
                           style: TextStyle(
                               color: p.danger, fontWeight: FontWeight.w700)))
-                else if (_loading)
+                else if (_loading && _items.isEmpty)
                   const Padding(
                       padding: EdgeInsets.all(40),
                       child: Center(child: CircularProgressIndicator()))
@@ -1378,7 +1389,33 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
           border: Border.all(color: p.border)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: DataTable(
+        child: Builder(builder: (context) {
+          void toggleSort(String key) {
+            setState(() {
+              _sortAsc = _sortBy == key ? !_sortAsc : true;
+              _sortBy = key;
+              _page = 1;
+            });
+            _load();
+          }
+          final visibleKeys = <String?>[
+            null,
+            'question_text',
+            if (_visibleCols.contains('type')) 'question_type',
+            if (_visibleCols.contains('difficulty')) 'difficulty',
+            if (_visibleCols.contains('subject')) 'subject_name',
+            if (_visibleCols.contains('course')) null,
+            if (_visibleCols.contains('module')) null,
+            if (_visibleCols.contains('marks')) 'marks',
+            if (_visibleCols.contains('status')) 'status',
+            if (_visibleCols.contains('usage')) 'usage_count',
+            if (_visibleCols.contains('created')) 'created_at',
+            null,
+          ];
+          final sIdx = _sortBy != null ? visibleKeys.indexOf(_sortBy) : -1;
+          return DataTable(
+          sortColumnIndex: sIdx >= 0 ? sIdx : null,
+          sortAscending: _sortAsc,
           showCheckboxColumn: false,
           headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
           columns: [
@@ -1400,20 +1437,24 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                 }),
               ),
             ),
-            const DataColumn(
-                label: Text('Question',
+            DataColumn(
+                onSort: (_, __) => toggleSort('question_text'),
+                label: const Text('Question',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('type'))
-              const DataColumn(
-                  label: Text('Type',
+              DataColumn(
+                  onSort: (_, __) => toggleSort('question_type'),
+                  label: const Text('Type',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('difficulty'))
-              const DataColumn(
-                  label: Text('Difficulty',
+              DataColumn(
+                  onSort: (_, __) => toggleSort('difficulty'),
+                  label: const Text('Difficulty',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('subject'))
-              const DataColumn(
-                  label: Text('Subject',
+              DataColumn(
+                  onSort: (_, __) => toggleSort('subject_name'),
+                  label: const Text('Subject',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('course'))
               const DataColumn(
@@ -1424,20 +1465,26 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                   label: Text('Module',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('marks'))
-              const DataColumn(
-                  label: Text('Marks',
+              DataColumn(
+                  numeric: true,
+                  onSort: (_, __) => toggleSort('marks'),
+                  label: const Text('Marks',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('status'))
-              const DataColumn(
-                  label: Text('Status',
+              DataColumn(
+                  onSort: (_, __) => toggleSort('status'),
+                  label: const Text('Status',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('usage'))
-              const DataColumn(
-                  label: Text('Usage',
+              DataColumn(
+                  numeric: true,
+                  onSort: (_, __) => toggleSort('usage_count'),
+                  label: const Text('Usage',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             if (_visibleCols.contains('created'))
-              const DataColumn(
-                  label: Text('Created On',
+              DataColumn(
+                  onSort: (_, __) => toggleSort('created_at'),
+                  label: const Text('Created On',
                       style: TextStyle(fontWeight: FontWeight.w800))),
             const DataColumn(
                 label: Text('Actions',
@@ -1524,7 +1571,7 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                           color: p.text, fontWeight: FontWeight.w700))),
                 if (_visibleCols.contains('created'))
                   DataCell(Text(
-                      it['created_at']?.toString().substring(0, 10) ?? '',
+                      DateFormatter.formatDate(it['created_at'], fallback: ''),
                       style: TextStyle(color: p.textMuted, fontSize: 11.5))),
                 DataCell(Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1532,7 +1579,8 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
               ],
             );
           }).toList(),
-        ),
+        );
+        }),
       ),
     );
   }

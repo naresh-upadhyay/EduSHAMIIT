@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+import '../../../utils/date_formatter.dart';
 /// Representation of dynamic dropdown lookup options
 class InventoryDropdownItem {
   final String code;
@@ -544,7 +544,7 @@ class InventoryMovement {
 
   String get formattedDateTime {
     if (movementDate != null) {
-      return DateFormat('dd MMM yyyy, hh:mm a').format(movementDate!);
+      return DateFormatter.formatDateTime(movementDate!);
     }
     if (dateTime.isNotEmpty) return dateTime;
     return '-';
@@ -743,7 +743,7 @@ class InventoryPurchaseOrder {
 
   String get formattedOrderDate {
     if (orderDate != null) {
-      return DateFormat('dd MMM yyyy').format(orderDate!);
+      return DateFormatter.formatDate(orderDate!);
     }
     if (date.isNotEmpty && date != 'N/A') return date;
     return '-';
@@ -751,7 +751,7 @@ class InventoryPurchaseOrder {
 
   String get formattedDeliveryDate {
     if (expectedDeliveryDate != null) {
-      return DateFormat('dd MMM yyyy').format(expectedDeliveryDate!);
+      return DateFormatter.formatDate(expectedDeliveryDate!);
     }
     if (deliveryDate.isNotEmpty && deliveryDate != 'N/A') return deliveryDate;
     return 'N/A';
@@ -913,7 +913,7 @@ class InventorySalesOrder {
 
   String get formattedOrderDate {
     if (orderDate != null) {
-      return DateFormat('dd MMM yyyy').format(orderDate!);
+      return DateFormatter.formatDate(orderDate!);
     }
     if (date.isNotEmpty && date != 'N/A') return date;
     return '-';
@@ -921,7 +921,7 @@ class InventorySalesOrder {
 
   String get formattedDeliveryDate {
     if (expectedDeliveryDate != null) {
-      return DateFormat('dd MMM yyyy').format(expectedDeliveryDate!);
+      return DateFormatter.formatDate(expectedDeliveryDate!);
     }
     if (deliveryDate.isNotEmpty && deliveryDate != 'N/A') return deliveryDate;
     return 'N/A';

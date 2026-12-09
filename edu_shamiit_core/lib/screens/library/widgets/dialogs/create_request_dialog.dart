@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../providers/request_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CreateRequestDialog extends ConsumerStatefulWidget {
   const CreateRequestDialog({super.key});
@@ -366,8 +367,7 @@ class _CreateRequestDialogState extends ConsumerState<CreateRequestDialog> {
                                       children: [
                                         Text(
                                           _requiredBy != null
-                                              ? DateFormat('dd MMM yyyy')
-                                                  .format(_requiredBy!)
+                                              ? DateFormatter.formatDate(_requiredBy!)
                                               : 'Select Date',
                                           style: TextStyle(
                                               fontSize: 13,

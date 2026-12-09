@@ -240,10 +240,59 @@ class WorkItemCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
 
-                // Priority Indicator
+                // Priority & XP Indicator
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (item.xpReward > 0) ...[
+                      Tooltip(
+                        message: item.xpDisbursed
+                            ? 'Disbursed ${item.xpDisbursedTotal > 0 ? item.xpDisbursedTotal : item.xpReward} XP (${item.xpDisbursedPerMember > 0 ? item.xpDisbursedPerMember : item.effectivePerMemberXp()} XP × ${item.xpDisbursedCount > 0 ? item.xpDisbursedCount : (item.assignees.isNotEmpty ? item.assignees.length : 1)})'
+                            : (item.assignees.length > 1
+                                ? '${item.xpReward} XP pool • ${item.effectivePerMemberXp()} XP each (${item.assignees.length} assignees) on completion'
+                                : '${item.xpReward} XP reward on completion'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: item.xpDisbursed
+                                ? const Color(0xFF10B981).withValues(alpha: 0.14)
+                                : const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: item.xpDisbursed
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.35)
+                                  : const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                item.xpDisbursed ? Icons.verified_rounded : Icons.bolt_rounded,
+                                size: 11,
+                                color: item.xpDisbursed
+                                    ? const Color(0xFF059669)
+                                    : const Color(0xFFD97706),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                item.assignees.length > 1
+                                    ? '${item.xpReward} XP (${item.effectivePerMemberXp()}/ea)'
+                                    : '${item.xpReward} XP',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: item.xpDisbursed
+                                      ? const Color(0xFF059669)
+                                      : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     Text(
                       '=',
                       style: TextStyle(

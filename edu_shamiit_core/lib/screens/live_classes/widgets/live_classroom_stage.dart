@@ -99,6 +99,27 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
   final FocusNode _keyboardFocusNode = FocusNode();
   bool _isPushToTalkActive = false;
   bool _wasMicMutedBeforePTT = true;
+  bool _isHandRaised = false;
+  final List<_StageFloatingReaction> _floatingReactions = [];
+  int _reactionSeq = 0;
+
+  void _triggerReaction(String emoji, String sender) {
+    final id = ++_reactionSeq;
+    setState(() {
+      _floatingReactions.add(_StageFloatingReaction(
+        id: id,
+        emoji: emoji,
+        sender: sender,
+        offsetX: (id % 5) * 18.0,
+      ));
+    });
+    Future.delayed(const Duration(milliseconds: 2200), () {
+      if (!mounted) return;
+      setState(() {
+        _floatingReactions.removeWhere((r) => r.id == id);
+      });
+    });
+  }
 
   @override
   void initState() {
@@ -491,95 +512,102 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E222D),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.network_check_rounded, color: statusColor, size: 22),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'Network & Stream Health',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final cs = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+        final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+        final textCol = isDark ? Colors.white : cs.onSurface;
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: statusColor, width: 1),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle_rounded,
-                        color: statusColor, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Connection Status: $connectionLabel ($rtt ms)',
-                        style: TextStyle(
-                            color: statusColor,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
+              Icon(Icons.network_check_rounded, color: statusColor, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Network & Stream Health',
+                  style: TextStyle(
+                      color: textCol,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
-              const SizedBox(height: 14),
-              _buildHealthRow('Round-Trip Latency (RTT)',
-                  '$rtt ms ${isConnectedToSfu ? '(WebRTC SFU)' : '(Direct Pipeline)'}'),
-              _buildHealthRow(
-                  'Packet Loss', '${packetLoss.toStringAsFixed(2)}%'),
-              _buildHealthRow('Bitrate (Upload)', bitrate),
-              _buildHealthRow('Video Resolution', videoRes),
-              _buildHealthRow('Audio Codec', audioCodec),
-              _buildHealthRow('Live Meeting Pipeline', serverHost),
             ],
           ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+          content: SizedBox(
+            width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: statusColor, width: 1),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded,
+                          color: statusColor, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Connection Status: $connectionLabel ($rtt ms)',
+                          style: TextStyle(
+                              color: statusColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _buildHealthRow(ctx, 'Round-Trip Latency (RTT)',
+                    '$rtt ms ${isConnectedToSfu ? '(WebRTC SFU)' : '(Direct Pipeline)'}'),
+                _buildHealthRow(ctx, 'Packet Loss', '${packetLoss.toStringAsFixed(2)}%'),
+                _buildHealthRow(ctx, 'Bitrate (Upload)', bitrate),
+                _buildHealthRow(ctx, 'Video Resolution', videoRes),
+                _buildHealthRow(ctx, 'Audio Codec', audioCodec),
+                _buildHealthRow(ctx, 'Live Meeting Pipeline', serverHost),
+              ],
             ),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
           ),
-        ],
-      ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildHealthRow(String label, String value) {
+  Widget _buildHealthRow(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final mutedCol = isDark ? const Color(0xFF94A3B8) : theme.colorScheme.onSurfaceVariant;
+    final textCol = isDark ? Colors.white : theme.colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+          Text(label, style: TextStyle(color: mutedCol, fontSize: 12)),
           Text(value,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600)),
+              style: TextStyle(
+                  color: textCol, fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -589,21 +617,28 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDlgState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E222D),
+        builder: (context, setDlgState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
+          final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+          final textCol = isDark ? Colors.white : cs.onSurface;
+          final mutedCol = isDark ? const Color(0xFF94A3B8) : cs.onSurfaceVariant;
+          return AlertDialog(
+          backgroundColor: dialogBg,
           insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.fiber_manual_record_rounded,
+              const Icon(Icons.fiber_manual_record_rounded,
                   color: Colors.redAccent, size: 22),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Live Class Recording Controls',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: textCol,
                       fontSize: 16,
                       fontWeight: FontWeight.bold),
                 ),
@@ -618,8 +653,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
               children: [
                 Text(
                   'Current Elapsed Time: ${_formatDuration(_recordingDuration)}',
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: textCol,
                       fontSize: 14,
                       fontWeight: FontWeight.bold),
                 ),
@@ -630,8 +665,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                       : 'Live Egress session is ACTIVE. Recording in 1080p MP4 with auto-sync to cloud.',
                   style: TextStyle(
                     color: _isRecordingPaused
-                        ? Colors.amberAccent
-                        : const Color(0xFF94A3B8),
+                        ? const Color(0xFFD97706)
+                        : mutedCol,
                     fontSize: 12,
                   ),
                 ),
@@ -642,7 +677,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _isRecordingPaused
-                              ? const Color(0xFF10B981)
+                              ? cs.primary
                               : Colors.amber.shade700,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
@@ -740,11 +775,11 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child:
-                  const Text('Close', style: TextStyle(color: Colors.white70)),
+              child: Text('Close', style: TextStyle(color: mutedCol)),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
@@ -753,20 +788,34 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDlgState) => AlertDialog(
-          backgroundColor: const Color(0xFF1E222D),
+        builder: (context, setDlgState) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
+          final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+          final fieldFill = isDark
+              ? const Color(0xFF2A2E3D)
+              : cs.surfaceContainerHighest.withValues(alpha: 0.45);
+          final borderCol = isDark
+              ? Colors.white12
+              : cs.outlineVariant.withValues(alpha: 0.7);
+          final textCol = isDark ? Colors.white : cs.onSurface;
+          final mutedCol =
+              isDark ? const Color(0xFF94A3B8) : cs.onSurfaceVariant;
+          return AlertDialog(
+          backgroundColor: dialogBg,
           insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.tune_rounded, color: Color(0xFF60A5FA), size: 22),
-              SizedBox(width: 8),
+              Icon(Icons.tune_rounded, color: cs.primary, size: 22),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Classroom Audio & Video Settings',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: textCol,
                       fontSize: 16,
                       fontWeight: FontWeight.bold),
                 ),
@@ -780,26 +829,25 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Microphone Input',
+                  Text('Microphone Input',
                       style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: mutedCol,
                           fontSize: 12,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2A2E3D),
+                      color: fieldFill,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: borderCol),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _selectedMic,
                         isExpanded: true,
-                        dropdownColor: const Color(0xFF2A2E3D),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13),
+                        dropdownColor: dialogBg,
+                        style: TextStyle(color: textCol, fontSize: 13),
                         items: const [
                           DropdownMenuItem(
                               value: 'Default - Realtek High Definition Audio',
@@ -822,26 +870,25 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Camera Device',
+                  Text('Camera Device',
                       style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: mutedCol,
                           fontSize: 12,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2A2E3D),
+                      color: fieldFill,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: borderCol),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _selectedCamera,
                         isExpanded: true,
-                        dropdownColor: const Color(0xFF2A2E3D),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13),
+                        dropdownColor: dialogBg,
+                        style: TextStyle(color: textCol, fontSize: 13),
                         items: const [
                           DropdownMenuItem(
                               value: 'Integrated HD Camera (1080p 60fps)',
@@ -864,26 +911,25 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Audio Output (Speakers)',
+                  Text('Audio Output (Speakers)',
                       style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: mutedCol,
                           fontSize: 12,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2A2E3D),
+                      color: fieldFill,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: borderCol),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _selectedOutput,
                         isExpanded: true,
-                        dropdownColor: const Color(0xFF2A2E3D),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13),
+                        dropdownColor: dialogBg,
+                        style: TextStyle(color: textCol, fontSize: 13),
                         items: const [
                           DropdownMenuItem(
                               value: 'Default - Speakers / Headphones',
@@ -902,26 +948,25 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Virtual Background',
+                  Text('Virtual Background',
                       style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: mutedCol,
                           fontSize: 12,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2A2E3D),
+                      color: fieldFill,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: borderCol),
                     ),
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _virtualBackground,
                         isExpanded: true,
-                        dropdownColor: const Color(0xFF2A2E3D),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13),
+                        dropdownColor: dialogBg,
+                        style: TextStyle(color: textCol, fontSize: 13),
                         items: const [
                           DropdownMenuItem(
                               value: 'Classroom Digital Board',
@@ -949,21 +994,21 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                   const SizedBox(height: 16),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('AI Noise Cancellation',
+                    title: Text('AI Noise Cancellation',
                         style: TextStyle(
-                            color: Colors.white,
+                            color: textCol,
                             fontSize: 13,
                             fontWeight: FontWeight.w600)),
-                    subtitle: const Text(
+                    subtitle: Text(
                         'Suppresses keyboard clatter, echo, and ambient background chatter',
-                        style:
-                            TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+                        style: TextStyle(color: mutedCol, fontSize: 11)),
                     value: _aiNoiseCancellation,
-                    activeThumbColor: Theme.of(context).colorScheme.primary,
+                    activeThumbColor: Colors.white,
                     onChanged: (v) {
                       setDlgState(() => _aiNoiseCancellation = v);
                       setState(() => _aiNoiseCancellation = v);
                     },
+                    activeTrackColor: cs.primary,
                   ),
                 ],
               ),
@@ -974,8 +1019,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
               icon: const Icon(Icons.headphones_outlined, size: 14),
               label: const Text('Test Hardware & Audio'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF60A5FA),
-                side: const BorderSide(color: Color(0xFF3B82F6)),
+                foregroundColor: cs.primary,
+                side: BorderSide(color: cs.primary),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -986,8 +1031,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
@@ -1002,7 +1047,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
               child: const Text('Apply Settings'),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
   }
@@ -1041,27 +1087,44 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
+            final isDark = theme.brightness == Brightness.dark;
+            final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+            final fieldFill = isDark
+                ? const Color(0xFF2A2E3D)
+                : cs.surfaceContainerHighest.withValues(alpha: 0.45);
+            final borderCol = isDark
+                ? Colors.white12
+                : cs.outlineVariant.withValues(alpha: 0.7);
+            final textCol = isDark ? Colors.white : cs.onSurface;
+            final mutedCol =
+                isDark ? const Color(0xFF94A3B8) : cs.onSurfaceVariant;
+            final hintCol = isDark
+                ? Colors.white38
+                : cs.onSurfaceVariant.withValues(alpha: 0.7);
+
             final activePoll = ref
                 .watch(liveClassManagementProvider)
                 .conductSessionData
                 ?.activePoll;
 
             return AlertDialog(
-              backgroundColor: const Color(0xFF1E222D),
+              backgroundColor: dialogBg,
               insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
-                  const Icon(Icons.poll_rounded, color: Color(0xFF60A5FA)),
+                  Icon(Icons.poll_rounded, color: cs.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       isCreatingNew
                           ? 'Create New Live Poll'
                           : (activePoll?.title ?? 'Live Class Concept Poll'),
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: textCol,
                           fontSize: 16,
                           fontWeight: FontWeight.bold),
                     ),
@@ -1071,7 +1134,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                         isCreatingNew
                             ? Icons.view_list_rounded
                             : Icons.add_circle_outline_rounded,
-                        color: const Color(0xFF60A5FA),
+                        color: cs.primary,
                         size: 20),
                     tooltip: isCreatingNew ? 'View Active Poll' : 'Create Poll',
                     onPressed: () {
@@ -1087,40 +1150,44 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Poll Question',
+                          Text('Poll Question',
                               style: TextStyle(
-                                  color: Color(0xFF94A3B8),
+                                  color: mutedCol,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
                           TextField(
                             controller: newQuestionCtrl,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 13),
+                            style: TextStyle(color: textCol, fontSize: 13),
                             decoration: InputDecoration(
                               hintText:
-                                  'e.g. KING TEST or Question on Quadratic Equations',
-                              hintStyle: const TextStyle(
-                                  color: Colors.white38, fontSize: 12),
+                                  'e.g. Question on Quadratic Equations',
+                              hintStyle: TextStyle(color: hintCol, fontSize: 12),
                               filled: true,
-                              fillColor: const Color(0xFF2A2E3D),
+                              fillColor: fieldFill,
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderCol)),
+                              focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: cs.primary, width: 1.5)),
                               border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none),
+                                  borderSide: BorderSide(color: borderCol)),
                             ),
                           ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              const Text('Options',
+                              Text('Options',
                                   style: TextStyle(
-                                      color: Color(0xFF94A3B8),
+                                      color: mutedCol,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600)),
                               const Spacer(),
                               TextButton.icon(
                                 style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF60A5FA),
+                                  foregroundColor: cs.primary,
                                   visualDensity: VisualDensity.compact,
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
@@ -1160,26 +1227,38 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                           child: TextField(
                                             controller:
                                                 optionControllers[index],
-                                            style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12),
+                                            style: TextStyle(
+                                                color: textCol, fontSize: 12),
                                             decoration: InputDecoration(
                                               hintText: 'Option $letter',
+                                              hintStyle: TextStyle(
+                                                  color: hintCol, fontSize: 12),
                                               prefixText: '$letter. ',
-                                              prefixStyle: const TextStyle(
-                                                  color: Color(0xFF60A5FA),
+                                              prefixStyle: TextStyle(
+                                                  color: cs.primary,
                                                   fontWeight: FontWeight.bold),
                                               filled: true,
-                                              fillColor:
-                                                  const Color(0xFF2A2E3D),
+                                              fillColor: fieldFill,
                                               contentPadding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 12,
                                                       vertical: 10),
+                                              enabledBorder: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: borderCol)),
+                                              focusedBorder: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: cs.primary,
+                                                      width: 1.5)),
                                               border: OutlineInputBorder(
                                                   borderRadius:
                                                       BorderRadius.circular(8),
-                                                  borderSide: BorderSide.none),
+                                                  borderSide: BorderSide(
+                                                      color: borderCol)),
                                             ),
                                           ),
                                         ),
@@ -1219,8 +1298,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                           if (activePoll != null) ...[
                             Text(
                               activePoll.question,
-                              style: const TextStyle(
-                                  color: Color(0xFFE2E8F0),
+                              style: TextStyle(
+                                  color: textCol,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600),
                             ),
@@ -1248,16 +1327,13 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                         horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
                                       color: isSelected
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                              .withValues(alpha: 0.25)
-                                          : const Color(0xFF2A2E3D),
+                                          ? cs.primary.withValues(alpha: 0.14)
+                                          : fieldFill,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isSelected
-                                            ? const Color(0xFF3B82F6)
-                                            : Colors.white12,
+                                            ? cs.primary
+                                            : borderCol,
                                         width: isSelected ? 1.5 : 1,
                                       ),
                                     ),
@@ -1272,8 +1348,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                                   ? Icons.radio_button_checked
                                                   : Icons.radio_button_off,
                                               color: isSelected
-                                                  ? const Color(0xFF60A5FA)
-                                                  : Colors.white54,
+                                                  ? cs.primary
+                                                  : mutedCol,
                                               size: 18,
                                             ),
                                             const SizedBox(width: 10),
@@ -1281,9 +1357,10 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                               child: Text(
                                                 opt.text,
                                                 style: TextStyle(
-                                                  color: isSelected
-                                                      ? Colors.white
-                                                      : const Color(0xFFCBD5E1),
+                                                  color: textCol,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.normal,
                                                   fontSize: 13,
                                                 ),
                                               ),
@@ -1294,14 +1371,15 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                                       horizontal: 6,
                                                       vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: Colors.white10,
+                                                color: cs.primary
+                                                    .withValues(alpha: 0.10),
                                                 borderRadius:
                                                     BorderRadius.circular(4),
                                               ),
                                               child: Text(
                                                 '${opt.votes} votes ($pctLabel%)',
-                                                style: const TextStyle(
-                                                    color: Colors.white70,
+                                                style: TextStyle(
+                                                    color: mutedCol,
                                                     fontSize: 11),
                                               ),
                                             ),
@@ -1315,12 +1393,13 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                             value: totalVotes > 0
                                                 ? (opt.votes / totalVotes)
                                                 : 0.0,
-                                            backgroundColor: Colors.white12,
+                                            backgroundColor: borderCol,
                                             valueColor:
                                                 AlwaysStoppedAnimation<Color>(
                                               isSelected
-                                                  ? const Color(0xFF3B82F6)
-                                                  : const Color(0xFF10B981),
+                                                  ? cs.primary
+                                                  : cs.primary
+                                                      .withValues(alpha: 0.65),
                                             ),
                                             minHeight: 4,
                                           ),
@@ -1337,21 +1416,21 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                               alignment: Alignment.center,
                               child: Column(
                                 children: [
-                                  const Icon(Icons.poll_outlined,
-                                      size: 40, color: Colors.white38),
+                                  Icon(Icons.poll_outlined,
+                                      size: 40, color: hintCol),
                                   const SizedBox(height: 10),
-                                  const Text(
+                                  Text(
                                     'No active live poll running.',
                                     style: TextStyle(
-                                        color: Colors.white70,
+                                        color: textCol,
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold),
                                   ),
                                   const SizedBox(height: 6),
-                                  const Text(
+                                  Text(
                                     'Launch a new concept poll or quiz for your students.',
                                     style: TextStyle(
-                                        color: Colors.white38, fontSize: 11),
+                                        color: mutedCol, fontSize: 11),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 14),
@@ -1360,9 +1439,8 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                         const Icon(Icons.add_rounded, size: 16),
                                     label: const Text('Create Poll Now'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      foregroundColor: Colors.white,
+                                      backgroundColor: cs.primary,
+                                      foregroundColor: cs.onPrimary,
                                     ),
                                     onPressed: () {
                                       setDialogState(
@@ -1379,14 +1457,13 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
               actions: [
                 TextButton(
                   onPressed: isLaunchingPoll ? null : () => Navigator.pop(ctx),
-                  child: const Text('Close',
-                      style: TextStyle(color: Colors.white60)),
+                  child: Text('Close', style: TextStyle(color: mutedCol)),
                 ),
                 if (isCreatingNew)
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
+                      backgroundColor: cs.primary,
+                      foregroundColor: cs.onPrimary,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                     ),
@@ -1423,7 +1500,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                   .read(liveClassManagementProvider)
                                   .conductSessionData;
                               final targetSessId =
-                                  currentConduct?.activeSession.id ??
+                                  currentConduct?.activeSession?.id ??
                                       widget.session?.id ??
                                       '';
                               final pollPayload = {
@@ -1587,120 +1664,140 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E222D),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.call_end_rounded, color: Colors.redAccent, size: 24),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Leave or End Live Class?',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16),
-              ),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final cs = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+        final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+        final cardBg = isDark
+            ? const Color(0xFF2A2E3D)
+            : cs.surfaceContainerHighest.withValues(alpha: 0.45);
+        final borderCol = isDark
+            ? Colors.white12
+            : cs.outlineVariant.withValues(alpha: 0.7);
+        final textCol = isDark ? Colors.white : cs.onSurface;
+        final mutedCol = isDark ? Colors.white70 : cs.onSurfaceVariant;
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
             children: [
-              Text(
-                otherCount > 0
-                    ? '$otherCount other participant${otherCount == 1 ? '' : 's'} ${otherCount == 1 ? 'is' : 'are'} still in this meeting.\n• Leave Meeting keeps the class live until all participants exit.\n• End Meeting for All disconnects everyone and finalizes attendance & recordings.'
-                    : 'No other participants are currently in this meeting.\nLeaving now will automatically end the meeting and trigger attendance aggregation.',
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 13, height: 1.45),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2A2E3D),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white12),
-                ),
-                child: Column(
-                  children: [
-                    _buildSummaryRow('Session Duration:',
-                        _formatDuration(_recordingDuration)),
-                    _buildSummaryRow('Other Active Participants:',
-                        '$otherCount participant${otherCount == 1 ? '' : 's'}'),
-                    _buildSummaryRow('Attendance Calculated:',
-                        '$activeCount / $maxCap Targeted ($pct%)'),
-                    _buildSummaryRow('Student Notes & Whiteboard:',
-                        'Auto-shared to Class Stream'),
-                  ],
+              const Icon(Icons.call_end_rounded, color: Colors.redAccent, size: 24),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Leave or End Live Class?',
+                  style: TextStyle(
+                      color: textCol,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16),
                 ),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child:
-                const Text('Cancel', style: TextStyle(color: Colors.white60)),
-          ),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFF59E0B),
-              side: const BorderSide(color: Color(0xFFF59E0B)),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+          content: SizedBox(
+            width: math.min(460.0, MediaQuery.sizeOf(ctx).width - 80),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  otherCount > 0
+                      ? '$otherCount other participant${otherCount == 1 ? '' : 's'} ${otherCount == 1 ? 'is' : 'are'} still in this meeting.\n• Leave Meeting keeps the class live until all participants exit.\n• End Meeting for All disconnects everyone and finalizes attendance & recordings.'
+                      : 'No other participants are currently in this meeting.\nLeaving now will automatically end the meeting and trigger attendance aggregation.',
+                  style: TextStyle(
+                      color: mutedCol, fontSize: 13, height: 1.45),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderCol),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildSummaryRow(ctx, 'Session Duration:',
+                          _formatDuration(_recordingDuration)),
+                      _buildSummaryRow(ctx, 'Other Active Participants:',
+                          '$otherCount participant${otherCount == 1 ? '' : 's'}'),
+                      _buildSummaryRow(ctx, 'Attendance Calculated:',
+                          '$activeCount / $maxCap Targeted ($pct%)'),
+                      _buildSummaryRow(ctx, 'Student Notes & Whiteboard:',
+                          'Auto-shared to Class Stream'),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            icon: const Icon(Icons.logout_rounded, size: 16),
-            label: Text(otherCount > 0 ? 'Leave Meeting' : 'Leave (Auto-End)'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              if (widget.onLeaveClass != null) {
-                widget.onLeaveClass!.call();
-              } else {
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: mutedCol)),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFF59E0B),
+                side: const BorderSide(color: Color(0xFFF59E0B)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: const Icon(Icons.logout_rounded, size: 16),
+              label: Text(otherCount > 0 ? 'Leave Meeting' : 'Leave (Auto-End)'),
+              onPressed: () {
+                Navigator.pop(ctx);
+                if (widget.onLeaveClass != null) {
+                  widget.onLeaveClass!.call();
+                } else {
+                  widget.onEndClass?.call();
+                }
+              },
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent.shade400,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: const Icon(Icons.call_end_rounded, size: 16),
+              label: const Text('End Meeting for All'),
+              onPressed: () {
+                Navigator.pop(ctx);
                 widget.onEndClass?.call();
-              }
-            },
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent.shade400,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+              },
             ),
-            icon: const Icon(Icons.call_end_rounded, size: 16),
-            label: const Text('End Meeting for All'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              widget.onEndClass?.call();
-            },
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
   void _showLeaveClassConfirmation(BuildContext context) {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1E222D),
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final cs = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+        final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+        final textCol = isDark ? Colors.white : cs.onSurface;
+        final mutedCol = isDark ? Colors.white70 : cs.onSurfaceVariant;
+        return AlertDialog(
+        backgroundColor: dialogBg,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.logout_rounded, color: Color(0xFFF59E0B), size: 22),
-            SizedBox(width: 8),
+            const Icon(Icons.logout_rounded, color: Color(0xFFF59E0B), size: 22),
+            const SizedBox(width: 8),
             Expanded(
               child: Text('Leave Live Class?',
                   style: TextStyle(
-                      color: Colors.white,
+                      color: textCol,
                       fontWeight: FontWeight.bold,
                       fontSize: 16)),
             ),
@@ -1714,14 +1811,12 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
             children: [
               Text(
                 'Are you sure you want to exit the live classroom? The class will continue for other students and the teacher.',
-                style:
-                    TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+                style: TextStyle(color: mutedCol, fontSize: 13, height: 1.4),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
                 '• Your session attendance is automatically recorded.\n• You can rejoin at any time from your schedule while the class is live.',
-                style: TextStyle(
-                    color: Color(0xFF94A3B8), fontSize: 12, height: 1.5),
+                style: TextStyle(color: mutedCol, fontSize: 12, height: 1.5),
               ),
             ],
           ),
@@ -1729,8 +1824,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Stay in Class',
-                style: TextStyle(color: Colors.white60)),
+            child: Text('Stay in Class', style: TextStyle(color: mutedCol)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1753,7 +1847,6 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                   const SnackBar(
                     content: Text(
                         'Left live class. Rejoin anytime from your schedule.'),
-                    backgroundColor: Color(0xFF334155),
                     duration: Duration(seconds: 3),
                   ),
                 );
@@ -1763,23 +1856,26 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                 style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
-      ),
+      );
+      },
     );
   }
 
-  Widget _buildSummaryRow(String label, String value) {
+  Widget _buildSummaryRow(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final mutedCol =
+        isDark ? const Color(0xFF94A3B8) : theme.colorScheme.onSurfaceVariant;
+    final textCol = isDark ? Colors.white : theme.colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label,
-              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+          Text(label, style: TextStyle(color: mutedCol, fontSize: 12)),
           Text(value,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold)),
+              style: TextStyle(
+                  color: textCol, fontSize: 12, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -1984,6 +2080,20 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                       ),
                       const SizedBox(width: 6),
 
+                      Flexible(
+                        flex: isCompact ? 0 : 1,
+                        fit: FlexFit.loose,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isCompact
+                                ? constraints.maxWidth * 0.56
+                                : constraints.maxWidth,
+                          ),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                       // Compact Segmented Mode Switcher Pills (Board & Grid)
                       Container(
                         padding: const EdgeInsets.all(2),
@@ -2083,7 +2193,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                   const SizedBox(width: 4),
                                   Text(
                                     !activeRecording
-                                        ? 'Start Rec'
+                                        ? (isCompact ? 'Rec' : 'Start Rec')
                                         : (isPaused
                                             ? 'Paused'
                                             : 'Rec ${_formatDuration(_recordingDuration)}'),
@@ -2158,20 +2268,22 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                             border: Border.all(
                                 color: const Color(0xFF3B82F6), width: 0.8),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.person_add_alt_1_rounded,
+                              const Icon(Icons.person_add_alt_1_rounded,
                                   color: Color(0xFF60A5FA), size: 12),
-                              SizedBox(width: 4),
-                              Text(
-                                'Invite',
-                                style: TextStyle(
-                                  color: Color(0xFF93C5FD),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
+                              if (!isCompact) ...[
+                                const SizedBox(width: 4),
+                                const Text(
+                                  'Invite',
+                                  style: TextStyle(
+                                    color: Color(0xFF93C5FD),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
@@ -2267,6 +2379,11 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                           widget.onToggleFullscreen?.call();
                         },
                       ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   );
                 },
@@ -2357,23 +2474,30 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                 ),
               ),
 
-            // 2. MAIN STAGE CONTENT (Dynamic based on selected mode)
+            // 2. MAIN STAGE CONTENT (Dynamic Zoom / Google Meet adaptive layout)
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Left 80%: Main Visual Canvas
-                  Expanded(
-                    flex: 3,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: RepaintBoundary(
-                            key: _stageRepaintKey,
-                            child: _buildStageCanvas(primaryTrack,
-                                activeScreenShareTrack, unifiedParticipants),
-                          ),
-                        ),
+              child: LayoutBuilder(
+                builder: (context, stageConstraints) {
+                  final showVerticalFilmstrip = stageConstraints.maxWidth >= 680 &&
+                      _stageMode != StageMode.participantGrid &&
+                      _stageMode != StageMode.interactiveWhiteboard &&
+                      otherParticipantTracks.isNotEmpty;
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Left: Main Visual Canvas + Meet Overlays
+                      Expanded(
+                        flex: 3,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: RepaintBoundary(
+                                key: _stageRepaintKey,
+                                child: _buildStageCanvas(primaryTrack,
+                                    activeScreenShareTrack, unifiedParticipants),
+                              ),
+                            ),
 
                         // Screen share active indicator (strictly when real screen share track is streaming)
                         if (hasLiveScreenShare &&
@@ -2488,14 +2612,137 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                               ),
                             ),
                           ),
+                        // Floating Raised Hand Indicator Badge
+                        if (_isHandRaised)
+                          Positioned(
+                            top: 14,
+                            left: 14,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B)
+                                    .withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: const [
+                                  BoxShadow(color: Colors.black38, blurRadius: 8)
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('✋',
+                                      style: TextStyle(fontSize: 13)),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '$localUserName raised hand',
+                                    style: const TextStyle(
+                                      color: Colors.black87,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                        // Compact Mobile Floating Filmstrip Switcher Pill
+                        if (stageConstraints.maxWidth < 680 &&
+                            otherParticipantTracks.isNotEmpty &&
+                            _stageMode != StageMode.participantGrid)
+                          Positioned(
+                            right: 12,
+                            bottom: 12,
+                            child: InkWell(
+                              onTap: () => setState(
+                                  () => _stageMode = StageMode.participantGrid),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A)
+                                      .withValues(alpha: 0.88),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                      color: Colors.white24, width: 1),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                        color: Colors.black45, blurRadius: 8)
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.grid_view_rounded,
+                                        color: Color(0xFF60A5FA), size: 15),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '+${otherParticipantTracks.length} in room',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        // Google Meet / Zoom Floating Emoji Reactions Overlay
+                        for (final reaction in _floatingReactions)
+                          Positioned(
+                            bottom: 58,
+                            left: 24 + reaction.offsetX,
+                            child: TweenAnimationBuilder<double>(
+                              key: ValueKey(reaction.id),
+                              tween: Tween(begin: 0.0, end: 1.0),
+                              duration: const Duration(milliseconds: 1900),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, progress, child) {
+                                return Transform.translate(
+                                  offset: Offset(0, -progress * 120),
+                                  child: Opacity(
+                                    opacity: (1.0 - progress).clamp(0.0, 1.0),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(reaction.emoji,
+                                        style: const TextStyle(fontSize: 18)),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      reaction.sender,
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
 
-                  // Right: Other Active Participants Video Strip (in sync with unified participants)
-                  if (_stageMode != StageMode.participantGrid &&
-                      _stageMode != StageMode.interactiveWhiteboard &&
-                      otherParticipantTracks.isNotEmpty)
+                  // Right: Desktop/Tablet Vertical Filmstrip
+                  if (showVerticalFilmstrip)
                     Container(
                       width: 148,
                       color: const Color(0xFF14171F),
@@ -2552,7 +2799,9 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                         ],
                       ),
                     ),
-                ],
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -2826,6 +3075,80 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                 ),
                                 const SizedBox(width: 4),
                               ],
+                              // Google Meet / Zoom Raise Hand Toggle
+                              _buildControlButton(
+                                icon: _isHandRaised
+                                    ? Icons.back_hand_rounded
+                                    : Icons.back_hand_outlined,
+                                label: _isHandRaised ? 'Lower' : 'Hand',
+                                isActive: _isHandRaised,
+                                isIconOnly: isNarrow,
+                                activeColor: const Color(0xFFF59E0B),
+                                onTap: () {
+                                  setState(
+                                      () => _isHandRaised = !_isHandRaised);
+                                  if (_isHandRaised) {
+                                    _triggerReaction('✋', localUserName);
+                                  }
+                                },
+                              ),
+                              const SizedBox(width: 4),
+                              // Quick Emoji Reactions Menu (Meet / Zoom style)
+                              PopupMenuButton<String>(
+                                tooltip: 'Send Reaction',
+                                color: Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF1E222D)
+                                    : Theme.of(context).colorScheme.surface,
+                                onSelected: (emoji) =>
+                                    _triggerReaction(emoji, localUserName),
+                                itemBuilder: (menuCtx) {
+                                  final txtCol = Theme.of(menuCtx).brightness == Brightness.dark
+                                      ? Colors.white
+                                      : Theme.of(menuCtx).colorScheme.onSurface;
+                                  return [
+                                    PopupMenuItem(
+                                        value: '👍', child: Text('👍  Thumbs Up', style: TextStyle(color: txtCol))),
+                                    PopupMenuItem(
+                                        value: '👏', child: Text('👏  Applause', style: TextStyle(color: txtCol))),
+                                    PopupMenuItem(
+                                        value: '❤️', child: Text('❤️  Love', style: TextStyle(color: txtCol))),
+                                    PopupMenuItem(
+                                        value: '🎉', child: Text('🎉  Celebrate', style: TextStyle(color: txtCol))),
+                                    PopupMenuItem(
+                                        value: '💡', child: Text('💡  Great Point', style: TextStyle(color: txtCol))),
+                                  ];
+                                },
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: isNarrow ? 8 : 10,
+                                      vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                          Icons.add_reaction_outlined,
+                                          color: Colors.white,
+                                          size: 16),
+                                      if (!isNarrow) ...[
+                                        const SizedBox(width: 5),
+                                        const Text(
+                                          'React',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
                               // More (...) Popup Menu Button
                               _buildMoreControlsMenu(context, participantCount),
                             ],
@@ -3576,10 +3899,15 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
         ),
       ),
       padding: EdgeInsets.zero,
-      color: const Color(0xFF1E222D),
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF1E222D)
+          : Theme.of(context).colorScheme.surface,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: Colors.white12)),
+          side: BorderSide(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white12
+                  : Theme.of(context).colorScheme.outlineVariant)),
       onSelected: (value) {
         if (value == 'participants') {
           widget.onOpenParticipants?.call();
@@ -3604,16 +3932,21 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
           }
         }
       },
-      itemBuilder: (context) => [
-        const PopupMenuItem(
+      itemBuilder: (context) {
+        final cs = Theme.of(context).colorScheme;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final txtCol = isDark ? Colors.white : cs.onSurface;
+        final mutedIcon = isDark ? Colors.white70 : cs.onSurfaceVariant;
+        return [
+        PopupMenuItem(
           value: 'share_meeting',
           child: Row(
             children: [
-              Icon(Icons.share_rounded, size: 16, color: Color(0xFF38BDF8)),
-              SizedBox(width: 8),
+              Icon(Icons.share_rounded, size: 16, color: cs.primary),
+              const SizedBox(width: 8),
               Text('Share Meeting & Invite',
                   style: TextStyle(
-                      color: Color(0xFF38BDF8),
+                      color: cs.primary,
                       fontSize: 12,
                       fontWeight: FontWeight.bold)),
             ],
@@ -3623,76 +3956,89 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
           value: 'participants',
           child: Row(
             children: [
-              const Icon(Icons.people_alt_outlined,
-                  size: 16, color: Colors.white70),
+              Icon(Icons.people_alt_outlined, size: 16, color: mutedIcon),
               const SizedBox(width: 8),
               Text('Participants ($participantCount)',
-                  style: const TextStyle(color: Colors.white, fontSize: 12)),
+                  style: TextStyle(color: txtCol, fontSize: 12)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'polls',
           child: Row(
             children: [
-              Icon(Icons.poll_outlined, size: 16, color: Colors.white70),
-              SizedBox(width: 8),
+              Icon(Icons.poll_outlined, size: 16, color: mutedIcon),
+              const SizedBox(width: 8),
               Text('Live Polls & Quizzes',
-                  style: TextStyle(color: Colors.white, fontSize: 12)),
+                  style: TextStyle(color: txtCol, fontSize: 12)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'full_whiteboard',
           child: Row(
             children: [
-              Icon(Icons.draw_rounded, size: 16, color: Color(0xFF60A5FA)),
-              SizedBox(width: 8),
+              Icon(Icons.draw_rounded, size: 16, color: cs.primary),
+              const SizedBox(width: 8),
               Text('Open Fullscreen Whiteboard',
                   style: TextStyle(
-                      color: Color(0xFF60A5FA),
+                      color: cs.primary,
                       fontSize: 12,
                       fontWeight: FontWeight.bold)),
             ],
           ),
         ),
         const PopupMenuDivider(height: 1),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'network',
           child: Row(
             children: [
-              Icon(Icons.signal_cellular_alt_rounded,
+              const Icon(Icons.signal_cellular_alt_rounded,
                   size: 16, color: Color(0xFF10B981)),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text('Network Health (1080p)',
-                  style: TextStyle(color: Colors.white, fontSize: 12)),
+                  style: TextStyle(color: txtCol, fontSize: 12)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'device_test',
           child: Row(
             children: [
-              Icon(Icons.headphones_outlined,
-                  size: 16, color: Color(0xFF60A5FA)),
-              SizedBox(width: 8),
+              Icon(Icons.headphones_outlined, size: 16, color: cs.primary),
+              const SizedBox(width: 8),
               Text('Device & Audio Test',
-                  style: TextStyle(color: Colors.white, fontSize: 12)),
+                  style: TextStyle(color: txtCol, fontSize: 12)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'settings',
           child: Row(
             children: [
-              Icon(Icons.tune_rounded, size: 16, color: Colors.white70),
-              SizedBox(width: 8),
+              Icon(Icons.tune_rounded, size: 16, color: mutedIcon),
+              const SizedBox(width: 8),
               Text('Classroom Audio/Video Settings',
-                  style: TextStyle(color: Colors.white, fontSize: 12)),
+                  style: TextStyle(color: txtCol, fontSize: 12)),
             ],
           ),
         ),
-      ],
+      ];
+      },
     );
   }
+}
+
+class _StageFloatingReaction {
+  final int id;
+  final String emoji;
+  final String sender;
+  final double offsetX;
+
+  const _StageFloatingReaction({
+    required this.id,
+    required this.emoji,
+    required this.sender,
+    required this.offsetX,
+  });
 }

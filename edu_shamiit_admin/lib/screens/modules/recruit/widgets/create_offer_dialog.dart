@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class CreateOfferDialog extends StatefulWidget {
@@ -329,7 +330,7 @@ class _CreateOfferDialogState extends State<CreateOfferDialog> {
                                   prefixIcon: Icon(Icons.calendar_today_outlined),
                                 ),
                                 child: Text(
-                                  DateFormat('dd MMM yyyy').format(_joiningDate),
+                                  DateFormatter.formatDate(_joiningDate),
                                   style: const TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -347,7 +348,7 @@ class _CreateOfferDialogState extends State<CreateOfferDialog> {
                                   prefixIcon: Icon(Icons.event_busy_outlined),
                                 ),
                                 child: Text(
-                                  DateFormat('dd MMM yyyy').format(_expiryDate),
+                                  DateFormatter.formatDate(_expiryDate),
                                   style: const TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ),
@@ -426,6 +427,7 @@ class _CreateOfferDialogState extends State<CreateOfferDialog> {
                           value: _sendImmediately,
                           activeTrackColor: const Color(0xFF10B981),
                           onChanged: (val) => setState(() => _sendImmediately = val),
+                          activeThumbColor: Colors.white,
                         ),
                       ),
                     ],

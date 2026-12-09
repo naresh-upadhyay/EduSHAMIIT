@@ -1,11 +1,17 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
+import '../models/broadcast_models.dart';
 import '../providers/broadcast_provider.dart';
 
 class AddDestinationDialog extends StatefulWidget {
   final BroadcastProvider provider;
+  final BroadcastDestinationItem? existing;
 
-  const AddDestinationDialog({super.key, required this.provider});
+  const AddDestinationDialog({
+    super.key,
+    required this.provider,
+    this.existing,
+  });
 
   @override
   State<AddDestinationDialog> createState() => _AddDestinationDialogState();
@@ -13,15 +19,31 @@ class AddDestinationDialog extends StatefulWidget {
 
 class _AddDestinationDialogState extends State<AddDestinationDialog> {
   final _formKey = GlobalKey<FormState>();
-  String _selectedPlatform = 'youtube';
-  final _nameController = TextEditingController(text: 'YouTube Live Stream');
-  final _rtmpController =
-      TextEditingController(text: 'rtmp://a.rtmp.youtube.com/live2');
-  final _keyController = TextEditingController();
+  late String _selectedPlatform;
+  late final TextEditingController _nameController;
+  late final TextEditingController _rtmpController;
+  late final TextEditingController _keyController;
+  bool _obscureKey = true;
   bool _isSubmitting = false;
 
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _selectedPlatform = e?.platformKey ?? 'youtube';
+    _nameController = TextEditingController(
+      text: e?.destinationName ?? 'YouTube Live Stream',
+    );
+    _rtmpController = TextEditingController(
+      text: e?.rtmpUrl ?? 'rtmp://a.rtmp.youtube.com/live2',
+    );
+    _keyController = TextEditingController(text: e?.streamKey ?? '');
+  }
+
   void _onPlatformChanged(String? platform) {
-    if (platform == null) return;
+    if (platform == null || _isEdit) return;
     setState(() {
       _selectedPlatform = platform;
       if (platform == 'youtube') {
@@ -38,7 +60,7 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
         _rtmpController.text = 'rtmp://zoom.edushamiit.org/live';
       } else {
         _nameController.text = 'Custom RTMP Relay';
-        _rtmpController.text = 'rtmp://live.customcdn.com/stream';
+        _rtmpController.text = 'rtmp://live.edushamiit.internal/stream';
       }
     });
   }
@@ -47,28 +69,42 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSubmitting = true);
 
-    final success = await widget.provider.addDestination(
-      platformKey: _selectedPlatform,
-      name: _nameController.text.trim(),
-      rtmpUrl: _rtmpController.text.trim(),
-      streamKey: _keyController.text.trim(),
-    );
+    bool success;
+    if (_isEdit) {
+      success = await widget.provider.updateDestination(
+        destinationId: widget.existing!.id,
+        name: _nameController.text.trim(),
+        rtmpUrl: _rtmpController.text.trim(),
+        streamKey: _keyController.text.trim(),
+      );
+    } else {
+      success = await widget.provider.addDestination(
+        platformKey: _selectedPlatform,
+        name: _nameController.text.trim(),
+        rtmpUrl: _rtmpController.text.trim(),
+        streamKey: _keyController.text.trim(),
+      );
+    }
 
     if (mounted) {
       setState(() => _isSubmitting = false);
       if (success) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Destination added successfully!'),
-            backgroundColor: Color(0xFF16A34A),
+          SnackBar(
+            content: Text(_isEdit
+                ? 'Destination updated successfully!'
+                : 'Destination added successfully!'),
+            backgroundColor: const Color(0xFF16A34A),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to add destination.'),
-            backgroundColor: Color(0xFFDC2626),
+          SnackBar(
+            content: Text(_isEdit
+                ? 'Failed to update destination.'
+                : 'Failed to add destination.'),
+            backgroundColor: const Color(0xFFDC2626),
           ),
         );
       }
@@ -85,6 +121,7 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
@@ -101,15 +138,26 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Icon(Icons.add_to_queue,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 8),
-                          const Text('Add Broadcast Destination',
-                              style: TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.bold)),
-                        ],
+                      Flexible(
+                        child: Row(
+                          children: [
+                            Icon(
+                              _isEdit ? Icons.edit_outlined : Icons.add_to_queue,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _isEdit
+                                    ? 'Edit Broadcast Destination'
+                                    : 'Add Broadcast Destination',
+                                style: const TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.bold),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close),
@@ -122,26 +170,32 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
-                  AppSearchableDropdownFormField<String>.fromMenuItems(
-                    initialValue: _selectedPlatform,
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'youtube', child: Text('YouTube Live')),
-                      DropdownMenuItem(
-                          value: 'facebook', child: Text('Facebook Live')),
-                      DropdownMenuItem(
-                          value: 'teams', child: Text('Microsoft Teams')),
-                      DropdownMenuItem(
-                          value: 'zoom', child: Text('Zoom Webinar')),
-                      DropdownMenuItem(
-                          value: 'custom_rtmp', child: Text('Custom RTMP')),
-                    ],
-                    onChanged: _onPlatformChanged,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
+                  AbsorbPointer(
+                    absorbing: _isEdit,
+                    child: Opacity(
+                      opacity: _isEdit ? 0.65 : 1.0,
+                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                        initialValue: _selectedPlatform,
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'youtube', child: Text('YouTube Live')),
+                          DropdownMenuItem(
+                              value: 'facebook', child: Text('Facebook Live')),
+                          DropdownMenuItem(
+                              value: 'teams', child: Text('Microsoft Teams')),
+                          DropdownMenuItem(
+                              value: 'zoom', child: Text('Zoom Webinar')),
+                          DropdownMenuItem(
+                              value: 'custom_rtmp', child: Text('Custom RTMP')),
+                        ],
+                        onChanged: _onPlatformChanged,
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -168,14 +222,22 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                   TextFormField(
                     controller: _rtmpController,
                     decoration: InputDecoration(
+                      hintText: 'rtmp://... or rtmps://...',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8)),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                     ),
-                    validator: (v) => v == null || v.trim().isEmpty
-                        ? 'RTMP URL required'
-                        : null,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) {
+                        return 'RTMP URL required';
+                      }
+                      if (!v.trim().startsWith('rtmp://') &&
+                          !v.trim().startsWith('rtmps://')) {
+                        return 'Must start with rtmp:// or rtmps://';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 14),
                   const Text('Stream Key *',
@@ -184,13 +246,23 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _keyController,
-                    obscureText: true,
+                    obscureText: _obscureKey,
                     decoration: InputDecoration(
                       hintText: 'Enter stream key provided by platform',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8)),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureKey
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureKey = !_obscureKey),
+                      ),
                     ),
                     validator: (v) => v == null || v.trim().isEmpty
                         ? 'Stream key required'
@@ -208,8 +280,7 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                       ElevatedButton(
                         onPressed: _isSubmitting ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primary,
+                          backgroundColor: theme.colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 12),
@@ -222,7 +293,8 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white))
-                            : const Text('Save Destination'),
+                            : Text(
+                                _isEdit ? 'Update Destination' : 'Save Destination'),
                       ),
                     ],
                   ),

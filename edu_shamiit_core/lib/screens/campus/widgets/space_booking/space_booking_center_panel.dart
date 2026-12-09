@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../common/campus_pagination_bar.dart';
 import '../common/campus_searchable_dropdown.dart';
 import 'widgets/space_booking_legend_bar.dart';
 import 'widgets/space_booking_week_view.dart';
+import '../../../../utils/date_formatter.dart';
 import 'widgets/space_booking_month_view.dart';
 import 'widgets/space_analytics_charts.dart';
 import 'dialogs/space_conflict_warning_dialog.dart';
@@ -673,9 +675,8 @@ class _SpaceBookingCenterPanelState
                                         ? DateFormat('MMMM yyyy')
                                             .format(state.selectedDate)
                                         : (state.timelineViewMode == 'Week'
-                                            ? 'Week of ${DateFormat('d MMM').format(state.selectedDate.subtract(Duration(days: state.selectedDate.weekday - 1)))}'
-                                            : DateFormat('EEE, d MMM yyyy')
-                                                .format(state.selectedDate)),
+                                            ? 'Week of ${DateFormatter.formatShortDate(state.selectedDate.subtract(Duration(days: state.selectedDate.weekday - 1)))}'
+                                            : DateFormatter.formatDateWithWeekday(state.selectedDate)),
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -1000,8 +1001,7 @@ class _SpaceBookingCenterPanelState
                 status: b.status,
                 isApproved: b.status.toLowerCase() == 'confirmed' ||
                     b.status.toLowerCase() == 'approved',
-                bookingDate:
-                    DateFormat('d MMM yyyy').format(state.selectedDate),
+                bookingDate: DateFormatter.formatDate(state.selectedDate),
                 startTime: b.startTime,
                 endTime: b.endTime,
                 formattedSchedule: '${b.startTime} - ${b.endTime}',
@@ -2032,7 +2032,7 @@ class _SpaceBookingCenterPanelState
                 isApproved: b.status.toLowerCase() == 'confirmed' ||
                     b.status.toLowerCase() == 'approved',
                 bookingDate: b.startDatetime != null
-                    ? DateFormat('d MMM yyyy').format(b.startDatetime!)
+                    ? DateFormatter.formatDate(b.startDatetime!)
                     : '20 Mar 2026',
                 startTime: b.startTime,
                 endTime: b.endTime,
@@ -2515,7 +2515,12 @@ class _SpaceBookingCenterPanelState
                       Divider(color: cardBorder, height: 1),
 
                       // Table Body Rows
-                      if (state.isLoading)
+                      if (state.isLoading && state.bookingRequests.items.isNotEmpty)
+                        const LinearProgressIndicator(
+                          minHeight: 2.5,
+                          backgroundColor: Colors.transparent,
+                        ),
+                      if (state.isLoading && state.bookingRequests.items.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(40.0),
                           child: Center(child: CircularProgressIndicator()),
@@ -2618,13 +2623,13 @@ class _SpaceBookingCenterPanelState
     String dateLabel = 'Date: All';
     if (state.dateRangeFrom != null && state.dateRangeTo != null) {
       if (state.dateRangeFrom == state.dateRangeTo) {
-        dateLabel = DateFormat('dd MMM').format(state.dateRangeFrom!);
+        dateLabel = DateFormatter.formatShortDate(state.dateRangeFrom!);
       } else {
         dateLabel =
-            '${DateFormat('dd MMM').format(state.dateRangeFrom!)} - ${DateFormat('dd MMM').format(state.dateRangeTo!)}';
+            '${DateFormatter.formatShortDate(state.dateRangeFrom!)} - ${DateFormatter.formatShortDate(state.dateRangeTo!)}';
       }
     } else if (state.dateRangeFrom != null) {
-      dateLabel = 'From: ${DateFormat('dd MMM').format(state.dateRangeFrom!)}';
+      dateLabel = 'From: ${DateFormatter.formatShortDate(state.dateRangeFrom!)}';
     }
 
     final hasDateFilter = state.dateRangeFrom != null;
@@ -2649,8 +2654,8 @@ class _SpaceBookingCenterPanelState
           final end = DateTime(today.year, today.month + 1, 0);
           notifier.setRequestsDateRange(start, end);
         } else if (val == 'custom') {
-          final range = await showDateRangePicker(
-            context: context,
+          final res = await PremiumDateRangeDialog.show(
+            context,
             firstDate: DateTime(now.year - 1),
             lastDate: DateTime(now.year + 2),
             initialDateRange:
@@ -2658,7 +2663,14 @@ class _SpaceBookingCenterPanelState
                     ? DateTimeRange(
                         start: state.dateRangeFrom!, end: state.dateRangeTo!)
                     : null,
+            title: 'Booking Requests Date Range',
           );
+          if (res == null) return;
+          if (res.isCleared) {
+            notifier.setRequestsDateRange(null, null);
+            return;
+          }
+          final range = res.toDateTimeRange();
           if (range != null) {
             notifier.setRequestsDateRange(range.start, range.end);
           }
@@ -2786,10 +2798,10 @@ class _SpaceBookingCenterPanelState
 
     if (state.dateRangeFrom != null || state.dateRangeTo != null) {
       final fromStr = state.dateRangeFrom != null
-          ? DateFormat('dd MMM').format(state.dateRangeFrom!)
+          ? DateFormatter.formatShortDate(state.dateRangeFrom!)
           : '';
       final toStr = state.dateRangeTo != null
-          ? DateFormat('dd MMM').format(state.dateRangeTo!)
+          ? DateFormatter.formatShortDate(state.dateRangeTo!)
           : '';
       final label = (state.dateRangeFrom != null && state.dateRangeTo != null)
           ? 'Date: $fromStr - $toStr'

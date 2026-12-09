@@ -21,6 +21,8 @@ class _PlatformSchoolUsersScreenState
   int _pageSize = 25;
   String _search = '';
   String _roleFilter = 'All';
+  String _sortBy = 'full_name';
+  String _sortDir = 'ASC';
 
   @override
   void initState() {
@@ -38,6 +40,8 @@ class _PlatformSchoolUsersScreenState
           if (_roleFilter != 'All') 'role': _roleFilter,
           'page': _page,
           'page_size': _pageSize,
+          'sort_by': _sortBy,
+          'sort_dir': _sortDir,
         },
         useCache: false,
       );
@@ -93,6 +97,16 @@ class _PlatformSchoolUsersScreenState
                 });
                 _load();
               },
+              onSortChanged: (colIdx, sortKey, asc) {
+                if (sortKey != null) {
+                  setState(() {
+                    _sortBy = sortKey;
+                    _sortDir = asc ? 'ASC' : 'DESC';
+                    _page = 1;
+                  });
+                  _load();
+                }
+              },
               extraCommandFilters: [
                 SizedBox(
                   width: 220,
@@ -126,11 +140,11 @@ class _PlatformSchoolUsersScreenState
                 ),
               ],
               columns: [
-                AzureGridColumn(label: 'Name', width: 200, cellBuilder: (u) => Text('${u['full_name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                AzureGridColumn(label: 'Email', width: 210, cellBuilder: (u) => Text('${u['email'] ?? '-'}')),
-                AzureGridColumn(label: 'Role', width: 120, cellBuilder: (u) => PlatformStatusBadge('${u['role']}')),
-                AzureGridColumn(label: 'School', width: 220, cellBuilder: (u) => Text('${u['school_name']} (${u['school_code'] ?? ''})')),
-                AzureGridColumn(label: 'Status', width: 110, cellBuilder: (u) => PlatformStatusBadge('${u['status'] ?? 'Active'}')),
+                AzureGridColumn(label: 'Name', sortKey: 'full_name', width: 200, cellBuilder: (u) => Text('${u['full_name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                AzureGridColumn(label: 'Email', sortKey: 'email', width: 210, cellBuilder: (u) => Text('${u['email'] ?? '-'}')),
+                AzureGridColumn(label: 'Role', sortKey: 'role', width: 120, cellBuilder: (u) => PlatformStatusBadge('${u['role']}')),
+                AzureGridColumn(label: 'School', sortKey: 'school_name', width: 220, cellBuilder: (u) => Text('${u['school_name']} (${u['school_code'] ?? ''})')),
+                AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (u) => PlatformStatusBadge('${u['status'] ?? 'Active'}')),
               ],
               mobileCardBuilder: (ctx, u) => Card(
                 child: ListTile(

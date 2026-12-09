@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/widgets/hr_management_tab_header.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
@@ -107,7 +108,6 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
 
   Timer? _debounceTimer;
   final TextEditingController _searchController = TextEditingController();
-  final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
 
   @override
   void initState() {
@@ -259,9 +259,6 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
 
         setState(() {
           _items = List.from(data);
-          if (_sortColumnIndex != null && _activeWorkspaceTab > 2) {
-            _sortItemsList(_items, _sortColumnIndex!, _sortAscending);
-          }
           _totalRecords = meta['total'] ?? data.length;
           _totalPages = meta['total_pages'] ??
               ((_totalRecords / _pageSize).ceil()).clamp(1, 9999);
@@ -1944,7 +1941,12 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
           _buildBulkActionBar(isDark),
 
           // Data Table
-          _isLoadingTable
+          if (_isLoadingTable && _items.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
+          _isLoadingTable && _items.isEmpty
               ? const Center(
                   child: Padding(
                       padding: EdgeInsets.all(40),
@@ -2628,8 +2630,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                             Flexible(
                               child: Text(
                                 updated != null
-                                    ? _dateFormat.format(
-                                        DateTime.parse(updated.toString()))
+                                    ? DateFormatter.formatDate(updated)
                                     : '-',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

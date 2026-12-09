@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../classes/services/academic_lookup_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class QuickEventCreatePopover extends StatefulWidget {
   final DateTime selectedDate;
@@ -169,7 +169,7 @@ class _QuickEventCreatePopoverState extends State<QuickEventCreatePopover> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${DateFormat('d MMM').format(start)} • ${DateFormat('hh:mm a').format(start)} – ${DateFormat('hh:mm a').format(end)}',
+                      '${DateFormatter.formatShortDate(start)} • ${DateFormatter.formatTime(start)} – ${DateFormatter.formatTime(end)}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

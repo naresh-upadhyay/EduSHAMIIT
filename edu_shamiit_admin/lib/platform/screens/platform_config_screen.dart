@@ -46,6 +46,15 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
   }
 
   @override
+  void didUpdateWidget(PlatformConfigScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      final target = widget.initialTab.clamp(0, 5);
+      if (_tabCtrl.index != target) _tabCtrl.animateTo(target);
+    }
+  }
+
+  @override
   void dispose() {
     for (final m in _secretCtrls.values) {
       for (final c in m.values) {

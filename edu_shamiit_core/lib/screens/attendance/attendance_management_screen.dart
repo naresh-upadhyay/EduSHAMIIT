@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../constants/app_fonts.dart';
 import '../../utils/responsive.dart';
+import '../../utils/tab_url_sync.dart';
+import '../../utils/date_formatter.dart';
 import 'providers/attendance_provider.dart';
 import 'widgets/daily_attendance_tab.dart';
 import 'widgets/staff_attendance_tab.dart';
@@ -39,14 +42,22 @@ class AttendanceManagementScreen extends ConsumerStatefulWidget {
 class _AttendanceManagementScreenState
     extends ConsumerState<AttendanceManagementScreen> {
   final Map<int, Widget> _cachedTabWidgets = {};
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          widget.initialTab != ref.read(attendanceProvider).activeTab) {
+      if (!mounted) return;
+      updateTabUrl('/admin/attendance?tab=${widget.initialTab}', widget.initialTab);
+      if (widget.initialTab != ref.read(attendanceProvider).activeTab) {
         ref.read(attendanceProvider.notifier).setTab(widget.initialTab);
+      }
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/attendance', (tab) {
+      if (!mounted) return;
+      if (ref.read(attendanceProvider).activeTab != tab) {
+        ref.read(attendanceProvider.notifier).setTab(tab);
       }
     });
   }
@@ -57,10 +68,17 @@ class _AttendanceManagementScreenState
     if (oldWidget.initialTab != widget.initialTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
+          updateTabUrl('/admin/attendance?tab=${widget.initialTab}', widget.initialTab);
           ref.read(attendanceProvider.notifier).setTab(widget.initialTab);
         }
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   Widget _getTabWidget(int tabId, Widget Function() builder) {
@@ -189,7 +207,7 @@ class _AttendanceManagementScreenState
     bool isDark,
     ThemeData theme,
   ) {
-    final dateStr = DateFormat('dd MMM yyyy, EEE').format(state.selectedDate);
+    final dateStr = DateFormatter.formatDateWithWeekday(state.selectedDate);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -497,55 +515,124 @@ class _AttendanceManagementScreenState
         total > 0 ? ((onLeave / total) * 100).toStringAsFixed(1) : '0.0';
 
     final formatter = NumberFormat('#,###');
+    final isStaffTab = state.activeTab == 1;
+    final staffSum = state.staffSummary;
 
-    final cards = [
-      _buildMetricCard(
-        title: 'Overall Attendance (Today)',
-        value: '$overallPct%',
-        subtitle:
-            'Present: ${formatter.format(present)} / ${formatter.format(total)}',
-        icon: Icons.people_alt_rounded,
-        iconColor: Theme.of(context).colorScheme.primary,
-        iconBgColor: const Color(0xFFEEF2FF),
-        isDark: isDark,
-      ),
-      _buildMetricCard(
-        title: 'Students Present',
-        value: formatter.format(present),
-        subtitle: '$presentPct% of Total',
-        icon: Icons.person_pin_rounded,
-        iconColor: const Color(0xFF10B981),
-        iconBgColor: const Color(0xFFECFDF5),
-        isDark: isDark,
-      ),
-      _buildMetricCard(
-        title: 'Students Absent',
-        value: formatter.format(absent),
-        subtitle: '$absentPct% of Total',
-        icon: Icons.person_off_rounded,
-        iconColor: const Color(0xFFEF4444),
-        iconBgColor: const Color(0xFFFEF2F2),
-        isDark: isDark,
-      ),
-      _buildMetricCard(
-        title: 'Late Entries',
-        value: formatter.format(lateCount),
-        subtitle: '$latePct% of Total',
-        icon: Icons.access_time_filled_rounded,
-        iconColor: const Color(0xFFF59E0B),
-        iconBgColor: const Color(0xFFFFFBEB),
-        isDark: isDark,
-      ),
-      _buildMetricCard(
-        title: 'On Leave',
-        value: formatter.format(onLeave),
-        subtitle: '$leavePct% of Total',
-        icon: Icons.calendar_month_rounded,
-        iconColor: const Color(0xFF3B82F6),
-        iconBgColor: const Color(0xFFEFF6FF),
-        isDark: isDark,
-      ),
-    ];
+    final List<Widget> cards;
+    if (isStaffTab) {
+      final stTotal = staffSum.totalStaff > 0
+          ? staffSum.totalStaff
+          : state.staffTotalCount;
+      final stPresent = staffSum.presentCount;
+      final stAbsent = staffSum.absentCount;
+      final stLate = staffSum.lateCount;
+      final stLeaveOrWfh = staffSum.onLeaveCount + staffSum.wfhCount + staffSum.halfDayCount;
+      final stPct = stTotal > 0
+          ? (((stPresent + stLate + staffSum.wfhCount + staffSum.halfDayCount) / stTotal) * 100)
+              .toStringAsFixed(1)
+          : '0.0';
+      final stPresPct = stTotal > 0 ? ((stPresent / stTotal) * 100).toStringAsFixed(1) : '0.0';
+      final stAbsPct = stTotal > 0 ? ((stAbsent / stTotal) * 100).toStringAsFixed(1) : '0.0';
+      final stLatePct = stTotal > 0 ? ((stLate / stTotal) * 100).toStringAsFixed(1) : '0.0';
+      final stLvPct = stTotal > 0 ? ((stLeaveOrWfh / stTotal) * 100).toStringAsFixed(1) : '0.0';
+
+      cards = [
+        _buildMetricCard(
+          title: 'Staff Attendance (${DateFormatter.formatShortDate(state.selectedDate)})',
+          value: '$stPct%',
+          subtitle: 'Present: ${formatter.format(stPresent)} / ${formatter.format(stTotal)}',
+          icon: Icons.badge_rounded,
+          iconColor: Theme.of(context).colorScheme.primary,
+          iconBgColor: const Color(0xFFEEF2FF),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Staff Present',
+          value: formatter.format(stPresent),
+          subtitle: '$stPresPct% of Total Staff',
+          icon: Icons.check_circle_outline_rounded,
+          iconColor: const Color(0xFF10B981),
+          iconBgColor: const Color(0xFFECFDF5),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Staff Absent',
+          value: formatter.format(stAbsent),
+          subtitle: '$stAbsPct% of Total Staff',
+          icon: Icons.person_off_rounded,
+          iconColor: const Color(0xFFEF4444),
+          iconBgColor: const Color(0xFFFEF2F2),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Staff Late',
+          value: formatter.format(stLate),
+          subtitle: '$stLatePct% of Total Staff',
+          icon: Icons.access_time_filled_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          iconBgColor: const Color(0xFFFFFBEB),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Leave / Half / WFH',
+          value: formatter.format(stLeaveOrWfh),
+          subtitle: '$stLvPct% of Total Staff',
+          icon: Icons.home_work_outlined,
+          iconColor: const Color(0xFF3B82F6),
+          iconBgColor: const Color(0xFFEFF6FF),
+          isDark: isDark,
+        ),
+      ];
+    } else {
+      cards = [
+        _buildMetricCard(
+          title: 'Overall Attendance (${DateFormatter.formatShortDate(state.selectedDate)})',
+          value: '$overallPct%',
+          subtitle:
+              'Present: ${formatter.format(present)} / ${formatter.format(total)}',
+          icon: Icons.people_alt_rounded,
+          iconColor: Theme.of(context).colorScheme.primary,
+          iconBgColor: const Color(0xFFEEF2FF),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Students Present',
+          value: formatter.format(present),
+          subtitle: '$presentPct% of Total',
+          icon: Icons.person_pin_rounded,
+          iconColor: const Color(0xFF10B981),
+          iconBgColor: const Color(0xFFECFDF5),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Students Absent',
+          value: formatter.format(absent),
+          subtitle: '$absentPct% of Total',
+          icon: Icons.person_off_rounded,
+          iconColor: const Color(0xFFEF4444),
+          iconBgColor: const Color(0xFFFEF2F2),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'Late Entries',
+          value: formatter.format(lateCount),
+          subtitle: '$latePct% of Total',
+          icon: Icons.access_time_filled_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          iconBgColor: const Color(0xFFFFFBEB),
+          isDark: isDark,
+        ),
+        _buildMetricCard(
+          title: 'On Leave',
+          value: formatter.format(onLeave),
+          subtitle: '$leavePct% of Total',
+          icon: Icons.calendar_month_rounded,
+          iconColor: const Color(0xFF3B82F6),
+          iconBgColor: const Color(0xFFEFF6FF),
+          isDark: isDark,
+        ),
+      ];
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {

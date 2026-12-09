@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
@@ -236,19 +235,17 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     _formControllers.description.text = announcement['description'] ?? "";
 
     DateTime? scheduled = announcement['scheduled_at'] != null
-        ? DateTime.parse(announcement['scheduled_at'])
+        ? DateFormatter.parseUtc(announcement['scheduled_at'])
         : null;
     DateTime? expires = announcement['expires_at'] != null
-        ? DateTime.parse(announcement['expires_at'])
+        ? DateFormatter.parseUtc(announcement['expires_at'])
         : null;
 
     if (scheduled != null) {
-      _formControllers.scheduledAt.text =
-          DateFormat('yyyy-MM-dd HH:mm').format(scheduled);
+      _formControllers.scheduledAt.text = DateFormatter.formatDateTime(scheduled);
     }
     if (expires != null) {
-      _formControllers.expiresAt.text =
-          DateFormat('yyyy-MM-dd HH:mm').format(expires);
+      _formControllers.expiresAt.text = DateFormatter.formatDateTime(expires);
     }
 
     setState(() {
@@ -391,11 +388,11 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
       if (isScheduled) {
         _formScheduledAt = selected;
         _formControllers.scheduledAt.text =
-            DateFormat('yyyy-MM-dd HH:mm').format(selected);
+            DateFormatter.formatDateTime(selected);
       } else {
         _formExpiresAt = selected;
         _formControllers.expiresAt.text =
-            DateFormat('yyyy-MM-dd HH:mm').format(selected);
+            DateFormatter.formatDateTime(selected);
       }
     });
   }
@@ -1181,14 +1178,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
   }
 
   String _formatDate(Map<String, dynamic> ann) {
-    String? dateStr = ann['published_at'] ?? ann['scheduled_at'];
+    final dateStr = ann['published_at'] ?? ann['scheduled_at'];
     if (dateStr == null) return "--";
-    try {
-      final date = DateTime.parse(dateStr).toLocal();
-      return DateFormat('MMM dd, yyyy\nhh:mm A').format(date);
-    } catch (_) {
-      return "--";
-    }
+    return DateFormatter.formatDateTime(dateStr, separator: '\n', fallback: '--');
   }
 
   Widget _buildPaginationFooter(bool isDark) {
@@ -1409,9 +1401,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   ann['published_at'] != null
-                                      ? DateFormat('MMM dd, yyyy').format(
-                                          DateTime.parse(ann['published_at'])
-                                              .toLocal())
+                                      ? DateFormatter.formatDate(
+                                          ann['published_at'],
+                                          fallback: 'Draft')
                                       : "Draft",
                                   style: const TextStyle(
                                       fontSize: 9, color: Color(0xFF64748B)),

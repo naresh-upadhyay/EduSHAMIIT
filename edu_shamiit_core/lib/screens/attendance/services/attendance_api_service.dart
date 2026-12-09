@@ -38,6 +38,8 @@ class AttendanceApiService {
     int page = 1,
     int pageSize = 10,
     String? teacherId,
+    String sortBy = 'roll_number',
+    String sortOrder = 'ASC',
   }) async {
     final query = <String, String>{
       'attendance_date': date,
@@ -47,6 +49,8 @@ class AttendanceApiService {
       'status_filter': statusFilter,
       'page': page.toString(),
       'page_size': pageSize.toString(),
+      'sort_by': sortBy,
+      'sort_order': sortOrder,
     };
     if (sectionId != null && sectionId.isNotEmpty) query['section_id'] = sectionId;
     if (periodNumber != null) query['period_number'] = periodNumber.toString();
@@ -198,6 +202,7 @@ class AttendanceApiService {
     final data = res['data'] as Map<String, dynamic>? ?? {};
     final rawList = data['staff'] as List? ?? [];
     final staff = rawList.map((e) => StaffAttendanceRowModel.fromJson(e as Map<String, dynamic>)).toList();
+    final summaryJson = data['summary'] as Map<String, dynamic>? ?? const {};
 
     return {
       'staff': staff,
@@ -205,6 +210,7 @@ class AttendanceApiService {
       'page': data['page'] ?? page,
       'pageSize': data['page_size'] ?? pageSize,
       'totalPages': data['total_pages'] ?? 1,
+      'summary': StaffAttendanceSummaryModel.fromJson(summaryJson),
     };
   }
 
@@ -232,6 +238,8 @@ class AttendanceApiService {
     int page = 1,
     int pageSize = 10,
     String? managerId,
+    String sortBy = 'created_at',
+    String sortOrder = 'DESC',
   }) async {
     try {
       final query = <String, String>{
@@ -242,6 +250,8 @@ class AttendanceApiService {
         'search': search,
         'page': page.toString(),
         'page_size': pageSize.toString(),
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
       };
       if (fromDate != null && fromDate.isNotEmpty) query['from_date'] = fromDate;
       if (toDate != null && toDate.isNotEmpty) query['to_date'] = toDate;
@@ -266,6 +276,8 @@ class AttendanceApiService {
     String? toDate,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'created_at',
+    String sortOrder = 'DESC',
   }) async {
     try {
       final query = <String, String>{
@@ -276,6 +288,8 @@ class AttendanceApiService {
         'search': search,
         'page': page.toString(),
         'page_size': pageSize.toString(),
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
       };
       if (fromDate != null && fromDate.isNotEmpty) query['from_date'] = fromDate;
       if (toDate != null && toDate.isNotEmpty) query['to_date'] = toDate;
@@ -296,6 +310,8 @@ class AttendanceApiService {
     String search = '',
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'class_name',
+    String sortOrder = 'ASC',
   }) async {
     try {
       final query = <String, String>{
@@ -305,6 +321,8 @@ class AttendanceApiService {
         'search': search,
         'page': page.toString(),
         'page_size': pageSize.toString(),
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
       };
       final res = await _api.get('/attendance/student-leave/balances', query: query, useCache: false);
       final data = res['data'] as Map<String, dynamic>? ?? {};
@@ -351,9 +369,16 @@ class AttendanceApiService {
     String status = 'ALL',
     String role = 'ALL',
     String? managerId,
+    String sortBy = 'created_at',
+    String sortOrder = 'DESC',
   }) async {
     try {
-      final query = <String, String>{'status': status, 'role': role};
+      final query = <String, String>{
+        'status': status,
+        'role': role,
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
+      };
       if (managerId != null && managerId.isNotEmpty) query['manager_id'] = managerId;
       final res = await _api.get('/attendance/leave-requests', query: query, useCache: false);
       final data = res['data'] as Map<String, dynamic>? ?? {};
@@ -542,9 +567,16 @@ class AttendanceApiService {
     String status = 'ALL',
     String? date,
     String search = '',
+    String sortBy = 'created_at',
+    String sortOrder = 'DESC',
   }) async {
     try {
-      final query = <String, String>{'status': status, 'search': search};
+      final query = <String, String>{
+        'status': status,
+        'search': search,
+        'sort_by': sortBy,
+        'sort_order': sortOrder,
+      };
       if (date != null && date.isNotEmpty) query['date'] = date;
       final res = await _api.get('/attendance/permissions/requests', query: query, useCache: false);
       final data = res['data'] as Map<String, dynamic>? ?? {};
@@ -612,22 +644,28 @@ class AttendanceApiService {
   Future<Map<String, dynamic>> executeBulkOperation({
     required String operation,
     required String date,
-    required String classId,
+    String? classId,
     String? sectionId,
     required List<String> studentIds,
     String? targetStatus,
     String? remarks,
     String? reason,
+    String entityType = 'STUDENT',
+    String department = 'ALL',
+    bool applyEntireScope = true,
   }) async {
     final body = <String, dynamic>{
       'operation': operation,
       'attendance_date': date,
-      'class_id': classId,
-      'section_id': sectionId,
+      if (classId != null && classId.isNotEmpty) 'class_id': classId,
+      if (sectionId != null && sectionId.isNotEmpty) 'section_id': sectionId,
       'student_ids': studentIds,
       'target_status': targetStatus,
       'remarks': remarks,
       'reason': reason,
+      'entity_type': entityType,
+      'department': department,
+      'apply_entire_scope': applyEntireScope,
     };
     return await _api.post('/attendance/bulk', body);
   }
@@ -762,12 +800,16 @@ class AttendanceApiService {
     String search = '',
     int page = 1,
     int pageSize = 20,
+    String sortBy = 'created_at',
+    String sortOrder = 'DESC',
   }) async {
     final query = <String, String>{
       'status': status,
       'search': search,
       'page': page.toString(),
       'page_size': pageSize.toString(),
+      'sort_by': sortBy,
+      'sort_order': sortOrder,
     };
     if (classId != null && classId.isNotEmpty) query['class_id'] = classId;
     final res = await _api.get('/attendance/correction-requests', query: query, useCache: false);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,8 +102,69 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   int _hierarchyCurrentPage = 1;
   int _hierarchyPageSize = 10;
 
+  String _sortBy = 'level';
+  String _sortOrder = 'asc';
+
+  void _onSortRoles(String sortKey) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortOrder = _sortOrder == 'asc' ? 'desc' : 'asc';
+      } else {
+        _sortBy = sortKey;
+        _sortOrder = 'asc';
+      }
+      _currentPage = 1;
+      _hierarchyCurrentPage = 1;
+    });
+    _fetchRoles(silent: true);
+  }
+
+  Widget _buildSortableRoleHeader(String label, String sortKey,
+      {TextAlign align = TextAlign.left}) {
+    final isSorted = _sortBy == sortKey;
+    final primary = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      onTap: () => _onSortRoles(sortKey),
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: align == TextAlign.right
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.start,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isSorted ? primary : _textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 3),
+            Icon(
+              isSorted
+                  ? (_sortOrder == 'asc'
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded)
+                  : Icons.unfold_more_rounded,
+              size: 13,
+              color: isSorted ? primary : _textMuted.withValues(alpha: 0.6),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Tree interactive state
   final Set<String> _collapsedNodeIds = {};
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   // In-memory legacy map retained for quick sidebar count compatibility
   final Map<String, String> _rolePermissionsMap = {};
@@ -115,6 +177,16 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     _fetchSchools();
     _fetchRoles();
     _fetchModules();
+    _tabSyncSub = listenTabSyncForPaths(
+      const ['/admin/roles', '/platform/roles'],
+      (tab) {
+        if (!mounted) return;
+        final idx = tab.clamp(0, _tabNames.length - 1);
+        if (_activeTab != _tabNames[idx]) {
+          setState(() => _activeTab = _tabNames[idx]);
+        }
+      },
+    );
   }
 
   Future<void> _fetchSchools() async {
@@ -150,6 +222,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _leftScrollController.dispose();
     _rightScrollController.dispose();
     _horizScrollController.dispose();
@@ -160,16 +233,22 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     super.dispose();
   }
 
-  Future<void> _fetchRoles() async {
-    setState(() {
-      _isLoading = true;
-    });
+  Future<void> _fetchRoles({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
     try {
+      final sidParam = _selectedSchoolFilter != 'all'
+          ? '&school_id=$_selectedSchoolFilter'
+          : '';
       final sidQuery = _selectedSchoolFilter != 'all'
           ? '?school_id=$_selectedSchoolFilter'
           : '';
-      final res = await ApiService()
-          .get('/admin/schools/roles$sidQuery', useCache: false);
+      final res = await ApiService().get(
+          '/admin/schools/roles?sort_by=$_sortBy&sort_order=$_sortOrder$sidParam',
+          useCache: false);
       if (res['success'] == true) {
         final rolesData = res['data'] as List<dynamic>? ?? [];
         final hierarchyRes = await ApiService()
@@ -300,7 +379,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     return Scaffold(
       backgroundColor: _scaffoldBg,
       body: SafeArea(
-        child: _isLoading
+        child: _isLoading && _roles.isEmpty
             ? Center(
                 child: CircularProgressIndicator(
                     color: Theme.of(context).colorScheme.primary))
@@ -1227,44 +1306,19 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             children: [
               Expanded(
                   flex: 4,
-                  child: Text('ROLE NAME',
-                      style: TextStyle(
-                          color: _textMuted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5))),
+                  child: _buildSortableRoleHeader('ROLE NAME', 'name')),
               Expanded(
                   flex: 3,
-                  child: Text('ROLE CODE',
-                      style: TextStyle(
-                          color: _textMuted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5))),
+                  child: _buildSortableRoleHeader('ROLE CODE', 'code')),
               Expanded(
                   flex: 2,
-                  child: Text('TYPE',
-                      style: TextStyle(
-                          color: _textMuted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5))),
+                  child: _buildSortableRoleHeader('TYPE', 'role_type')),
               Expanded(
                   flex: 2,
-                  child: Text('USERS',
-                      style: TextStyle(
-                          color: _textMuted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5))),
+                  child: _buildSortableRoleHeader('USERS', 'user_count')),
               Expanded(
                   flex: 2,
-                  child: Text('STATUS',
-                      style: TextStyle(
-                          color: _textMuted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5))),
+                  child: _buildSortableRoleHeader('STATUS', 'status')),
               SizedBox(
                   width: 80,
                   child: Text('ACTIONS',
@@ -2624,36 +2678,20 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                         children: [
                           SizedBox(
                               width: 190,
-                              child: Text('ROLE NAME',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child: _buildSortableRoleHeader(
+                                  'ROLE NAME', 'name')),
                           SizedBox(
                               width: 140,
-                              child: Text('ROLE CODE',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child: _buildSortableRoleHeader(
+                                  'ROLE CODE', 'code')),
                           SizedBox(
                               width: 95,
-                              child: Text('TYPE',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child: _buildSortableRoleHeader(
+                                  'TYPE', 'role_type')),
                           SizedBox(
                               width: 70,
-                              child: Text('LEVEL',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child:
+                                  _buildSortableRoleHeader('LEVEL', 'level')),
                           SizedBox(
                               width: 150,
                               child: Text('PARENT ROLE',
@@ -2664,28 +2702,16 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                                       letterSpacing: 0.5))),
                           SizedBox(
                               width: 80,
-                              child: Text('USERS',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child: _buildSortableRoleHeader(
+                                  'USERS', 'user_count')),
                           SizedBox(
                               width: 110,
-                              child: Text('PERMISSIONS',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child: _buildSortableRoleHeader(
+                                  'PERMISSIONS', 'direct_permissions_count')),
                           SizedBox(
                               width: 95,
-                              child: Text('STATUS',
-                                  style: TextStyle(
-                                      color: _textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5))),
+                              child: _buildSortableRoleHeader(
+                                  'STATUS', 'status')),
                           SizedBox(
                               width: 80,
                               child: Text('ACTIONS',
@@ -3062,12 +3088,10 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         0;
 
     final createdAtStr = role['created_at'] != null
-        ? DateFormat('MMM dd, yyyy')
-            .format(DateTime.parse(role['created_at'].toString()))
+        ? DateFormatter.formatDate(role['created_at'], fallback: 'N/A')
         : 'N/A';
     final updatedAtStr = role['updated_at'] != null
-        ? DateFormat('MMM dd, yyyy')
-            .format(DateTime.parse(role['updated_at'].toString()))
+        ? DateFormatter.formatDate(role['updated_at'], fallback: 'N/A')
         : 'N/A';
 
     return Column(
@@ -4579,8 +4603,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                               (l['details'] ?? 'Configuration updated')
                                   .toString();
                           final createdStr = l['created_at'] != null
-                              ? DateFormat('MMM dd, yyyy hh:mm a').format(
-                                  DateTime.parse(l['created_at'].toString()))
+                              ? DateFormatter.formatDateTime(l['created_at'],
+                                  fallback: 'Recent')
                               : 'Recent';
 
                           return Container(

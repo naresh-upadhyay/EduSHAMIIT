@@ -719,9 +719,10 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
         subtitle: Text(desc,
             style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
         value: val,
-        activeThumbColor: Theme.of(context).colorScheme.primary,
+        activeThumbColor: Colors.white,
         contentPadding: EdgeInsets.zero,
         onChanged: onChanged,
+        activeTrackColor: Theme.of(context).colorScheme.primary,
       ),
     );
   }

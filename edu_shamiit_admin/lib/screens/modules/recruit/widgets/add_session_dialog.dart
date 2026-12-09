@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class AddSessionDialog extends StatefulWidget {
   final String programId;
@@ -196,7 +197,7 @@ class _AddSessionDialogState extends State<AddSessionDialog> {
                                 ),
                                 leading: const Icon(Icons.calendar_today_outlined, size: 20),
                                 title: const Text('Date', style: TextStyle(fontSize: 12)),
-                                subtitle: Text(_dateFormat.format(_sessionDate), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                subtitle: Text(DateFormatter.formatDate(_sessionDate), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 onTap: () async {
                                   final d = await showDatePicker(
                                     context: context,

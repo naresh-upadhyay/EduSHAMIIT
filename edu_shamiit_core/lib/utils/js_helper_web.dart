@@ -5,6 +5,7 @@ import 'dart:html' as html;
 import 'dart:js' as js;
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'date_formatter.dart';
 
 bool hasMediaDevices() {
   try {
@@ -658,7 +659,9 @@ String _buildStaffPayslipHtmlTemplate({required Map<String, dynamic> payslip}) {
 
   final pMode = payslip['payment_mode']?.toString() ?? 'Direct Bank Transfer (NEFT/RTGS)';
   final txnRef = payslip['transaction_reference']?.toString() ?? 'UTR-DISBURSED';
-  final pDate = payslip['payment_date']?.toString().split('T')[0] ?? DateFormat('dd-MM-yyyy').format(DateTime.now());
+  final pDate = payslip['payment_date'] != null
+      ? DateFormatter.formatDate(payslip['payment_date'])
+      : DateFormatter.formatDate(DateTime.now());
   final bankName = payslip['bank_name']?.toString() ?? 'State Bank of India';
   final accNum = payslip['account_number']?.toString() ?? '100200300400';
   final ifsc = payslip['ifsc_code']?.toString() ?? 'SBIN0001234';

@@ -8,6 +8,7 @@ import '../../../models/maintenance_models.dart';
 import '../../../providers/maintenance_provider.dart';
 import '../dialogs/add_edit_vendor_contract_dialog.dart';
 import '../dialogs/create_edit_maintenance_dialog.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class VendorContractsSubview extends ConsumerStatefulWidget {
   const VendorContractsSubview({super.key});
@@ -111,7 +112,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                   children: [
                     _buildDocMetaRow('Vendor Organization', v.vendorName, textPrimary, textMuted),
                     _buildDocMetaRow('Contract Reference', v.contractRefNo ?? 'AMC-2026-N/A', textPrimary, textMuted),
-                    _buildDocMetaRow('Agreement Period', '${v.contractStart != null ? DateFormat('dd MMM yyyy').format(v.contractStart!) : "N/A"} to ${v.contractEnd != null ? DateFormat('dd MMM yyyy').format(v.contractEnd!) : "N/A"}', textPrimary, textMuted),
+                    _buildDocMetaRow('Agreement Period', '${v.contractStart != null ? DateFormatter.formatDate(v.contractStart!) : "N/A"} to ${v.contractEnd != null ? DateFormatter.formatDate(v.contractEnd!) : "N/A"}', textPrimary, textMuted),
                     _buildDocMetaRow('Contract Annual Value', '₹ ${NumberFormat('#,##,###').format(v.contractValue)}', const Color(0xFF10B981), textMuted),
                     _buildDocMetaRow('Guaranteed SLA', '${v.slaResponseHours}h Response / ${v.slaResolutionHours}h Resolution', Theme.of(context).colorScheme.primary, textMuted),
                   ],
@@ -420,7 +421,19 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                         scrollDirection: Axis.horizontal,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minWidth: 1000),
-                          child: DataTable(
+                          child: Builder(builder: (context) {
+                            final sIdx = switch (state.vendorSortBy) {
+                              'vendor_name' => 1,
+                              'contact_person' => 2,
+                              'service_category' => 5,
+                              'contract_value' => 6,
+                              'is_active' => 8,
+                              _ => -1,
+                            };
+                            final vNotifier = ref.read(maintenanceProvider.notifier);
+                            return DataTable(
+                            sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                            sortAscending: state.vendorSortAsc,
                             headingRowHeight: 36,
                             dataRowMinHeight: 44,
                             dataRowMaxHeight: 52,
@@ -429,17 +442,17 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                             headingRowColor: WidgetStateProperty.all(
                               isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                             ),
-                            columns: const [
-                              DataColumn(label: Text('#', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Vendor Name & Ref', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Contact Person', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Mobile Number', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Email ID', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Category & Type', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Contract Value', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Agreement Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Status', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
-                              DataColumn(label: Text('Actions', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                            columns: [
+                              const DataColumn(label: Text('#', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              DataColumn(onSort: (_, __) => vNotifier.toggleVendorSort('vendor_name'), label: const Text('Vendor Name & Ref', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              DataColumn(onSort: (_, __) => vNotifier.toggleVendorSort('contact_person'), label: const Text('Contact Person', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              const DataColumn(label: Text('Mobile Number', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              const DataColumn(label: Text('Email ID', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              DataColumn(onSort: (_, __) => vNotifier.toggleVendorSort('service_category'), label: const Text('Category & Type', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              DataColumn(numeric: true, onSort: (_, __) => vNotifier.toggleVendorSort('contract_value'), label: const Text('Contract Value', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              const DataColumn(label: Text('Agreement Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              DataColumn(onSort: (_, __) => vNotifier.toggleVendorSort('is_active'), label: const Text('Status', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+                              const DataColumn(label: Text('Actions', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
                             ],
                             rows: List.generate(filtered.length, (idx) {
                               final v = filtered[idx];
@@ -582,7 +595,8 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                                 ],
                               );
                             }),
-                          ),
+                          );
+                          }),
                         ),
                       ),
               ],

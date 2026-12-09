@@ -1744,8 +1744,9 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   children: [
                     Switch(
                       value: _fullscreenRequired,
-                      activeThumbColor: Theme.of(context).colorScheme.primary,
+                      activeThumbColor: Colors.white,
                       onChanged: (v) => setState(() => _fullscreenRequired = v),
+                      activeTrackColor: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
                     Text('Enforce Fullscreen Mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: palette.primaryText)),
@@ -1760,8 +1761,9 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   children: [
                     Switch(
                       value: _acknowledgmentRequired,
-                      activeThumbColor: Theme.of(context).colorScheme.primary,
+                      activeThumbColor: Colors.white,
                       onChanged: (v) => setState(() => _acknowledgmentRequired = v),
+                      activeTrackColor: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
                     Text('Require Rule Acknowledgment', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: palette.primaryText)),

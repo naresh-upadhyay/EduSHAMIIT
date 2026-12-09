@@ -7,11 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../services/api_service.dart';
@@ -19,11 +21,14 @@ import '../../providers/auth_provider.dart';
 import '../../providers/user_appearance_provider.dart';
 import '../../utils/nav_helper.dart';
 import '../../utils/download_helper.dart';
+import '../../widgets/app_gradient_switch.dart';
 
 /// Unified Universal Profile Screen for EduSHAMIIT
 /// Accessible across Admin, Academic (Teacher, Student), and other portals.
 class MyProfileScreen extends ConsumerStatefulWidget {
-  const MyProfileScreen({super.key});
+  final Future<void> Function()? onSignOut;
+
+  const MyProfileScreen({super.key, this.onSignOut});
 
   @override
   ConsumerState<MyProfileScreen> createState() => _MyProfileScreenState();
@@ -983,89 +988,134 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   ),
                 ],
               ),
-              content: SizedBox(
-                width: math.min(
-                    480.0, MediaQuery.sizeOf(context).width - 80),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Scan this key in your Authenticator App (Google Authenticator, Microsoft Authenticator, or 1Password):',
-                      style:
-                          GoogleFonts.inter(fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.3)),
+              content: SingleChildScrollView(
+                child: SizedBox(
+                  width: math.min(
+                      480.0, MediaQuery.sizeOf(context).width - 80),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '1. Scan this QR code in your Authenticator App (Google Authenticator, Microsoft Authenticator, Authy, or 1Password):',
+                        style:
+                            GoogleFonts.inter(fontSize: 12, color: Colors.grey),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SelectableText(
-                              formattedSecret,
-                              style: GoogleFonts.firaCode(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.primary,
-                                letterSpacing: 1.2,
+                      const SizedBox(height: 12),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.25),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
                               ),
+                            ],
+                          ),
+                          child: QrImageView(
+                            data: otpauthUrl.isNotEmpty ? otpauthUrl : secret,
+                            version: QrVersions.auto,
+                            size: 176,
+                            backgroundColor: Colors.white,
+                            eyeStyle: const QrEyeStyle(
+                              eyeShape: QrEyeShape.square,
+                              color: Color(0xFF0F172A),
+                            ),
+                            dataModuleStyle: const QrDataModuleStyle(
+                              dataModuleShape: QrDataModuleShape.square,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Copy Secret Key',
-                            icon: const Icon(Icons.copy_rounded,
-                                size: 18, color: Colors.white70),
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: secret));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content:
-                                      Text('Secret key copied to clipboard!'),
-                                  backgroundColor: Color(0xFF10B981),
-                                  duration: Duration(seconds: 2),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Or enter this setup key manually:',
+                        style:
+                            GoogleFonts.inter(fontSize: 11, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SelectableText(
+                                formattedSecret,
+                                style: GoogleFonts.firaCode(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  letterSpacing: 1.1,
                                 ),
-                              );
-                            },
-                          ),
-                        ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Copy Secret Key',
+                              icon: const Icon(Icons.copy_rounded,
+                                  size: 18, color: Colors.white70),
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: secret));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content:
+                                        Text('Secret key copied to clipboard!'),
+                                    backgroundColor: Color(0xFF10B981),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Enter 6-digit confirmation code generated by your app:',
-                      style: GoogleFonts.inter(
-                          fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: codeController,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      style: GoogleFonts.firaCode(
-                          fontSize: 20,
-                          letterSpacing: 8,
-                          fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                      decoration: InputDecoration(
-                        counterText: '',
-                        hintText: '000000',
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        filled: true,
-                        errorText: verifyError,
+                      const SizedBox(height: 16),
+                      Text(
+                        '2. Enter 6-digit confirmation code generated by your app:',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: codeController,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        style: GoogleFonts.firaCode(
+                            fontSize: 20,
+                            letterSpacing: 8,
+                            fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
+                        decoration: InputDecoration(
+                          counterText: '',
+                          hintText: '000000',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          filled: true,
+                          errorText: verifyError,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -1231,55 +1281,115 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   }
 
   Future<void> _disable2FA() async {
-    final confirmed = await showDialog<bool>(
+    final codeCtrl = TextEditingController();
+    String? disableError;
+    bool isDisabling = false;
+
+    await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Disable Two-Factor Authentication',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-        content: const Text(
-          'Are you sure you want to disable Two-Factor Authentication? Your account security will be lowered.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEF4444)),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Disable', style: TextStyle(color: Colors.white)),
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Disable Two-Factor Authentication',
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+          content: SizedBox(
+            width: math.min(420.0, MediaQuery.sizeOf(context).width - 80),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Enter your 6-digit Authenticator code or an 8-character backup recovery code to confirm disabling Two-Factor Authentication.',
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: codeCtrl,
+                  maxLength: 16,
+                  style: GoogleFonts.firaCode(
+                    fontSize: 18,
+                    letterSpacing: 3,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: '123456 or A1B2C3D4',
+                    labelText: 'Authenticator / Backup Code',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    filled: true,
+                    errorText: disableError,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: isDisabling ? null : () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444)),
+              onPressed: isDisabling
+                  ? null
+                  : () async {
+                      final code = codeCtrl.text.trim();
+                      if (code.length < 6) {
+                        setDialogState(() => disableError =
+                            'Enter a valid 6-digit TOTP or backup code');
+                        return;
+                      }
+                      setDialogState(() {
+                        isDisabling = true;
+                        disableError = null;
+                      });
+                      try {
+                        final res = await ApiService().post(
+                          '/admin/schools/my-profile/two-factor/disable',
+                          {'code': code},
+                        );
+                        if (res['success'] == true) {
+                          if (context.mounted) Navigator.pop(context);
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Two-Factor Authentication disabled.'),
+                                backgroundColor: Color(0xFF10B981),
+                              ),
+                            );
+                          }
+                          await _fetchProfileData();
+                        } else {
+                          setDialogState(() {
+                            isDisabling = false;
+                            disableError =
+                                res['detail']?.toString() ?? 'Invalid verification code';
+                          });
+                        }
+                      } catch (e) {
+                        setDialogState(() {
+                          isDisabling = false;
+                          disableError = e.toString().replaceFirst('Exception: ', '');
+                        });
+                      }
+                    },
+              child: isDisabling
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text('Disable', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
       ),
     );
-
-    if (confirmed != true) return;
-
-    try {
-      final res = await ApiService()
-          .post('/admin/schools/my-profile/two-factor/disable', {});
-      if (res['success'] == true) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Two-Factor Authentication disabled.'),
-              backgroundColor: Color(0xFF10B981),
-            ),
-          );
-        }
-        await _fetchProfileData();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Failed to disable 2FA: $e'),
-              backgroundColor: const Color(0xFFEF4444)),
-        );
-      }
-    }
+    codeCtrl.dispose();
   }
 
   Future<void> _revokeSession(String sessionId) async {
@@ -2010,26 +2120,16 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 : (rawRole == 'super_admin' ? 'Administration' : 'General')));
 
     final joinedOnRaw = _profile['joining_date'] ?? _profile['created_at'];
-    String joinedOnDisplay = 'N/A';
-    if (joinedOnRaw != null) {
-      try {
-        joinedOnDisplay = DateFormat('MMM dd, yyyy')
-            .format(DateTime.parse(joinedOnRaw.toString()).toLocal());
-      } catch (_) {
-        joinedOnDisplay = joinedOnRaw.toString();
-      }
-    }
+    final String joinedOnDisplay = joinedOnRaw != null
+        ? DateFormatter.formatDate(joinedOnRaw,
+            fallback: joinedOnRaw.toString())
+        : 'N/A';
 
     final lastLoginStr = _profile['last_login'] ?? _profile['last_sign_in_at'];
-    String lastLoginFormatted = 'N/A';
-    if (lastLoginStr != null) {
-      try {
-        lastLoginFormatted = DateFormat('MMM dd, yyyy hh:mm a')
-            .format(DateTime.parse(lastLoginStr.toString()).toLocal());
-      } catch (_) {
-        lastLoginFormatted = lastLoginStr.toString();
-      }
-    }
+    final String lastLoginFormatted = lastLoginStr != null
+        ? DateFormatter.formatDateTime(lastLoginStr,
+            fallback: lastLoginStr.toString())
+        : 'N/A';
 
     final statusDisplay = _profile['status'] != null
         ? _profile['status'].toString().toUpperCase()
@@ -3624,8 +3724,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   itemBuilder: (context, idx) {
                     final log = filteredLogs[idx];
                     final timeStr = log['created_at'] != null
-                        ? DateFormat('MMM dd, yyyy hh:mm a')
-                            .format(DateTime.parse(log['created_at']).toLocal())
+                        ? DateFormatter.formatDateTime(log['created_at'],
+                            fallback: '')
                         : '';
 
                     return Row(
@@ -3767,10 +3867,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               ],
             ),
           ),
-          Switch(
+          AppGradientSwitch(
             value: val,
             onChanged: onChange,
-            activeThumbColor: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),
@@ -3962,8 +4061,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
   Widget _buildAboutMeCard(bool isDark) {
     final joiningDate = _profile['joining_date'] != null
-        ? DateFormat('MMM dd, yyyy')
-            .format(DateTime.parse(_profile['joining_date']))
+        ? DateFormatter.formatDate(_profile['joining_date'],
+            fallback: 'Jan 01, 2023')
         : 'Jan 01, 2023';
 
     return Container(
@@ -4201,7 +4300,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              Switch(
+              AppGradientSwitch(
                 value: twoFactorEnabled,
                 onChanged: (enabled) {
                   if (enabled) {
@@ -4210,7 +4309,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     _disable2FA();
                   }
                 },
-                activeThumbColor: const Color(0xFF10B981),
+                activeColor: const Color(0xFF10B981),
               ),
             ],
           ),
@@ -4423,8 +4522,13 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           _buildQuickActionItem(
             Icons.logout_rounded,
             'Sign Out',
-            () {
-              ref.read(authProvider.notifier).signOut();
+            () async {
+              if (widget.onSignOut != null) {
+                await widget.onSignOut!();
+              } else {
+                await ref.read(authProvider.notifier).signOut();
+                if (mounted) context.go('/login');
+              }
             },
           ),
         ],
@@ -4543,8 +4647,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         ),
                         ..._logs.take(6).map((log) {
                           final dateStr = log['created_at'] != null
-                              ? DateFormat('MMM dd, yyyy hh:mm a')
-                                  .format(DateTime.parse(log['created_at']).toLocal())
+                              ? DateFormatter.formatDateTime(log['created_at'],
+                                  fallback: '')
                               : '';
 
                           return TableRow(

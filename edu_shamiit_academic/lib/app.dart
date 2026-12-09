@@ -9,6 +9,7 @@ import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/settings_provider.dart';
+import 'package:edu_shamiit_core/providers/system_config_provider.dart';
 import 'package:edu_shamiit_core/providers/user_appearance_provider.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/desktop_viewport_scale.dart';
@@ -23,6 +24,7 @@ class EduShamiitApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final settingsState = ref.watch(settingsProvider);
     final userAppearance = ref.watch(userAppearanceProvider);
+    ref.watch(systemConfigProvider);
     
     // Global interceptor for 401 Unauthorized API responses
     ApiService().onUnauthorized = () {

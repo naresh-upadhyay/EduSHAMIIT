@@ -18,6 +18,7 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   StreamSubscription? _tabChangeSubscription;
+  StreamSubscription<TabSyncEvent>? _tabSyncSubscription;
   final TextEditingController _searchController = TextEditingController();
   String _navSearchQuery = "";
 
@@ -31,7 +32,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isLibraryExpanded = false;
   bool _isHostelExpanded = false;
   bool _isRolesExpanded = false;
-  bool _isModulesExpanded = false;
   bool _isAttendanceExpanded = false;
   bool _isLiveClassExpanded = false;
   bool _isVisitorsExpanded = false;
@@ -44,6 +44,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isLiveChatExpanded = false;
   bool _isContactManagementExpanded = false;
   bool _isSystemConfigExpanded = false;
+  bool _isFinanceExpanded = false;
   bool _isSidebarCollapsed = false;
   String? _lastNavPath;
 
@@ -60,11 +61,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         if (mounted) setState(() {});
       });
     }
+    _tabSyncSubscription = tabSyncStream.listen((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _tabChangeSubscription?.cancel();
+    _tabSyncSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -261,11 +266,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/announcements',
         section: NavSection.financeOperations),
     _NavItem(
-        icon: Icons.support_agent_rounded,
-        label: 'IT Support Helpdesk',
-        route: '/admin/support',
-        section: NavSection.financeOperations),
-    _NavItem(
         icon: Icons.forum_outlined,
         label: 'Live Chat & AI Support',
         route: '/admin/live-chat',
@@ -288,11 +288,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         icon: Icons.settings_outlined,
         label: 'System Config',
         route: '/admin/config',
-        section: NavSection.systemDeveloper),
-    _NavItem(
-        icon: Icons.extension_outlined,
-        label: 'Module Management',
-        route: '/admin/modules',
         section: NavSection.systemDeveloper),
     _NavItem(
         icon: Icons.tune_rounded,
@@ -404,11 +399,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               items[i].label == 'Roles & Permissions')) {
         return i;
       }
-      if (location.startsWith('/admin/modules') &&
-          (route.startsWith('/admin/modules') ||
-              items[i].label == 'Module Management')) {
-        return i;
-      }
       if (location.startsWith('/admin/fleet') &&
           (route.startsWith('/admin/fleet') ||
               items[i].label == 'Fleet Management')) {
@@ -501,6 +491,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               items[i].label == 'Staff Salary Management')) {
         return i;
       }
+      if (location.startsWith('/admin/finance') &&
+          (route.startsWith('/admin/finance') ||
+              items[i].label == 'Financial Suite')) {
+        return i;
+      }
       if (location.startsWith('/admin/config') &&
           (route.startsWith('/admin/config') ||
               items[i].label == 'System Config')) {
@@ -536,15 +531,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   static const Map<String, List<String>> _routeSubtopics = {
     '/admin/fleet': ['Overview', 'Vehicles', 'Vehicle Categories', 'Vehicle Documents'],
     '/admin/driver-management': ['Driver List', 'License & Documents', 'Performance', 'Training', 'Violations'],
-    '/admin/route-management': ['Overview', 'Route Management', 'Live Tracking', 'Route Reports', 'Stops', 'Passenger Assignment'],
+    '/admin/route-management': ['Overview', 'Live Tracking', 'Routes', 'Stops', 'Passenger Assignment', 'Reports'],
     '/admin/hr/overview': ['Overview', 'Recruitment', 'Onboarding', 'Training & Learning', 'Policies & Documents'],
     '/admin/classes': ['Classes', 'Sections', 'Subjects'],
     '/admin/work': ['Board', 'List', 'Backlog', 'Sprints', 'Team'],
     '/admin/library': ['Books', 'Members', 'Issue / Return', 'Requests'],
     '/admin/hostel': ['Overview', 'Rooms & Allocation', 'Hostel Students', 'Staff Management', 'Fees & Billing', 'Leave & Outing', 'Complaints', 'Reports'],
     '/admin/roles': ['Roles', 'Role Hierarchy', 'Assign Permissions', 'Drafted Permissions'],
-    '/admin/modules': ['All Modules', 'Module Categories', 'Assign Modules', 'Module Requests'],
-    '/admin/attendance': ['Daily Attendance', 'Staff Attendance', 'Leave & Permissions', 'Bulk Operations', 'Attendance Insights', 'Settings'],
+    '/admin/attendance': ['Daily Attendance', 'Staff Attendance', 'Leave & Permissions', 'Students Leave', 'Corrections', 'Bulk Operations', 'Attendance Insights', 'Settings'],
     '/admin/live-classes': ['Join & Conduct', 'Recordings', 'White Board'],
     '/admin/exams': ['Scheduled Exams', 'Question Bank', 'Paper Builder'],
     '/admin/results-assessment': ['Evaluation', 'Gradebook', 'Moderation & Approval', 'Results & Reports', 'Publish Results', 'Revaluation / Appeal', 'Analysis & Insights', 'Settings', 'Reports & Templates'],
@@ -552,10 +546,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     '/admin/campus': ['Buildings & Rooms', 'Facilities', 'Space Booking', 'Maintenance', 'Safety & Compliance', 'Device Management & Control', 'Utilities & Services', 'Reports'],
     '/admin/inventory': ['Stock Overview', 'Recent Transactions', 'Purchase Orders', 'Sales Orders'],
     '/admin/visitors': ['All Visitors', 'Scheduled Visitors', 'Blacklisted Visitors'],
+    '/admin/finance': ['Overview', 'P&L Statement', 'General Ledger', 'Revenue & Dues', 'Expenses & Payroll', 'Budgets & Forecast'],
     '/admin/announcements': ['All Notices', 'My Notices', 'School Notices', 'Department Notices', 'Drafts', 'Scheduled', 'Pending Approval', 'Expired', 'Archived', 'Message Queue'],
     '/admin/live-chat': ['Conversations', 'Visitors', 'Chatbot (AI) Settings', 'Agents & Teams', 'Automation', 'Reports & Analytics', 'Widget & Setup', 'Auto Assignment', 'Canned Responses', 'Knowledge Base', 'Settings', 'Audit Log'],
     '/admin/contact-queries': ['Contact Inbox', 'Departments & Subjects', 'Contact Channels', 'Office Locations', 'Auto Replies', 'Help Center & Preview', 'Settings', 'Reports & Analytics', 'Audit Log'],
-    '/admin/config': ['General Settings', 'Security', 'Email & SMS', 'Modules', 'Payments', 'Integrations', 'Backup & Restore', 'Advanced', 'Login Page', 'Footer Settings'],
+    '/admin/config': ['General Settings', 'Security', 'Email & SMS', 'Payments', 'Integrations', 'Backup & Restore', 'Advanced', 'Login Page', 'Footer Settings'],
   };
 
   bool _matchesSubtopic(String route, String query) {
@@ -598,89 +593,53 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    // Auto-collapse inactive expandable sections so left navigation NEVER stays stuck open across route changes
-    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isWorkRoute = location.startsWith('/admin/work') ||
-        currentUrl.contains('/admin/work') ||
-        location.startsWith('/work') ||
-        currentUrl.contains('/work');
-    final isFleetRoute = location.startsWith('/admin/fleet') ||
-        currentUrl.contains('/admin/fleet');
-    final isDriverRoute = location.startsWith('/admin/driver-management') ||
-        currentUrl.contains('/admin/driver-management');
-    final isRouteRoute = location.startsWith('/admin/route-management') ||
-        currentUrl.contains('/admin/route-management');
-    final isHrRoute = location.startsWith('/admin/hr') ||
-        currentUrl.contains('/admin/hr') ||
-        location.startsWith('/hr') ||
-        currentUrl.contains('/hr');
-    final isClassesRoute = location.startsWith('/admin/classes') ||
-        currentUrl.contains('/admin/classes') ||
-        location.startsWith('/classes') ||
-        currentUrl.contains('/classes');
-    final isLibraryRoute = location.startsWith('/admin/library') ||
-        currentUrl.contains('/admin/library') ||
-        location.startsWith('/library') ||
-        currentUrl.contains('/library');
-    final isHostelRoute = location.startsWith('/admin/hostel') ||
-        currentUrl.contains('/admin/hostel') ||
-        location.startsWith('/hostel') ||
-        currentUrl.contains('/hostel');
-    final isRolesRoute = location.startsWith('/admin/roles') ||
-        currentUrl.contains('/admin/roles');
-    final isModulesRoute = location.startsWith('/admin/modules') ||
-        currentUrl.contains('/admin/modules');
-    final isAttendanceRoute = location.startsWith('/admin/attendance') ||
-        currentUrl.contains('/admin/attendance') ||
-        location.startsWith('/attendance') ||
-        currentUrl.contains('/attendance');
-    final isLiveClassRoute = location.startsWith('/admin/live-classes') ||
-        currentUrl.contains('/admin/live-classes') ||
-        location.startsWith('/live-classes') ||
-        currentUrl.contains('/live-classes');
-    final isVisitorsRoute = location.startsWith('/admin/visitors') ||
-        currentUrl.contains('/admin/visitors') ||
-        location.startsWith('/visitors') ||
-        currentUrl.contains('/visitors');
-    final isInventoryRoute = location.startsWith('/admin/inventory') ||
-        currentUrl.contains('/admin/inventory') ||
-        location.startsWith('/inventory') ||
-        currentUrl.contains('/inventory');
-    final isCampusRoute = location.startsWith('/admin/campus') ||
-        currentUrl.contains('/admin/campus') ||
-        location.startsWith('/campus') ||
-        currentUrl.contains('/campus');
-    final isExamsRoute = location.startsWith('/admin/exams') ||
-        currentUrl.contains('/admin/exams') ||
-        location.startsWith('/exams') ||
-        currentUrl.contains('/exams');
-    final isLeaderboardXpRoute = location.startsWith('/admin/leaderboard-xp') ||
-        currentUrl.contains('/admin/leaderboard-xp') ||
-        location.startsWith('/leaderboard-xp') ||
-        currentUrl.contains('/leaderboard-xp');
+    // Auto-collapse inactive expandable sections using authoritative GoRouter path (not stale browser href)
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isWorkRoute = routePath.startsWith('/admin/work') ||
+        routePath.startsWith('/work');
+    final isFleetRoute = routePath.startsWith('/admin/fleet');
+    final isDriverRoute = routePath.startsWith('/admin/driver-management');
+    final isRouteRoute = routePath.startsWith('/admin/route-management');
+    final isHrRoute = routePath.startsWith('/admin/hr') ||
+        routePath.startsWith('/hr');
+    final isClassesRoute = routePath.startsWith('/admin/classes') ||
+        routePath.startsWith('/classes');
+    final isLibraryRoute = routePath.startsWith('/admin/library') ||
+        routePath.startsWith('/library');
+    final isHostelRoute = routePath.startsWith('/admin/hostel') ||
+        routePath.startsWith('/hostel');
+    final isRolesRoute = routePath.startsWith('/admin/roles');
+    final isAttendanceRoute = routePath.startsWith('/admin/attendance') ||
+        routePath.startsWith('/attendance');
+    final isLiveClassRoute = routePath.startsWith('/admin/live-classes') ||
+        routePath.startsWith('/live-classes');
+    final isVisitorsRoute = routePath.startsWith('/admin/visitors') ||
+        routePath.startsWith('/visitors');
+    final isInventoryRoute = routePath.startsWith('/admin/inventory') ||
+        routePath.startsWith('/inventory');
+    final isCampusRoute = routePath.startsWith('/admin/campus') ||
+        routePath.startsWith('/campus');
+    final isExamsRoute = routePath.startsWith('/admin/exams') ||
+        routePath.startsWith('/exams');
+    final isLeaderboardXpRoute = routePath.startsWith('/admin/leaderboard-xp') ||
+        routePath.startsWith('/leaderboard-xp');
     final isResultsAssessmentRoute =
-        location.startsWith('/admin/results-assessment') ||
-            currentUrl.contains('/admin/results-assessment') ||
-            location.startsWith('/results-assessment') ||
-            currentUrl.contains('/results-assessment');
-    final isAnnouncementsRoute = location.startsWith('/admin/announcements') ||
-        currentUrl.contains('/admin/announcements') ||
-        location.startsWith('/admin/notices') ||
-        currentUrl.contains('/admin/notices') ||
-        location.startsWith('/notices') ||
-        currentUrl.contains('/notices');
-    final isLiveChatRoute = location.startsWith('/admin/live-chat') ||
-        currentUrl.contains('/admin/live-chat');
+        routePath.startsWith('/admin/results-assessment') ||
+            routePath.startsWith('/results-assessment');
+    final isAnnouncementsRoute = routePath.startsWith('/admin/announcements') ||
+        routePath.startsWith('/admin/notices') ||
+        routePath.startsWith('/notices');
+    final isLiveChatRoute = routePath.startsWith('/admin/live-chat');
     final isContactManagementRoute =
-        location.startsWith('/admin/contact-queries') ||
-            currentUrl.contains('/admin/contact-queries');
-    final isSystemConfigRoute = location.startsWith('/admin/config') ||
-        currentUrl.contains('/admin/config');
+        routePath.startsWith('/admin/contact-queries');
+    final isSystemConfigRoute = routePath.startsWith('/admin/config');
+    final isFinanceRoute = routePath.startsWith('/admin/finance');
 
     // Only auto-expand active sections when the route actually changes (Accordion style: only 1 section open)
     final currentRoutePath = location.split('?').first;
     if (_lastNavPath != currentRoutePath) {
       _lastNavPath = currentRoutePath;
+      clearSyncedTabsExcept(currentRoutePath);
       if (isWorkRoute) {
         _expandOnlySection('work');
       } else if (isFleetRoute) {
@@ -699,8 +658,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _expandOnlySection('hostel');
       } else if (isRolesRoute) {
         _expandOnlySection('roles');
-      } else if (isModulesRoute) {
-        _expandOnlySection('modules');
       } else if (isAttendanceRoute) {
         _expandOnlySection('attendance');
       } else if (isLiveClassRoute) {
@@ -723,6 +680,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _expandOnlySection('live_chat');
       } else if (isContactManagementRoute) {
         _expandOnlySection('contact_management');
+      } else if (isFinanceRoute) {
+        _expandOnlySection('finance');
       } else if (isSystemConfigRoute) {
         _expandOnlySection('config');
       } else {
@@ -734,7 +693,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final supportSess = ref.watch(supportSessionProvider);
     const platformOnlyRoutes = {
       '/admin/schools',
-      '/admin/modules',
       '/admin/infra',
       '/admin/apis',
       '/admin/vault',
@@ -1425,18 +1383,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   return expandableTile;
                 }
 
-                if (item.label == 'Module Management') {
-                  final expandableTile = _buildExpandableModulesTile(
-                      isDark, showLabels, location, isDrawer);
-                  if (header != null) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [header, expandableTile],
-                    );
-                  }
-                  return expandableTile;
-                }
-
                 if (item.label == 'Attendance Hub') {
                   final expandableTile = _buildExpandableAttendanceTile(
                       isDark, showLabels, location, isDrawer);
@@ -1569,6 +1515,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   return expandableTile;
                 }
 
+                if (item.label == 'Financial Suite') {
+                  final expandableTile = _buildExpandableFinanceTile(
+                      isDark, showLabels, location, isDrawer);
+                  if (header != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [header, expandableTile],
+                    );
+                  }
+                  return expandableTile;
+                }
+
                 if (item.label == 'System Config') {
                   final expandableTile = _buildExpandableSystemConfigTile(
                       isDark, showLabels, location, isDrawer);
@@ -1588,6 +1546,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   showLabels: showLabels,
                   onTap: () {
                     if (isDrawer) Navigator.of(context).pop();
+                    setState(() => _collapseAllSections());
                     if (role == 'driver' && item.route == '/admin/dashboard') {
                       context.go('/driver/dashboard');
                     } else {
@@ -1875,7 +1834,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isLibraryExpanded = false;
     _isHostelExpanded = false;
     _isRolesExpanded = false;
-    _isModulesExpanded = false;
     _isAttendanceExpanded = false;
     _isLiveClassExpanded = false;
     _isVisitorsExpanded = false;
@@ -1888,6 +1846,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isLiveChatExpanded = false;
     _isContactManagementExpanded = false;
     _isSystemConfigExpanded = false;
+    _isFinanceExpanded = false;
   }
 
   void _expandOnlySection(String sectionKey) {
@@ -1919,9 +1878,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         break;
       case 'roles':
         _isRolesExpanded = true;
-        break;
-      case 'modules':
-        _isModulesExpanded = true;
         break;
       case 'attendance':
         _isAttendanceExpanded = true;
@@ -1955,6 +1911,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         break;
       case 'contact_management':
         _isContactManagementExpanded = true;
+        break;
+      case 'finance':
+        _isFinanceExpanded = true;
         break;
       case 'config':
         _isSystemConfigExpanded = true;
@@ -1993,9 +1952,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         case 'roles':
           isCurrentlyOpen = _isRolesExpanded;
           break;
-        case 'modules':
-          isCurrentlyOpen = _isModulesExpanded;
-          break;
         case 'attendance':
           isCurrentlyOpen = _isAttendanceExpanded;
           break;
@@ -2028,6 +1984,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           break;
         case 'contact_management':
           isCurrentlyOpen = _isContactManagementExpanded;
+          break;
+        case 'finance':
+          isCurrentlyOpen = _isFinanceExpanded;
           break;
         case 'config':
           isCurrentlyOpen = _isSystemConfigExpanded;
@@ -2250,16 +2209,32 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
+  int _resolveActiveTabIndex(
+      String baseRoute, String location, String currentUrl) {
+    final synced = getLastSyncedTab(baseRoute);
+    if (synced != null) return synced;
+    final locUri = Uri.tryParse(location);
+    final winUri = Uri.tryParse(currentUrl);
+    final normBase = normalizeTabRoutePath(baseRoute);
+    final normWinPath =
+        winUri != null ? normalizeTabRoutePath(winUri.path) : '';
+    final rawTab = (winUri != null &&
+            normWinPath == normBase &&
+            winUri.queryParameters['tab'] != null)
+        ? winUri.queryParameters['tab']
+        : locUri?.queryParameters['tab'];
+    if (rawTab == null || rawTab.isEmpty) return 0;
+    final match = RegExp(r'^(\d+)').firstMatch(rawTab.trim());
+    return match != null ? (int.tryParse(match.group(1)!) ?? 0) : 0;
+  }
+
   Widget _buildExpandableFleetTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isFleetRoute = location.startsWith('/admin/fleet') ||
-        currentUrl.contains('/admin/fleet');
-    final activeTab = int.tryParse(
-            Uri.tryParse(currentUrl)?.queryParameters['tab'] ??
-                Uri.tryParse(location)?.queryParameters['tab'] ??
-                '0') ??
-        0;
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isFleetRoute = routePath.startsWith('/admin/fleet');
+    final activeTab =
+        _resolveActiveTabIndex('/admin/fleet', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2309,10 +2284,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableDriverTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isDriverRoute = location.startsWith('/admin/driver-management') ||
-        currentUrl.contains('/admin/driver-management');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isDriverRoute = routePath.startsWith('/admin/driver-management');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/driver-management', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2364,10 +2339,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Widget _buildExpandableRouteTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isRouteRoute = location.startsWith('/admin/route-management') ||
-        currentUrl.contains('/admin/route-management');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isRouteRoute = routePath.startsWith('/admin/route-management');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/route-management', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2403,16 +2378,74 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         if (_isExpandedOrMatched(_isRouteExpanded, '/admin/route-management') && showLabels) ...[
           _buildSubTile('Overview', '/admin/route-management', 0,
               isRouteRoute && activeTab == 0, isDark, isDrawer, 'route'),
-          _buildSubTile('Route Management', '/admin/route-management', 1,
+          _buildSubTile('Live Tracking', '/admin/route-management', 1,
               isRouteRoute && activeTab == 1, isDark, isDrawer, 'route'),
-          _buildSubTile('Live Tracking', '/admin/route-management', 2,
+          _buildSubTile('Routes', '/admin/route-management', 2,
               isRouteRoute && activeTab == 2, isDark, isDrawer, 'route'),
-          _buildSubTile('Route Reports', '/admin/route-management', 3,
+          _buildSubTile('Stops', '/admin/route-management', 3,
               isRouteRoute && activeTab == 3, isDark, isDrawer, 'route'),
-          _buildSubTile('Stops', '/admin/route-management', 4,
+          _buildSubTile('Passenger Assignment', '/admin/route-management', 4,
               isRouteRoute && activeTab == 4, isDark, isDrawer, 'route'),
-          _buildSubTile('Passenger Assignment', '/admin/route-management', 5,
+          _buildSubTile('Reports', '/admin/route-management', 5,
               isRouteRoute && activeTab == 5, isDark, isDrawer, 'route'),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildExpandableFinanceTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isFinanceRoute = routePath.startsWith('/admin/finance');
+    final activeTab =
+        _resolveActiveTabIndex('/admin/finance', location, currentUrl);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: const _NavItem(
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Financial Suite',
+            route: '/admin/finance',
+            section: NavSection.financeOperations,
+          ),
+          isSelected: isFinanceRoute && !_isFinanceExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isFinanceRoute) {
+              _toggleSection('finance');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('finance');
+              context.go('/admin/finance');
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isFinanceExpanded,
+                  isRouteActive: isFinanceRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('finance'),
+                )
+              : null,
+        ),
+        if (_isExpandedOrMatched(_isFinanceExpanded, '/admin/finance') &&
+            showLabels) ...[
+          _buildSubTile('Overview', '/admin/finance', 0,
+              isFinanceRoute && activeTab == 0, isDark, isDrawer, 'finance'),
+          _buildSubTile('P&L Statement', '/admin/finance', 1,
+              isFinanceRoute && activeTab == 1, isDark, isDrawer, 'finance'),
+          _buildSubTile('General Ledger', '/admin/finance', 2,
+              isFinanceRoute && activeTab == 2, isDark, isDrawer, 'finance'),
+          _buildSubTile('Revenue & Dues', '/admin/finance', 3,
+              isFinanceRoute && activeTab == 3, isDark, isDrawer, 'finance'),
+          _buildSubTile('Expenses & Payroll', '/admin/finance', 4,
+              isFinanceRoute && activeTab == 4, isDark, isDrawer, 'finance'),
+          _buildSubTile('Budgets & Forecast', '/admin/finance', 5,
+              isFinanceRoute && activeTab == 5, isDark, isDrawer, 'finance'),
         ],
       ],
     );
@@ -2507,7 +2540,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         location.startsWith('/classes') ||
         currentUrl.contains('/classes');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/classes', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2811,68 +2844,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildExpandableModulesTile(
-      bool isDark, bool showLabels, String location, bool isDrawer) {
-    final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isModulesRoute = location.startsWith('/admin/modules') ||
-        currentUrl.contains('/admin/modules');
-    final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSidebarTile(
-          item: const _NavItem(
-            icon: Icons.extension_outlined,
-            label: 'Module Management',
-            route: '/admin/modules',
-            section: NavSection.systemDeveloper,
-          ),
-          isSelected: isModulesRoute && !_isModulesExpanded,
-          isDark: isDark,
-          showLabels: showLabels,
-          onTap: () {
-            if (isModulesRoute) {
-              _toggleSection('modules');
-            } else {
-              if (isDrawer) Navigator.of(context).pop();
-              _expandOnlySection('modules');
-              context.go('/admin/modules');
-            }
-          },
-          trailing: showLabels
-              ? _buildChevronTrailing(
-                  isExpanded: _isModulesExpanded,
-                  isRouteActive: isModulesRoute,
-                  isDark: isDark,
-                  onToggle: () => _toggleSection('modules'),
-                )
-              : null,
-        ),
-        if (_isExpandedOrMatched(_isModulesExpanded, '/admin/modules') && showLabels) ...[
-          _buildSubTile('All Modules', '/admin/modules', 0,
-              isModulesRoute && activeTab == 0, isDark, isDrawer, 'modules'),
-          _buildSubTile('Module Categories', '/admin/modules', 1,
-              isModulesRoute && activeTab == 1, isDark, isDrawer, 'modules'),
-          _buildSubTile('Assign Modules', '/admin/modules', 2,
-              isModulesRoute && activeTab == 2, isDark, isDrawer, 'modules'),
-          _buildSubTile('Module Requests', '/admin/modules', 3,
-              isModulesRoute && activeTab == 3, isDark, isDrawer, 'modules'),
-        ],
-      ],
-    );
-  }
-
   Widget _buildExpandableAttendanceTile(
       bool isDark, bool showLabels, String location, bool isDrawer) {
     final currentUrl = kIsWeb ? getAdminWindowHref(location) : location;
-    final isAttendanceRoute = location.startsWith('/admin/attendance') ||
-        currentUrl.contains('/admin/attendance') ||
-        location.startsWith('/attendance') ||
-        currentUrl.contains('/attendance');
+    final routePath = Uri.tryParse(location)?.path ?? location.split('?').first;
+    final isAttendanceRoute = routePath.startsWith('/admin/attendance') ||
+        routePath.startsWith('/attendance');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/attendance', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2893,7 +2872,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             } else {
               if (isDrawer) Navigator.of(context).pop();
               _expandOnlySection('attendance');
-              context.go('/admin/attendance');
+              context.go('/admin/attendance?tab=0');
             }
           },
           trailing: showLabels
@@ -2939,6 +2918,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'attendance'),
           _buildSubTile(
+              'Corrections',
+              '/admin/attendance',
+              7,
+              isAttendanceRoute && activeTab == 7,
+              isDark,
+              isDrawer,
+              'attendance'),
+          _buildSubTile(
               'Bulk Operations',
               '/admin/attendance',
               3,
@@ -2974,20 +2961,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         currentUrl.contains('/admin/live-classes') ||
         location.startsWith('/live-classes') ||
         currentUrl.contains('/live-classes');
-    int activeTab = 0;
-    try {
-      final locUri = Uri.parse(location);
-      final locTab = locUri.queryParameters['tab'];
-      if (locTab != null) {
-        activeTab = int.tryParse(locTab) ?? 0;
-      } else if (kIsWeb) {
-        final webUri = Uri.parse(currentUrl);
-        final webTab = webUri.queryParameters['tab'];
-        if (webTab != null) {
-          activeTab = int.tryParse(webTab) ?? 0;
-        }
-      }
-    } catch (_) {}
+    int activeTab =
+        _resolveActiveTabIndex('/admin/live-classes', location, currentUrl);
     if (location.endsWith('/white-board') ||
         currentUrl.endsWith('/white-board') ||
         location.endsWith('/whiteboard') ||
@@ -3979,7 +3954,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final isSystemConfigRoute = location.startsWith('/admin/config') ||
         currentUrl.contains('/admin/config');
     final activeTab =
-        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+        _resolveActiveTabIndex('/admin/config', location, currentUrl);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4038,7 +4013,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'config'),
           _buildSubTile(
-              'Modules',
+              'Payments',
               '/admin/config',
               3,
               isSystemConfigRoute && activeTab == 3,
@@ -4046,7 +4021,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'config'),
           _buildSubTile(
-              'Payments',
+              'Integrations',
               '/admin/config',
               4,
               isSystemConfigRoute && activeTab == 4,
@@ -4054,7 +4029,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'config'),
           _buildSubTile(
-              'Integrations',
+              'Backup & Restore',
               '/admin/config',
               5,
               isSystemConfigRoute && activeTab == 5,
@@ -4062,7 +4037,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'config'),
           _buildSubTile(
-              'Backup & Restore',
+              'Advanced',
               '/admin/config',
               6,
               isSystemConfigRoute && activeTab == 6,
@@ -4070,7 +4045,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'config'),
           _buildSubTile(
-              'Advanced',
+              'Login Page',
               '/admin/config',
               7,
               isSystemConfigRoute && activeTab == 7,
@@ -4078,18 +4053,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'config'),
           _buildSubTile(
-              'Login Page',
+              'Footer Settings',
               '/admin/config',
               8,
               isSystemConfigRoute && activeTab == 8,
-              isDark,
-              isDrawer,
-              'config'),
-          _buildSubTile(
-              'Footer Settings',
-              '/admin/config',
-              9,
-              isSystemConfigRoute && activeTab == 9,
               isDark,
               isDrawer,
               'config'),
@@ -4192,12 +4159,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             if (sectionKey != null) {
               setState(() => _expandOnlySection(sectionKey));
             }
+            syncAdminTabUrl(baseRoute, tabIndex);
             context.go('$baseRoute?tab=$tabIndex');
-            if (kIsWeb) {
-              Future.microtask(() {
-                syncAdminTabUrl(baseRoute, tabIndex);
-              });
-            }
             setState(() {});
           },
           borderRadius: BorderRadius.circular(6),

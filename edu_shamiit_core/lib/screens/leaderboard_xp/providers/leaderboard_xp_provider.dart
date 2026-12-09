@@ -4,7 +4,7 @@ import '../services/leaderboard_xp_api_service.dart';
 
 class LeaderboardXpState {
   final int activeTab; // 0..7
-  final String recipientSubTab; // ALL, STUDENT, TEACHER, NON_TEACHING_STAFF, STAFF_ALL, INSTITUTION
+  final String recipientSubTab; // ALL, STUDENT, TEACHER, NON_TEACHING_STAFF, STAFF_ALL
   final bool isLoadingOptions;
   final bool isLoadingTab;
   final String? errorMessage;
@@ -75,8 +75,6 @@ class LeaderboardXpState {
       (className != null && className!.isNotEmpty) ||
       (department != null && department!.isNotEmpty) ||
       (levelName != null && levelName!.isNotEmpty) ||
-      (institutionId != null && institutionId!.isNotEmpty) ||
-      (campusId != null && campusId!.isNotEmpty) ||
       (academicYear != null && academicYear!.isNotEmpty) ||
       statusFilter != 'ALL' ||
       myCompetitionsOnly ||
@@ -226,11 +224,25 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
   final _api = LeaderboardXpApiService.instance;
   int _requestSeq = 0;
 
+  String _sanitizeRecipient(String? raw, {required int forTab}) {
+    final upper = (raw ?? '').trim().toUpperCase();
+    if (upper.isEmpty || upper == 'INSTITUTION') {
+      return (forTab == 1 || forTab == 2) ? 'STUDENT' : 'ALL';
+    }
+    if ((forTab == 1 || forTab == 2) && upper == 'ALL') {
+      return 'STUDENT';
+    }
+    return upper;
+  }
+
   Future<void> initialize({int initialTab = 0, String? initialRecipient, String? userId}) async {
     final tab = initialTab.clamp(0, 7);
+    final nextSub = _sanitizeRecipient(initialRecipient, forTab: tab);
     state = state.copyWith(
       activeTab: tab,
-      recipientSubTab: initialRecipient ?? (tab == 0 || tab >= 3 ? 'ALL' : 'STUDENT'),
+      recipientSubTab: nextSub,
+      clearInstitution: true,
+      clearCampus: true,
       sortBy: tab == 1 ? 'rank' : 'featured',
       sortOrder: tab == 1 ? 'ASC' : 'DESC',
       isLoadingOptions: true,
@@ -256,11 +268,12 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
 
   Future<void> setTab(int index, {String? recipientOverride, String? userId}) async {
     final clamped = index.clamp(0, 7);
-    String nextSub = recipientOverride ?? state.recipientSubTab;
-    if ((clamped == 1 || clamped == 2) && nextSub == 'ALL') nextSub = 'STUDENT';
+    final nextSub = _sanitizeRecipient(recipientOverride ?? state.recipientSubTab, forTab: clamped);
     state = state.copyWith(
       activeTab: clamped,
       recipientSubTab: nextSub,
+      clearInstitution: true,
+      clearCampus: true,
       page: 1,
       statusFilter: 'ALL',
       myCompetitionsOnly: false,
@@ -272,7 +285,8 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
   }
 
   Future<void> setRecipientSubTab(String subTab, {String? userId}) async {
-    state = state.copyWith(recipientSubTab: subTab, page: 1, clearError: true);
+    final safeSub = _sanitizeRecipient(subTab, forTab: state.activeTab);
+    state = state.copyWith(recipientSubTab: safeSub, page: 1, clearError: true);
     await loadCurrentTab(userId: userId);
   }
 
@@ -389,8 +403,6 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
       switch (state.activeTab) {
         case 0:
           final data = await _api.getOverview(
-            institutionId: state.institutionId,
-            campusId: state.campusId,
             academicYear: state.academicYear ?? state.financialYear,
             recipientType: state.recipientSubTab,
             department: state.department,
@@ -405,8 +417,6 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
           final results = await Future.wait([
             _api.getLeaderboard(
               recipientType: state.recipientSubTab,
-              institutionId: state.institutionId,
-              campusId: state.campusId,
               className: state.className,
               sectionName: state.sectionName,
               department: state.department,
@@ -564,12 +574,10 @@ class LeaderboardXpNotifier extends StateNotifier<LeaderboardXpState> {
         case 6:
           final results = await Future.wait([
             _api.getAnalyticsSummary(
-              institutionId: state.institutionId,
               recipientType: state.recipientSubTab,
               financialYear: state.financialYear,
             ),
             _api.getOverview(
-              institutionId: state.institutionId,
               recipientType: state.recipientSubTab,
               academicYear: state.financialYear,
             ).catchError((_) => <String, dynamic>{}),

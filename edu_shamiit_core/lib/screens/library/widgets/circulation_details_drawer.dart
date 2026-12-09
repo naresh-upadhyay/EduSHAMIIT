@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../providers/role_provider.dart';
 import '../providers/circulation_provider.dart';
 import 'dialogs/quick_return_dialog.dart';
@@ -11,6 +10,7 @@ import 'dialogs/fine_collection_dialog.dart';
 import 'dialogs/request_renew_dialog.dart';
 import 'dialogs/request_return_dialog.dart';
 import 'dialogs/process_issue_request_dialog.dart';
+import '../../../utils/date_formatter.dart';
 
 class CirculationDetailsDrawer extends ConsumerWidget {
   const CirculationDetailsDrawer({super.key});
@@ -709,10 +709,6 @@ class CirculationDetailsDrawer extends ConsumerWidget {
 
   String _formatDate(dynamic date) {
     if (date == null) return '—';
-    if (date is DateTime) return DateFormat('dd MMM yyyy').format(date);
-    final parsed = DateTime.tryParse(date.toString());
-    return parsed != null
-        ? DateFormat('dd MMM yyyy').format(parsed)
-        : date.toString();
+    return DateFormatter.formatDate(date, fallback: date.toString());
   }
 }

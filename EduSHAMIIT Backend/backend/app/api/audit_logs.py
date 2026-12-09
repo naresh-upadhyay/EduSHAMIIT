@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from typing import Optional, List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import io
 import csv
 import json
@@ -97,6 +97,7 @@ async def log_audit_event_to_db(
 @router.get("/audit-logs")
 async def list_audit_logs(
     search: Optional[str] = Query(None),
+    user_email: Optional[str] = Query(None),
     event_type: Optional[str] = Query(None),
     module: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -130,6 +131,9 @@ async def list_audit_logs(
     if status and status != "All Status":
         q = q.eq("status", status)
 
+    if user_email and user_email != "All Users":
+        q = q.or_(f"user_email.ilike.%{user_email}%,user_name.ilike.%{user_email}%")
+
     if start_date:
         q = q.gte("created_at", f"{start_date}T00:00:00Z")
     if end_date:
@@ -162,8 +166,8 @@ async def list_audit_logs(
     total = res.count or len(logs)
 
     # Dynamic metrics calculation for last 7 days vs previous 7 days
-    seven_days_ago = (datetime.utcnow() - timedelta(days=7)).isoformat()
-    fourteen_days_ago = (datetime.utcnow() - timedelta(days=14)).isoformat()
+    seven_days_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    fourteen_days_ago = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
 
     try:
         def calc_change(curr: int, prev: int) -> tuple:

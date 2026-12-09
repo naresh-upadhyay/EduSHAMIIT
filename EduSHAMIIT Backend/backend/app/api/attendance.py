@@ -139,12 +139,15 @@ class SaveStaffAttendanceRequest(BaseModel):
 class BulkAttendanceOperationRequest(BaseModel):
     operation: str = Field(..., description="MARK_STATUS, ADD_REMARKS, LOCK, UNLOCK")
     attendance_date: str = Field(...)
-    class_id: uuid.UUID
+    class_id: Optional[uuid.UUID] = Field(None)
     section_id: Optional[uuid.UUID] = Field(None)
     student_ids: List[uuid.UUID] = Field(default_factory=list)
     target_status: Optional[str] = Field(None)
     remarks: Optional[str] = Field(None)
     reason: Optional[str] = Field(None)
+    entity_type: Optional[str] = Field("STUDENT", description="STUDENT or STAFF")
+    department: Optional[str] = Field("ALL")
+    apply_entire_scope: Optional[bool] = Field(True)
 
 
 class AttendanceSettingsUpdateRequest(BaseModel):
@@ -314,6 +317,9 @@ async def get_daily_attendance_roster(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=200),
     teacher_id: Optional[uuid.UUID] = Query(None),
+    sort_by: str = Query("roll_number"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
@@ -329,13 +335,15 @@ async def get_daily_attendance_roster(
     status_val = status_filter if isinstance(status_filter, str) else "ALL"
     page_val = int(page) if isinstance(page, (int, str)) and str(page).isdigit() else 1
     page_size_val = int(page_size) if isinstance(page_size, (int, str)) and str(page_size).isdigit() else 10
+    sb_val = sort_by if isinstance(sort_by, str) else "roll_number"
+    sd_val = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
 
     rows = await exec_sql(
-        "SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s, %s, %s::UUID) AS result;",
+        "SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s, %s, %s::UUID, %s, %s) AS result;",
         (
             school_id, attendance_date, str(class_id), section_id_val,
             mode_val, period_num_val, subject_id_val,
-            search_val, status_val, page_val, page_size_val, scoped_teacher
+            search_val, status_val, page_val, page_size_val, scoped_teacher, sb_val, sd_val
         )
     )
     if not rows or not rows[0].get("result"):
@@ -449,89 +457,14 @@ async def get_student_attendance_detail(
 ):
     """Retrieve in-depth student attendance details for side drawer/modal."""
     _require_permission(current_user, "attendance.view")
-
-    # Fetch Student Profile
-    profile_rows = await exec_sql(
-        """
-        SELECT p.id, p.full_name, p.email, p.avatar_url, p.admission_number, sca.roll_number,
-               c.id as class_id, c.name as class_name, s.id as section_id, s.name as section_name
-        FROM public.profiles p
-        LEFT JOIN public.student_class_assignments sca ON sca.student_id = p.id AND sca.status = 'ACTIVE'
-        LEFT JOIN public.academic_classes c ON c.id = sca.class_id
-        LEFT JOIN public.academic_sections s ON s.id = sca.section_id
-        WHERE p.id = %s::UUID AND p.school_id = %s::UUID;
-        """,
-        (str(student_id), school_id)
+    rows = await exec_sql(
+        "SELECT public.fn_get_student_attendance_detail(%s::UUID, %s::UUID, %s::DATE) AS result;",
+        (school_id, str(student_id), attendance_date),
     )
-    if not profile_rows:
+    res = rows[0].get("result") if rows else None
+    if not res:
         raise HTTPException(status_code=404, detail="Student not found")
-    student = profile_rows[0]
-
-    # Today's Master Attendance
-    daily_rows = await exec_sql(
-        """
-        SELECT status, remarks, is_locked, is_overridden, override_reason, updated_at
-        FROM public.attendance_daily_records
-        WHERE school_id = %s::UUID AND student_id = %s::UUID AND attendance_date = %s::DATE;
-        """,
-        (school_id, str(student_id), attendance_date)
-    )
-    today_status = daily_rows[0].get("status") if daily_rows else "NOT_MARKED"
-    today_remarks = daily_rows[0].get("remarks") if daily_rows else ""
-
-    # Today's Period Attendance Matrix
-    period_rows = await exec_sql(
-        """
-        SELECT apr.period_number, apr.status, apr.remarks, apr.is_locked, sub.name as subject_name, sub.color as subject_color
-        FROM public.attendance_period_records apr
-        LEFT JOIN public.academic_subjects sub ON sub.id = apr.subject_id
-        WHERE apr.school_id = %s::UUID AND apr.student_id = %s::UUID AND apr.attendance_date = %s::DATE
-        ORDER BY apr.period_number ASC;
-        """,
-        (school_id, str(student_id), attendance_date)
-    )
-
-    # Monthly Attendance Stats (Past 30 days)
-    stats_rows = await exec_sql(
-        """
-        SELECT 
-            COUNT(*) as total_days,
-            COUNT(CASE WHEN UPPER(status) = 'PRESENT' THEN 1 END) as present_days,
-            COUNT(CASE WHEN UPPER(status) = 'ABSENT' THEN 1 END) as absent_days,
-            COUNT(CASE WHEN UPPER(status) = 'LATE' THEN 1 END) as late_days,
-            COUNT(CASE WHEN UPPER(status) = 'ON_LEAVE' THEN 1 END) as leave_days
-        FROM public.attendance_daily_records
-        WHERE school_id = %s::UUID AND student_id = %s::UUID AND attendance_date >= (%s::DATE - INTERVAL '30 days');
-        """,
-        (school_id, str(student_id), attendance_date)
-    )
-    st = stats_rows[0] if stats_rows else {}
-    tot = int(st.get("total_days") or 0)
-    pres = int(st.get("present_days") or 0)
-    ab = int(st.get("absent_days") or 0)
-    lt = int(st.get("late_days") or 0)
-    lv = int(st.get("leave_days") or 0)
-    pct = round((float(pres + lt) / max(tot, 1)) * 100.0, 1) if tot > 0 else 0.0
-
-    return {
-        "success": True,
-        "data": {
-            "profile": _serialize_val(student),
-            "today": {
-                "status": today_status,
-                "remarks": today_remarks,
-                "periods": _serialize_val(period_rows)
-            },
-            "monthly_metrics": {
-                "total_days": tot,
-                "present_days": pres,
-                "absent_days": ab,
-                "late_days": lt,
-                "leave_days": lv,
-                "attendance_percentage": pct
-            }
-        }
-    }
+    return {"success": True, "data": _serialize_val(res)}
 
 
 # ============================================================================
@@ -652,6 +585,9 @@ async def get_leave_dashboard(
     manager_id: Optional[str] = Query(None),
     school_id: Optional[str] = Query(None),
     academic_year: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     current_user: dict = Depends(get_current_user)
 ):
     """Get complete Leave & Permissions Dashboard with KPI cards, filtered requests, balance summaries, and upcoming leaves."""
@@ -671,6 +607,8 @@ async def get_leave_dashboard(
     acad_yr = academic_year if (isinstance(academic_year, str) or academic_year is None) else None
     f_date = from_date if (isinstance(from_date, str) or from_date is None) else None
     t_date = to_date if (isinstance(to_date, str) or to_date is None) else None
+    sb_val = sort_by if isinstance(sort_by, str) else "created_at"
+    sd_val = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
 
     effective_school_id = resolve_school_id(current_user, explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id)
 
@@ -682,8 +620,8 @@ async def get_leave_dashboard(
         scoped_manager = user_id
 
     rows = await exec_sql(
-        "SELECT public.fn_get_leave_dashboard_and_requests(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s::UUID, %s) AS result;",
-        (effective_school_id, user_id, u_type, dept_str, stat_str, lt_str, search_str.strip(), f_date, t_date, page_num, page_sz, scoped_manager, acad_yr)
+        "SELECT public.fn_get_leave_dashboard_and_requests(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s::UUID, %s, %s, %s) AS result;",
+        (effective_school_id, user_id, u_type, dept_str, stat_str, lt_str, search_str.strip(), f_date, t_date, page_num, page_sz, scoped_manager, acad_yr, sb_val, sd_val)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"kpi": {}, "requests": [], "balance_summary": [], "upcoming_leaves": []}}
@@ -703,6 +641,9 @@ async def get_student_leave_dashboard(
     page_size: int = Query(10, ge=1, le=100),
     school_id: Optional[str] = Query(None),
     academic_year: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     current_user: dict = Depends(get_current_user),
 ):
     """Get dedicated Student Leave Management dashboard with KPIs, class/section filters, and paginated requests via stored procedure."""
@@ -712,8 +653,9 @@ async def get_student_leave_dashboard(
         current_user,
         explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id,
     )
+    sd_val = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     rows = await exec_sql(
-        "SELECT public.fn_get_student_leave_dashboard(%s::UUID, %s, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s) AS result;",
+        "SELECT public.fn_get_student_leave_dashboard(%s::UUID, %s, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s) AS result;",
         (
             effective_school_id,
             class_filter or "ALL",
@@ -726,6 +668,8 @@ async def get_student_leave_dashboard(
             page,
             page_size,
             academic_year or None,
+            sort_by or "created_at",
+            sd_val,
         ),
     )
     if not rows or not rows[0].get("result"):
@@ -752,6 +696,9 @@ async def get_student_leave_balances(
     school_id: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    sort_by: str = Query("class_name"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     current_user: dict = Depends(get_current_user),
 ):
     """Retrieve paginated student leave balances via stored procedure."""
@@ -761,8 +708,9 @@ async def get_student_leave_balances(
         current_user,
         explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id,
     )
+    sd_val = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
     rows = await exec_sql(
-        "SELECT public.fn_get_student_leave_balances(%s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
+        "SELECT public.fn_get_student_leave_balances(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s) AS result;",
         (
             effective_school_id,
             academic_year or "2026-2027",
@@ -771,6 +719,8 @@ async def get_student_leave_balances(
             (search or "").strip(),
             page,
             page_size,
+            sort_by or "class_name",
+            sd_val,
         ),
     )
     if not rows or not rows[0].get("result"):
@@ -1225,10 +1175,13 @@ async def get_leave_requests(
     status: str = Query("ALL", description="ALL, pending, approved, rejected, cancelled"),
     role: str = Query("ALL", description="ALL, student, teacher, staff"),
     manager_id: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
-    """List leave requests for backward compatibility."""
+    """List leave requests strictly scoped to the logged-in user's institute."""
     _require_permission(current_user, "attendance.leave.view")
     user_role = str(current_user.get("role", "")).lower()
     user_id = str(current_user.get("id"))
@@ -1240,36 +1193,13 @@ async def get_leave_requests(
     else:
         scoped_manager = user_id
 
-    manager_clause = "AND p.manager_id = %s::UUID" if scoped_manager else ""
-    query_params = [school_id, status, status, role, role]
-    if scoped_manager:
-        query_params.append(scoped_manager)
-
-    query = f"""
-        SELECT la.id, la.request_code, la.applicant_id, p.full_name as applicant_name, p.avatar_url, la.applicant_role,
-               la.leave_type, la.start_date, la.end_date, la.reason, la.status, la.remarks,
-               la.created_at, ap.full_name as approved_by_name,
-               COALESCE(
-                   la.billable_days,
-                   CASE
-                       WHEN la.half_day_type IN ('FIRST_HALF', 'SECOND_HALF') THEN 0.5
-                       ELSE (la.end_date - la.start_date + 1)::NUMERIC(5, 1)
-                   END
-               ) as days_count,
-               (la.end_date - la.start_date + 1)::INT as total_calendar_days,
-               COALESCE(la.holidays_count, 0) as holidays_count,
-               COALESCE(la.overlap_days_count, 0) as overlap_days_count
-        FROM public.leave_applications la
-        JOIN public.profiles p ON p.id = la.applicant_id
-        LEFT JOIN public.profiles ap ON ap.id = la.approved_by
-        WHERE (la.school_id = %s::UUID OR la.school_id IS NULL)
-          AND (LOWER(%s) = 'all' OR LOWER(la.status) = LOWER(%s))
-          AND (LOWER(%s) = 'all' OR LOWER(COALESCE(la.applicant_role, p.role)) = LOWER(%s))
-          {manager_clause}
-        ORDER BY la.created_at DESC;
-    """
-    rows = await exec_sql(query, tuple(query_params))
-    return {"success": True, "data": {"leave_requests": _serialize_val(rows), "count": len(rows)}}
+    sd_val = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+    rows = await exec_sql(
+        "SELECT public.fn_get_leave_requests(%s::UUID, %s, %s, %s::UUID, %s, %s) AS result;",
+        (school_id, status, role, scoped_manager, sort_by or "created_at", sd_val),
+    )
+    items = (rows[0].get("result") if rows else None) or []
+    return {"success": True, "data": {"leave_requests": _serialize_val(items), "count": len(items)}}
 
 
 @router.get("/roles")
@@ -1489,37 +1419,21 @@ async def get_permission_requests(
     status: str = Query("ALL"),
     date: Optional[str] = Query(None),
     search: str = Query(""),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
-    """List short permission requests."""
+    """List short permission requests strictly scoped to the institute."""
     _require_permission(current_user, "attendance.leave.view")
-    search_pat = f"%{search.strip().lower()}%"
+    sd_val = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     rows = await exec_sql(
-        """
-        SELECT pr.id, pr.request_code, pr.applicant_id, p.full_name AS applicant_name, p.avatar_url,
-               COALESCE(p.employee_id, 'EMP-' || SUBSTRING(p.id::TEXT FROM 1 FOR 4)) AS employee_code,
-               COALESCE(p.department, 'General') AS department, pr.applicant_role,
-               pr.permission_type, pr.permission_date, pr.start_time, pr.end_time, pr.duration_hours,
-               pr.reason, pr.status, pr.rejection_reason, pr.remarks, pr.created_at,
-               ap.full_name AS approved_by_name
-        FROM public.permission_requests pr
-        JOIN public.profiles p ON p.id = pr.applicant_id
-        LEFT JOIN public.profiles ap ON ap.id = pr.approved_by
-        WHERE (pr.school_id = %s::UUID OR pr.school_id IS NULL)
-          AND (UPPER(%s) = 'ALL' OR UPPER(pr.status) = UPPER(%s))
-          AND (%s::DATE IS NULL OR pr.permission_date = %s::DATE)
-          AND (
-              %s = '' OR
-              LOWER(p.full_name) LIKE %s OR
-              LOWER(COALESCE(pr.request_code, '')) LIKE %s OR
-              LOWER(pr.reason) LIKE %s
-          )
-        ORDER BY pr.created_at DESC;
-        """,
-        (school_id, status, status, date, date, search.strip(), search_pat, search_pat, search_pat)
+        "SELECT public.fn_get_permission_requests(%s::UUID, %s, %s::DATE, %s, %s, %s) AS result;",
+        (school_id, status, date, search.strip(), sort_by or "created_at", sd_val),
     )
-    return {"success": True, "data": {"permissions": _serialize_val(rows)}}
+    items = (rows[0].get("result") if rows else None) or []
+    return {"success": True, "data": {"permissions": _serialize_val(items)}}
 
 
 @router.post("/permissions/requests")
@@ -1551,29 +1465,17 @@ async def handle_permission_action(
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
-    """Approve or Reject short permission request."""
+    """Approve or Reject short permission request strictly within the institute."""
     _require_permission(current_user, "attendance.leave.approve")
     actor_id = str(current_user.get("id"))
-    act = payload.action.upper()
-    new_status = "APPROVED" if act == "APPROVE" else ("REJECTED" if act == "REJECT" else "CANCELLED")
-
     rows = await exec_sql(
-        """
-        UPDATE public.permission_requests SET
-            status = %s,
-            approved_by = (SELECT id FROM public.profiles WHERE id = %s::UUID LIMIT 1),
-            approved_at = NOW(),
-            remarks = %s,
-            rejection_reason = CASE WHEN %s = 'REJECTED' THEN %s ELSE rejection_reason END,
-            updated_at = NOW()
-        WHERE id = %s::UUID AND (school_id = %s::UUID OR school_id IS NULL)
-        RETURNING *;
-        """,
-        (new_status, actor_id, payload.remarks, new_status, payload.remarks, str(permission_id), school_id)
+        "SELECT public.fn_handle_permission_action(%s::UUID, %s::UUID, %s::UUID, %s, %s) AS result;",
+        (school_id, str(permission_id), actor_id, payload.action, payload.remarks),
     )
-    if not rows:
+    res = rows[0].get("result") if rows else None
+    if not res:
         raise HTTPException(status_code=404, detail="Permission request not found")
-    return {"success": True, "message": f"Permission request {new_status.lower()} successfully", "data": _serialize_val(rows[0])}
+    return {"success": True, "message": f"Permission request {str(res.get('status') or '').lower()} successfully", "data": _serialize_val(res)}
 
 
 @router.post("/permissions/requests/batch-action")
@@ -1582,45 +1484,21 @@ async def handle_batch_permission_action(
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
-    """Batch Approve, Reject or Cancel multiple short permission requests."""
+    """Batch Approve, Reject or Cancel multiple short permission requests strictly within the institute."""
     _require_permission(current_user, "attendance.leave.approve")
     actor_id = str(current_user.get("id"))
-    act = payload.action.upper()
-    new_status = "APPROVED" if act == "APPROVE" else ("REJECTED" if act == "REJECT" else "CANCELLED")
-
     id_strs = [str(pid) for pid in payload.permission_ids] if payload.permission_ids else []
-    if payload.select_all:
-        where_clauses = ["(school_id = %s::UUID OR school_id IS NULL)"]
-        where_params = [school_id]
-        if payload.status and payload.status.upper() != "ALL":
-            where_clauses.append("status = %s")
-            where_params.append(payload.status.upper())
-        where_sql = " AND ".join(where_clauses)
-        id_rows = await exec_sql(f"SELECT id FROM public.permission_requests WHERE {where_sql}", where_params)
-        id_strs = [str(r["id"]) for r in id_rows]
-
-    if not id_strs:
-        return {"success": True, "message": "No permissions selected", "data": {"processed_count": 0}}
-
     rows = await exec_sql(
-        """
-        UPDATE public.permission_requests SET
-            status = %s,
-            approved_by = (SELECT id FROM public.profiles WHERE id = %s::UUID LIMIT 1),
-            approved_at = NOW(),
-            remarks = %s,
-            rejection_reason = CASE WHEN %s = 'REJECTED' THEN %s ELSE rejection_reason END,
-            updated_at = NOW()
-        WHERE id = ANY(%s::UUID[]) AND (school_id = %s::UUID OR school_id IS NULL)
-        RETURNING id;
-        """,
-        (new_status, actor_id, payload.remarks, new_status, payload.remarks, id_strs, school_id)
+        "SELECT public.fn_handle_batch_permission_action(%s::UUID, %s::UUID, %s, %s::UUID[], %s::BOOLEAN, %s, %s) AS result;",
+        (school_id, actor_id, payload.action, id_strs, bool(payload.select_all), payload.status or "ALL", payload.remarks),
     )
-    processed = len(rows) if rows else 0
+    res = (rows[0].get("result") if rows else None) or {"processed_count": 0, "total_count": 0}
+    processed = int(res.get("processed_count") or 0)
+    total = int(res.get("total_count") or 0)
     return {
         "success": True,
-        "message": f"Processed {processed} of {len(id_strs)} permission requests ({payload.action})",
-        "data": {"processed_count": processed, "total_count": len(id_strs)}
+        "message": f"Processed {processed} of {total} permission requests ({payload.action})",
+        "data": _serialize_val(res),
     }
 
 
@@ -1632,63 +1510,39 @@ async def execute_bulk_attendance_operation(
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
-    """Execute bulk attendance actions (Mark All Present/Absent, Lock/Unlock) with audit tracking."""
+    """Execute bulk attendance actions for students or staff strictly within the institute via SP."""
     _require_permission(current_user, "attendance.bulk")
     user_id = str(current_user.get("id"))
     sec_str = str(payload.section_id) if payload.section_id else None
+    cls_str = str(payload.class_id) if payload.class_id else None
+    sids = [str(s) for s in (payload.student_ids or [])]
 
-    op = payload.operation.upper()
-    count = 0
-
-    if op in ("PRESENT", "ABSENT", "LATE", "HALF_DAY"):
-        st = op
-        for s_id in payload.student_ids:
-            await exec_sql(
-                """
-                INSERT INTO public.attendance_daily_records (
-                    school_id, student_id, class_id, section_id, attendance_date, status, remarks, created_by, updated_by
-                ) VALUES (
-                    %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::DATE, %s, %s,
-                    (SELECT id FROM public.profiles WHERE id = %s::UUID),
-                    (SELECT id FROM public.profiles WHERE id = %s::UUID)
-                )
-                ON CONFLICT (school_id, student_id, attendance_date) DO UPDATE SET
-                    status = EXCLUDED.status,
-                    remarks = COALESCE(EXCLUDED.remarks, public.attendance_daily_records.remarks),
-                    updated_by = EXCLUDED.updated_by,
-                    updated_at = NOW();
-                """,
-                (school_id, str(s_id), str(payload.class_id), sec_str, payload.attendance_date, st, payload.remarks or "", user_id, user_id)
-            )
-            count += 1
-
-    elif op in ("LOCK", "UNLOCK"):
-        lock_val = (op == "LOCK")
-        for s_id in payload.student_ids:
-            await exec_sql(
-                """
-                UPDATE public.attendance_daily_records SET
-                    is_locked = %s,
-                    locked_by = (SELECT id FROM public.profiles WHERE id = %s::UUID),
-                    locked_at = NOW(),
-                    updated_by = (SELECT id FROM public.profiles WHERE id = %s::UUID),
-                    updated_at = NOW()
-                WHERE school_id = %s::UUID AND student_id = %s::UUID AND attendance_date = %s::DATE;
-                """,
-                (lock_val, user_id, user_id, school_id, str(s_id), payload.attendance_date)
-            )
-            count += 1
-
-    # Record Audit
-    await exec_sql(
-        """
-        INSERT INTO public.attendance_audit_logs (school_id, record_type, user_id, action, new_value, reason)
-        VALUES (%s::UUID, 'BULK', (SELECT id FROM public.profiles WHERE id = %s::UUID), %s, %s::JSONB, %s);
-        """,
-        (school_id, user_id, op, json.dumps({"count": count, "date": payload.attendance_date}), payload.reason or "Bulk attendance update")
+    rows = await exec_sql(
+        "SELECT public.fn_attendance_bulk_operation(%s::UUID, %s::UUID, %s, %s, %s::UUID, %s::UUID, %s::DATE, %s::UUID[], %s, %s, %s, %s, %s::BOOLEAN) AS result;",
+        (
+            school_id,
+            user_id,
+            payload.operation,
+            payload.target_status or payload.operation,
+            cls_str,
+            sec_str,
+            payload.attendance_date,
+            sids,
+            payload.remarks or "",
+            payload.reason or "Bulk attendance update",
+            payload.entity_type or "STUDENT",
+            payload.department or "ALL",
+            bool(payload.apply_entire_scope) if payload.apply_entire_scope is not None else True,
+        ),
     )
-
-    return {"success": True, "message": f"Bulk operation '{op}' executed successfully for {count} students", "processed_count": count}
+    res = (rows[0].get("result") if rows else None) or {"success": True, "processed_count": 0}
+    count = int(res.get("processed_count") or 0)
+    return {
+        "success": True,
+        "message": f"Bulk operation '{payload.operation.upper()}' executed successfully for {count} {str(payload.entity_type or 'STUDENT').lower()} records",
+        "processed_count": count,
+        "data": _serialize_val(res),
+    }
 
 
 @router.get("/export")
@@ -1699,25 +1553,15 @@ async def export_attendance_csv(
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id)
 ):
-    """Export attendance roster as a CSV file."""
+    """Export attendance roster as a CSV file via stored procedure."""
     _require_permission(current_user, "attendance.export")
 
     sec_str = str(section_id) if section_id else None
-    rows = await exec_sql(
-        """
-        SELECT sca.roll_number, p.admission_number, p.full_name, c.name as class_name, s.name as section_name,
-               COALESCE(adr.status, 'NOT_MARKED') as status, COALESCE(adr.remarks, '') as remarks,
-               adr.updated_at
-        FROM public.student_class_assignments sca
-        JOIN public.profiles p ON p.id = sca.student_id
-        LEFT JOIN public.academic_classes c ON c.id = sca.class_id
-        LEFT JOIN public.academic_sections s ON s.id = sca.section_id
-        LEFT JOIN public.attendance_daily_records adr ON adr.student_id = p.id AND adr.attendance_date = %s::DATE AND adr.school_id = %s::UUID
-        WHERE sca.school_id = %s::UUID AND sca.class_id = %s::UUID AND (%s::UUID IS NULL OR sca.section_id = %s::UUID)
-        ORDER BY sca.roll_number ASC, p.full_name ASC;
-        """,
-        (attendance_date, school_id, school_id, str(class_id), sec_str, sec_str)
+    sp_rows = await exec_sql(
+        "SELECT public.fn_attendance_export_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;",
+        (school_id, attendance_date, str(class_id), sec_str),
     )
+    rows = (sp_rows[0].get("result") if sp_rows else None) or []
 
     csv_lines = ["Roll No,Admission No,Student Name,Class,Section,Date,Status,Remarks"]
     for r in rows:
@@ -1997,14 +1841,18 @@ async def list_attendance_correction_requests(
     search: str = Query(""),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=5, le=100),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     current_user: dict = Depends(get_current_user),
     school_id: str = Depends(require_school_id),
 ):
     """Admin/Teacher view of student attendance correction/regularization requests."""
     _require_permission(current_user, "attendance.view")
+    sd_val = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     rows = await exec_sql(
-        "SELECT public.fn_get_attendance_correction_requests(%s::UUID, %s, %s::UUID, %s, %s::INT, %s::INT) AS result;",
-        (school_id, status, class_id or None, search or "", page, page_size),
+        "SELECT public.fn_get_attendance_correction_requests(%s::UUID, %s, %s::UUID, %s, %s::INT, %s::INT, %s, %s) AS result;",
+        (school_id, status, class_id or None, search or "", page, page_size, sort_by or "created_at", sd_val),
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to fetch correction requests"}
     return _serialize_val(res)

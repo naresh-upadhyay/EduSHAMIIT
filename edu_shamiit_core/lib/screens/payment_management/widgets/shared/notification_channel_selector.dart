@@ -91,8 +91,9 @@ class _NotificationChannelSelectorState extends State<NotificationChannelSelecto
               ),
               Switch(
                 value: widget.enabled,
-                activeThumbColor: Theme.of(context).colorScheme.primary,
+                activeThumbColor: Colors.white,
                 onChanged: widget.onEnabledChanged,
+                activeTrackColor: Theme.of(context).colorScheme.primary,
               ),
             ],
           ),

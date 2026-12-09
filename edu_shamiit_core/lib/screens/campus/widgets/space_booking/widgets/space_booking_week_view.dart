@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../models/space_booking_models.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class SpaceBookingWeekView extends StatefulWidget {
   final DateTime selectedDate;
@@ -315,9 +316,11 @@ class _SpaceBookingWeekViewState extends State<SpaceBookingWeekView> {
                       // Hour Grid Background Lines & Clickable Slots
                       Column(
                         children: List.generate(24, (hour) {
-                          final displayHour = isMobile
-                              ? DateFormat('h a').format(DateTime(2026, 1, 1, hour))
-                              : DateFormat('hh:00 a').format(DateTime(2026, 1, 1, hour));
+                          final displayHour = DateFormatter.is24Hour
+                              ? DateFormat('HH:00').format(DateTime(2026, 1, 1, hour))
+                              : (isMobile
+                                  ? DateFormat('h a').format(DateTime(2026, 1, 1, hour))
+                                  : DateFormat('hh:00 a').format(DateTime(2026, 1, 1, hour)));
 
                           return SizedBox(
                             height: _hourHeight,
@@ -448,7 +451,7 @@ class _SpaceBookingWeekViewState extends State<SpaceBookingWeekView> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  DateFormat('hh:mm a').format(now),
+                  DateFormatter.formatTime(now),
                   style: const TextStyle(
                     fontSize: 8.5,
                     fontWeight: FontWeight.bold,
@@ -524,7 +527,7 @@ class _SpaceBookingWeekViewState extends State<SpaceBookingWeekView> {
               isApproved: true,
               bookingDate: b.bookingDate.isNotEmpty
                   ? b.bookingDate
-                  : DateFormat('d MMM yyyy').format(day),
+                  : DateFormatter.formatDate(day),
               startTime: b.startTime,
               endTime: b.endTime,
               formattedSchedule: '${b.startTime} - ${b.endTime}',

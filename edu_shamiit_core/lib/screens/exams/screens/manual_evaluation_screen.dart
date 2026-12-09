@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class ManualEvaluationScreen extends ConsumerStatefulWidget {
   final String examId;
@@ -1407,11 +1408,6 @@ class _ManualEvaluationScreenState extends ConsumerState<ManualEvaluationScreen>
       );
 
   String _formatDate(String d) {
-    try {
-      final dt = DateTime.parse(d).toLocal();
-      return '${dt.day}/${dt.month}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-    } catch (_) {
-      return d;
-    }
+    return DateFormatter.formatDateTime(d, fallback: d);
   }
 }

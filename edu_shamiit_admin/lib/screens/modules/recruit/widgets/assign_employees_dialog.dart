@@ -297,8 +297,9 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                     const SizedBox(width: 8),
                     Switch(
                       value: _isMandatory,
-                      activeThumbColor: Theme.of(context).colorScheme.primary,
+                      activeThumbColor: Colors.white,
                       onChanged: (v) => setState(() => _isMandatory = v),
+                      activeTrackColor: Theme.of(context).colorScheme.primary,
                     ),
                   ],
                 ),

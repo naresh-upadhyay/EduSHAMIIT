@@ -9,6 +9,7 @@ import '../../models/calendar_models.dart';
 import '../../../classes/services/academic_lookup_helper.dart';
 import '../../../live_classes/utils/meeting_link_helper.dart';
 import 'recurrence_scope_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CreateEditScheduleDialog extends StatefulWidget {
   final ScheduleModel? initialSchedule;
@@ -90,7 +91,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     }
     try {
       final res =
-          await ApiService().get('/calendar/calendars', useCache: false);
+          await ApiService().get('/calendars', useCache: false);
       if (res['success'] == true && res['data'] is List && mounted) {
         final list = (res['data'] as List)
             .map((c) => CalendarModel.fromJson(c))
@@ -1773,7 +1774,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
           color: Colors.transparent,
           child: SwitchListTile(
             dense: true,
-            activeThumbColor: primaryColor,
+            activeThumbColor: Colors.white,
             title: Text('All-Day Schedule',
                 style: TextStyle(
                     fontSize: (11.5 * ts).roundToDouble(),
@@ -1788,6 +1789,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
             value: _isAllDay,
             onChanged: (val) => setState(() => _isAllDay = val),
             contentPadding: EdgeInsets.zero,
+            activeTrackColor: primaryColor,
           ),
         ),
         Divider(
@@ -1838,7 +1840,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          DateFormat('d MMMM yyyy').format(_startDate),
+                          DateFormatter.formatFullDate(_startDate),
                           style: itemStyle,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1933,7 +1935,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          DateFormat('d MMMM yyyy').format(_endDate),
+                          DateFormatter.formatFullDate(_endDate),
                           style: itemStyle,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -2131,7 +2133,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
         previewText += ' (ends after $_endCount occurrences)';
       } else if (_endType == 'until_date' && _recurrenceEndDate != null) {
         previewText +=
-            ' (until ${DateFormat('d MMMM yyyy').format(_recurrenceEndDate!)})';
+            ' (until ${DateFormatter.formatFullDate(_recurrenceEndDate!)})';
       }
     }
 
@@ -2555,7 +2557,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                   Expanded(
                     child: Text(
                       _recurrenceEndDate != null
-                          ? 'Until ${DateFormat('d MMMM yyyy').format(_recurrenceEndDate!)}'
+                          ? 'Until ${DateFormatter.formatFullDate(_recurrenceEndDate!)}'
                           : 'On specific date...',
                       style: TextStyle(
                           fontSize: (11.5 * ts).roundToDouble(),

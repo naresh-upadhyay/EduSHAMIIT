@@ -1,9 +1,10 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../providers/hostel_provider.dart';
 import 'create_leave_outing_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class HostelLeaveFilterBar extends ConsumerStatefulWidget {
   const HostelLeaveFilterBar({super.key});
@@ -346,8 +347,8 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                   borderRadius: BorderRadius.circular(8),
                   onTap: () async {
                     final now = DateTime.now();
-                    final picked = await showDateRangePicker(
-                      context: context,
+                    final res = await PremiumDateRangeDialog.show(
+                      context,
                       firstDate: DateTime(now.year - 2),
                       lastDate: DateTime(now.year + 2),
                       initialDateRange: state.leaveDateRange ??
@@ -355,7 +356,14 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                             start: now.subtract(const Duration(days: 30)),
                             end: now.add(const Duration(days: 30)),
                           ),
+                      title: 'Leave & Outing Date Range',
                     );
+                    if (res == null) return;
+                    if (res.isCleared) {
+                      notifier.setLeaveDateRange(null);
+                      return;
+                    }
+                    final picked = res.toDateTimeRange();
                     if (picked != null) {
                       notifier.setLeaveDateRange(picked);
                     }
@@ -380,7 +388,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                         const SizedBox(width: 8),
                         Text(
                           state.leaveDateRange != null
-                              ? '${DateFormat('dd MMM').format(state.leaveDateRange!.start)} - ${DateFormat('dd MMM yyyy').format(state.leaveDateRange!.end)}'
+                              ? '${DateFormatter.formatShortDate(state.leaveDateRange!.start)} - ${DateFormatter.formatDate(state.leaveDateRange!.end)}'
                               : 'Filter Dates',
                           style: TextStyle(
                             fontSize: 12.5,

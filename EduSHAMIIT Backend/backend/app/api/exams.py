@@ -468,43 +468,52 @@ async def get_all_exams(
             ),
         )
         return {"success": True, "data": {**(portal or {}), "is_student_view": True}}
-    sb = get_supabase()
-    query = sb.table("exams").select("*").eq("school_id", school_id)
-    if user.get("role") == "teacher":
-        query = query.eq("teacher_id", user["id"])
-    elif teacher_id:
-        query = query.eq("teacher_id", teacher_id)
-        
-    exams_data = (await query.order("exam_date", ascending=False).order("created_at", ascending=False).aexecute()).data or []
+    eff_teacher_id = user["id"] if user.get("role") == "teacher" else (teacher_id or None)
+    s_date = start_date.strip()[:10] if isinstance(start_date, str) and start_date.strip() else None
+    e_date = end_date.strip()[:10] if isinstance(end_date, str) and end_date.strip() else None
+    portal = await call_sp(
+        "fn_exams_list_admin_paged",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s::INT, %s::INT",
+        (
+            school_id,
+            eff_teacher_id,
+            status_tab or "all",
+            type or None,
+            class_name or None,
+            s_date,
+            e_date,
+            (search or "").strip() or None,
+            status or None,
+            (sort_by or "date").strip() if isinstance(sort_by, str) and sort_by.strip() else "date",
+            (sort_order or "desc").strip() if isinstance(sort_order, str) and sort_order.strip() else "desc",
+            max(1, int(page or 1)),
+            int(page_size if page_size is not None else 10),
+        ),
+    ) or {}
 
-    exam_ids = [e["id"] for e in exams_data]
-    question_counts = {}
-    if exam_ids:
-        q_count_res = await sb.table("exam_questions").select("exam_id, marks").in_("exam_id", exam_ids).aexecute()
-        for row in (q_count_res.data or []):
-            eid = row.get("exam_id")
-            if eid:
-                question_counts[eid] = question_counts.get(eid, 0) + 1
+    type_code_map = {
+        "practical": "PRACTICAL",
+        "term exam": "TERM_EXAM",
+        "unit test": "UNIT_TEST",
+        "mid term": "MID_TERM",
+        "quarterly": "QUARTERLY",
+        "half yearly": "HALF_YEARLY",
+        "pre board": "PRE_BOARD",
+        "mock test": "MOCK_TEST",
+        "quiz": "QUIZ",
+        "viva / oral": "VIVA",
+        "project": "PROJECT",
+    }
 
-    formatted_exams = []
-    for e in exams_data:
-        subj = e.get("subjects") or {}
-        subject_name = e.get("subject_name") or subj.get("name") or e.get("subject") or "General"
-
+    paged = []
+    for e in (portal.get("exams") or []):
         tc = e.get("target_classes")
-        c_str = "All Classes"
-        if tc:
-            if isinstance(tc, str):
-                try:
-                    tc = json.loads(tc)
-                except Exception:
-                    pass
-            if isinstance(tc, list) and len(tc) > 0:
-                c_str = ", ".join(str(x) for x in tc)
-            elif tc:
-                c_str = str(tc)
-        elif subj.get("class"):
-            c_str = subj.get("class")
+        if isinstance(tc, str):
+            try:
+                tc = json.loads(tc)
+            except Exception:
+                pass
+        c_str = e.get("resolved_class") or "All Classes"
 
         secs = e.get("applicable_sections")
         if isinstance(secs, str):
@@ -515,48 +524,17 @@ async def get_all_exams(
         sec_list = [str(s) for s in secs] if isinstance(secs, list) else []
         sec_str = ", ".join(sec_list) if sec_list else "All"
 
-        status_raw = e.get("status") or "draft"
-        sched_status = e.get("schedule_status") or status_raw
-
-        # Display status matching UI pill (Scheduled, Ongoing, Completed, Draft)
-        if status_raw == "scheduled" or sched_status == "scheduled":
-            status_display = "Scheduled"
-        elif status_raw in ("ongoing", "in_progress") or sched_status in ("ongoing", "in_progress"):
-            status_display = "Ongoing"
-        elif status_raw in ("completed", "published") or sched_status in ("completed", "published"):
-            status_display = "Completed"
-        else:
-            status_display = status_raw.capitalize()
-
-        exam_type_val = e.get("exam_category") or e.get("paper_type") or e.get("exam_type") or "Unit Test"
-        if exam_type_val.lower() == "offline":
-            exam_type_val = "Unit Test"
-        elif exam_type_val.lower() == "online":
-            exam_type_val = "Term Exam"
-        elif exam_type_val.lower() == "practical exam":
-            exam_type_val = "Practical"
-        elif exam_type_val.lower() == "final exam":
-            exam_type_val = "Term Exam"
-
-        type_code_map = {
-            "practical": "PRACTICAL",
-            "term exam": "TERM_EXAM",
-            "unit test": "UNIT_TEST",
-            "mid term": "MID_TERM",
-            "quarterly": "QUARTERLY",
-            "half yearly": "HALF_YEARLY",
-            "pre board": "PRE_BOARD",
-            "mock test": "MOCK_TEST",
-            "quiz": "QUIZ",
-            "viva / oral": "VIVA",
-            "project": "PROJECT",
-        }
+        exam_type_val = e.get("resolved_type") or e.get("exam_category") or e.get("paper_type") or e.get("exam_type") or "Unit Test"
         assessment_type_code = type_code_map.get(
             exam_type_val.strip().lower(),
             exam_type_val.strip().upper().replace(" ", "_"),
         )
+        subject_name = e.get("resolved_subject") or e.get("subject_name") or "General"
+        status_raw = e.get("status") or "draft"
+        sched_status = e.get("schedule_status") or status_raw
+        status_display = e.get("status_display") or status_raw.capitalize()
 
-        formatted_exams.append({
+        paged.append({
             "id": str(e["id"]),
             "exam_code": e.get("exam_code") or f"EXAM-{str(e['id'])[:6].upper()}",
             "title": e.get("title") or "Institutional Assessment",
@@ -584,7 +562,7 @@ async def get_all_exams(
             "term_code": e.get("term_code"),
             "counts_toward_result": bool(e.get("counts_toward_result", True)),
             "xp_reward": int(e.get("xp_reward") or 0),
-            "question_count": question_counts.get(e["id"], 0),
+            "question_count": int(e.get("question_count") or 0),
             "total_students_appeared": e.get("total_students_appeared", 0),
             "total_students_passed": e.get("total_students_passed", 0),
             "pass_percentage": float(e.get("pass_percentage") or 0.0),
@@ -592,110 +570,31 @@ async def get_all_exams(
             "is_published": bool(e.get("is_published", False)),
             "academic_session": e.get("academic_session", "2026-27"),
             "exam_mode": e.get("exam_mode", "offline"),
+            "start_time": str(e["start_time"]) if e.get("start_time") else None,
+            "created_at": str(e["created_at"]) if e.get("created_at") else None,
+            "updated_at": str(e["updated_at"]) if e.get("updated_at") else None,
         })
-
-    # Calculate Tab counts before filtering
-    tab_counts = {
-        "all": len(formatted_exams),
-        "upcoming": len([e for e in formatted_exams if e["status"] == "Scheduled"]),
-        "ongoing": len([e for e in formatted_exams if e["status"] == "Ongoing"]),
-        "completed": len([e for e in formatted_exams if e["status"] == "Completed"]),
-    }
-
-    # Order exams: Scheduled first, Ongoing second, Completed third
-    formatted_exams.sort(key=lambda x: (
-        0 if x["status"] == "Scheduled" else (1 if x["status"] == "Ongoing" else 2)
-    ))
-
-    # Apply status tab filter
-    filtered = formatted_exams
-    if status_tab and status_tab.lower() != "all":
-        if status_tab.lower() in ("upcoming", "scheduled"):
-            filtered = [e for e in filtered if e["status"] == "Scheduled"]
-        elif status_tab.lower() in ("ongoing", "in_progress"):
-            filtered = [e for e in filtered if e["status"] == "Ongoing"]
-        elif status_tab.lower() in ("completed", "published"):
-            filtered = [e for e in filtered if e["status"] == "Completed"]
-
-    # Filter by class_name
-    if class_name and class_name.lower() not in ("all", "all classes"):
-        filtered = [e for e in filtered if class_name.lower() in e["class"].lower()]
-
-    # Filter by type / category
-    if type and type.lower() not in ("all", "all types"):
-        t_low = type.strip().lower()
-        filtered = [
-            e for e in filtered
-            if t_low in e["type"].lower()
-            or t_low == (e.get("assessment_type_code") or "").lower()
-            or (t_low.startswith("practical") and e.get("assessment_type_code") == "PRACTICAL")
-        ]
-
-    # Filter by status
-    if status and status.lower() not in ("all", "all status"):
-        filtered = [e for e in filtered if status.lower() in e["status"].lower() or status.lower() in e["status_raw"].lower()]
-
-    # Filter by date range
-    if start_date and start_date.strip():
-        sd = start_date.strip()
-        filtered = [e for e in filtered if e.get("date_raw") and str(e["date_raw"]) >= sd]
-    if end_date and end_date.strip():
-        ed = end_date.strip()
-        filtered = [e for e in filtered if e.get("date_raw") and str(e["date_raw"]) <= ed]
-
-    # Filter by search
-    if search and search.strip():
-        s = search.strip().lower()
-        filtered = [e for e in filtered if s in e["title"].lower() or s in e["class"].lower() or s in e["subject"].lower() or s in e["exam_code"].lower()]
-
-    if sort_by and sort_by.strip():
-        skey = sort_by.strip().lower()
-        rev = (sort_order or "asc").strip().lower() == "desc"
-        key_map = {
-            "title": lambda x: str(x.get("title") or "").lower(),
-            "class": lambda x: str(x.get("class") or "").lower(),
-            "subject": lambda x: str(x.get("subject") or "").lower(),
-            "type": lambda x: str(x.get("type") or "").lower(),
-            "date": lambda x: str(x.get("date_raw") or ""),
-            "time": lambda x: str(x.get("time") or x.get("start_time") or ""),
-            "status": lambda x: str(x.get("status") or "").lower(),
-        }
-        if skey in key_map:
-            filtered.sort(key=key_map[skey], reverse=rev)
-
-    # Pagination
-    total_count = len(filtered)
-    total_pages = max(1, math.ceil(total_count / page_size)) if page_size > 0 else 1
-    offset = (page - 1) * page_size
-    paged = filtered[offset : offset + page_size] if page_size > 0 else filtered
-
-    # KPI summary: Dynamic without hardcoded fallback numbers
-    total_appeared = sum(e.get("total_students_appeared", 0) for e in formatted_exams)
-    avg_score = round(sum(e.get("average_score", 0.0) for e in formatted_exams) / len(formatted_exams), 1) if formatted_exams else 0.0
-    avg_pass = round(sum(e.get("pass_percentage", 0.0) for e in formatted_exams) / len(formatted_exams), 1) if formatted_exams else 0.0
-
-    kpis = {
-        "total_exams": len(formatted_exams),
-        "total_exams_change": "+0%",
-        "total_students_appeared": total_appeared,
-        "total_students_appeared_change": "+0%",
-        "average_score": avg_score,
-        "average_score_change": "+0%",
-        "pass_percentage": avg_pass,
-        "pass_percentage_change": "+0%",
-    }
 
     return {
         "success": True,
         "school_id": school_id,
         "data": {
             "exams": paged,
-            "total_count": total_count,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": total_pages,
-            "tab_counts": tab_counts,
-            "kpis": kpis,
+            "total_count": int(portal.get("total_count") or 0),
+            "page": int(portal.get("page") or page),
+            "page_size": int(portal.get("page_size") or page_size),
+            "total_pages": int(portal.get("total_pages") or 1),
+            "tab_counts": portal.get("tab_counts") or {"all": 0, "upcoming": 0, "ongoing": 0, "completed": 0},
+            "kpis": portal.get("kpis") or {
+                "total_exams": 0,
+                "total_exams_change": "+0%",
+                "total_students_appeared": 0,
+                "total_students_appeared_change": "+0%",
+                "average_score": 0.0,
+                "average_score_change": "+0%",
+                "pass_percentage": 0.0,
+                "pass_percentage_change": "+0%",
+            },
         }
     }
 
@@ -1436,7 +1335,7 @@ async def bulk_add_questions_from_bank(
     total_marks = sum(int(q.get("marks") or 1) for q in all_qs)
     await sb.table("exams").update({
         "total_questions_count": len(all_qs),
-        "updated_at": datetime.utcnow().isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", exam_id).aexecute()
     
     return {
@@ -1518,7 +1417,7 @@ async def clear_all_exam_questions(
     await sb.table("exams").update({
         "total_questions_count": 0,
         "status": "new",
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", exam_id).aexecute()
     return {"success": True, "school_id": school_id, "message": "All questions cleared successfully"}
 
@@ -1606,7 +1505,7 @@ async def save_paper_configuration(
     sb = get_supabase()
     allowed = {"title", "instructions", "duration_minutes", "total_marks", "paper_type", "paper_status", "academic_session"}
     updates = {k: v for k, v in request.items() if k in allowed}
-    updates["updated_at"] = datetime.utcnow().isoformat()
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     
     await sb.table("exams").update(updates).eq("id", exam_id).eq("school_id", school_id).aexecute()
     
@@ -1947,7 +1846,7 @@ async def calculate_exam_results(
         "average_score": avg_score,
         "highest_score": highest,
         "lowest_score": lowest,
-        "updated_at": datetime.utcnow().isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     await sb.table("exams").update(updates).eq("id", exam_id).eq("school_id", school_id).aexecute()
 
@@ -2155,7 +2054,13 @@ async def search_exam_target_users(
         "p_role": role,
         "p_limit": limit
     }).aexecute()
-    users_data = (res.data or {}).get("users", []) if res else []
+    raw_users = res.data if res else None
+    if isinstance(raw_users, list):
+        users_data = raw_users
+    elif isinstance(raw_users, dict):
+        users_data = raw_users.get("users", [])
+    else:
+        users_data = []
     return {"success": True, "school_id": school_id, "data": users_data, "users": users_data}
 
 
@@ -2175,7 +2080,13 @@ async def get_exam_target_users_batch(
         "p_school_id": school_id,
         "p_user_ids": valid_ids
     }).aexecute()
-    users_data = (res.data or {}).get("users", []) if res else []
+    raw_users = res.data if res else None
+    if isinstance(raw_users, list):
+        users_data = raw_users
+    elif isinstance(raw_users, dict):
+        users_data = raw_users.get("users", [])
+    else:
+        users_data = []
     return {"success": True, "school_id": school_id, "data": users_data, "users": users_data}
 
 

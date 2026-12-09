@@ -60,6 +60,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   String _selectedSubnav = 'My Classes (Today)';
   StageMode _classroomStageMode = StageMode.teacherPresentation;
   bool _isStageFullscreen = false;
+  String? _fullscreenSection;
   final TextEditingController _searchCtrl = TextEditingController();
   final GlobalKey<LiveClassChatPanelState> _chatPanelKey =
       GlobalKey<LiveClassChatPanelState>();
@@ -93,24 +94,38 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   bool _isSavingSettings = false;
   String? _loadedSessionIdForSettings;
 
+  static final RegExp _uuidRegExp = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  bool _isValidUuid(String id) => _uuidRegExp.hasMatch(id.trim());
+
   Future<void> _fetchAndApplySessionSettings(String sessionId) async {
+    if (!_isValidUuid(sessionId)) {
+      if (_loadedSessionIdForSettings != sessionId && mounted) {
+        setState(() => _loadedSessionIdForSettings = sessionId);
+      }
+      return;
+    }
     if (_isLoadingSettings) return;
     setState(() => _isLoadingSettings = true);
     try {
       final settings = await ref
           .read(liveClassManagementProvider.notifier)
           .fetchSessionSettings(sessionId);
-      if (settings != null && mounted) {
+      if (mounted) {
         setState(() {
-          _settingAllowMic = settings['allow_student_mic'] == true;
-          _settingAllowCam = settings['allow_student_cam'] == true;
-          _settingAllowScreenShare = settings['allow_student_share'] == true;
-          _settingAllowChat = settings['allow_chat'] == true;
-          _settingAllowReactions = settings['allow_reactions'] == true;
-          _settingWaitingRoom = settings['waiting_room_enabled'] == true;
-          _settingAutoRecord = settings['recording_enabled'] == true;
-          _settingMaxCapacity =
-              (settings['max_participants'] as num?)?.toInt() ?? 45;
+          if (settings != null) {
+            _settingAllowMic = settings['allow_student_mic'] == true;
+            _settingAllowCam = settings['allow_student_cam'] == true;
+            _settingAllowScreenShare = settings['allow_student_share'] == true;
+            _settingAllowChat = settings['allow_chat'] == true;
+            _settingAllowReactions = settings['allow_reactions'] == true;
+            _settingWaitingRoom = settings['waiting_room_enabled'] == true;
+            _settingAutoRecord = settings['recording_enabled'] == true;
+            _settingMaxCapacity =
+                (settings['max_participants'] as num?)?.toInt() ?? 45;
+          }
           _loadedSessionIdForSettings = sessionId;
         });
       }
@@ -239,27 +254,44 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
 
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
+            final isDark = theme.brightness == Brightness.dark;
+            final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+            final fieldFill = isDark
+                ? const Color(0xFF2A2E3D)
+                : cs.surfaceContainerHighest.withValues(alpha: 0.45);
+            final borderCol = isDark
+                ? Colors.white12
+                : cs.outlineVariant.withValues(alpha: 0.7);
+            final textCol = isDark ? Colors.white : cs.onSurface;
+            final mutedCol =
+                isDark ? const Color(0xFF94A3B8) : cs.onSurfaceVariant;
+            final hintCol = isDark
+                ? Colors.white38
+                : cs.onSurfaceVariant.withValues(alpha: 0.7);
+
             final activePoll = ref
                 .watch(liveClassManagementProvider)
                 .conductSessionData
                 ?.activePoll;
 
             return AlertDialog(
-              backgroundColor: const Color(0xFF1E222D),
+              backgroundColor: dialogBg,
               insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
-                  const Icon(Icons.poll_rounded, color: Color(0xFF60A5FA)),
+                  Icon(Icons.poll_rounded, color: cs.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       isCreatingNew
                           ? 'Create New Live Poll'
                           : (activePoll?.title ?? 'Live Class Concept Poll'),
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: textCol,
                           fontSize: 16,
                           fontWeight: FontWeight.bold),
                     ),
@@ -269,7 +301,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         isCreatingNew
                             ? Icons.view_list_rounded
                             : Icons.add_circle_outline_rounded,
-                        color: const Color(0xFF60A5FA),
+                        color: cs.primary,
                         size: 20),
                     tooltip: isCreatingNew ? 'View Active Poll' : 'Create Poll',
                     onPressed: () {
@@ -285,40 +317,44 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Poll Question',
+                          Text('Poll Question',
                               style: TextStyle(
-                                  color: Color(0xFF94A3B8),
+                                  color: mutedCol,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
                           TextField(
                             controller: newQuestionCtrl,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 13),
+                            style: TextStyle(color: textCol, fontSize: 13),
                             decoration: InputDecoration(
                               hintText:
                                   'e.g. What is the nature of the roots when b² - 4ac = 0?',
-                              hintStyle: const TextStyle(
-                                  color: Colors.white38, fontSize: 12),
+                              hintStyle: TextStyle(color: hintCol, fontSize: 12),
                               filled: true,
-                              fillColor: const Color(0xFF2A2E3D),
+                              fillColor: fieldFill,
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderCol)),
+                              focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: cs.primary, width: 1.5)),
                               border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none),
+                                  borderSide: BorderSide(color: borderCol)),
                             ),
                           ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              const Text('Options',
+                              Text('Options',
                                   style: TextStyle(
-                                      color: Color(0xFF94A3B8),
+                                      color: mutedCol,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600)),
                               const Spacer(),
                               TextButton.icon(
                                 style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF60A5FA),
+                                  foregroundColor: cs.primary,
                                   visualDensity: VisualDensity.compact,
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
@@ -358,26 +394,38 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                           child: TextField(
                                             controller:
                                                 optionControllers[index],
-                                            style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12),
+                                            style: TextStyle(
+                                                color: textCol, fontSize: 12),
                                             decoration: InputDecoration(
                                               hintText: 'Option $letter',
+                                              hintStyle: TextStyle(
+                                                  color: hintCol, fontSize: 12),
                                               prefixText: '$letter. ',
-                                              prefixStyle: const TextStyle(
-                                                  color: Color(0xFF60A5FA),
+                                              prefixStyle: TextStyle(
+                                                  color: cs.primary,
                                                   fontWeight: FontWeight.bold),
                                               filled: true,
-                                              fillColor:
-                                                  const Color(0xFF2A2E3D),
+                                              fillColor: fieldFill,
                                               contentPadding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 12,
                                                       vertical: 10),
+                                              enabledBorder: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: borderCol)),
+                                              focusedBorder: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  borderSide: BorderSide(
+                                                      color: cs.primary,
+                                                      width: 1.5)),
                                               border: OutlineInputBorder(
                                                   borderRadius:
                                                       BorderRadius.circular(8),
-                                                  borderSide: BorderSide.none),
+                                                  borderSide: BorderSide(
+                                                      color: borderCol)),
                                             ),
                                           ),
                                         ),
@@ -417,8 +465,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                           if (activePoll != null) ...[
                             Text(
                               activePoll.question,
-                              style: const TextStyle(
-                                  color: Color(0xFFE2E8F0),
+                              style: TextStyle(
+                                  color: textCol,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600),
                             ),
@@ -446,16 +494,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                         horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
                                       color: isSelected
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                              .withValues(alpha: 0.25)
-                                          : const Color(0xFF2A2E3D),
+                                          ? cs.primary.withValues(alpha: 0.14)
+                                          : fieldFill,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isSelected
-                                            ? const Color(0xFF3B82F6)
-                                            : Colors.white12,
+                                            ? cs.primary
+                                            : borderCol,
                                         width: isSelected ? 1.5 : 1,
                                       ),
                                     ),
@@ -470,8 +515,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                                   ? Icons.radio_button_checked
                                                   : Icons.radio_button_off,
                                               color: isSelected
-                                                  ? const Color(0xFF60A5FA)
-                                                  : Colors.white54,
+                                                  ? cs.primary
+                                                  : mutedCol,
                                               size: 18,
                                             ),
                                             const SizedBox(width: 10),
@@ -479,9 +524,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                               child: Text(
                                                 opt.text,
                                                 style: TextStyle(
-                                                  color: isSelected
-                                                      ? Colors.white
-                                                      : const Color(0xFFCBD5E1),
+                                                  color: textCol,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.normal,
                                                   fontSize: 13,
                                                 ),
                                               ),
@@ -492,14 +538,15 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                                       horizontal: 6,
                                                       vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: Colors.white10,
+                                                color: cs.primary
+                                                    .withValues(alpha: 0.10),
                                                 borderRadius:
                                                     BorderRadius.circular(4),
                                               ),
                                               child: Text(
                                                 '${opt.votes} votes ($pctLabel%)',
-                                                style: const TextStyle(
-                                                    color: Colors.white70,
+                                                style: TextStyle(
+                                                    color: mutedCol,
                                                     fontSize: 11),
                                               ),
                                             ),
@@ -513,12 +560,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                             value: totalVotes > 0
                                                 ? (opt.votes / totalVotes)
                                                 : 0.0,
-                                            backgroundColor: Colors.white12,
+                                            backgroundColor: borderCol,
                                             valueColor:
                                                 AlwaysStoppedAnimation<Color>(
                                               isSelected
-                                                  ? const Color(0xFF3B82F6)
-                                                  : const Color(0xFF10B981),
+                                                  ? cs.primary
+                                                  : cs.primary
+                                                      .withValues(alpha: 0.65),
                                             ),
                                             minHeight: 4,
                                           ),
@@ -535,21 +583,21 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               alignment: Alignment.center,
                               child: Column(
                                 children: [
-                                  const Icon(Icons.poll_outlined,
-                                      size: 40, color: Colors.white38),
+                                  Icon(Icons.poll_outlined,
+                                      size: 40, color: hintCol),
                                   const SizedBox(height: 10),
-                                  const Text(
+                                  Text(
                                     'No active live poll running.',
                                     style: TextStyle(
-                                        color: Colors.white70,
+                                        color: textCol,
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold),
                                   ),
                                   const SizedBox(height: 6),
-                                  const Text(
+                                  Text(
                                     'Launch a new concept poll or quiz for your students.',
                                     style: TextStyle(
-                                        color: Colors.white38, fontSize: 11),
+                                        color: mutedCol, fontSize: 11),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 14),
@@ -558,9 +606,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                         const Icon(Icons.add_rounded, size: 16),
                                     label: const Text('Create Poll Now'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor:
-                                          Theme.of(context).colorScheme.primary,
-                                      foregroundColor: Colors.white,
+                                      backgroundColor: cs.primary,
+                                      foregroundColor: cs.onPrimary,
                                     ),
                                     onPressed: () {
                                       setDialogState(
@@ -577,14 +624,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               actions: [
                 TextButton(
                   onPressed: isLaunchingPoll ? null : () => Navigator.pop(ctx),
-                  child: const Text('Close',
-                      style: TextStyle(color: Colors.white60)),
+                  child: Text('Close', style: TextStyle(color: mutedCol)),
                 ),
                 if (isCreatingNew)
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
+                      backgroundColor: cs.primary,
+                      foregroundColor: cs.onPrimary,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                     ),
@@ -767,19 +813,36 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
 
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
+            final isDark = theme.brightness == Brightness.dark;
+            final dialogBg = isDark ? const Color(0xFF1E222D) : cs.surface;
+            final fieldFill = isDark
+                ? const Color(0xFF2A2E3D)
+                : cs.surfaceContainerHighest.withValues(alpha: 0.45);
+            final borderCol = isDark
+                ? Colors.white12
+                : cs.outlineVariant.withValues(alpha: 0.7);
+            final textCol = isDark ? Colors.white : cs.onSurface;
+            final mutedCol =
+                isDark ? const Color(0xFF94A3B8) : cs.onSurfaceVariant;
+            final hintCol = isDark
+                ? Colors.white38
+                : cs.onSurfaceVariant.withValues(alpha: 0.7);
+
             return AlertDialog(
-              backgroundColor: const Color(0xFF1E222D),
+              backgroundColor: dialogBg,
               insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16)),
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.live_help_outlined, color: Color(0xFF60A5FA)),
-                  SizedBox(width: 8),
+                  Icon(Icons.live_help_outlined, color: cs.primary),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text('Live Q&A',
                         style: TextStyle(
-                            color: Colors.white,
+                            color: textCol,
                             fontSize: 16,
                             fontWeight: FontWeight.bold)),
                   ),
@@ -791,9 +854,9 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Post a Question to Instructor',
+                    Text('Post a Question to Instructor',
                         style: TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: mutedCol,
                             fontSize: 12,
                             fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
@@ -802,17 +865,21 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         Expanded(
                           child: TextField(
                             controller: qCtrl,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 12),
+                            style: TextStyle(color: textCol, fontSize: 12),
                             decoration: InputDecoration(
                               hintText: 'Type your academic question here...',
-                              hintStyle: const TextStyle(
-                                  color: Colors.white38, fontSize: 11),
+                              hintStyle: TextStyle(color: hintCol, fontSize: 11),
                               filled: true,
-                              fillColor: const Color(0xFF2A2E3D),
+                              fillColor: fieldFill,
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderCol)),
+                              focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: cs.primary, width: 1.5)),
                               border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none),
+                                  borderSide: BorderSide(color: borderCol)),
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 8),
                             ),
@@ -828,7 +895,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             final text = qCtrl.text.trim();
                             if (text.isNotEmpty) {
                               final sessId = state.currentConductSessionId ??
-                                  state.conductSessionData?.activeSession.id;
+                                  state.conductSessionData?.activeSession?.id;
                               if (sessId != null) {
                                 final authState = ref.read(authProvider);
                                 final user = authState.userData;
@@ -876,19 +943,19 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const Text('Recent Live Questions',
+                    Text('Recent Live Questions',
                         style: TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: mutedCol,
                             fontSize: 12,
                             fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 220),
                       child: questions.isEmpty
-                          ? const Center(
+                          ? Center(
                               child: Text('No questions posted yet.',
-                                  style: TextStyle(
-                                      color: Colors.white38, fontSize: 11)))
+                                  style:
+                                      TextStyle(color: hintCol, fontSize: 11)))
                           : ListView.builder(
                               shrinkWrap: true,
                               itemCount: questions.length,
@@ -898,8 +965,9 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                   margin: const EdgeInsets.only(bottom: 6),
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF2A2E3D),
+                                    color: fieldFill,
                                     borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: borderCol),
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -910,37 +978,36 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                             MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(q.author,
-                                              style: const TextStyle(
-                                                  color: Color(0xFF60A5FA),
+                                              style: TextStyle(
+                                                  color: cs.primary,
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.bold)),
                                           Text('${q.upvotes} upvotes',
-                                              style: const TextStyle(
-                                                  color: Colors.white54,
+                                              style: TextStyle(
+                                                  color: mutedCol,
                                                   fontSize: 10)),
                                         ],
                                       ),
                                       const SizedBox(height: 3),
                                       Text(q.question,
-                                          style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11.5)),
+                                          style: TextStyle(
+                                              color: textCol, fontSize: 11.5)),
                                       if (q.answered && q.answer != null) ...[
                                         const SizedBox(height: 4),
                                         Container(
                                           padding: const EdgeInsets.all(6),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF10B981)
-                                                .withValues(alpha: 0.15),
+                                            color: cs.primary
+                                                .withValues(alpha: 0.12),
                                             borderRadius:
                                                 BorderRadius.circular(4),
                                             border: Border.all(
-                                                color: const Color(0xFF10B981)
+                                                color: cs.primary
                                                     .withValues(alpha: 0.3)),
                                           ),
                                           child: Text('Answer: ${q.answer}',
-                                              style: const TextStyle(
-                                                  color: Color(0xFF6EE7B7),
+                                              style: TextStyle(
+                                                  color: cs.primary,
                                                   fontSize: 10.5)),
                                         ),
                                       ],
@@ -956,8 +1023,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Close',
-                      style: TextStyle(color: Colors.white60)),
+                  child: Text('Close', style: TextStyle(color: mutedCol)),
                 ),
               ],
             );
@@ -1247,13 +1313,14 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
       (Icons.calendar_month_outlined, 'My Classes (Today)'),
       (Icons.code_rounded, 'Join via Code'),
       (Icons.person_add_alt_1_rounded, 'Guest Join'),
+      if (!isStudentOrParent) (Icons.settings_outlined, 'Class Settings'),
       (Icons.headphones_outlined, 'Device & Audio Test'),
       if (!isStudentOrParent) (Icons.poll_outlined, 'Live Polls & Q&A'),
       if (!isStudentOrParent) (Icons.podcasts_rounded, 'Streaming & Broadcast'),
     ];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: cardBg,
@@ -1328,20 +1395,586 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     );
   }
 
+  String get _currentFullscreenSectionKey {
+    switch (_selectedSubnav) {
+      case 'Conduct Class':
+        return 'stage';
+      case 'Class Settings':
+        return 'settings';
+      case 'Streaming & Broadcast':
+        return 'streaming';
+      case 'Join via Code':
+        return 'join_code';
+      case 'Guest Join':
+        return 'guest_join';
+      default:
+        return 'my_classes';
+    }
+  }
+
+  void _openMobileLeftSidebar(BuildContext outerContext, LiveClassState state) {
+    final isStudentOrParent = _isStudentOrParent;
+    showGeneralDialog(
+      context: outerContext,
+      barrierDismissible: true,
+      barrierLabel: 'Navigation Sidebar',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogCtx, _, __) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Material(
+            color: cardBg,
+            elevation: 16,
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(18),
+            ),
+            child: SafeArea(
+              child: SizedBox(
+                width: math.min(310, MediaQuery.of(outerContext).size.width * 0.84),
+                height: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+                      decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: cardBorder)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.menu_open_rounded,
+                              color: Theme.of(outerContext).colorScheme.primary,
+                              size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Live Class Menu',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(dialogCtx).pop(),
+                            icon: Icon(Icons.close, color: textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildLeftSubnav(
+                              onItemSelected: () => Navigator.of(dialogCtx).pop(),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'FULL-SCREEN FOCUS SECTIONS',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.6,
+                                color: textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _drawerFullscreenTile(
+                              dialogCtx,
+                              icon: Icons.videocam_rounded,
+                              label: 'Classroom Stage Fullscreen',
+                              color: const Color(0xFF10B981),
+                              onTap: () {
+                                setState(() {
+                                  _selectedSubnav = 'Conduct Class';
+                                  _isStageFullscreen = true;
+                                });
+                              },
+                            ),
+                            _drawerFullscreenTile(
+                              dialogCtx,
+                              icon: Icons.calendar_month_outlined,
+                              label: 'My Classes Roster Fullscreen',
+                              color: Theme.of(outerContext).colorScheme.primary,
+                              onTap: () {
+                                setState(() => _fullscreenSection = 'my_classes');
+                              },
+                            ),
+                            if (!isStudentOrParent) ...[
+                              _drawerFullscreenTile(
+                                dialogCtx,
+                                icon: Icons.podcasts_rounded,
+                                label: 'Broadcast Studio Fullscreen',
+                                color: const Color(0xFFE11D48),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedSubnav = 'Streaming & Broadcast';
+                                    _fullscreenSection = 'streaming';
+                                  });
+                                },
+                              ),
+                              _drawerFullscreenTile(
+                                dialogCtx,
+                                icon: Icons.settings_suggest_rounded,
+                                label: 'Class Settings Fullscreen',
+                                color: const Color(0xFF6366F1),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedSubnav = 'Class Settings';
+                                    _fullscreenSection = 'settings';
+                                  });
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(-1, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+          child: child,
+        );
+      },
+    );
+  }
+
+  void _openMobileRightSidebar(
+    BuildContext outerContext,
+    LiveClassState state,
+    ActiveLiveSession? activeSess,
+  ) {
+    final isStage = _selectedSubnav == 'Conduct Class' &&
+        (state.conductSessionData != null || activeSess != null);
+
+    showGeneralDialog(
+      context: outerContext,
+      barrierDismissible: true,
+      barrierLabel: 'Details & Fullscreen Sidebar',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogCtx, _, __) {
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: cardBg,
+            elevation: 16,
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(18),
+            ),
+            child: SafeArea(
+              child: SizedBox(
+                width: math.min(340, MediaQuery.of(outerContext).size.width * 0.88),
+                height: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+                      decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: cardBorder)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isStage
+                                ? Icons.forum_outlined
+                                : Icons.view_sidebar_outlined,
+                            color: Theme.of(outerContext).colorScheme.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              isStage
+                                  ? 'Chat, People & Stage Focus'
+                                  : 'Class Details & Quick Focus',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: textPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(dialogCtx).pop(),
+                            icon: Icon(Icons.close, color: textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1-Tap Fullscreen Focus Bar
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: headerRowBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: cardBorder),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'OPEN SECTION IN FULL SCREEN',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.6,
+                                      color: textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      ActionChip(
+                                        avatar: const Icon(Icons.fullscreen,
+                                            size: 16),
+                                        label: const Text('Current Section',
+                                            style: TextStyle(fontSize: 11.5)),
+                                        onPressed: () {
+                                          Navigator.of(dialogCtx).pop();
+                                          if (_currentFullscreenSectionKey ==
+                                              'stage') {
+                                            setState(() {
+                                              _isStageFullscreen = true;
+                                            });
+                                          } else {
+                                            setState(() => _fullscreenSection =
+                                                _currentFullscreenSectionKey);
+                                          }
+                                        },
+                                      ),
+                                      if (!isStage)
+                                        ActionChip(
+                                          avatar: const Icon(
+                                              Icons.info_outline_rounded,
+                                              size: 16),
+                                          label: const Text('Class Details',
+                                              style: TextStyle(fontSize: 11.5)),
+                                          onPressed: () {
+                                            Navigator.of(dialogCtx).pop();
+                                            setState(() => _fullscreenSection =
+                                                'class_details');
+                                          },
+                                        ),
+                                      if (isStage)
+                                        ActionChip(
+                                          avatar: const Icon(
+                                              Icons.chat_bubble_outline,
+                                              size: 16),
+                                          label: const Text('Chat Fullscreen',
+                                              style: TextStyle(fontSize: 11.5)),
+                                          onPressed: () {
+                                            Navigator.of(dialogCtx).pop();
+                                            setState(() =>
+                                                _fullscreenSection = 'chat');
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            if (isStage)
+                              SizedBox(
+                                height: 470,
+                                child: LiveClassChatPanel(
+                                  participants:
+                                      state.conductSessionData?.participants ??
+                                          state.joinDashboard?.participants,
+                                ),
+                              )
+                            else
+                              _buildMyClassesRightPanel(state),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+          child: child,
+        );
+      },
+    );
+  }
+
+  Widget _drawerFullscreenTile(
+    BuildContext dialogCtx, {
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: () {
+          Navigator.of(dialogCtx).pop();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: color),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: textPrimary,
+                  ),
+                ),
+              ),
+              Icon(Icons.fullscreen_rounded, size: 17, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileSidebarActionBar(
+    BuildContext context,
+    LiveClassState state,
+    ActiveLiveSession? activeSess,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          FilledButton.tonalIcon(
+            onPressed: () => _openMobileLeftSidebar(context, state),
+            icon: const Icon(Icons.menu_rounded, size: 17),
+            label: const Text('Menu',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(0, 34),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: headerRowBg,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                _selectedSubnav,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: textPrimary,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            tooltip: 'Open Section in Full Screen',
+            onPressed: () {
+              if (_currentFullscreenSectionKey == 'stage') {
+                setState(() => _isStageFullscreen = true);
+              } else {
+                setState(() => _fullscreenSection = _currentFullscreenSectionKey);
+              }
+            },
+            icon: Icon(Icons.fullscreen_rounded, size: 19, color: cs.primary),
+            style: IconButton.styleFrom(
+              minimumSize: const Size(34, 34),
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          const SizedBox(width: 6),
+          FilledButton.tonalIcon(
+            onPressed: () =>
+                _openMobileRightSidebar(context, state, activeSess),
+            icon: const Icon(Icons.view_sidebar_outlined, size: 17),
+            label: const Text('Panel',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(0, 34),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFullscreenSectionOverlay(
+    LiveClassState state,
+    ActiveLiveSession? activeSess,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    String title;
+    Widget body;
+
+    switch (_fullscreenSection) {
+      case 'class_details':
+        title = 'Class Details & Quick Actions (Full Screen)';
+        body = _buildMyClassesRightPanel(state);
+        break;
+      case 'chat':
+        title = 'In-Class Chat, Participants & Q&A (Full Screen)';
+        body = SizedBox(
+          height: MediaQuery.of(context).size.height * 0.78,
+          child: LiveClassChatPanel(
+            key: _chatPanelKey,
+            participants: state.conductSessionData?.participants ??
+                state.joinDashboard?.participants,
+          ),
+        );
+        break;
+      case 'settings':
+        title = 'Class Settings & Policies (Full Screen)';
+        body = LayoutBuilder(
+          builder: (ctx, c) => _buildClassSettingsWorkspace(state, c),
+        );
+        break;
+      case 'streaming':
+        title = 'Streaming & Broadcast Studio (Full Screen)';
+        body = StreamingAndBroadcastWorkspace(
+          isFullscreen: true,
+          onToggleFullscreen: () => setState(() => _fullscreenSection = null),
+        );
+        break;
+      case 'join_code':
+        title = 'Join via Code (Full Screen)';
+        body = LayoutBuilder(
+          builder: (ctx, c) => _buildJoinViaCodeWorkspace(state, c),
+        );
+        break;
+      case 'guest_join':
+        title = 'Guest Join (Full Screen)';
+        body = LayoutBuilder(
+          builder: (ctx, c) => _buildGuestJoinWorkspace(state, c),
+        );
+        break;
+      default:
+        title = 'My Classes Schedule & Roster (Full Screen)';
+        body = _buildMyClassesCenterWorkspace(state);
+        break;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: cardBg,
+            border: Border(bottom: BorderSide(color: cardBorder)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.fullscreen_rounded, color: cs.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => setState(() => _fullscreenSection = null),
+                icon: const Icon(Icons.fullscreen_exit_rounded, size: 17),
+                label: const Text('Exit Full Screen'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: body,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(liveClassManagementProvider);
-    final activeSess = state.conductSessionData?.activeSession ??
-        state.joinDashboard?.activeSession ??
-        (state.selectedMyClass != null
-            ? ActiveLiveSession.fromMyClassItem(
-                state.selectedMyClass!, state.selectedMyClassDetails)
-            : null);
+    final activeSess = state.trulyLiveSession;
+
+    // Fullscreen Section Focus View (for Mobile / Tablet / Desktop important sections)
+    if (_fullscreenSection != null) {
+      return _buildFullscreenSectionOverlay(state, activeSess);
+    }
 
     // Fullscreen Stage View: takes over the entire tab / viewport
     if (_isStageFullscreen &&
         _selectedSubnav == 'Conduct Class' &&
-        (state.conductSessionData != null || activeSess != null)) {
+        activeSess != null) {
       return Container(
         color: const Color(0xFF0F172A),
         child: LiveClassroomStage(
@@ -1364,22 +1997,20 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               _selectedSubnav = 'My Classes (Today)';
             });
             leaveBrowserFullscreen();
-            if (activeSess != null) {
-              final res = await ref
-                  .read(liveClassManagementProvider.notifier)
-                  .leaveClass(activeSess.id);
-              if (mounted) {
-                final autoEnded = res['auto_ended'] == true;
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      autoEnded
-                          ? 'No participants remained — meeting ended automatically.'
-                          : 'Left meeting. Class remains live for other participants.',
-                    ),
+            final res = await ref
+                .read(liveClassManagementProvider.notifier)
+                .leaveClass(activeSess.id);
+            if (mounted) {
+              final autoEnded = res['auto_ended'] == true;
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    autoEnded
+                        ? 'No participants remained — meeting ended automatically.'
+                        : 'Left meeting. Class remains live for other participants.',
                   ),
-                );
-              }
+                ),
+              );
             }
           },
           onEndClass: () async {
@@ -1389,17 +2020,15 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               _selectedSubnav = 'My Classes (Today)';
             });
             leaveBrowserFullscreen();
-            if (activeSess != null) {
-              await ref
-                  .read(liveClassManagementProvider.notifier)
-                  .endClass(activeSess.id);
-              if (mounted) {
-                messenger.showSnackBar(
-                  const SnackBar(
-                      content: Text(
-                          'Live class ended for all participants. Attendance synced.')),
-                );
-              }
+            await ref
+                .read(liveClassManagementProvider.notifier)
+                .endClass(activeSess.id);
+            if (mounted) {
+              messenger.showSnackBar(
+                const SnackBar(
+                    content: Text(
+                        'Live class ended for all participants. Attendance synced.')),
+              );
             }
           },
         ),
@@ -1411,17 +2040,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. TOP KPI ROW
-          if (_selectedSubnav == 'Conduct Class' &&
-              (state.conductSessionData != null || activeSess != null))
+          // 1. CONSISTENT TOP KPI ROW across all Join & Conduct sub-tabs
+          if (_selectedSubnav == 'Conduct Class')
             _buildConductClassKpiRow(state)
-          else if (_selectedSubnav == 'My Classes (Today)')
+          else
             _buildMyClassesKpiRow(state.myDashboard),
 
-          if ((_selectedSubnav == 'Conduct Class' &&
-                  (state.conductSessionData != null || activeSess != null)) ||
-              _selectedSubnav == 'My Classes (Today)')
-            const SizedBox(height: 16),
+          const SizedBox(height: 16),
 
           // Persistent Live Class in progress top banner (only when a session is genuinely LIVE)
           if (state.trulyLiveSession != null &&
@@ -1513,21 +2138,16 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               final isMobile = constraints.maxWidth < 820;
               final isMedium =
                   constraints.maxWidth >= 820 && constraints.maxWidth < 1220;
-              final activeSess = state.conductSessionData?.activeSession ??
-                  state.joinDashboard?.activeSession ??
-                  (state.selectedMyClass != null
-                      ? ActiveLiveSession.fromMyClassItem(
-                          state.selectedMyClass!, state.selectedMyClassDetails)
-                      : null);
+              final activeSess = state.trulyLiveSession;
 
               if (isMobile) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    _buildMobileSidebarActionBar(context, state, activeSess),
                     _buildHorizontalSubnav(),
                     if (_selectedSubnav == 'Conduct Class') ...[
-                      if (state.conductSessionData != null ||
-                          activeSess != null) ...[
+                      if (activeSess != null) ...[
                         SizedBox(
                           height: 480,
                           child: LiveClassroomStage(
@@ -1537,50 +2157,46 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             initialStageMode: _classroomStageMode,
                             onToggleFullscreen: () => setState(
                                 () => _isStageFullscreen = !_isStageFullscreen),
-                            onOpenChat: () =>
-                                _chatPanelKey.currentState?.selectTab(1),
-                            onOpenParticipants: () =>
-                                _chatPanelKey.currentState?.selectTab(0),
-                            onOpenQA: () =>
-                                _chatPanelKey.currentState?.selectTab(2),
+                            onOpenChat: () => _openMobileRightSidebar(
+                                context, state, activeSess),
+                            onOpenParticipants: () => _openMobileRightSidebar(
+                                context, state, activeSess),
+                            onOpenQA: () => _openMobileRightSidebar(
+                                context, state, activeSess),
                             onOpenWhiteboard: _openWhiteboardWorkspace,
                             onLeaveClass: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               setState(
                                   () => _selectedSubnav = 'My Classes (Today)');
-                              if (activeSess != null) {
-                                final res = await ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .leaveClass(activeSess.id);
-                                if (mounted) {
-                                  final autoEnded = res['auto_ended'] == true;
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        autoEnded
-                                            ? 'No participants remained — meeting ended automatically.'
-                                            : 'Left meeting. Class remains live for other participants.',
-                                      ),
+                              final res = await ref
+                                  .read(liveClassManagementProvider.notifier)
+                                  .leaveClass(activeSess.id);
+                              if (mounted) {
+                                final autoEnded = res['auto_ended'] == true;
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      autoEnded
+                                          ? 'No participants remained — meeting ended automatically.'
+                                          : 'Left meeting. Class remains live for other participants.',
                                     ),
-                                  );
-                                }
+                                  ),
+                                );
                               }
                             },
                             onEndClass: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               setState(
                                   () => _selectedSubnav = 'My Classes (Today)');
-                              if (activeSess != null) {
-                                await ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .endClass(activeSess.id);
-                                if (mounted) {
-                                  messenger.showSnackBar(
-                                    const SnackBar(
-                                        content: Text(
-                                            'Live class ended for all participants. Attendance synced.')),
-                                  );
-                                }
+                              await ref
+                                  .read(liveClassManagementProvider.notifier)
+                                  .endClass(activeSess.id);
+                              if (mounted) {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Live class ended for all participants. Attendance synced.')),
+                                );
                               }
                             },
                           ),
@@ -1605,7 +2221,11 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                     ] else if (_selectedSubnav == 'Guest Join') ...[
                       _buildGuestJoinWorkspace(state, constraints),
                     ] else if (_selectedSubnav == 'Streaming & Broadcast') ...[
-                      const StreamingAndBroadcastWorkspace(),
+                      StreamingAndBroadcastWorkspace(
+                        isFullscreen: false,
+                        onToggleFullscreen: () =>
+                            setState(() => _fullscreenSection = 'streaming'),
+                      ),
                     ] else ...[
                       _buildMyClassesCenterWorkspace(state),
                       const SizedBox(height: 14),
@@ -1627,8 +2247,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
 
                   // Center + Right Column
                   if (_selectedSubnav == 'Conduct Class') ...[
-                    if (state.conductSessionData != null ||
-                        activeSess != null) ...[
+                    if (activeSess != null) ...[
                       // Active Conferencing Stage
                       Expanded(
                         flex: 7,
@@ -1652,39 +2271,35 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               final messenger = ScaffoldMessenger.of(context);
                               setState(
                                   () => _selectedSubnav = 'My Classes (Today)');
-                              if (activeSess != null) {
-                                final res = await ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .leaveClass(activeSess.id);
-                                if (mounted) {
-                                  final autoEnded = res['auto_ended'] == true;
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        autoEnded
-                                            ? 'No participants remained — meeting ended automatically.'
-                                            : 'Left meeting. Class remains live for other participants.',
-                                      ),
+                              final res = await ref
+                                  .read(liveClassManagementProvider.notifier)
+                                  .leaveClass(activeSess.id);
+                              if (mounted) {
+                                final autoEnded = res['auto_ended'] == true;
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      autoEnded
+                                          ? 'No participants remained — meeting ended automatically.'
+                                          : 'Left meeting. Class remains live for other participants.',
                                     ),
-                                  );
-                                }
+                                  ),
+                                );
                               }
                             },
                             onEndClass: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               setState(
                                   () => _selectedSubnav = 'My Classes (Today)');
-                              if (activeSess != null) {
-                                await ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .endClass(activeSess.id);
-                                if (mounted) {
-                                  messenger.showSnackBar(
-                                    const SnackBar(
-                                        content: Text(
-                                            'Live class ended for all participants. Attendance synced.')),
-                                  );
-                                }
+                              await ref
+                                  .read(liveClassManagementProvider.notifier)
+                                  .endClass(activeSess.id);
+                              if (mounted) {
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Live class ended for all participants. Attendance synced.')),
+                                );
                               }
                             },
                           ),
@@ -1722,14 +2337,20 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       child: _buildGuestJoinWorkspace(state, constraints),
                     ),
                   ] else if (_selectedSubnav == 'Streaming & Broadcast') ...[
-                    const Expanded(
-                      child: StreamingAndBroadcastWorkspace(),
+                    Expanded(
+                      child: StreamingAndBroadcastWorkspace(
+                        isFullscreen: false,
+                        onToggleFullscreen: () =>
+                            setState(() => _fullscreenSection = 'streaming'),
+                      ),
                     ),
                   ] else if (isMedium) ...[
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          _buildMobileSidebarActionBar(
+                              context, state, activeSess),
                           _buildMyClassesCenterWorkspace(state),
                           const SizedBox(height: 14),
                           _buildMyClassesRightPanel(state),
@@ -1877,6 +2498,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     final conductStats = state.conductSessionData?.stats;
     final myDash = state.myDashboard;
     final selClass = state.selectedMyClass;
+    final trulyLive = state.trulyLiveSession;
 
     // Prioritize actual user/schedule dashboard KPIs so live conduct KPIs match the grid data perfectly
     final totalClassesToday =
@@ -1886,38 +2508,47 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 ? state.myClassesTotalCount
                 : (state.myClassesList.isNotEmpty
                     ? state.myClassesList.length
-                    : (conductStats?.todaysClasses ?? 1)));
+                    : (conductStats?.todaysClasses ?? 0)));
 
     final roomService = ref.watch(liveRoomServiceProvider);
     final authInfo = _getActiveAuthUserInfo();
-    final unifiedParticipants = resolveUnifiedParticipants(
-      roomService: roomService,
-      localUserId: authInfo['id']!,
-      localUserName: authInfo['name']!,
-      localUserRole: authInfo['role']!,
-      dbParticipants: state.conductSessionData?.participants ??
-          state.joinDashboard?.participants,
-    );
+    final unifiedParticipants = trulyLive != null
+        ? resolveUnifiedParticipants(
+            roomService: roomService,
+            localUserId: authInfo['id']!,
+            localUserName: authInfo['name']!,
+            localUserRole: authInfo['role']!,
+            dbParticipants: state.conductSessionData?.participants ??
+                state.joinDashboard?.participants,
+          )
+        : const <LiveParticipant>[];
     final totalLiveStudents = unifiedParticipants.length;
 
     final liveCount = (myDash?.ongoingLive != null && myDash!.ongoingLive > 0)
         ? myDash.ongoingLive
-        : (state.conductSessionData != null ? 1 : (conductStats?.liveNow ?? 1));
+        : (trulyLive != null ? (conductStats?.liveNow != null && conductStats!.liveNow > 0 ? conductStats.liveNow : 1) : 0);
 
-    final bool isRecordingActive = roomService.isRecording ||
-        (state.conductSessionData?.activeSession.recordingStatus
-                .toUpperCase() ==
-            'RECORDING');
+    final bool isRecordingActive = trulyLive != null &&
+        (roomService.isRecording ||
+            (trulyLive.recordingStatus.toUpperCase() == 'RECORDING'));
     final recInProgress = isRecordingActive ? 1 : 0;
 
-    final avgDuration =
-        (selClass?.durationMinutes != null && selClass!.durationMinutes > 0)
+    final avgDuration = trulyLive != null
+        ? '${trulyLive.durationMinutes > 0 ? trulyLive.durationMinutes : (conductStats?.avgClassDurationMin ?? 45)} min'
+        : (selClass != null && selClass.durationMinutes > 0
             ? '${selClass.durationMinutes} min'
-            : (conductStats?.avgClassDurationMin != null
-                ? '${conductStats!.avgClassDurationMin} min'
-                : (myDash?.teachingDurationToday ?? '45 min'));
+            : (conductStats?.avgClassDurationMin != null &&
+                    conductStats!.avgClassDurationMin > 0
+                ? '${conductStats.avgClassDurationMin} min'
+                : (totalClassesToday > 0
+                    ? (myDash?.teachingDurationToday ?? '0 min')
+                    : '0 min')));
 
-    final classQuality = conductStats?.classQuality ?? 'Excellent (98%)';
+    final classQuality = trulyLive != null
+        ? (conductStats?.classQuality.isNotEmpty == true
+            ? conductStats!.classQuality
+            : 'Excellent (98%)')
+        : 'Standby';
     final sysStatus = conductStats?.systemStatus ?? 'Online';
 
     return LayoutBuilder(
@@ -1998,7 +2629,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   // LEFT SUBNAV PANEL
   // ============================================================================
 
-  Widget _buildLeftSubnav() {
+  Widget _buildLeftSubnav({VoidCallback? onItemSelected}) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -2019,7 +2650,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           if (!_isStudentOrParent) ...[
             // + Start New Class (Solid Blue Button)
             ElevatedButton.icon(
-              onPressed: _showStartNewClassWizard,
+              onPressed: () {
+                onItemSelected?.call();
+                _showStartNewClassWizard();
+              },
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Start New Class',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -2037,6 +2671,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           // Join a Class (Outlined Button)
           OutlinedButton.icon(
             onPressed: () {
+              onItemSelected?.call();
               setState(() => _selectedSubnav = 'Join via Code');
               ref
                   .read(liveClassManagementProvider.notifier)
@@ -2080,8 +2715,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                     ? activeSession.classSection
                     : activeSession.className;
                 return InkWell(
-                  onTap: () =>
-                      setState(() => _selectedSubnav = 'Conduct Class'),
+                  onTap: () {
+                    onItemSelected?.call();
+                    setState(() => _selectedSubnav = 'Conduct Class');
+                  },
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding:
@@ -2126,32 +2763,42 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               // Permanent Live Classroom option when no live class is currently running
               return Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child:
-                    _buildSubnavItem(Icons.videocam_outlined, 'Live Classroom'),
+                child: _buildSubnavItem(
+                    Icons.videocam_outlined, 'Live Classroom',
+                    onAfterTap: onItemSelected),
               );
             },
           ),
-          _buildSubnavItem(Icons.calendar_month_outlined, 'My Classes (Today)'),
-          _buildSubnavItem(Icons.code_rounded, 'Join via Code'),
-          _buildSubnavItem(Icons.person_add_alt_1_rounded, 'Guest Join'),
+          _buildSubnavItem(Icons.calendar_month_outlined, 'My Classes (Today)',
+              onAfterTap: onItemSelected),
+          _buildSubnavItem(Icons.code_rounded, 'Join via Code',
+              onAfterTap: onItemSelected),
+          _buildSubnavItem(Icons.person_add_alt_1_rounded, 'Guest Join',
+              onAfterTap: onItemSelected),
           if (!_isStudentOrParent)
-            _buildSubnavItem(Icons.settings_outlined, 'Class Settings'),
-          _buildSubnavItem(Icons.headphones_outlined, 'Device & Audio Test'),
+            _buildSubnavItem(Icons.settings_outlined, 'Class Settings',
+                onAfterTap: onItemSelected),
+          _buildSubnavItem(Icons.headphones_outlined, 'Device & Audio Test',
+              onAfterTap: onItemSelected),
           if (!_isStudentOrParent) ...[
-            _buildSubnavItem(Icons.poll_outlined, 'Live Polls & Q&A'),
-            _buildSubnavItem(Icons.podcasts_rounded, 'Streaming & Broadcast'),
+            _buildSubnavItem(Icons.poll_outlined, 'Live Polls & Q&A',
+                onAfterTap: onItemSelected),
+            _buildSubnavItem(Icons.podcasts_rounded, 'Streaming & Broadcast',
+                onAfterTap: onItemSelected),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildSubnavItem(IconData icon, String label, {bool compact = false}) {
+  Widget _buildSubnavItem(IconData icon, String label,
+      {bool compact = false, VoidCallback? onAfterTap}) {
     final isSelected = _selectedSubnav == label ||
         (label == 'Live Classroom' && _selectedSubnav == 'Conduct Class');
 
     return InkWell(
       onTap: () {
+        onAfterTap?.call();
         if (label == 'Live Classroom') {
           setState(() {
             _classroomStageMode = StageMode.teacherPresentation;
@@ -2740,7 +3387,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                 onChanged: (v) => ref
                                     .read(liveClassManagementProvider.notifier)
                                     .setJoinOptionCamera(v),
-                                activeThumbColor: const Color(0xFF10B981),
+                                activeThumbColor: Colors.white,
+                                activeTrackColor: const Color(0xFF10B981),
                               ),
                             ],
                           ),
@@ -2763,7 +3411,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                 onChanged: (v) => ref
                                     .read(liveClassManagementProvider.notifier)
                                     .setJoinOptionMic(v),
-                                activeThumbColor: const Color(0xFF10B981),
+                                activeThumbColor: Colors.white,
+                                activeTrackColor: const Color(0xFF10B981),
                               ),
                             ],
                           ),
@@ -3124,16 +3773,23 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     final activeSess = state.conductSessionData?.activeSession ??
         state.joinDashboard?.activeSession;
     final availableSessions = state.myClassesList;
-    final selectedId = _settingSelectedSessionId ??
+    final rawSelected = _settingSelectedSessionId ??
         activeSess?.id ??
         availableSessions.firstOrNull?.id ??
-        'sess-active';
+        '';
+    final selectedId = rawSelected;
     final targetItem =
         availableSessions.where((s) => s.id == selectedId).firstOrNull;
+    final isCompact = constraints.maxWidth < 640;
 
-    if (_loadedSessionIdForSettings != selectedId && !_isLoadingSettings) {
+    if (selectedId.isNotEmpty &&
+        _isValidUuid(selectedId) &&
+        _loadedSessionIdForSettings != selectedId &&
+        !_isLoadingSettings) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _loadedSessionIdForSettings != selectedId) {
+        if (mounted &&
+            _loadedSessionIdForSettings != selectedId &&
+            !_isLoadingSettings) {
           _fetchAndApplySessionSettings(selectedId);
         }
       });
@@ -3165,49 +3821,68 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_isLoadingSettings) ...[
-                const ClipRRect(
-                  borderRadius: BorderRadius.all(Radius.circular(2)),
-                  child: LinearProgressIndicator(minHeight: 2),
-                ),
-                const SizedBox(height: 12),
-              ],
-              // Target Session Selector Card
-              Row(
+              // Fixed-height loading bar slot so toggling never shifts height (0px shake)
+              SizedBox(
+                height: 3,
+                child: _isLoadingSettings
+                    ? const ClipRRect(
+                        borderRadius: BorderRadius.all(Radius.circular(2)),
+                        child: LinearProgressIndicator(minHeight: 3),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              const SizedBox(height: 8),
+              // Target Session Selector Card (Responsive Wrap)
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: LiveClassTheme.primaryWithOpacity(context, 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(Icons.school_rounded,
-                        color: LiveClassTheme.primary(context), size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Target Live Class Session',
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: textPrimary),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color:
+                              LiveClassTheme.primaryWithOpacity(context, 0.12),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        Text(
-                          targetItem != null
-                              ? '${targetItem.classSection} : ${targetItem.subjectName} (${targetItem.scheduledTimeStr})'
-                              : (activeSess != null
-                                  ? '${activeSess.className} - ${activeSess.sectionName} : ${activeSess.subject}'
-                                  : 'Class 10 - A : Mathematics'),
-                          style: TextStyle(fontSize: 11, color: textSecondary),
+                        child: Icon(Icons.school_rounded,
+                            color: LiveClassTheme.primary(context), size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: isCompact ? constraints.maxWidth - 110 : 380,
                         ),
-                      ],
-                    ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Target Live Class Session',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: textPrimary),
+                            ),
+                            Text(
+                              targetItem != null
+                                  ? '${targetItem.classSection} : ${targetItem.subjectName} (${targetItem.scheduledTimeStr})'
+                                  : (activeSess != null
+                                      ? '${activeSess.className} - ${activeSess.sectionName} : ${activeSess.subject}'
+                                      : 'Default Session Policy'),
+                              style:
+                                  TextStyle(fontSize: 11, color: textSecondary),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  if (availableSessions.isNotEmpty) ...[
+                  if (availableSessions.isNotEmpty)
                     Builder(
                       builder: (context) {
                         final distinctSessions = <String, MyClassItem>{};
@@ -3219,32 +3894,40 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                 ? selectedId
                                 : distinctSessions.keys.first;
 
-                        return DropdownButtonHideUnderline(
-                          child: AppSearchableDropdown<String>.fromMenuItems(
-                            value: effectiveSelectedId,
-                            dropdownColor: cardBg,
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: LiveClassTheme.primary(context)),
-                            items: distinctSessions.values.map((s) {
-                              return DropdownMenuItem<String>(
-                                value: s.id,
-                                child: Text(
-                                    '${s.classSection} - ${s.subjectName}'),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _settingSelectedSessionId = val);
-                                _fetchAndApplySessionSettings(val);
-                              }
-                            },
+                        return ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isCompact ? double.infinity : 260,
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: AppSearchableDropdown<String>.fromMenuItems(
+                              key: ValueKey('cls-settings-$effectiveSelectedId'),
+                              value: effectiveSelectedId,
+                              dropdownColor: cardBg,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: LiveClassTheme.primary(context)),
+                              items: distinctSessions.values.map((s) {
+                                return DropdownMenuItem<String>(
+                                  value: s.id,
+                                  child: Text(
+                                    '${s.classSection} - ${s.subjectName}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(
+                                      () => _settingSelectedSessionId = val);
+                                  _fetchAndApplySessionSettings(val);
+                                }
+                              },
+                            ),
                           ),
                         );
                       },
                     ),
-                  ],
                 ],
               ),
               const SizedBox(height: 16),
@@ -3322,127 +4005,139 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               Divider(height: 1, color: cardDivider),
               const SizedBox(height: 16),
 
-              // Section 3: Room Capacity & Save Actions
-              Row(
+              // Section 3: Room Capacity & Save Actions (Responsive Wrap)
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        const Icon(Icons.group_outlined,
-                            size: 16, color: Color(0xFF64748B)),
-                        const SizedBox(width: 8),
-                        Text('Max Student Capacity:',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: textPrimary)),
-                        const SizedBox(width: 10),
-                        DropdownButtonHideUnderline(
-                          child: AppSearchableDropdown<int>.fromMenuItems(
-                            value: _settingMaxCapacity,
-                            dropdownColor: cardBg,
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: textPrimary),
-                            items: (<int>{30, 45, 60, 100, _settingMaxCapacity}
-                                    .toList()
-                                  ..sort())
-                                .map((c) => DropdownMenuItem(
-                                    value: c, child: Text('$c Students')))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null)
-                                setState(() => _settingMaxCapacity = v);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _settingAllowMic = true;
-                        _settingAllowCam = true;
-                        _settingAllowScreenShare = false;
-                        _settingAllowChat = true;
-                        _settingAllowReactions = true;
-                        _settingWaitingRoom = false;
-                        _settingAutoRecord = true;
-                        _settingMaxCapacity = 45;
-                      });
-                    },
-                    child: const Text('Reset Defaults',
-                        style:
-                            TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: LiveClassTheme.primary(context),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    icon: _isSavingSettings
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.check_circle_outline_rounded,
-                            size: 16),
-                    label: Text(
-                      _isSavingSettings
-                          ? 'Applying...'
-                          : 'Save & Apply Settings',
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                    onPressed: _isSavingSettings
-                        ? null
-                        : () async {
-                            setState(() => _isSavingSettings = true);
-                            try {
-                              final success = await ref
-                                  .read(liveClassManagementProvider.notifier)
-                                  .updateSessionSettings(
-                                selectedId,
-                                {
-                                  'allow_student_mic': _settingAllowMic,
-                                  'allow_student_cam': _settingAllowCam,
-                                  'allow_student_share':
-                                      _settingAllowScreenShare,
-                                  'allow_chat': _settingAllowChat,
-                                  'allow_reactions': _settingAllowReactions,
-                                  'waiting_room_enabled': _settingWaitingRoom,
-                                  'recording_enabled': _settingAutoRecord,
-                                  'max_participants': _settingMaxCapacity,
-                                },
-                              );
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      success
-                                          ? 'Class session settings updated & synchronized successfully!'
-                                          : 'Failed to update session settings. Please check permissions.',
-                                    ),
-                                    backgroundColor: success
-                                        ? const Color(0xFF10B981)
-                                        : Colors.redAccent,
-                                  ),
-                                );
-                              }
-                            } finally {
-                              if (mounted)
-                                setState(() => _isSavingSettings = false);
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.group_outlined,
+                          size: 16, color: Color(0xFF64748B)),
+                      const SizedBox(width: 8),
+                      Text('Max Student Capacity:',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: textPrimary)),
+                      const SizedBox(width: 10),
+                      DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<int>.fromMenuItems(
+                          value: _settingMaxCapacity,
+                          dropdownColor: cardBg,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: textPrimary),
+                          items: (<int>{30, 45, 60, 100, _settingMaxCapacity}
+                                  .toList()
+                                ..sort())
+                              .map((c) => DropdownMenuItem(
+                                  value: c, child: Text('$c Students')))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _settingMaxCapacity = v);
                             }
                           },
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _settingAllowMic = true;
+                            _settingAllowCam = true;
+                            _settingAllowScreenShare = false;
+                            _settingAllowChat = true;
+                            _settingAllowReactions = true;
+                            _settingWaitingRoom = false;
+                            _settingAutoRecord = true;
+                            _settingMaxCapacity = 45;
+                          });
+                        },
+                        child: const Text('Reset Defaults',
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF64748B))),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: LiveClassTheme.primary(context),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: _isSavingSettings
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.check_circle_outline_rounded,
+                                size: 16),
+                        label: Text(
+                          _isSavingSettings
+                              ? 'Applying...'
+                              : 'Save & Apply Settings',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                        onPressed: (_isSavingSettings || !_isValidUuid(selectedId))
+                            ? null
+                            : () async {
+                                setState(() => _isSavingSettings = true);
+                                try {
+                                  final success = await ref
+                                      .read(
+                                          liveClassManagementProvider.notifier)
+                                      .updateSessionSettings(
+                                    selectedId,
+                                    {
+                                      'allow_student_mic': _settingAllowMic,
+                                      'allow_student_cam': _settingAllowCam,
+                                      'allow_student_share':
+                                          _settingAllowScreenShare,
+                                      'allow_chat': _settingAllowChat,
+                                      'allow_reactions': _settingAllowReactions,
+                                      'waiting_room_enabled':
+                                          _settingWaitingRoom,
+                                      'recording_enabled': _settingAutoRecord,
+                                      'max_participants': _settingMaxCapacity,
+                                    },
+                                  );
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          success
+                                              ? 'Class session settings updated & synchronized successfully!'
+                                              : 'Failed to update session settings. Please check permissions.',
+                                        ),
+                                        backgroundColor: success
+                                            ? const Color(0xFF10B981)
+                                            : Colors.redAccent,
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _isSavingSettings = false);
+                                  }
+                                }
+                              },
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -3740,7 +4435,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             child: Switch(
               value: value,
               onChanged: onChanged,
-              activeThumbColor: const Color(0xFF10B981),
+              activeThumbColor: Colors.white,
+              activeTrackColor: const Color(0xFF10B981),
             ),
           ),
         ],
@@ -3967,214 +4663,321 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               child: Text('No recent codes saved yet.',
                   style: TextStyle(fontSize: 12, color: textSecondary)),
             )
-          else ...[
-            // Header Row
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: headerRowBg,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 28), // star
-                  Expanded(
-                      flex: 2,
-                      child: Text('Meeting Code',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  Expanded(
-                      flex: 3,
-                      child: Text('Class / Subject',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  Expanded(
-                      flex: 2,
-                      child: Text('Teacher',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  Expanded(
-                      flex: 2,
-                      child: Text('Last Joined',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  SizedBox(
-                      width: 112,
-                      child: Text('Action',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary),
-                          textAlign: TextAlign.center)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            // Data Rows
-            for (final item in state.recentCodes)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Row(
-                  children: [
-                    // Star button
-                    SizedBox(
-                      width: 28,
-                      child: InkWell(
-                        onTap: () {
-                          ref
-                              .read(liveClassManagementProvider.notifier)
-                              .toggleStarMeetingCode(
-                                  item.meetingCode, !item.isStarred);
-                        },
-                        child: Icon(
-                          item.isStarred
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          size: 18,
-                          color: item.isStarred
-                              ? const Color(0xFFF59E0B)
-                              : textSecondary,
-                        ),
-                      ),
-                    ),
-                    // Meeting Code
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        item.meetingCode,
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: textPrimary),
-                      ),
-                    ),
-                    // Class / Subject
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        item.classSubject,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFFCBD5E1)
-                                : const Color(0xFF334155)),
-                      ),
-                    ),
-                    // Teacher
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        item.teacherName,
-                        style: TextStyle(fontSize: 12, color: textSecondary),
-                      ),
-                    ),
-                    // Last Joined
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        item.lastJoinedStr,
-                        style: TextStyle(fontSize: 11, color: textSecondary),
-                      ),
-                    ),
-                    // Action Buttons (Join + More options)
-                    SizedBox(
-                      width: 112,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              _joinCodeCtrl.text = item.meetingCode;
-                              _handleJoinViaCode(item.meetingCode);
-                            },
-                            icon:
-                                const Icon(Icons.play_arrow_rounded, size: 14),
-                            label: const Text('Join',
-                                style: TextStyle(
-                                    fontSize: 11, fontWeight: FontWeight.w600)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor:
-                                  Theme.of(context).colorScheme.primary,
-                              side: const BorderSide(color: Color(0xFFBFDBFE)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6)),
-                            ),
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 680;
+                if (isCompact) {
+                  return Column(
+                    children: [
+                      for (final item in state.recentCodes)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: headerRowBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: cardBorder),
                           ),
-                          const SizedBox(width: 4),
-                          PopupMenuButton<String>(
-                            icon: Icon(Icons.more_vert,
-                                size: 16, color: textSecondary),
-                            padding: EdgeInsets.zero,
-                            onSelected: (val) {
-                              if (val == 'copy') {
-                                Clipboard.setData(
-                                    ClipboardData(text: item.meetingCode));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(
-                                          'Code ${item.meetingCode} copied to clipboard')),
-                                );
-                              } else if (val == 'toggle_star') {
-                                ref
-                                    .read(liveClassManagementProvider.notifier)
-                                    .toggleStarMeetingCode(
-                                        item.meetingCode, !item.isStarred);
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              const PopupMenuItem(
-                                value: 'copy',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.copy_rounded,
-                                        size: 14, color: Color(0xFF475569)),
-                                    SizedBox(width: 8),
-                                    Text('Copy Code',
-                                        style: TextStyle(fontSize: 12)),
-                                  ],
-                                ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  InkWell(
+                                    onTap: () {
+                                      ref
+                                          .read(liveClassManagementProvider
+                                              .notifier)
+                                          .toggleStarMeetingCode(
+                                              item.meetingCode,
+                                              !item.isStarred);
+                                    },
+                                    child: Icon(
+                                      item.isStarred
+                                          ? Icons.star_rounded
+                                          : Icons.star_outline_rounded,
+                                      size: 18,
+                                      color: item.isStarred
+                                          ? const Color(0xFFF59E0B)
+                                          : textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      item.meetingCode,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: textPrimary,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      _joinCodeCtrl.text = item.meetingCode;
+                                      _handleJoinViaCode(item.meetingCode);
+                                    },
+                                    icon: const Icon(Icons.play_arrow_rounded,
+                                        size: 14),
+                                    label: const Text('Join',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ],
                               ),
-                              PopupMenuItem(
-                                value: 'toggle_star',
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                        item.isStarred
-                                            ? Icons.star_border_rounded
-                                            : Icons.star_rounded,
-                                        size: 14,
-                                        color: const Color(0xFFF59E0B)),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                        item.isStarred
-                                            ? 'Unstar Code'
-                                            : 'Star Code',
-                                        style: const TextStyle(fontSize: 12)),
-                                  ],
-                                ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${item.classSubject} · ${item.teacherName}',
+                                style: TextStyle(
+                                    fontSize: 12, color: textPrimary),
+                              ),
+                              Text(
+                                'Last joined: ${item.lastJoinedStr}',
+                                style: TextStyle(
+                                    fontSize: 11, color: textSecondary),
                               ),
                             ],
                           ),
+                        ),
+                    ],
+                  );
+                }
+
+                return Column(
+                  children: [
+                    // Header Row
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: headerRowBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 28), // star
+                          Expanded(
+                              flex: 2,
+                              child: Text('Meeting Code',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          Expanded(
+                              flex: 3,
+                              child: Text('Class / Subject',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          Expanded(
+                              flex: 2,
+                              child: Text('Teacher',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          Expanded(
+                              flex: 2,
+                              child: Text('Last Joined',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          SizedBox(
+                              width: 124,
+                              child: Text('Action',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary),
+                                  textAlign: TextAlign.center)),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    // Data Rows
+                    for (final item in state.recentCodes)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        child: Row(
+                          children: [
+                            // Star button
+                            SizedBox(
+                              width: 28,
+                              child: InkWell(
+                                onTap: () {
+                                  ref
+                                      .read(liveClassManagementProvider
+                                          .notifier)
+                                      .toggleStarMeetingCode(
+                                          item.meetingCode, !item.isStarred);
+                                },
+                                child: Icon(
+                                  item.isStarred
+                                      ? Icons.star_rounded
+                                      : Icons.star_outline_rounded,
+                                  size: 18,
+                                  color: item.isStarred
+                                      ? const Color(0xFFF59E0B)
+                                      : textSecondary,
+                                ),
+                              ),
+                            ),
+                            // Meeting Code
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                item.meetingCode,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: textPrimary),
+                              ),
+                            ),
+                            // Class / Subject
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                item.classSubject,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF334155)),
+                              ),
+                            ),
+                            // Teacher
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                item.teacherName,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12, color: textSecondary),
+                              ),
+                            ),
+                            // Last Joined
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                item.lastJoinedStr,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11, color: textSecondary),
+                              ),
+                            ),
+                            // Action Buttons (Join + More options)
+                            SizedBox(
+                              width: 124,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      _joinCodeCtrl.text = item.meetingCode;
+                                      _handleJoinViaCode(item.meetingCode);
+                                    },
+                                    icon: const Icon(Icons.play_arrow_rounded,
+                                        size: 14),
+                                    label: const Text('Join',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600)),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      side: const BorderSide(
+                                          color: Color(0xFFBFDBFE)),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  PopupMenuButton<String>(
+                                    icon: Icon(Icons.more_vert,
+                                        size: 16, color: textSecondary),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                    onSelected: (val) {
+                                      if (val == 'copy') {
+                                        Clipboard.setData(ClipboardData(
+                                            text: item.meetingCode));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                              content: Text(
+                                                  'Code ${item.meetingCode} copied to clipboard')),
+                                        );
+                                      } else if (val == 'toggle_star') {
+                                        ref
+                                            .read(liveClassManagementProvider
+                                                .notifier)
+                                            .toggleStarMeetingCode(
+                                                item.meetingCode,
+                                                !item.isStarred);
+                                      }
+                                    },
+                                    itemBuilder: (ctx) => [
+                                      const PopupMenuItem(
+                                        value: 'copy',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.copy_rounded,
+                                                size: 14,
+                                                color: Color(0xFF475569)),
+                                            SizedBox(width: 8),
+                                            Text('Copy Code',
+                                                style: TextStyle(fontSize: 12)),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'toggle_star',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                                item.isStarred
+                                                    ? Icons.star_border_rounded
+                                                    : Icons.star_rounded,
+                                                size: 14,
+                                                color: const Color(0xFFF59E0B)),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                                item.isStarred
+                                                    ? 'Unstar Code'
+                                                    : 'Star Code',
+                                                style: const TextStyle(
+                                                    fontSize: 12)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
-                ),
-              ),
-          ],
+                );
+              },
+            ),
         ],
       ),
     );
@@ -4630,36 +5433,38 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.calendar_month_outlined,
-                      size: 16, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Upcoming Guest Sessions (Invited)',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: textPrimary),
-                  ),
-                ],
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_month_outlined,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Upcoming Guest Sessions (Invited)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: textPrimary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: () {
                   ref
                       .read(liveClassManagementProvider.notifier)
                       .loadGuestJoinData();
                 },
-                child: Row(
-                  children: [
-                    Text(
-                      'View All →',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary),
-                    ),
-                  ],
+                child: Text(
+                  'Refresh →',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -4672,198 +5477,297 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               child: Text('No upcoming guest sessions scheduled.',
                   style: TextStyle(fontSize: 12, color: textSecondary)),
             )
-          else ...[
-            // Header Row
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: headerRowBg,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                      flex: 3,
-                      child: Text('Class / Subject',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  Expanded(
-                      flex: 4,
-                      child: Text('Topic',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  Expanded(
-                      flex: 3,
-                      child: Text('Date & Time',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  Expanded(
-                      flex: 2,
-                      child: Text('Host',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary))),
-                  SizedBox(
-                      width: 112,
-                      child: Text('Action',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textSecondary),
-                          textAlign: TextAlign.center)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            // Rows
-            for (final session in state.upcomingGuestSessions)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Row(
-                  children: [
-                    // Class / Subject
-                    Expanded(
-                      flex: 3,
-                      child: Row(
-                        children: [
-                          Icon(Icons.calendar_today_outlined,
-                              size: 14,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              session.classSubject,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: textPrimary),
-                            ),
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 680;
+                if (isCompact) {
+                  return Column(
+                    children: [
+                      for (final session in state.upcomingGuestSessions)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: headerRowBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: cardBorder),
                           ),
-                        ],
-                      ),
-                    ),
-                    // Topic
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        session.topic,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFFCBD5E1)
-                                : const Color(0xFF334155)),
-                      ),
-                    ),
-                    // Date & Time
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(session.scheduledDateStr,
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: textPrimary)),
-                          Text(session.scheduledTimeStr,
-                              style: TextStyle(
-                                  fontSize: 10, color: textSecondary)),
-                        ],
-                      ),
-                    ),
-                    // Host
-                    Expanded(
-                      flex: 2,
-                      child: Row(
-                        children: [
-                          Icon(Icons.person_pin_outlined,
-                              size: 14, color: textSecondary),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              session.hostName,
-                              style:
-                                  TextStyle(fontSize: 12, color: textSecondary),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Action
-                    SizedBox(
-                      width: 80,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              _guestCodeCtrl.text = session.roomCode;
-                              _handleGuestJoinSubmit();
-                            },
-                            icon:
-                                const Icon(Icons.play_arrow_rounded, size: 14),
-                            label: const Text('Join',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.calendar_today_outlined,
+                                      size: 14,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      session.classSubject,
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: textPrimary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      _guestCodeCtrl.text = session.roomCode;
+                                      _handleGuestJoinSubmit();
+                                    },
+                                    icon: const Icon(Icons.play_arrow_rounded,
+                                        size: 14),
+                                    label: const Text('Join',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                session.topic,
                                 style: TextStyle(
-                                    fontSize: 11, fontWeight: FontWeight.w600)),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor:
-                                  Theme.of(context).colorScheme.primary,
-                              side: const BorderSide(color: Color(0xFFBFDBFE)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6)),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          PopupMenuButton<String>(
-                            icon: Icon(Icons.more_vert,
-                                size: 16, color: textSecondary),
-                            padding: EdgeInsets.zero,
-                            onSelected: (val) {
-                              if (val == 'copy_code') {
-                                Clipboard.setData(
-                                    ClipboardData(text: session.roomCode));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(
-                                          'Room code ${session.roomCode} copied')),
-                                );
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              PopupMenuItem(
-                                value: 'copy_code',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.copy_rounded,
-                                        size: 14, color: textSecondary),
-                                    const SizedBox(width: 8),
-                                    const Text('Copy Code',
-                                        style: TextStyle(fontSize: 12)),
-                                  ],
-                                ),
+                                    fontSize: 12, color: textPrimary),
+                              ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                children: [
+                                  Text(
+                                    '${session.scheduledDateStr} · ${session.scheduledTimeStr}',
+                                    style: TextStyle(
+                                        fontSize: 11, color: textSecondary),
+                                  ),
+                                  Text(
+                                    'Host: ${session.hostName}',
+                                    style: TextStyle(
+                                        fontSize: 11, color: textSecondary),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
+                        ),
+                    ],
+                  );
+                }
+
+                return Column(
+                  children: [
+                    // Header Row
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: headerRowBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                              flex: 3,
+                              child: Text('Class / Subject',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          Expanded(
+                              flex: 4,
+                              child: Text('Topic',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          Expanded(
+                              flex: 3,
+                              child: Text('Date & Time',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          Expanded(
+                              flex: 2,
+                              child: Text('Host',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary))),
+                          SizedBox(
+                              width: 124,
+                              child: Text('Action',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textSecondary),
+                                  textAlign: TextAlign.center)),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    // Rows
+                    for (final session in state.upcomingGuestSessions)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        child: Row(
+                          children: [
+                            // Class / Subject
+                            Expanded(
+                              flex: 3,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.calendar_today_outlined,
+                                      size: 14,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      session.classSubject,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: textPrimary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Topic
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                session.topic,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF334155)),
+                              ),
+                            ),
+                            // Date & Time
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(session.scheduledDateStr,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: textPrimary)),
+                                  Text(session.scheduledTimeStr,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 10, color: textSecondary)),
+                                ],
+                              ),
+                            ),
+                            // Host
+                            Expanded(
+                              flex: 2,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.person_pin_outlined,
+                                      size: 14, color: textSecondary),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      session.hostName,
+                                      style: TextStyle(
+                                          fontSize: 12, color: textSecondary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Action (matches header width: 124px — zero overflow!)
+                            SizedBox(
+                              width: 124,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: () {
+                                      _guestCodeCtrl.text = session.roomCode;
+                                      _handleGuestJoinSubmit();
+                                    },
+                                    icon: const Icon(Icons.play_arrow_rounded,
+                                        size: 14),
+                                    label: const Text('Join',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600)),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor:
+                                          Theme.of(context).colorScheme.primary,
+                                      side: const BorderSide(
+                                          color: Color(0xFFBFDBFE)),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(6)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  PopupMenuButton<String>(
+                                    icon: Icon(Icons.more_vert,
+                                        size: 16, color: textSecondary),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                                    onSelected: (val) {
+                                      if (val == 'copy_code') {
+                                        Clipboard.setData(ClipboardData(
+                                            text: session.roomCode));
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                              content: Text(
+                                                  'Room code ${session.roomCode} copied')),
+                                        );
+                                      }
+                                    },
+                                    itemBuilder: (ctx) => [
+                                      PopupMenuItem(
+                                        value: 'copy_code',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.copy_rounded,
+                                                size: 14, color: textSecondary),
+                                            const SizedBox(width: 8),
+                                            const Text('Copy Code',
+                                                style: TextStyle(fontSize: 12)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
-                ),
-              ),
-          ],
+                );
+              },
+            ),
         ],
       ),
     );
@@ -5225,6 +6129,17 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                           fontWeight: FontWeight.bold,
                           color: textPrimary),
                     ),
+                    if (_fullscreenSection == null) ...[
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Expand My Classes Full Screen',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            setState(() => _fullscreenSection = 'my_classes'),
+                        icon: Icon(Icons.fullscreen_rounded,
+                            size: 18, color: textSecondary),
+                      ),
+                    ],
                   ],
                 ),
                 Wrap(
@@ -7604,15 +8519,24 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   }
 
   Widget _buildCurrentClassInfoCard(ActiveLiveSession? session) {
-    final subject = session?.subject ?? 'Mathematics';
+    final subject =
+        session != null && session.subject.isNotEmpty ? session.subject : '—';
     final classSection = session != null
-        ? '${session.className} - ${session.sectionName}'
-        : 'Class 10 - A';
-    final dateStr = session?.dateStr ?? '';
-    final timeStr = session?.timeStr ?? '08:00 AM - 08:45 AM (45 min)';
+        ? [session.className, session.sectionName]
+                .where((s) => s.trim().isNotEmpty)
+                .join(' - ')
+                .isNotEmpty
+            ? [session.className, session.sectionName]
+                .where((s) => s.trim().isNotEmpty)
+                .join(' - ')
+            : (session.classSection.isNotEmpty ? session.classSection : '—')
+        : 'No Active Class';
+    final dateStr = session?.dateStr.isNotEmpty == true ? session!.dateStr : '—';
+    final timeStr = session?.timeStr.isNotEmpty == true ? session!.timeStr : '—';
     final meetLink =
-        session?.meetingLink ?? 'https://meet.edushamiit.com/cls/10A-math';
-    final classCode = session?.roomCode ?? '10A-MATH';
+        session?.meetingLink.isNotEmpty == true ? session!.meetingLink : '—';
+    final classCode =
+        session?.roomCode.isNotEmpty == true ? session!.roomCode : '—';
 
     return Container(
       padding: const EdgeInsets.all(16),

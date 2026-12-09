@@ -23,6 +23,10 @@ class MaintenanceState {
   final int pageSize;
   final String? sortBy;
   final String sortOrder;
+  final String planSortBy;
+  final bool planSortAsc;
+  final String vendorSortBy;
+  final bool vendorSortAsc;
   final MaintenanceRequestItem? inspectedRequest;
 
   const MaintenanceState({
@@ -46,6 +50,10 @@ class MaintenanceState {
     this.pageSize = 10,
     this.sortBy,
     this.sortOrder = 'asc',
+    this.planSortBy = 'created_at',
+    this.planSortAsc = false,
+    this.vendorSortBy = 'vendor_name',
+    this.vendorSortAsc = true,
     this.inspectedRequest,
   });
 
@@ -71,6 +79,10 @@ class MaintenanceState {
     int? pageSize,
     String? sortBy,
     String? sortOrder,
+    String? planSortBy,
+    bool? planSortAsc,
+    String? vendorSortBy,
+    bool? vendorSortAsc,
     MaintenanceRequestItem? Function()? inspectedRequest,
   }) {
     return MaintenanceState(
@@ -94,6 +106,10 @@ class MaintenanceState {
       pageSize: pageSize ?? this.pageSize,
       sortBy: sortBy ?? this.sortBy,
       sortOrder: sortOrder ?? this.sortOrder,
+      planSortBy: planSortBy ?? this.planSortBy,
+      planSortAsc: planSortAsc ?? this.planSortAsc,
+      vendorSortBy: vendorSortBy ?? this.vendorSortBy,
+      vendorSortAsc: vendorSortAsc ?? this.vendorSortAsc,
       inspectedRequest: inspectedRequest != null ? inspectedRequest() : this.inspectedRequest,
     );
   }
@@ -163,13 +179,31 @@ class MaintenanceNotifier extends StateNotifier<MaintenanceState> {
   }
 
   Future<void> loadPlans() async {
-    final plans = await _api.getPlans();
+    final plans = await _api.getPlans(
+      sortBy: state.planSortBy,
+      sortAsc: state.planSortAsc,
+    );
     state = state.copyWith(plans: plans);
   }
 
+  void togglePlanSort(String columnKey) {
+    final asc = state.planSortBy == columnKey ? !state.planSortAsc : true;
+    state = state.copyWith(planSortBy: columnKey, planSortAsc: asc);
+    loadPlans();
+  }
+
   Future<void> loadVendors() async {
-    final vendors = await _api.getVendors();
+    final vendors = await _api.getVendors(
+      sortBy: state.vendorSortBy,
+      sortAsc: state.vendorSortAsc,
+    );
     state = state.copyWith(vendors: vendors);
+  }
+
+  void toggleVendorSort(String columnKey) {
+    final asc = state.vendorSortBy == columnKey ? !state.vendorSortAsc : true;
+    state = state.copyWith(vendorSortBy: columnKey, vendorSortAsc: asc);
+    loadVendors();
   }
 
   void setActiveView(String view) {

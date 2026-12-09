@@ -42,14 +42,18 @@ async def list_support_sessions(
     school_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     mine_only: bool = Query(False),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     actor: dict = Depends(require_platform_permission("platform.support.read")),
 ):
     if school_id:
         enforce_platform_school_scope(actor, school_id)
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_support_sessions",
-        "%s::UUID, %s, %s::UUID",
-        (school_id, status, actor["id"] if mine_only else None),
+        "%s::UUID, %s, %s::UUID, %s, %s",
+        (school_id, status, actor["id"] if mine_only else None, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"sessions": [], "permission_definitions": []}}
 

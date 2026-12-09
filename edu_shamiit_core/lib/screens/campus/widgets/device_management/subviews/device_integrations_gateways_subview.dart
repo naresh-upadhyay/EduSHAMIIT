@@ -84,6 +84,7 @@ class _DeviceIntegrationsGatewaysSubviewState
   List<String> _availableStatuses = ['All Status', 'Online', 'Offline'];
 
   // Sorting State
+  bool _usingSeedGateways = true;
   int _sortColumnIndex = 1; // 0 is checkbox, 1 is Gateway Name
   bool _sortAscending = true;
   String _sortColumn = 'gateway_name';
@@ -131,43 +132,45 @@ class _DeviceIntegrationsGatewaysSubviewState
       return true;
     }).toList();
 
-    list.sort((a, b) {
-      int cmp = 0;
-      switch (_sortColumn) {
-        case 'gateway_name':
-          cmp = a.gatewayName
-              .toLowerCase()
-              .compareTo(b.gatewayName.toLowerCase());
-          break;
-        case 'gateway_code':
-          cmp = a.gatewayCode
-              .toLowerCase()
-              .compareTo(b.gatewayCode.toLowerCase());
-          break;
-        case 'location_path':
-          cmp = a.locationPath
-              .toLowerCase()
-              .compareTo(b.locationPath.toLowerCase());
-          break;
-        case 'protocols':
-          cmp = a.protocols.toLowerCase().compareTo(b.protocols.toLowerCase());
-          break;
-        case 'status':
-          cmp = a.status.toLowerCase().compareTo(b.status.toLowerCase());
-          break;
-        case 'connected_devices_count':
-          cmp = a.connectedDevicesCount.compareTo(b.connectedDevicesCount);
-          break;
-        case 'last_heartbeat':
-          cmp = a.lastHeartbeat.compareTo(b.lastHeartbeat);
-          break;
-        default:
-          cmp = a.gatewayName
-              .toLowerCase()
-              .compareTo(b.gatewayName.toLowerCase());
-      }
-      return _sortAscending ? cmp : -cmp;
-    });
+    if (_usingSeedGateways) {
+      list.sort((a, b) {
+        int cmp = 0;
+        switch (_sortColumn) {
+          case 'gateway_name':
+            cmp = a.gatewayName
+                .toLowerCase()
+                .compareTo(b.gatewayName.toLowerCase());
+            break;
+          case 'gateway_code':
+            cmp = a.gatewayCode
+                .toLowerCase()
+                .compareTo(b.gatewayCode.toLowerCase());
+            break;
+          case 'location_path':
+            cmp = a.locationPath
+                .toLowerCase()
+                .compareTo(b.locationPath.toLowerCase());
+            break;
+          case 'protocols':
+            cmp = a.protocols.toLowerCase().compareTo(b.protocols.toLowerCase());
+            break;
+          case 'status':
+            cmp = a.status.toLowerCase().compareTo(b.status.toLowerCase());
+            break;
+          case 'connected_devices_count':
+            cmp = a.connectedDevicesCount.compareTo(b.connectedDevicesCount);
+            break;
+          case 'last_heartbeat':
+            cmp = a.lastHeartbeat.compareTo(b.lastHeartbeat);
+            break;
+          default:
+            cmp = a.gatewayName
+                .toLowerCase()
+                .compareTo(b.gatewayName.toLowerCase());
+        }
+        return _sortAscending ? cmp : -cmp;
+      });
+    }
 
     return list;
   }
@@ -188,7 +191,9 @@ class _DeviceIntegrationsGatewaysSubviewState
       _sortColumn = col;
       _sortAscending = asc;
       _sortColumnIndex = colIdx;
+      _currentPage = 1;
     });
+    _fetchGateways();
   }
 
   // Accordion Expand States
@@ -738,8 +743,12 @@ class _DeviceIntegrationsGatewaysSubviewState
 
   Future<void> _fetchGateways() async {
     try {
+      final sidParam = widget.schoolId != null && widget.schoolId!.isNotEmpty
+          ? '&school_id=${Uri.encodeComponent(widget.schoolId!)}'
+          : '';
       final res = await http
-          .get(Uri.parse('$_baseUrl/integrations-gateways/gateways'))
+          .get(Uri.parse(
+              '$_baseUrl/integrations-gateways/gateways?sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}&limit=100&offset=0$sidParam'))
           .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
@@ -748,6 +757,7 @@ class _DeviceIntegrationsGatewaysSubviewState
               .map((g) => CampusGatewayItem.fromJson(g))
               .toList();
           setState(() {
+            _usingSeedGateways = false;
             _gateways = list;
             if (_selectedGateway != null) {
               _selectedGateway = list.firstWhere(

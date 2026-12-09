@@ -646,7 +646,7 @@ async def _auto_publish_scheduled_exams(sb, school_id: str):
             .update({"status": "published"})\
             .eq("school_id", school_id)\
             .in_("status", ["scheduled", "ready"])\
-            .is_("release_time", "not.null")\
+            .not_is("release_time", "null")\
             .lte("release_time", now)\
             .aexecute()
             
@@ -656,7 +656,7 @@ async def _auto_publish_scheduled_exams(sb, school_id: str):
             .eq("school_id", school_id)\
             .in_("status", ["scheduled", "ready"])\
             .is_("release_time", "null")\
-            .is_("start_time", "not.null")\
+            .not_is("start_time", "null")\
             .lte("start_time", now)\
             .aexecute()
     except Exception as e:
@@ -997,7 +997,10 @@ async def student_self_pay_fees(
     payment_method = (body.get("payment_method") or "UPI").strip()
     tx_ref = (body.get("transaction_reference") or "").strip() or None
     remarks = (body.get("remarks") or "").strip() or None
-    submit_verif = bool(body.get("submit_for_verification", False))
+    submit_verif = bool(body.get("submit_for_verification", True))
+    if (user.get("role") or "").lower() == "student":
+        # Students cannot mark external payments settled without verification unless verified via gateway webhook/admin
+        submit_verif = True
 
     res = await call_sp(
         "fn_student_self_pay_fees",
@@ -1482,13 +1485,13 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
         live_location_payload = {
             "latitude": float(vehicle["current_lat"]),
             "longitude": float(vehicle["current_lng"]),
-            "recorded_at": vehicle.get("last_ping_at") or datetime.utcnow().isoformat(),
+            "recorded_at": vehicle.get("last_ping_at") or datetime.now(timezone.utc).isoformat(),
         }
     elif route and route.get("latitude") is not None and route.get("longitude") is not None:
         live_location_payload = {
             "latitude": float(route["latitude"]),
             "longitude": float(route["longitude"]),
-            "recorded_at": route.get("updated_at") or datetime.utcnow().isoformat(),
+            "recorded_at": route.get("updated_at") or datetime.now(timezone.utc).isoformat(),
         }
 
     return {
@@ -2835,7 +2838,7 @@ async def update_student_profile(request: dict, user=Depends(get_current_user), 
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided for update")
 
-    update_data["updated_at"] = datetime.utcnow().isoformat()
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
     await sb.table("profiles").update(update_data).eq("id", user["id"]).aexecute()
     return {"success": True, "message": "Profile updated successfully"}
@@ -2886,7 +2889,7 @@ async def upload_avatar(
         )
 
     # Build public URL with a cache-busting query parameter
-    timestamp = int(datetime.utcnow().timestamp())
+    timestamp = int(datetime.now(timezone.utc).timestamp())
     from app.middleware.auth import get_public_supabase_url
     public_url_base = get_public_supabase_url(supabase_url)
     public_url = f"{public_url_base}/storage/v1/object/public/{storage_path}?t={timestamp}"
@@ -2979,12 +2982,13 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
     if student_class:
         subjects_task = sb.table("subjects").select("*").eq("school_id", school_id).eq("class", student_class).aexecute()
     else:
-        # Dummy async function that returns a structure matching subjects_res
-        async def dummy_subjects():
-            class DummyRes:
-                data = []
-            return DummyRes()
-        subjects_task = dummy_subjects()
+        class _EmptyQueryResult:
+            data = []
+
+        async def _empty_subjects_result():
+            return _EmptyQueryResult()
+
+        subjects_task = _empty_subjects_result()
         
     subs_task = sb.table("exam_submissions").select(
         "score, exams(total_marks, results_published_at, subject_id, subject_name)"
@@ -3086,10 +3090,10 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
         
         teacher_name = c.get("profiles", {}).get("full_name") if c.get("profiles") else "Teacher"
         
-        # Default mock metrics from the mockup
-        score = "90%"
-        progress = 0.75
-        chapters_count = f"{subj.get('total_chapters', 30)} chapters"
+        # Default metrics derived strictly from verified DB state (no synthetic mock values)
+        score = "N/A"
+        progress = 0.0
+        chapters_count = f"{subj.get('total_chapters', 0)} chapters"
         
         # Calculate combined average score for subject (60% exams, 40% homeworks)
         has_exams = subj_name_lower in exam_stats and exam_stats[subj_name_lower]["max"] > 0
@@ -3162,94 +3166,6 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
             resources_text = db_resources_text if db_resources_text else ""
             if db_chapters_count and real_chapters_count == 0:
                 chapters_count = db_chapters_count
-        elif "math" in subj_name.lower():
-            score = "95%"
-            if real_chapters_count == 0:
-                progress = 0.78
-                chapters_count = "42 chapters"
-            syllabus_coverage = [
-                {"topic": "Algebra", "progress": 1.0, "status": "success"},
-                {"topic": "Trigonometry", "progress": 1.0, "status": "success"},
-                {"topic": "Coordinate Geometry", "progress": 0.9, "status": "success"},
-                {"topic": "Calculus", "progress": 0.6, "status": "warning"},
-                {"topic": "Probability", "progress": 0.4, "status": "error"},
-                {"topic": "Statistics", "progress": 0.3, "status": "error"},
-            ]
-            upcoming_topics = [
-                "Integration Applications",
-                "Probability Distributions",
-                "Statistics — Mean, Median, Mode"
-            ]
-            resources_text = "12 video lectures, 8 practice sets"
-        elif "phys" in subj_name.lower():
-            score = "89%"
-            if real_chapters_count == 0:
-                progress = 0.72
-                chapters_count = "38 chapters"
-            syllabus_coverage = [
-                {"topic": "Mechanics", "progress": 1.0, "status": "success"},
-                {"topic": "Thermodynamics", "progress": 1.0, "status": "success"},
-                {"topic": "Optics", "progress": 0.55, "status": "warning"},
-                {"topic": "Electrostatics", "progress": 0.4, "status": "warning"},
-                {"topic": "Magnetism", "progress": 0.2, "status": "error"},
-                {"topic": "Modern Physics", "progress": 0.1, "status": "error"},
-            ]
-            upcoming_topics = [
-                "Lens & Mirror Problems",
-                "Electric Fields",
-                "Magnetic Effects"
-            ]
-            resources_text = "10 video lectures, 6 practice sets"
-        elif "chem" in subj_name.lower():
-            score = "91%"
-            if real_chapters_count == 0:
-                progress = 0.80
-                chapters_count = "35 chapters"
-            syllabus_coverage = [
-                {"topic": "Organic Chemistry", "progress": 1.0, "status": "success"},
-                {"topic": "Periodic Table", "progress": 1.0, "status": "success"},
-                {"topic": "Chemical Bonding", "progress": 0.7, "status": "warning"},
-                {"topic": "Electrochemistry", "progress": 0.5, "status": "warning"},
-                {"topic": "Surface Chemistry", "progress": 0.3, "status": "error"},
-            ]
-            upcoming_topics = [
-                "Practical Lab Experiments",
-                "Transition Metals",
-                "Rate of Reaction"
-            ]
-            resources_text = "8 video lectures, 5 practice sets, 8/10 practicals"
-        elif "eng" in subj_name.lower():
-            score = "92%"
-            if real_chapters_count == 0:
-                progress = 0.85
-                chapters_count = "28 chapters"
-            syllabus_coverage = [
-                {"topic": "Prose — First Flight", "progress": 1.0, "status": "success"},
-                {"topic": "Poetry", "progress": 1.0, "status": "success"},
-                {"topic": "Footprints Without Feet", "progress": 0.75, "status": "success"},
-                {"topic": "Grammar", "progress": 0.8, "status": "success"},
-                {"topic": "Writing Skills", "progress": 0.6, "status": "warning"},
-            ]
-            upcoming_topics = [
-                "Essay Writing Strategies",
-                "Letter Writing Conventions",
-                "Reading Comprehension Practice"
-            ]
-            resources_text = "6 video lectures, 12 reading tasks, 4 essay drafts"
-        else:
-            # Fallback for other subjects
-            syllabus_coverage = [
-                {"topic": "Introduction & Basics", "progress": 1.0, "status": "success"},
-                {"topic": "Core Concepts", "progress": 0.8, "status": "success"},
-                {"topic": "Advanced Modules", "progress": 0.4, "status": "warning"},
-                {"topic": "Final Projects", "progress": 0.1, "status": "error"},
-            ]
-            upcoming_topics = [
-                "Review of Advanced Modules",
-                "Group Project Presentations",
-                "Final Exam Prep"
-            ]
-            resources_text = "6 video lectures, 4 quizzes"
 
         if combined_val is not None:
             score = f"{int(round(combined_val))}%"
@@ -3270,6 +3186,32 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
         })
         
     return {"success": True, "school_id": school_id, "data": {"courses": enhanced_courses}}
+
+
+@router.get("/courses/{course_id}")
+async def student_course_detail_alias(course_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+    res = await student_course_details(course_id, user=user, school_id=school_id)
+    course = dict((res.get("data") or {}).get("course") or {})
+    course["chapters"] = (res.get("data") or {}).get("chapters") or []
+    return {"success": True, "data": course}
+
+
+@router.post("/courses/{course_id}/start")
+async def student_start_course(course_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+    sb = get_supabase()
+    course_res = await sb.table("courses").select("id").eq("id", course_id).eq("school_id", school_id).maybe_single().aexecute()
+    if not course_res.data:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return {"success": True, "message": "Course started", "course_id": course_id}
+
+
+@router.get("/live-classes/recordings/{recording_id}")
+async def student_get_live_class_recording(recording_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+    sb = get_supabase()
+    rec = await sb.table("live_class_recordings").select("*").eq("id", recording_id).eq("school_id", school_id).maybe_single().aexecute()
+    if not rec.data:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    return {"success": True, "data": rec.data}
 
 
 @router.get("/courses/{course_id}/details")
@@ -4177,11 +4119,11 @@ async def get_library_recommendations(
     recommended_books = []
     google_api_key = os.getenv("GOOGLE_API_KEY")
     
-    if google_api_key and google_api_key != "AIza-placeholder-google-key":
+    if google_api_key and not google_api_key.startswith("AIza-placeholder"):
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
             llm = ChatGoogleGenerativeAI(
-                model=os.getenv("GEMINI_MODEL", "gemini-1.5-flash"),
+                model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite"),
                 temperature=0.4,
                 google_api_key=google_api_key
             )
@@ -4290,7 +4232,7 @@ async def cancel_acquisition_request(
     if req["student_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized to cancel this request")
         
-    if req["status"] != "pending":
+    if (req.get("status") or "").strip().lower() not in ("new", "pending"):
         raise HTTPException(status_code=400, detail=f"Cannot cancel request with status '{req['status']}'")
         
     # Update status to cancelled

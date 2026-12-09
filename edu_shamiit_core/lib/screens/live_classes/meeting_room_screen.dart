@@ -381,219 +381,286 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Standalone Top Security & Meeting Bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: const BoxDecoration(
-                color: Color(0xFF13182C),
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFF1F293D)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded,
-                        color: Colors.white, size: 20),
-                    tooltip: 'Exit meeting view',
-                    onPressed: () => _handleLeaveOrEnd(endClass: false),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.videocam_rounded,
-                        color: Color(0xFF60A5FA), size: 18),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                session.title,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981)
-                                    .withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                    color: const Color(0xFF10B981)
-                                        .withValues(alpha: 0.4)),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.verified_user_rounded,
-                                      size: 11, color: Color(0xFF34D399)),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'ORG VERIFIED',
-                                    style: TextStyle(
-                                      color: Color(0xFF34D399),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${session.classSection} • ${session.subject} • Host: ${session.teacherName}',
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 11.5,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+            // Standalone Top Security & Meeting Bar (Responsive across Mobile/Tablet/Desktop)
+            LayoutBuilder(
+              builder: (context, headerConstraints) {
+                final isCompactHeader = headerConstraints.maxWidth < 760;
+                return Container(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: isCompactHeader ? 8 : 16, vertical: 10),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF13182C),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFF1F293D)),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  // Unique URL Copy Pill
-                  InkWell(
-                    onTap: () {
-                      Clipboard.setData(ClipboardData(text: uniqueUrl));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          backgroundColor: Color(0xFF10B981),
-                          content: Text('Unique meeting URL copied to clipboard!'),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF334155)),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded,
+                            color: Colors.white, size: 20),
+                        tooltip: 'Exit meeting view',
+                        onPressed: () => _handleLeaveOrEnd(endClass: false),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.link_rounded,
-                              size: 14, color: Color(0xFF60A5FA)),
-                          const SizedBox(width: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 230),
-                            child: Text(
-                              uniqueUrl,
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.videocam_rounded,
+                            color: Color(0xFF60A5FA), size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    session.title,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: isCompactHeader ? 13.5 : 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: isCompactHeader ? 5 : 7,
+                                      vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color: const Color(0xFF10B981)
+                                            .withValues(alpha: 0.4)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.verified_user_rounded,
+                                          size: 11, color: Color(0xFF34D399)),
+                                      if (!isCompactHeader) ...[
+                                        const SizedBox(width: 4),
+                                        const Text(
+                                          'ORG VERIFIED',
+                                          style: TextStyle(
+                                            color: Color(0xFF34D399),
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${session.classSection} • ${session.subject} • ${session.teacherName}',
                               style: const TextStyle(
-                                color: Color(0xFFE2E8F0),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF94A3B8),
+                                fontSize: 11,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Icon(Icons.copy_rounded,
-                              size: 13, color: Color(0xFF94A3B8)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.share_rounded,
-                        color: Color(0xFF94A3B8), size: 19),
-                    tooltip: 'Share meeting invite',
-                    onPressed: () => ShareMeetingDialog.show(context, session),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      color: _showSidePanel
-                          ? const Color(0xFF60A5FA)
-                          : const Color(0xFF94A3B8),
-                      size: 19,
-                    ),
-                    tooltip: 'Toggle Chat / Participants / Q&A',
-                    onPressed: () {
-                      setState(() => _showSidePanel = !_showSidePanel);
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            // Main Stage + Optional Chat/Participants Drawer
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: LiveClassroomStage(
-                        session: session,
-                        participants: conductState.conductSessionData?.participants ?? const [],
-                        isFullscreen: _isFullscreen,
-                        onToggleFullscreen: () {
-                          setState(() => _isFullscreen = !_isFullscreen);
-                        },
-                        onOpenChat: () {
-                          setState(() {
-                            _sidePanelTab = 0;
-                            _showSidePanel = true;
-                          });
-                        },
-                        onOpenParticipants: () {
-                          setState(() {
-                            _sidePanelTab = 1;
-                            _showSidePanel = true;
-                          });
-                        },
-                        onOpenQA: () {
-                          setState(() {
-                            _sidePanelTab = 2;
-                            _showSidePanel = true;
-                          });
-                        },
-                        onLeaveClass: () => _handleLeaveOrEnd(endClass: false),
-                        onEndClass: _isHost
-                            ? () => _handleLeaveOrEnd(endClass: true)
-                            : () => _handleLeaveOrEnd(endClass: false),
-                      ),
-                    ),
-                  ),
-                  if (_showSidePanel)
-                    SizedBox(
-                      width: 340,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
-                        child: LiveClassChatPanel(
-                          key: _chatPanelKey,
-                          participants:
-                              conductState.conductSessionData?.participants,
-                          initialTabIndex: _sidePanelTab,
-                          onClose: () => setState(() => _showSidePanel = false),
+                          ],
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      if (!isCompactHeader)
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: uniqueUrl));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                backgroundColor: Color(0xFF10B981),
+                                content: Text(
+                                    'Unique meeting URL copied to clipboard!'),
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0F172A),
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0xFF334155)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.link_rounded,
+                                    size: 14, color: Color(0xFF60A5FA)),
+                                const SizedBox(width: 6),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 210),
+                                  child: Text(
+                                    uniqueUrl,
+                                    style: const TextStyle(
+                                      color: Color(0xFFE2E8F0),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(Icons.copy_rounded,
+                                    size: 13, color: Color(0xFF94A3B8)),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          icon: const Icon(Icons.link_rounded,
+                              color: Color(0xFF60A5FA), size: 19),
+                          tooltip: 'Copy meeting URL',
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: uniqueUrl));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                backgroundColor: Color(0xFF10B981),
+                                content: Text(
+                                    'Unique meeting URL copied to clipboard!'),
+                              ),
+                            );
+                          },
+                        ),
+                      IconButton(
+                        icon: const Icon(Icons.share_rounded,
+                            color: Color(0xFF94A3B8), size: 19),
+                        tooltip: 'Share meeting invite',
+                        onPressed: () =>
+                            ShareMeetingDialog.show(context, session),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          color: _showSidePanel
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF94A3B8),
+                          size: 19,
+                        ),
+                        tooltip: 'Toggle Chat / Participants / Q&A',
+                        onPressed: () {
+                          setState(() => _showSidePanel = !_showSidePanel);
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+
+            // Main Stage + Responsive Chat/Participants Drawer (Overlay on Mobile/Tablet, Docked on Desktop)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, bodyConstraints) {
+                  final useOverlayDrawer = bodyConstraints.maxWidth < 900;
+                  final stageWidget = Padding(
+                    padding: EdgeInsets.all(useOverlayDrawer ? 6 : 12),
+                    child: LiveClassroomStage(
+                      session: session,
+                      participants:
+                          conductState.conductSessionData?.participants ??
+                              const [],
+                      isFullscreen: _isFullscreen,
+                      onToggleFullscreen: () {
+                        setState(() => _isFullscreen = !_isFullscreen);
+                      },
+                      onOpenChat: () {
+                        setState(() {
+                          _sidePanelTab = 0;
+                          _showSidePanel = true;
+                        });
+                      },
+                      onOpenParticipants: () {
+                        setState(() {
+                          _sidePanelTab = 1;
+                          _showSidePanel = true;
+                        });
+                      },
+                      onOpenQA: () {
+                        setState(() {
+                          _sidePanelTab = 2;
+                          _showSidePanel = true;
+                        });
+                      },
+                      onLeaveClass: () => _handleLeaveOrEnd(endClass: false),
+                      onEndClass: _isHost
+                          ? () => _handleLeaveOrEnd(endClass: true)
+                          : () => _handleLeaveOrEnd(endClass: false),
                     ),
-                ],
+                  );
+
+                  final panelWidget = LiveClassChatPanel(
+                    key: _chatPanelKey,
+                    participants: conductState.conductSessionData?.participants,
+                    initialTabIndex: _sidePanelTab,
+                    onClose: () => setState(() => _showSidePanel = false),
+                  );
+
+                  if (!useOverlayDrawer) {
+                    return Row(
+                      children: [
+                        Expanded(child: stageWidget),
+                        if (_showSidePanel)
+                          SizedBox(
+                            width: 340,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
+                              child: panelWidget,
+                            ),
+                          ),
+                      ],
+                    );
+                  }
+
+                  return Stack(
+                    children: [
+                      Positioned.fill(child: stageWidget),
+                      if (_showSidePanel) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _showSidePanel = false),
+                            child: Container(color: Colors.black54),
+                          ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          bottom: 8,
+                          right: 8,
+                          width: (bodyConstraints.maxWidth * 0.90)
+                              .clamp(260.0, 360.0),
+                          child: Material(
+                            color: Colors.transparent,
+                            elevation: 16,
+                            child: panelWidget,
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ],

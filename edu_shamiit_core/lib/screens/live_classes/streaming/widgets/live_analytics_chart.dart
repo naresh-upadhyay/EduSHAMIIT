@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/broadcast_models.dart';
 
@@ -11,30 +12,51 @@ class LiveAnalyticsChart extends StatelessWidget {
     required this.currentPeak,
   });
 
+  double _computeMaxY() {
+    int maxVal = currentPeak;
+    for (final p in points) {
+      if (p.viewerCount > maxVal) maxVal = p.viewerCount;
+    }
+    if (maxVal <= 10) return 50.0;
+    if (maxVal <= 50) return 100.0;
+    final step = maxVal <= 250 ? 50 : (maxVal <= 1000 ? 100 : 250);
+    return ((maxVal / step).ceil() * step).toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final maxY = _computeMaxY();
+    final step = maxY / 5.0;
+    final labelColor = theme.colorScheme.onSurfaceVariant;
+    final gridColor = theme.colorScheme.outlineVariant.withValues(alpha: 0.6);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Live Viewers (Last 30 Minutes)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF475569),
+            Flexible(
+              child: Text(
+                'Live Viewers (Session Telemetry)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: labelColor,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
+                color: theme.colorScheme.primary,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                '$currentPeak',
+                'Peak: $currentPeak',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 10,
@@ -45,65 +67,100 @@ class LiveAnalyticsChart extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 110,
-          child: Row(
-            children: [
-              // Y-axis labels
-              const Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('500', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-                  Text('400', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-                  Text('300', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-                  Text('200', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-                  Text('100', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-                  Text('0', style: TextStyle(fontSize: 9, color: Color(0xFF94A3B8))),
-                ],
-              ),
-              const SizedBox(width: 8),
-              // Chart Area
-              Expanded(
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: _ChartPainter(points: points),
+        if (points.isEmpty)
+          Container(
+            height: 110,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: gridColor),
+            ),
+            child: Text(
+              'Viewer curve will populate automatically once live.',
+              style: TextStyle(fontSize: 12, color: labelColor),
+            ),
+          )
+        else ...[
+          SizedBox(
+            height: 112,
+            child: Row(
+              children: [
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: List.generate(6, (idx) {
+                    final val = ((5 - idx) * step).round();
+                    return Text(
+                      '$val',
+                      style: TextStyle(fontSize: 9, color: labelColor),
+                    );
+                  }),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: _ChartPainter(
+                      points: points,
+                      maxY: maxY,
+                      gridColor: gridColor,
+                      lineColor: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        // X-axis timestamps
-        Padding(
-          padding: const EdgeInsets.only(left: 28),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: points.map((p) {
-              return Text(
-                p.minuteMark,
-                style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8)),
-              );
-            }).toList(),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 28),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: _sampleLabels(points).map((p) {
+                return Text(
+                  p.minuteMark,
+                  style: TextStyle(fontSize: 9, color: labelColor),
+                );
+              }).toList(),
+            ),
           ),
-        ),
+        ],
       ],
     );
+  }
+
+  List<AnalyticsPoint> _sampleLabels(List<AnalyticsPoint> list) {
+    if (list.length <= 6) return list;
+    final res = <AnalyticsPoint>[];
+    final step = (list.length - 1) / 5.0;
+    for (int i = 0; i < 6; i++) {
+      final idx = math.min(list.length - 1, (i * step).round());
+      res.add(list[idx]);
+    }
+    return res;
   }
 }
 
 class _ChartPainter extends CustomPainter {
   final List<AnalyticsPoint> points;
+  final double maxY;
+  final Color gridColor;
+  final Color lineColor;
 
-  _ChartPainter({required this.points});
+  _ChartPainter({
+    required this.points,
+    required this.maxY,
+    required this.gridColor,
+    required this.lineColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
 
-    // Grid lines
     final gridPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = gridColor
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
@@ -112,51 +169,53 @@ class _ChartPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
-    const double maxY = 500.0;
+    final safeMaxY = maxY <= 0 ? 50.0 : maxY;
     final List<Offset> offsets = [];
 
     for (int i = 0; i < points.length; i++) {
       final x = points.length == 1
-          ? 0.0
+          ? size.width / 2
           : size.width * (i / (points.length - 1));
-      final normalizedY = (points[i].viewerCount / maxY).clamp(0.0, 1.0);
+      final normalizedY = (points[i].viewerCount / safeMaxY).clamp(0.0, 1.0);
       final y = size.height - (normalizedY * size.height);
       offsets.add(Offset(x, y));
     }
 
     if (offsets.isEmpty) return;
 
-    // Build smooth curve path
     final path = Path();
     path.moveTo(offsets[0].dx, offsets[0].dy);
 
     for (int i = 0; i < offsets.length - 1; i++) {
       final p0 = offsets[i];
       final p1 = offsets[i + 1];
-      final controlPoint1 = Offset(p0.dx + (p1.dx - p0.dx) / 2, p0.dy);
-      final controlPoint2 = Offset(p0.dx + (p1.dx - p0.dx) / 2, p1.dy);
-      path.cubicTo(controlPoint1.dx, controlPoint1.dy, controlPoint2.dx, controlPoint2.dy, p1.dx, p1.dy);
+      final cp1 = Offset(p0.dx + (p1.dx - p0.dx) / 2, p0.dy);
+      final cp2 = Offset(p0.dx + (p1.dx - p0.dx) / 2, p1.dy);
+      path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p1.dx, p1.dy);
     }
 
-    // Fill under path
-    final fillPath = Path.from(path)
-      ..lineTo(offsets.last.dx, size.height)
-      ..lineTo(offsets.first.dx, size.height)
-      ..close();
+    if (offsets.length > 1) {
+      final fillPath = Path.from(path)
+        ..lineTo(offsets.last.dx, size.height)
+        ..lineTo(offsets.first.dx, size.height)
+        ..close();
 
-    final fillPaint = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0x553B82F6), Color(0x053B82F6)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
-      ..style = PaintingStyle.fill;
+      final fillPaint = Paint()
+        ..shader = LinearGradient(
+          colors: [
+            lineColor.withValues(alpha: 0.30),
+            lineColor.withValues(alpha: 0.03),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+        ..style = PaintingStyle.fill;
 
-    canvas.drawPath(fillPath, fillPaint);
+      canvas.drawPath(fillPath, fillPaint);
+    }
 
-    // Stroke line
     final linePaint = Paint()
-      ..color = const Color(0xFF2563EB)
+      ..color = lineColor
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -164,18 +223,16 @@ class _ChartPainter extends CustomPainter {
 
     canvas.drawPath(path, linePaint);
 
-    // Dot at the end (active current viewer count)
     final lastOffset = offsets.last;
-    final dotPaint = Paint()
-      ..color = const Color(0xFF2563EB)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(lastOffset, 4, dotPaint);
-
-    final dotHaloPaint = Paint()
-      ..color = const Color(0xFF93C5FD)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawCircle(lastOffset, 6, dotHaloPaint);
+    canvas.drawCircle(lastOffset, 4, Paint()..color = lineColor);
+    canvas.drawCircle(
+      lastOffset,
+      6,
+      Paint()
+        ..color = lineColor.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
   }
 
   @override

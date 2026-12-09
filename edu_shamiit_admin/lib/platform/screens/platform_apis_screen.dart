@@ -22,6 +22,32 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
   String _statusFilter = 'all';
   int _page = 1;
   int _pageSize = 15;
+  String _sortBy = 'api_name';
+  String _sortDir = 'ASC';
+
+  int? get _sortColIdx => switch (_sortBy) {
+        'api_name' => 0,
+        'path_prefix' => 1,
+        'category' => 2,
+        'version' => 3,
+        'requests' => 4,
+        'success_rate' => 5,
+        'is_active' => 6,
+        _ => null,
+      };
+
+  void _onSort(String sortKey, bool asc) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = asc ? 'ASC' : 'DESC';
+      }
+      _page = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -41,6 +67,8 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
         if (_statusFilter != 'all') 'status=$_statusFilter',
         'page=$_page',
         'page_size=$_pageSize',
+        'sort_by=$_sortBy',
+        'sort_dir=$_sortDir',
       ].join('&');
       final res = await ApiService().get('/platform/api-gateway?$q', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
@@ -331,15 +359,17 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
-                      columns: const [
-                        DataColumn(label: Text('API Name')),
-                        DataColumn(label: Text('Path Prefix')),
-                        DataColumn(label: Text('Category')),
-                        DataColumn(label: Text('Version')),
-                        DataColumn(label: Text('Requests')),
-                        DataColumn(label: Text('Success')),
-                        DataColumn(label: Text('Status')),
-                        DataColumn(label: Text('Actions')),
+                      sortColumnIndex: _sortColIdx,
+                      sortAscending: _sortDir == 'ASC',
+                      columns: [
+                        DataColumn(label: const Text('API Name'), onSort: (_, asc) => _onSort('api_name', asc)),
+                        DataColumn(label: const Text('Path Prefix'), onSort: (_, asc) => _onSort('path_prefix', asc)),
+                        DataColumn(label: const Text('Category'), onSort: (_, asc) => _onSort('category', asc)),
+                        DataColumn(label: const Text('Version'), onSort: (_, asc) => _onSort('version', asc)),
+                        DataColumn(label: const Text('Requests'), numeric: true, onSort: (_, asc) => _onSort('requests', asc)),
+                        DataColumn(label: const Text('Success'), numeric: true, onSort: (_, asc) => _onSort('success_rate', asc)),
+                        DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('is_active', asc)),
+                        const DataColumn(label: Text('Actions')),
                       ],
                       rows: items.map((it) {
                         final active = it['is_active'] == true;

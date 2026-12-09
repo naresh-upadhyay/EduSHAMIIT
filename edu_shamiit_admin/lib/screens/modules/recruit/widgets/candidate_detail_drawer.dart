@@ -2878,15 +2878,9 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
   String _formatTimelineTimestamp(dynamic timestamp, String? userName) {
     String timeStr = '';
     if (timestamp != null) {
-      DateTime? dt;
-      if (timestamp is DateTime) {
-        dt = timestamp;
-      } else {
-        dt = DateTime.tryParse(timestamp.toString());
-      }
-      if (dt != null) {
-        final local = dt.toLocal();
-        final now = DateTime.now();
+      final local = DateFormatter.parse(timestamp);
+      if (local != null) {
+        final now = DateFormatter.nowInConfig();
         final isToday = local.year == now.year &&
             local.month == now.month &&
             local.day == now.day;
@@ -2895,14 +2889,13 @@ class _CandidateDetailDrawerState extends State<CandidateDetailDrawer>
             local.month == yesterday.month &&
             local.day == yesterday.day;
 
-        final timeFormatted = DateFormat('hh:mm a').format(local);
+        final timeFormatted = DateFormatter.formatTime(timestamp);
         if (isToday) {
           timeStr = 'Today at $timeFormatted';
         } else if (isYesterday) {
           timeStr = 'Yesterday at $timeFormatted';
         } else {
-          timeStr =
-              '${DateFormat('dd MMM yyyy').format(local)} at $timeFormatted';
+          timeStr = '${DateFormatter.formatDate(timestamp)} at $timeFormatted';
         }
       } else {
         timeStr = timestamp.toString().split('T')[0];

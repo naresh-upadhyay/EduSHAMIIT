@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utils/tab_url_sync.dart';
@@ -20,15 +21,25 @@ class LiveClassManagementScreen extends ConsumerStatefulWidget {
 }
 
 class _LiveClassManagementScreenState extends ConsumerState<LiveClassManagementScreen> {
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final safeTab = widget.initialTabIndex.clamp(0, 2);
+      updateTabUrl('/admin/live-classes', safeTab);
       if (safeTab != 0) {
         ref.read(liveClassManagementProvider.notifier).setTab(safeTab);
       }
       ref.read(liveClassManagementProvider.notifier).fetchInitialData();
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/live-classes', (tab) {
+      if (!mounted) return;
+      final safeTab = tab.clamp(0, 2);
+      if (ref.read(liveClassManagementProvider).selectedTabIndex != safeTab) {
+        ref.read(liveClassManagementProvider.notifier).setTab(safeTab);
+      }
     });
   }
 
@@ -38,9 +49,16 @@ class _LiveClassManagementScreenState extends ConsumerState<LiveClassManagementS
     if (widget.initialTabIndex != oldWidget.initialTabIndex) {
       final safeTab = widget.initialTabIndex.clamp(0, 2);
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        updateTabUrl('/admin/live-classes', safeTab);
         ref.read(liveClassManagementProvider.notifier).setTab(safeTab);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   @override

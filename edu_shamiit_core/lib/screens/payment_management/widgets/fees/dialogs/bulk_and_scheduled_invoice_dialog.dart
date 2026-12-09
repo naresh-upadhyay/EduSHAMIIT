@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../services/payment_lookup_helper.dart';
 import '../../../services/payment_management_api_service.dart';
 import '../../../providers/student_fee_provider.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class BulkAndScheduledInvoiceDialog extends ConsumerStatefulWidget {
   final int initialTab;
@@ -951,7 +952,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                         ),
                       ),
                       Text(
-                        DateFormat('dd MMMM yyyy (EEEE)').format(dueDate),
+                        DateFormatter.formatDateWithWeekday(dueDate, shortWeekday: false),
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -1053,6 +1054,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                   onChanged: (val) {
                     setState(() => _bulkAutoDeductAdvanceCredit = val);
                   },
+                  activeThumbColor: Colors.white,
                 ),
               ],
             ),
@@ -1136,6 +1138,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                   onChanged: (val) {
                     setState(() => _bulkSendParentEmail = val);
                   },
+                  activeThumbColor: Colors.white,
                 ),
               ],
             ),
@@ -2360,7 +2363,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
             Icon(Icons.calendar_month_rounded, size: 14, color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
             const SizedBox(width: 5),
             Text(
-              isSelected ? DateFormat('dd MMM yyyy').format(_bulkCustomDueDate!) : 'Custom Calendar Date',
+              isSelected ? DateFormatter.formatDate(_bulkCustomDueDate!) : 'Custom Calendar Date',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -3445,6 +3448,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                         await ref.read(studentFeeProvider.notifier).toggleScheduleRule(ruleId);
                         ref.read(studentFeeProvider.notifier).loadScheduleRules();
                       },
+                      activeThumbColor: Colors.white,
                     ),
                   ],
                 ),
@@ -3628,6 +3632,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                     value: _ruleIsActive,
                     activeTrackColor: const Color(0xFF16A34A),
                     onChanged: (val) => setState(() => _ruleIsActive = val),
+                    activeThumbColor: Colors.white,
                   ),
                 ],
               ),
@@ -3927,6 +3932,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                         value: _ruleAutoDeductAdvanceCredit,
                         activeTrackColor: const Color(0xFF16A34A),
                         onChanged: (val) => setState(() => _ruleAutoDeductAdvanceCredit = val),
+                        activeThumbColor: Colors.white,
                       ),
                     ],
                   ),
@@ -3965,6 +3971,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                         value: _ruleSendParentEmail,
                         activeTrackColor: const Color(0xFF2563EB),
                         onChanged: (val) => setState(() => _ruleSendParentEmail = val),
+                        activeThumbColor: Colors.white,
                       ),
                     ],
                   ),
@@ -4148,6 +4155,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                       await ref.read(studentFeeProvider.notifier).toggleScheduleRule(rid);
                       ref.read(studentFeeProvider.notifier).loadScheduleRules();
                     },
+                    activeThumbColor: Colors.white,
                   ),
                 ],
               ),
@@ -4170,7 +4178,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
               if (sendEmail)
                 _buildBadge(Icons.email_outlined, 'Parent Email: ON', isDark, color: const Color(0xFF2563EB)),
               if (nextRun != null)
-                _buildBadge(Icons.event_rounded, 'Next: ${DateFormat('dd MMM yyyy, hh:mm a').format(nextRun)}', isDark, isHighlight: true),
+                _buildBadge(Icons.event_rounded, 'Next: ${DateFormatter.formatDateTime(nextRun)}', isDark, isHighlight: true),
             ],
           ),
 
@@ -4540,7 +4548,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                       ),
                       if (executedAt != null)
                         Text(
-                          DateFormat('dd MMM, hh:mm a').format(executedAt),
+                          DateFormatter.formatShortDateTime(executedAt),
                           style: TextStyle(
                             fontSize: 11,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -4942,7 +4950,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                                 _buildEmailInfoRow('Class & Section', '$_bulkSelectedClass ($_bulkSelectedSection)'),
                                 _buildEmailInfoRow('Roll / Adm Number', 'Roll: 1001 • ADM-2026-1001'),
                                 _buildEmailInfoRow('Invoice Number', 'INV-2026-01048'),
-                                _buildEmailInfoRow('Due Date', DateFormat('dd MMMM yyyy').format(dueDate), isHighlight: true),
+                                _buildEmailInfoRow('Due Date', DateFormatter.formatFullDate(dueDate), isHighlight: true),
                               ],
                             ),
                           ),

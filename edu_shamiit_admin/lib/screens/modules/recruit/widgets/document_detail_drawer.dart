@@ -2,12 +2,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class DocumentDetailDrawer extends StatefulWidget {
   final String documentId;
@@ -33,8 +33,6 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
   Map<String, dynamic>? _docData;
   List<dynamic> _versions = [];
   List<dynamic> _activity = [];
-
-  final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
 
   @override
   void initState() {
@@ -481,20 +479,17 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
           _buildInfoRow(
               'Issue Date',
               _docData?['issue_date'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_docData!['issue_date'].toString()))
+                  ? DateFormatter.formatDate(_docData!['issue_date'])
                   : '-'),
           _buildInfoRow(
               'Expiry Date',
               _docData?['expiry_date'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_docData!['expiry_date'].toString()))
+                  ? DateFormatter.formatDate(_docData!['expiry_date'])
                   : 'No Expiry'),
           _buildInfoRow(
               'Review Date',
               _docData?['review_date'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_docData!['review_date'].toString()))
+                  ? DateFormatter.formatDate(_docData!['review_date'])
                   : 'None scheduled'),
           _buildInfoRow('Tags', _docData?['tags']),
           _buildInfoRow(
@@ -502,8 +497,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
           _buildInfoRow(
               'Uploaded At',
               _docData?['created_at'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_docData!['created_at'].toString()))
+                  ? DateFormatter.formatDateTime(_docData!['created_at'])
                   : '-'),
           const Divider(height: 24),
           const Text('Description / Notes',
@@ -688,7 +682,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
                 children: [
                   Text(
                     v['created_at'] != null
-                        ? _dateFormat.format(DateTime.parse(v['created_at']))
+                        ? DateFormatter.formatDateTime(v['created_at'], fallback: '')
                         : '',
                     style:
                         const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
@@ -747,7 +741,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer>
                           fontWeight: FontWeight.w600, fontSize: 12)),
                   const SizedBox(height: 2),
                   Text(
-                    '${act['performer_name'] ?? 'System'} · ${act['created_at'] != null ? _dateFormat.format(DateTime.parse(act['created_at'])) : ''}',
+                    '${act['performer_name'] ?? 'System'} · ${act['created_at'] != null ? DateFormatter.formatDateTime(act['created_at'], fallback: '') : ''}',
                     style:
                         const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                   ),

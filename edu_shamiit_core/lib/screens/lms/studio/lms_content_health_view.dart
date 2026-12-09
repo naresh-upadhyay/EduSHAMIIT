@@ -40,6 +40,8 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
   String? _subjectId;
   int _dateRangeDays = 30;
   bool _showCourseBarChart = false;
+  String? _sortBy;
+  bool _sortAsc = false;
   final Set<String> _selectedIssueIds = {};
 
   Map<String, dynamic> _data = {};
@@ -64,6 +66,9 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
         if (_subjectId != null) 'subject_id': _subjectId,
         if (_searchCtrl.text.trim().isNotEmpty)
           'search': _searchCtrl.text.trim(),
+        if (_sortBy != null) 'sort_by': _sortBy,
+        if (_sortBy != null) 'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        if (_sortBy != null) 'sort_order': _sortAsc ? 'ASC' : 'DESC',
       };
 
   Future<void> _load() async {
@@ -665,6 +670,11 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
         ),
         const SizedBox(height: 14),
 
+        if (_loading && _data.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: LinearProgressIndicator(minHeight: 2.5),
+          ),
         if (_error != null)
           Container(
             width: double.infinity,
@@ -676,7 +686,7 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
             child: Text(_error!,
                 style: TextStyle(color: p.danger, fontWeight: FontWeight.w700)),
           )
-        else if (_loading)
+        else if (_loading && _data.isEmpty)
           const Padding(
               padding: EdgeInsets.all(48),
               child: Center(child: CircularProgressIndicator()))
@@ -1232,7 +1242,19 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
+              child: Builder(builder: (context) {
+                const colKeys = [null, 'issue_title', 'severity', 'entity_title', 'course_title', null, 'status', null];
+                final sIdx = _sortBy != null ? colKeys.indexOf(_sortBy) : -1;
+                void toggleSort(String key) {
+                  setState(() {
+                    _sortAsc = _sortBy == key ? !_sortAsc : true;
+                    _sortBy = key;
+                  });
+                  _load();
+                }
+                return DataTable(
+                sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                sortAscending: _sortAsc,
                 showCheckboxColumn: false,
                 headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                 columns: [
@@ -1256,23 +1278,28 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
                       }),
                     ),
                   ),
-                  const DataColumn(
-                      label: Text('Issue',
+                  DataColumn(
+                      onSort: (_, __) => toggleSort('issue_title'),
+                      label: const Text('Issue',
                           style: TextStyle(fontWeight: FontWeight.w800))),
-                  const DataColumn(
-                      label: Text('Severity',
+                  DataColumn(
+                      onSort: (_, __) => toggleSort('severity'),
+                      label: const Text('Severity',
                           style: TextStyle(fontWeight: FontWeight.w800))),
-                  const DataColumn(
-                      label: Text('Affected Entity',
+                  DataColumn(
+                      onSort: (_, __) => toggleSort('entity_title'),
+                      label: const Text('Affected Entity',
                           style: TextStyle(fontWeight: FontWeight.w800))),
-                  const DataColumn(
-                      label: Text('Course / Module',
+                  DataColumn(
+                      onSort: (_, __) => toggleSort('course_title'),
+                      label: const Text('Course / Module',
                           style: TextStyle(fontWeight: FontWeight.w800))),
                   const DataColumn(
                       label: Text('Assignee',
                           style: TextStyle(fontWeight: FontWeight.w800))),
-                  const DataColumn(
-                      label: Text('Status',
+                  DataColumn(
+                      onSort: (_, __) => toggleSort('status'),
+                      label: const Text('Status',
                           style: TextStyle(fontWeight: FontWeight.w800))),
                   const DataColumn(
                       label: Text('Actions',
@@ -1407,7 +1434,8 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
                     ],
                   );
                 }).toList(),
-              ),
+              );
+              }),
             ),
         ],
       ),
@@ -1437,21 +1465,50 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
+              child: Builder(builder: (context) {
+                final courseColKey = kind == 'course' ? 'subject_name' : 'course_title';
+                final detailColKey = kind == 'course'
+                    ? 'health_score'
+                    : (kind == 'lesson'
+                        ? 'lesson_type'
+                        : (kind == 'resource' ? 'resource_type' : null));
+                final colKeys = <String?>[
+                  'title',
+                  if (kind != 'resource') courseColKey,
+                  detailColKey,
+                  'open_issues',
+                  null,
+                ];
+                final sIdx = _sortBy != null ? colKeys.indexOf(_sortBy) : -1;
+                void toggleSort(String key) {
+                  setState(() {
+                    _sortAsc = _sortBy == key ? !_sortAsc : true;
+                    _sortBy = key;
+                  });
+                  _load();
+                }
+                return DataTable(
+                sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                sortAscending: _sortAsc,
                 headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                 columns: [
-                  const DataColumn(
-                      label: Text('Title',
+                  DataColumn(
+                      onSort: (_, __) => toggleSort('title'),
+                      label: const Text('Title',
                           style: TextStyle(fontWeight: FontWeight.w800))),
                   if (kind != 'resource')
-                    const DataColumn(
-                        label: Text('Course',
+                    DataColumn(
+                        onSort: (_, __) => toggleSort(courseColKey),
+                        label: const Text('Course',
                             style: TextStyle(fontWeight: FontWeight.w800))),
-                  const DataColumn(
-                      label: Text('Details',
+                  DataColumn(
+                      onSort: detailColKey == null ? null : (_, __) => toggleSort(detailColKey),
+                      label: const Text('Details',
                           style: TextStyle(fontWeight: FontWeight.w800))),
-                  const DataColumn(
-                      label: Text('Open Issues',
+                  DataColumn(
+                      numeric: true,
+                      onSort: (_, __) => toggleSort('open_issues'),
+                      label: const Text('Open Issues',
                           style: TextStyle(fontWeight: FontWeight.w800))),
                   const DataColumn(
                       label: Text('Action',
@@ -1512,7 +1569,8 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
                     ],
                   );
                 }).toList(),
-              ),
+              );
+              }),
             ),
         ],
       ),

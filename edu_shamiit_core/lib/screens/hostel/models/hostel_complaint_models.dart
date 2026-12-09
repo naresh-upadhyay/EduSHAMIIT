@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Top 6 KPI summary metrics for Hostel Complaints tab matching screenshot
 class ComplaintKpiData {
@@ -173,7 +173,7 @@ class HostelComplaintItem {
     DateTime? resolved = json['resolved_at'] != null ? DateTime.tryParse(json['resolved_at'].toString()) : null;
     DateTime? completed = json['completed_at'] != null ? DateTime.tryParse(json['completed_at'].toString()) : null;
 
-    String raisedOn = DateFormat('dd MMM yyyy\nhh:mm a').format(created);
+    String raisedOn = DateFormatter.formatDateTime(created, separator: '\n');
 
     return HostelComplaintItem(
       id: json['id']?.toString() ?? '',
@@ -322,7 +322,7 @@ class ComplaintCommentItem {
       message: json['message']?.toString() ?? '',
       attachments: json['attachments'] is List ? json['attachments'] as List : const [],
       createdAt: dt,
-      timeFormatted: DateFormat('dd MMM yyyy, hh:mm a').format(dt),
+      timeFormatted: DateFormatter.formatDateTime(dt),
     );
   }
 }
@@ -404,7 +404,7 @@ class ComplaintHistoryItem {
       actionNote: json['action_note']?.toString(),
       metadata: json['metadata'] is Map<String, dynamic> ? json['metadata'] as Map<String, dynamic> : null,
       createdAt: dt,
-      timeFormatted: DateFormat('dd MMM yyyy, hh:mm a').format(dt),
+      timeFormatted: DateFormatter.formatDateTime(dt),
     );
   }
 }

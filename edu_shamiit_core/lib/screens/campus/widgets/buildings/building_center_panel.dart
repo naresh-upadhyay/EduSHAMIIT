@@ -221,7 +221,8 @@ class BuildingCenterPanel extends StatelessWidget {
                           PopupMenuButton<String>(
                             icon: const Icon(Icons.more_vert, size: 17, color: Color(0xFF64748B)),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                             onSelected: (val) {
                               if (val == 'archive') onArchiveBuilding();
                               if (val == 'delete') onDeleteBuilding();
@@ -324,7 +325,8 @@ class BuildingCenterPanel extends StatelessWidget {
                     PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert, size: 17, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                       onSelected: (val) {
                         if (val == 'archive') onArchiveBuilding();
                         if (val == 'delete') onDeleteBuilding();

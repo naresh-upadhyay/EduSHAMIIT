@@ -397,15 +397,16 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
   }
 
   Widget _buildDateRangeButton(bool isDark) {
-    final startLabel = DateFormat('MMM d').format(_dateRange.start);
-    final endLabel = DateFormat('MMM d, yyyy').format(_dateRange.end);
+    final startLabel = DateFormatter.formatShortDate(_dateRange.start);
+    final endLabel = DateFormatter.formatDate(_dateRange.end);
     return InkWell(
       onTap: () async {
-        final picked = await showDateRangePicker(
-          context: context,
+        final picked = await PremiumDateRangeDialog.showRange(
+          context,
           firstDate: DateTime(2023),
           lastDate: DateTime.now().add(const Duration(days: 30)),
           initialDateRange: _dateRange,
+          title: 'Select Insights Date Range',
         );
         if (picked != null && mounted) {
           setState(() => _dateRange = picked);
@@ -766,7 +767,21 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       ),
                       const SizedBox(height: 4),
                       TextButton(
-                        onPressed: () {},
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text('${rec['title'] ?? 'Recommendation Details'}'),
+                              content: Text('${rec['description'] ?? 'No further details available.'}'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.zero,
                           minimumSize: Size.zero,
@@ -985,7 +1000,38 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 ],
               ),
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('AI Assistant Chat History'),
+                      content: SizedBox(
+                        width: 480,
+                        child: _chatHistory.isEmpty
+                            ? const Text('No chat history available yet.')
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: _chatHistory.length,
+                                separatorBuilder: (_, __) => const Divider(),
+                                itemBuilder: (_, i) {
+                                  final item = _chatHistory[i];
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text('${item['message'] ?? item['prompt'] ?? item['content'] ?? ''}'),
+                                    subtitle: Text('${item['response'] ?? item['reply'] ?? item['created_at'] ?? ''}'),
+                                  );
+                                },
+                              ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
                 style: TextButton.styleFrom(
                     padding: EdgeInsets.zero, minimumSize: Size.zero),
                 child: const Text("View history →",

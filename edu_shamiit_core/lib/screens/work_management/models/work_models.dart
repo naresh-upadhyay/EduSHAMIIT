@@ -58,6 +58,10 @@ class WorkItemModel {
   final String? termCode;
   final bool countsTowardResult;
   final int xpReward;
+  final bool xpDisbursed;
+  final int xpDisbursedTotal;
+  final int xpDisbursedPerMember;
+  final int xpDisbursedCount;
 
   const WorkItemModel({
     required this.id,
@@ -117,7 +121,18 @@ class WorkItemModel {
     this.termCode,
     this.countsTowardResult = true,
     this.xpReward = 0,
+    this.xpDisbursed = false,
+    this.xpDisbursedTotal = 0,
+    this.xpDisbursedPerMember = 0,
+    this.xpDisbursedCount = 0,
   });
+
+  int effectivePerMemberXp([int? explicitAssigneesCount]) {
+    if (xpReward <= 0) return 0;
+    final count = explicitAssigneesCount ?? assignees.length;
+    if (count <= 1) return xpReward;
+    return xpReward >= count ? (xpReward ~/ count) : 1;
+  }
 
   factory WorkItemModel.fromJson(Map<String, dynamic> json) {
     List<WorkAssigneeModel> assigneesList = [];
@@ -241,6 +256,10 @@ class WorkItemModel {
       termCode: json['term_code']?.toString(),
       countsTowardResult: json['counts_toward_result'] != false,
       xpReward: (json['xp_reward'] as num?)?.toInt() ?? 0,
+      xpDisbursed: json['xp_disbursed'] == true,
+      xpDisbursedTotal: (json['xp_disbursed_total'] as num?)?.toInt() ?? 0,
+      xpDisbursedPerMember: (json['xp_disbursed_per_member'] as num?)?.toInt() ?? 0,
+      xpDisbursedCount: (json['xp_disbursed_count'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -279,6 +298,10 @@ class WorkItemModel {
     String? termCode,
     bool? countsTowardResult,
     int? xpReward,
+    bool? xpDisbursed,
+    int? xpDisbursedTotal,
+    int? xpDisbursedPerMember,
+    int? xpDisbursedCount,
     String? parentId,
     String? parentCode,
     String? parentTitle,
@@ -341,6 +364,10 @@ class WorkItemModel {
       termCode: termCode ?? this.termCode,
       countsTowardResult: countsTowardResult ?? this.countsTowardResult,
       xpReward: xpReward ?? this.xpReward,
+      xpDisbursed: xpDisbursed ?? this.xpDisbursed,
+      xpDisbursedTotal: xpDisbursedTotal ?? this.xpDisbursedTotal,
+      xpDisbursedPerMember: xpDisbursedPerMember ?? this.xpDisbursedPerMember,
+      xpDisbursedCount: xpDisbursedCount ?? this.xpDisbursedCount,
     );
   }
 }

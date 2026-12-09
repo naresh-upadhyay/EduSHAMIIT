@@ -940,10 +940,10 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                             color: Color(0xFF64748B)),
                                       ),
                                       value: _requirePassword,
-                                      activeThumbColor:
-                                          Theme.of(context).colorScheme.primary,
+                                      activeThumbColor: Colors.white,
                                       onChanged: (v) =>
                                           setState(() => _requirePassword = v),
+                                      activeTrackColor: Theme.of(context).colorScheme.primary,
                                     ),
                                     if (_requirePassword) ...[
                                       const SizedBox(height: 16),

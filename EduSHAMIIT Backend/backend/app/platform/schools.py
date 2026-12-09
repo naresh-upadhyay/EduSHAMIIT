@@ -472,13 +472,17 @@ async def list_school_users_overview(
     status: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     actor: dict = Depends(require_platform_permission("platform.schools.read")),
 ):
     if school_id:
         enforce_platform_school_scope(actor, school_id)
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_school_users",
-        "%s::UUID, %s, %s, %s, %s::INT, %s::INT",
-        (school_id, search, role, status, page, page_size),
+        "%s::UUID, %s, %s, %s, %s::INT, %s::INT, %s, %s",
+        (school_id, search, role, status, page, page_size, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}

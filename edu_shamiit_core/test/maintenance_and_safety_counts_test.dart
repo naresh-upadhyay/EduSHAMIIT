@@ -35,6 +35,8 @@ class MockSafetyComplianceApiService implements SafetyComplianceApiService {
     String? search,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'inspection_date',
+    bool sortAsc = false,
   }) async {
     return const SafetyListResponse<SafetyInspectionItem>(
       totalCount: 1,
@@ -52,6 +54,8 @@ class MockSafetyComplianceApiService implements SafetyComplianceApiService {
     String? search,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'incident_time',
+    bool sortAsc = false,
   }) async {
     return const SafetyListResponse<SafetyIncidentItem>(
       totalCount: 0,
@@ -69,6 +73,8 @@ class MockSafetyComplianceApiService implements SafetyComplianceApiService {
     String? search,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'expiry_date',
+    bool sortAsc = true,
   }) async {
     return const SafetyListResponse<ComplianceCertificateItem>(
       totalCount: 2,
@@ -84,6 +90,8 @@ class MockSafetyComplianceApiService implements SafetyComplianceApiService {
     String? status,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'scheduled_date',
+    bool sortAsc = false,
   }) async {
     return const SafetyListResponse<SafetyDrillItem>(
       totalCount: 2,

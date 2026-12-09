@@ -34,7 +34,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
   // Data lists
   List<dynamic> _logs = [];
-  List<dynamic> _institutions = [];
   List<dynamic> _users = [];
   Map<String, dynamic> _stats = {};
   Map<String, dynamic>? _selectedLog;
@@ -43,7 +42,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   final Set<String> _selectedLogs = {};
 
   // Active filter values
-  String _selectedInstitution = 'All Institutions';
   String _selectedEventType = 'All Event Types';
   String _selectedUser = 'All Users';
   String _selectedModule = 'All Modules';
@@ -102,20 +100,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     super.dispose();
   }
 
-  // Fetch institutions (only in platform mode) and users to populate dropdowns
+  // Fetch users to populate dropdown filter
   Future<void> _fetchFilterData() async {
     try {
       final usersRes = await ApiService().get('/admin/audit-logs/users', useCache: false);
-      Map<String, dynamic>? instRes;
-      if (!ApiService.isPlatformMode) {
-        instRes = await ApiService().get('/admin/audit-logs/institutions', useCache: false);
-      }
-
       if (!mounted) return;
       setState(() {
-        if (instRes != null && instRes['success'] == true) {
-          _institutions = instRes['data'] ?? [];
-        }
         if (usersRes['success'] == true) {
           _users = usersRes['data'] ?? [];
         }
@@ -140,9 +130,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         if (_selectedEventType != 'All Event Types') 'event_type': _selectedEventType,
         if (_selectedModule != 'All Modules') 'module': _selectedModule,
         if (_selectedStatus != 'All Status') 'status': _selectedStatus,
-        if (_selectedInstitution != 'All Institutions')
-          'school_id': _institutions.firstWhere((inst) => inst['name'] == _selectedInstitution)['id'],
-        if (_selectedUser != 'All Users') 'search': _selectedUser, // Filter logs where email/name matches
+        if (_selectedUser != 'All Users') 'user_email': _selectedUser,
         if (_dateRange != null) 'start_date': DateFormat('yyyy-MM-dd').format(_dateRange!.start),
         if (_dateRange != null) 'end_date': DateFormat('yyyy-MM-dd').format(_dateRange!.end),
       };
@@ -229,8 +217,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         if (_selectedEventType != 'All Event Types') 'event_type': _selectedEventType,
         if (_selectedModule != 'All Modules') 'module': _selectedModule,
         if (_selectedStatus != 'All Status') 'status': _selectedStatus,
-        if (_selectedInstitution != 'All Institutions')
-          'school_id': _institutions.firstWhere((inst) => inst['name'] == _selectedInstitution)['id'].toString(),
+        if (_selectedUser != 'All Users') 'user_email': _selectedUser,
         if (_dateRange != null) 'start_date': DateFormat('yyyy-MM-dd').format(_dateRange!.start),
         if (_dateRange != null) 'end_date': DateFormat('yyyy-MM-dd').format(_dateRange!.end),
         'format': format,
@@ -254,30 +241,28 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     }
   }
 
-  void _showDatePicker() async {
-    final picked = await showDateRangePicker(
-      context: context,
+  Future<void> _showDatePicker() async {
+    final result = await PremiumDateRangeDialog.show(
+      context,
+      initialStartDate: _dateRange?.start,
+      initialEndDate: _dateRange?.end,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDateRange: _dateRange,
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: Theme.of(context).colorScheme.primary,
-              onPrimary: Colors.white,
-              surface: _cardBg,
-              onSurface: Colors.white,
-            ), dialogTheme: DialogThemeData(backgroundColor: _scaffoldBg),
-          ),
-          child: child!,
-        );
-      },
+      title: 'Filter Audit Logs by Date Range',
     );
-
-    if (picked != null) {
+    if (result == null) return;
+    if (result.isCleared) {
       setState(() {
-        _dateRange = picked;
+        _dateRange = null;
+        _currentPage = 1;
+      });
+      _fetchLogs();
+      return;
+    }
+    final range = result.toDateTimeRange();
+    if (range != null) {
+      setState(() {
+        _dateRange = range;
         _currentPage = 1;
       });
       _fetchLogs();
@@ -287,7 +272,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   void _resetFilters() {
     setState(() {
       _searchController.clear();
-      _selectedInstitution = 'All Institutions';
       _selectedEventType = 'All Event Types';
       _selectedUser = 'All Users';
       _selectedModule = 'All Modules';
@@ -393,36 +377,41 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     final filterActions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!ApiService.isPlatformMode) ...[
-          _buildDropdownButton(
-            value: _selectedInstitution,
-            icon: Icons.school_outlined,
-            items: ['All Institutions', ..._institutions.map((i) => i['name'] as String)],
-            onChanged: (val) {
-              setState(() {
-                _selectedInstitution = val!;
-                _currentPage = 1;
-              });
-              _fetchLogs();
-            },
-            width: isMobile ? 150.0 : 200.0,
-          ),
-          const SizedBox(width: 8),
-        ],
         // Date picker button
-        ElevatedButton.icon(
+        OutlinedButton.icon(
           onPressed: _showDatePicker,
-          icon: Icon(Icons.calendar_today_outlined, size: isMobile ? 12 : 16, color: _textSecondary),
+          icon: Icon(
+            Icons.date_range_rounded,
+            size: isMobile ? 14 : 16,
+            color: _dateRange != null
+                ? Theme.of(context).colorScheme.primary
+                : _textSecondary,
+          ),
           label: Text(
             _dateRange == null
                 ? 'Select Dates'
-                : '${DateFormat('MMM dd').format(_dateRange!.start)} - ${DateFormat('MMM dd').format(_dateRange!.end)}',
-            style: TextStyle(fontSize: isMobile ? 11 : 12, color: _textPrimary),
+                : '${DateFormatter.formatDate(_dateRange!.start)} - ${DateFormatter.formatDate(_dateRange!.end)}',
+            style: TextStyle(
+              fontSize: isMobile ? 11 : 12,
+              fontWeight: _dateRange != null ? FontWeight.w600 : FontWeight.w500,
+              color: _dateRange != null
+                  ? Theme.of(context).colorScheme.primary
+                  : _textPrimary,
+            ),
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _cardBg,
-            side: BorderSide(color: _borderColor),
-            padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 14),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: _dateRange != null
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+                : _cardBg,
+            side: BorderSide(
+              color: _dateRange != null
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.45)
+                  : _borderColor,
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 10 : 14,
+              vertical: isMobile ? 10 : 13,
+            ),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
         ),
@@ -906,11 +895,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     final isMobile = Responsive.isMobile(context);
 
     // Format time
-    String timeStr = '-';
-    try {
-      final dt = DateTime.parse(log['created_at']);
-      timeStr = DateFormat('MMM dd, yyyy\nhh:mm:ss a').format(dt.toLocal());
-    } catch (_) {}
+    final timeStr = log['created_at'] != null
+        ? DateFormatter.formatDateTime(log['created_at'],
+            withSeconds: true, separator: '\n', fallback: '-')
+        : '-';
 
     // Event badge colors
     Color badgeColor = const Color(0xFF6366F1);
@@ -1155,11 +1143,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     if (log == null) return const SizedBox.shrink();
 
     // Parse time
-    String timeStr = '-';
-    try {
-      final dt = DateTime.parse(log['created_at']);
-      timeStr = DateFormat('MMMM dd, yyyy hh:mm:ss a').format(dt.toLocal());
-    } catch (_) {}
+    final timeStr = log['created_at'] != null
+        ? DateFormatter.formatFullDateTime(log['created_at'],
+            withSeconds: true, fallback: '-')
+        : '-';
 
     final isSuccess = log['status']?.toString().toLowerCase() == 'success';
 
@@ -1247,22 +1234,39 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: ElevatedButton.icon(
               onPressed: () {
-                final sessionId = log['session_id'];
+                final sessionId = log['session_id']?.toString();
+                final hasSession = sessionId != null &&
+                    sessionId.trim().isNotEmpty &&
+                    sessionId != '-' &&
+                    sessionId.toLowerCase() != 'unknown';
                 setState(() {
-                  _searchController.text = (sessionId != null && sessionId.isNotEmpty && sessionId != '-')
+                  _searchController.text = hasSession
                       ? sessionId
-                      : (log['user_email'] ?? '');
+                      : (log['user_email']?.toString() ??
+                          log['user_name']?.toString() ??
+                          '');
+                  _selectedEventType = 'All Event Types';
+                  _selectedUser = 'All Users';
+                  _selectedModule = 'All Modules';
+                  _selectedStatus = 'All Status';
+                  _currentPage = 1;
                 });
                 _fetchLogs();
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF312E81),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              icon: const Icon(Icons.manage_search_rounded, size: 17, color: Colors.white),
+              label: const Text(
+                'View Related Events',
+                style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
               ),
-              child: Text('View Related Events', style: TextStyle(color: _textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
             ),
           )
         ],

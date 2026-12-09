@@ -823,11 +823,13 @@ async def create_training_program(
             %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
         ) RETURNING id, program_code, title, status, created_at;
     """
+    eff_start_date = payload.start_date or date.today().isoformat()
+    eff_end_date = payload.end_date or eff_start_date
     params = (
         school_id, program_code, payload.title, cat_id, cat_name, payload.training_type,
         payload.description, payload.is_mandatory, payload.trainer_type, payload.trainer_name,
         payload.provider_name, payload.target_audience, payload.mode, payload.location_or_link,
-        payload.start_date, payload.end_date, payload.start_time, payload.end_time,
+        eff_start_date, eff_end_date, payload.start_time, payload.end_time,
         payload.duration_hours, payload.duration_display or f"{payload.duration_hours} Hours",
         payload.capacity, payload.assessment_type, payload.has_certificate,
         payload.certificate_validity_type, payload.certificate_validity_months,

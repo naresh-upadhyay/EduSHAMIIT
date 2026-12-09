@@ -18,6 +18,8 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
   List<Map<String, dynamic>> _schools = [];
   String _search = '';
   String _statusFilter = 'All';
+  String _sortBy = 'full_name';
+  String _sortDir = 'ASC';
 
   @override
   void initState() {
@@ -33,6 +35,8 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
         query: {
           if (_search.isNotEmpty) 'search': _search,
           if (_statusFilter != 'All') 'status': _statusFilter,
+          'sort_by': _sortBy,
+          'sort_dir': _sortDir,
         },
         useCache: false,
       );
@@ -238,6 +242,15 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
               items: _users,
               loading: _loading,
               onRefresh: _load,
+              onSortChanged: (colIdx, sortKey, asc) {
+                if (sortKey != null) {
+                  setState(() {
+                    _sortBy = sortKey;
+                    _sortDir = asc ? 'ASC' : 'DESC';
+                  });
+                  _load();
+                }
+              },
               extraCommandFilters: [
                 SizedBox(
                   width: 210,
@@ -267,6 +280,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
               columns: [
                 AzureGridColumn(
                   label: 'Staff Member',
+                  sortKey: 'full_name',
                   width: 230,
                   cellBuilder: (u) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,21 +303,25 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                 ),
                 AzureGridColumn(
                   label: 'Scope',
+                  sortKey: 'all_schools_scope',
                   width: 150,
                   cellBuilder: (u) => Text(u['all_schools_scope'] == true ? 'All Schools' : '${(u['scoped_schools'] as List? ?? []).length} School(s)'),
                 ),
                 AzureGridColumn(
                   label: 'MFA',
+                  sortKey: 'mfa_enabled',
                   width: 110,
                   cellBuilder: (u) => PlatformStatusBadge(u['mfa_enabled'] == true ? 'enabled' : (u['mfa_enforced'] == true ? 'enforced' : 'optional')),
                 ),
                 AzureGridColumn(
                   label: 'Sessions',
+                  sortKey: 'active_sessions_count',
                   width: 90,
                   cellBuilder: (u) => Text('${u['active_sessions_count'] ?? 0} active'),
                 ),
                 AzureGridColumn(
                   label: 'Status',
+                  sortKey: 'status',
                   width: 110,
                   cellBuilder: (u) => PlatformStatusBadge('${u['status']}'),
                 ),

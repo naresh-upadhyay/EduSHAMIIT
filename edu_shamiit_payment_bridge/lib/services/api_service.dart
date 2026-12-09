@@ -65,15 +65,7 @@ class ApiService {
       await prefs.setString(AppConstants.prefsServerUrlKey, defaultUrl);
     }
 
-    // Sanitize any stale Greenwood High School or unassigned school ID in storage
-    if (_institutionName.isEmpty) {
-      _institutionName = 'Shami Innovation Academy';
-      await prefs.setString(AppConstants.prefsInstitutionKey, _institutionName);
-    }
-    if (_schoolId.isEmpty) {
-      _schoolId = '11111111-1111-1111-1111-111111111111';
-      await prefs.setString(AppConstants.prefsSchoolIdKey, _schoolId);
-    }
+    // Do not hardcode a tenant ID or institution name before login/sync
 
     // If already logged in, automatically ensure device is registered with backend
     if (_authToken.isNotEmpty && _schoolId.isNotEmpty) {
@@ -113,8 +105,7 @@ class ApiService {
   }
 
   String get baseUrl => _baseUrl;
-  String get schoolId =>
-      _schoolId.isNotEmpty ? _schoolId : '11111111-1111-1111-1111-111111111111';
+  String get schoolId => _schoolId;
   String get institutionName => _institutionName;
   String get deviceId => _deviceId;
   String get authToken => _authToken;
@@ -123,9 +114,7 @@ class ApiService {
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'X-School-ID': _schoolId.isNotEmpty
-            ? _schoolId
-            : '11111111-1111-1111-1111-111111111111',
+        if (_schoolId.isNotEmpty) 'X-School-ID': _schoolId,
         if (_deviceId.isNotEmpty) 'X-Device-ID': _deviceId,
         if (_authToken.isNotEmpty) 'Authorization': 'Bearer $_authToken',
       };

@@ -27,6 +27,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   Map<String, dynamic>? _statsData;
 
   // Filter states
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _selectedRole = 'All';
   String _selectedStatus = 'All';
@@ -36,9 +37,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   // Selection states
   final Set<String> _selectedUserIds = {};
 
-  // Pagination states
+  // Pagination & DB sorting states
   int _currentPage = 1;
   int _pageSize = 10;
+  String _sortBy = 'created_at';
+  String _sortDir = 'DESC';
+  int? _sortColumnIndex = 7;
 
   // Role labels map for display (dynamically merged with database app_roles)
   List<Map<String, dynamic>> _appRoles = [];
@@ -165,6 +169,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     _fetchStats();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchStats() async {
     try {
       String queryStr = '';
@@ -221,6 +231,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         queryParts
             .add('department=${Uri.encodeComponent(_selectedDepartment)}');
       }
+      queryParts.add('sort_by=${Uri.encodeComponent(_sortBy)}');
+      queryParts.add('sort_dir=$_sortDir');
 
       final String queryStr =
           queryParts.isNotEmpty ? '?${queryParts.join('&')}' : '';
@@ -1069,7 +1081,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final role = user['role'] ?? 'student';
     final roleLabel = _roleLabels[role] ?? role;
     final roleColor = _getRoleColor(role);
-    final schoolName = user['school_name'] ?? 'System-wide';
     final dept = user['department'] ?? 'N/A';
 
     final status = user['status'] ?? 'Active';
@@ -1209,17 +1220,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Icon(Icons.business, size: 14, color: Colors.grey),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  schoolName,
-                  style: GoogleFonts.dmSans(color: textSecondary, fontSize: 12),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 12),
               const Icon(Icons.badge_outlined, size: 14, color: Colors.grey),
               const SizedBox(width: 6),
               Expanded(
@@ -1386,6 +1386,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         showCheckboxColumn: false,
                         horizontalMargin: 16,
                         columnSpacing: 24,
+                        sortColumnIndex: _sortColumnIndex,
+                        sortAscending: _sortDir == 'ASC',
                         columns: [
                           DataColumn(
                             label: Checkbox(
@@ -1417,16 +1419,34 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               },
                             ),
                           ),
-                          TextColumn('User', textSecondary, width: 220),
-                          TextColumn('Role', textSecondary, width: 90),
-                          if (!ApiService.isPlatformMode)
-                            TextColumn('Institution', textSecondary, width: 160),
-                          TextColumn('Department', textSecondary, width: 90),
+                          TextColumn('User', textSecondary,
+                              width: 220,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'full_name', asc)),
+                          TextColumn('Role', textSecondary,
+                              width: 90,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'role', asc)),
+                          TextColumn('Department', textSecondary,
+                              width: 90,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'department', asc)),
                           TextColumn('Reporting Manager', textSecondary,
-                              width: 140),
-                          TextColumn('Status', textSecondary, width: 85),
-                          TextColumn('Last Login', textSecondary, width: 90),
-                          TextColumn('Created On', textSecondary, width: 90),
+                              width: 140,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'manager_name', asc)),
+                          TextColumn('Status', textSecondary,
+                              width: 85,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'status', asc)),
+                          TextColumn('Last Login', textSecondary,
+                              width: 90,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'last_login', asc)),
+                          TextColumn('Created On', textSecondary,
+                              width: 90,
+                              onSort: (colIdx, asc) =>
+                                  _onSortUsers(colIdx, 'created_at', asc)),
                           TextColumn('Actions', textSecondary, width: 180),
                         ],
                         rows: paginatedUsers.map((user) {
@@ -1437,8 +1457,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           final role = user['role'] ?? 'student';
                           final roleLabel = _roleLabels[role] ?? role;
                           final roleColor = _getRoleColor(role);
-                          final schoolName =
-                              user['school_name'] ?? 'System-wide';
                           final dept = user['department'] ?? 'N/A';
 
                           final status = user['status'] ?? 'Active';
@@ -1448,21 +1466,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           if (status == 'Locked')
                             statusColor = const Color(0xFFEF4444);
 
-                          String lastLoginDateStr = '--';
-                          if (user['last_login'] != null) {
-                            try {
-                              final parsed =
-                                  DateTime.parse(user['last_login'].toString())
-                                      .toLocal();
-                              lastLoginDateStr =
-                                  "${parsed.year}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}";
-                            } catch (_) {
-                              lastLoginDateStr =
-                                  user['last_login'].toString().split('T')[0];
-                            }
-                          }
+                          final lastLoginDateStr = user['last_login'] != null
+                              ? DateFormatter.formatDate(user['last_login'])
+                              : '--';
                           final createdOnDateStr = user['created_at'] != null
-                              ? user['created_at'].toString().split('T')[0]
+                              ? DateFormatter.formatDate(user['created_at'])
                               : '--';
 
                           return DataRow(
@@ -1572,18 +1580,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                   ),
                                 ),
                               ),
-                              if (!ApiService.isPlatformMode)
-                                DataCell(
-                                  SizedBox(
-                                    width: 160,
-                                    child: Text(
-                                      schoolName,
-                                      style: GoogleFonts.dmSans(
-                                          color: textSecondary, fontSize: 12),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
                               DataCell(
                                 SizedBox(
                                   width: 90,
@@ -1855,8 +1851,24 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     );
   }
 
-  DataColumn TextColumn(String label, Color textSecondary, {double? width}) {
+  void _onSortUsers(int colIdx, String field, bool ascending) {
+    setState(() {
+      _sortColumnIndex = colIdx;
+      _sortBy = field;
+      _sortDir = ascending ? 'ASC' : 'DESC';
+      _currentPage = 1;
+    });
+    _fetchUsers();
+  }
+
+  DataColumn TextColumn(
+    String label,
+    Color textSecondary, {
+    double? width,
+    void Function(int, bool)? onSort,
+  }) {
     return DataColumn(
+      onSort: onSort,
       label: width != null
           ? SizedBox(
               width: width,
@@ -1952,6 +1964,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           width: 260,
           height: 38,
           child: TextField(
+            controller: _searchController,
             style: TextStyle(color: textPrimary, fontSize: 12),
             decoration: InputDecoration(
               hintText: 'Search users by name, email or ID...',
@@ -1960,6 +1973,22 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   fontSize: 12),
               prefixIcon: Icon(Icons.search,
                   color: isDark ? Colors.white30 : Colors.black38, size: 16),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Clear search',
+                      icon: Icon(Icons.close_rounded,
+                          color: isDark ? Colors.white54 : Colors.black45,
+                          size: 15),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          _currentPage = 1;
+                        });
+                        _fetchUsers();
+                      },
+                    )
+                  : null,
               contentPadding:
                   const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
               filled: true,
@@ -2061,6 +2090,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         ),
         OutlinedButton.icon(
           onPressed: () {
+            _searchController.clear();
             setState(() {
               _searchQuery = '';
               _selectedRole = 'All';
@@ -2068,9 +2098,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               _selectedInstitution = 'All';
               _selectedDepartment = 'All';
               _currentPage = 1;
-              _fetchUsers();
-              _fetchStats();
             });
+            _fetchUsers();
+            _fetchStats();
             _showSnackBar('Filters reset');
           },
           icon: const Icon(Icons.filter_list, size: 14),
@@ -2166,20 +2196,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   borderRadius: BorderRadius.circular(6)),
             ),
           ),
-          if (!ApiService.isPlatformMode)
-            ElevatedButton.icon(
-              onPressed: () => _showBulkChangeSchoolDialog(selectedItems),
-              icon: const Icon(Icons.business_outlined, size: 14),
-              label: const Text('Change School',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
-              ),
-            ),
           ElevatedButton.icon(
             onPressed: () => _showBulkChangeRoleDialog(selectedItems),
             icon: const Icon(Icons.admin_panel_settings_outlined, size: 14),
@@ -2733,15 +2749,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final schoolName = user['school_name'] ?? 'System-wide';
     final dept = user['department'] ?? 'N/A';
     final status = user['status'] ?? 'Active';
-    String lastLogin = '--';
-    if (user['last_login'] != null) {
-      try {
-        final parsed = DateTime.parse(user['last_login'].toString()).toLocal();
-        lastLogin = DateFormat('MMM dd, yyyy hh:mm a').format(parsed);
-      } catch (_) {
-        lastLogin = user['last_login'].toString();
-      }
-    }
+    final lastLogin = user['last_login'] != null
+        ? DateFormatter.formatDateTime(user['last_login'])
+        : '--';
     final email = user['email'] ?? 'N/A';
     final phone = user['phone'] ?? 'N/A';
     final gender = user['gender'] ?? 'N/A';
@@ -3879,180 +3889,6 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   }
 
   // ─── BULK ACTION DIALOGS ───────────────────────────────────────────
-  void _showBulkChangeSchoolDialog(List<Map<String, dynamic>> selectedItems) {
-    String? selectedSchoolId;
-    bool isSchoolSuspended = false;
-    final formKey = GlobalKey<FormState>();
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setStateBuilder) {
-            // Find current school suspension state
-            if (selectedSchoolId != null) {
-              final selectedSchoolObj = _schools.firstWhere(
-                (s) => s['id'] == selectedSchoolId,
-                orElse: () => {},
-              );
-              isSchoolSuspended =
-                  selectedSchoolObj['subscription_status'] == 'suspended';
-            } else {
-              isSchoolSuspended = false;
-            }
-
-            return AlertDialog(
-              insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-              title: Text(
-                'Bulk Change School (${selectedItems.length} users)',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-              ),
-              content: SizedBox(
-                width: (450.0 < MediaQuery.of(context).size.width - 48)
-                    ? 450.0
-                    : MediaQuery.of(context).size.width - 48,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  clipBehavior: Clip.none,
-                  child: Form(
-                    key: formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Select the new school/institution to assign to the selected ${selectedItems.length} users.',
-                          style: GoogleFonts.dmSans(
-                              fontSize: 13, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 16),
-                        AppSearchableDropdownFormField<String>.fromMenuItems(
-                          isExpanded: true,
-                          initialValue: selectedSchoolId,
-                          decoration: const InputDecoration(
-                            labelText: 'New School / Institution',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 4),
-                          ),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color:
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black87,
-                          ),
-                          dropdownColor: Theme.of(context).cardColor,
-                          items: _schools.map((s) {
-                            final name = s['name'] as String;
-                            final isSusp =
-                                s['subscription_status'] == 'suspended';
-                            return DropdownMenuItem<String>(
-                              value: s['id'] as String,
-                              child: Text(isSusp ? '$name (SUSPENDED)' : name),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            setStateBuilder(() {
-                              selectedSchoolId = val;
-                            });
-                          },
-                          validator: (val) => (val == null) ? 'Required' : null,
-                        ),
-                        if (isSchoolSuspended) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF2F2),
-                              borderRadius: BorderRadius.circular(6),
-                              border:
-                                  Border.all(color: const Color(0xFFFCA5A5)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.warning_amber_rounded,
-                                    color: Color(0xFFEF4444), size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Cannot change school: The selected school/institute is currently suspended.',
-                                    style: GoogleFonts.dmSans(
-                                      color: const Color(0xFFB91C1C),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: isSchoolSuspended
-                      ? null
-                      : () async {
-                          if (formKey.currentState!.validate()) {
-                            final List<String> userIds = selectedItems
-                                .map((e) => e['id'] as String)
-                                .toList();
-                            Navigator.of(context).pop();
-                            setState(() {
-                              _loadingUsers = true;
-                            });
-                            try {
-                              final res =
-                                  await ApiService().post('/auth/bulk-update', {
-                                'user_ids': userIds,
-                                'school_id': selectedSchoolId,
-                              });
-                              if (res['success'] == true) {
-                                final int updated = res['updated'] ?? 0;
-                                final int failed = res['failed'] ?? 0;
-                                _showSnackBar(
-                                    'Successfully moved $updated users to new school. (Failed: $failed)');
-                                _fetchUsers();
-                              } else {
-                                _showSnackBar(
-                                    res['detail'] ?? 'Bulk update failed',
-                                    isError: true);
-                              }
-                            } catch (e) {
-                              _showSnackBar('Bulk update error: $e',
-                                  isError: true);
-                            } finally {
-                              setState(() {
-                                _loadingUsers = false;
-                              });
-                            }
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Change School'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
   void _showBulkChangeRoleDialog(List<Map<String, dynamic>> selectedItems) {
     String selectedRole = 'student';
     final formKey = GlobalKey<FormState>();

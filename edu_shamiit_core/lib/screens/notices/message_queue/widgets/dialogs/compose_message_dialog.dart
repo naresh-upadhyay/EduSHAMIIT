@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../providers/message_queue_provider.dart';
 import '../../services/message_queue_api_service.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class ComposeMessageDialog extends ConsumerStatefulWidget {
   final String? initialChannel;
@@ -127,8 +127,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       'campus_name': 'Main Campus',
       'academic_year': '2026-2027',
       'fee_amount': '4,500.00',
-      'due_date': DateFormat('dd MMM yyyy')
-          .format(DateTime.now().add(const Duration(days: 10))),
+      'due_date': DateFormatter.formatDate(
+          DateTime.now().add(const Duration(days: 10))),
       'exam_name': 'Term-1 Examination',
       'result_link': 'https://edu.shamiit.com/results',
     };
@@ -710,8 +710,7 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.calendar_today_outlined,
                                     size: 16),
-                                label: Text(DateFormat('dd MMM yyyy')
-                                    .format(_scheduledDate)),
+                                label: Text(DateFormatter.formatDate(_scheduledDate)),
                                 onPressed: () async {
                                   final d = await showDatePicker(
                                     context: context,

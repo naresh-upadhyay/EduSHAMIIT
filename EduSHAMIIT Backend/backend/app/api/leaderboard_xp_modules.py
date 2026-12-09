@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.leaderboard_xp import _has_permission, _require_permission, _resolve_target_school
+from app.api.leaderboard_xp import _has_permission, _require_permission, _resolve_target_school, _sanitize_recipient_type
 from app.middleware.auth import get_current_user, require_school_id
 from app.services.xp_engine import call_proc, serialize_val
 
@@ -243,6 +243,14 @@ class AppealResolveRequest(BaseModel):
     resolution_notes: str = ""
 
 
+def _reject_institution_recipient(val: Optional[str]):
+    if (val or "").strip().upper() == "INSTITUTION":
+        raise HTTPException(
+            status_code=400,
+            detail="Institution-level XP entities are disabled; select Students or Teachers/Staff.",
+        )
+
+
 def _raise_if_proc_error(res: Any):
     if isinstance(res, dict) and res.get("error"):
         raise HTTPException(status_code=int(res.get("code") or 400), detail=res["error"])
@@ -270,6 +278,7 @@ async def list_competitions(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
+    eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     eff_fy = financial_year or academic_year
     data = await call_proc(
         "fn_xp_list_competitions",
@@ -279,7 +288,7 @@ async def list_competitions(
             "%s::TEXT", "%s::TEXT", "%s::TEXT",
         ],
         (
-            school_id, user.get("id"), recipient_type, status, category_code,
+            school_id, user.get("id"), eff_rtype, status, category_code,
             competition_type, search, my_only, page, page_size, sort_by, sort_order, eff_fy,
         ),
     )
@@ -293,6 +302,7 @@ async def create_competition(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
@@ -318,6 +328,7 @@ async def update_competition(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), comp_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Competition not found")
@@ -370,7 +381,7 @@ async def join_competition(
     res = await call_proc(
         "fn_xp_join_competition",
         ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID", "%s::UUID"],
-        (school_id, user.get("id"), comp_id, req.team_name, req.team_id or None, req.institution_id or None),
+        (school_id, user.get("id"), comp_id, req.team_name, req.team_id or None, None),
     )
     _raise_if_proc_error(res)
     return serialize_val(res)
@@ -448,11 +459,12 @@ async def list_goals(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
+    eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     eff_fy = financial_year or academic_year
     data = await call_proc(
         "fn_xp_list_goals",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (school_id, recipient_type, status_code, category_code, search, page, page_size, sort_by, sort_order, eff_fy),
+        (school_id, eff_rtype, status_code, category_code, search, page, page_size, sort_by, sort_order, eff_fy),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -464,6 +476,7 @@ async def create_goal(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_goal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
@@ -489,6 +502,7 @@ async def update_goal(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_goal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), goal_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Goal not found")
@@ -683,10 +697,11 @@ async def list_achievements_catalog(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
+    eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     data = await call_proc(
         "fn_xp_list_achievements",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT", "%s::TEXT", "%s::TEXT"],
-        (school_id, recipient_type, category_code, search, page, page_size, sort_by, sort_order),
+        (school_id, eff_rtype, category_code, search, page, page_size, sort_by, sort_order),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -698,6 +713,7 @@ async def create_achievement(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.achievements.manage")
+    _reject_institution_recipient(req.recipient_type)
     row = await call_proc("fn_xp_upsert_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
@@ -710,6 +726,7 @@ async def update_achievement(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.achievements.manage")
+    _reject_institution_recipient(req.recipient_type)
     row = await call_proc("fn_xp_upsert_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), achievement_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Achievement not found")
@@ -774,10 +791,11 @@ async def list_rewards(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
+    eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     data = await call_proc(
         "fn_xp_list_rewards",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT", "%s::TEXT", "%s::TEXT"],
-        (school_id, recipient_type, category_code, availability, search, page, page_size, sort_by, sort_order),
+        (school_id, eff_rtype, category_code, availability, search, page, page_size, sort_by, sort_order),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -789,6 +807,7 @@ async def create_reward(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.rewards.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_reward", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
@@ -801,6 +820,7 @@ async def update_reward(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.rewards.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_reward", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), reward_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Reward not found")
@@ -908,8 +928,9 @@ async def get_analytics_summary(
 ):
     await _require_permission(user, "xp.view")
     eff_school = _resolve_target_school(user, school_id, institution_id)
+    eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     eff_fy = financial_year or academic_year
-    data = await call_proc("fn_xp_get_analytics_summary", ["%s::UUID", "%s::TEXT", "%s::TEXT"], (eff_school, recipient_type, eff_fy))
+    data = await call_proc("fn_xp_get_analytics_summary", ["%s::UUID", "%s::TEXT", "%s::TEXT"], (eff_school, eff_rtype, eff_fy))
     return {"success": True, "data": serialize_val(data or {})}
 
 
@@ -922,7 +943,7 @@ async def export_xp_report(
 ):
     await _require_permission(user, "xp.analytics.export")
     fmt = format.lower().strip()
-    rtype = recipient_type.upper().strip()
+    rtype = _sanitize_recipient_type(recipient_type, "STUDENT")
     rows = await call_proc("fn_xp_get_export_rows", ["%s::UUID", "%s::TEXT"], (school_id, rtype)) or []
     filename_base = f"edushamiit_xp_{rtype.lower()}_{datetime.now().strftime('%Y%m%d_%H%M')}"
 
@@ -1015,6 +1036,7 @@ async def upsert_xp_level(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
+    _reject_institution_recipient(req.recipient_type_code)
     row = await call_proc("fn_xp_upsert_level", ["%s::UUID", "%s::JSONB"], (school_id, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 

@@ -261,11 +261,12 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                 ),
                 Switch(
                   value: _masterPower,
-                  activeThumbColor: const Color(0xFF16A34A),
+                  activeThumbColor: Colors.white,
                   onChanged: (val) {
                     setState(() => _masterPower = val);
                     _execute(val ? 'turn_on' : 'turn_off');
                   },
+                  activeTrackColor: const Color(0xFF16A34A),
                 ),
               ],
             ),

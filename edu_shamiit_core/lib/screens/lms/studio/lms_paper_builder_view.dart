@@ -7,6 +7,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Module 4: Enterprise Paper / Quiz Builder & Template Library
 /// Reuses public.exams, exam_sections, exam_questions, exam_paper_blueprints & public.question_bank.
@@ -36,6 +37,8 @@ class _StudioPaperQuizBuilderViewState
   bool _gridMode = false;
   String _tab = 'all';
   String _sort = 'recently_updated';
+  String? _sortBy;
+  bool _sortAsc = false;
   int _page = 1;
   final int _pageSize = 12;
   int _total = 0;
@@ -70,6 +73,9 @@ class _StudioPaperQuizBuilderViewState
         'tab': _tab,
         'search': _searchCtrl.text.trim(),
         'sort': _sort,
+        if (_sortBy != null) 'sort_by': _sortBy,
+        if (_sortBy != null) 'sort_dir': _sortAsc ? 'ASC' : 'DESC',
+        if (_sortBy != null) 'sort_order': _sortAsc ? 'ASC' : 'DESC',
         'page': _page,
         'page_size': _pageSize,
         if (_academicSession != null) 'academic_session': _academicSession,
@@ -515,7 +521,7 @@ class _StudioPaperQuizBuilderViewState
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700)),
                         subtitle: Text(
-                            '${v['notes']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}',
+                            '${v['notes']} • ${DateFormatter.formatDate(v['created_at'], fallback: '')}',
                             style: TextStyle(color: p.textMuted, fontSize: 11)),
                       )),
               ],
@@ -893,6 +899,11 @@ class _StudioPaperQuizBuilderViewState
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (_loading && _items.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: LinearProgressIndicator(minHeight: 2.5),
+                  ),
                 if (_error != null)
                   Container(
                       width: double.infinity,
@@ -903,7 +914,7 @@ class _StudioPaperQuizBuilderViewState
                       child: Text(_error!,
                           style: TextStyle(
                               color: p.danger, fontWeight: FontWeight.w700)))
-                else if (_loading)
+                else if (_loading && _items.isEmpty)
                   const Padding(
                       padding: EdgeInsets.all(40),
                       child: Center(child: CircularProgressIndicator()))
@@ -1213,37 +1224,62 @@ class _StudioPaperQuizBuilderViewState
           border: Border.all(color: p.border)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: DataTable(
+        child: Builder(builder: (context) {
+          const colKeys = ['title', 'exam_type', 'course_title', 'subject_name', 'live_q_count', 'total_marks', 'difficulty_level', 'status', 'attempt_count', null];
+          final sIdx = _sortBy != null ? colKeys.indexOf(_sortBy) : -1;
+          void toggleSort(String key) {
+            setState(() {
+              _sortAsc = _sortBy == key ? !_sortAsc : true;
+              _sortBy = key;
+              _page = 1;
+            });
+            _load();
+          }
+          return DataTable(
+          sortColumnIndex: sIdx >= 0 ? sIdx : null,
+          sortAscending: _sortAsc,
           headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
-          columns: const [
+          columns: [
             DataColumn(
-                label: Text('Title',
+                onSort: (_, __) => toggleSort('title'),
+                label: const Text('Title',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Type',
+                onSort: (_, __) => toggleSort('exam_type'),
+                label: const Text('Type',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Course',
+                onSort: (_, __) => toggleSort('course_title'),
+                label: const Text('Course',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Subject',
+                onSort: (_, __) => toggleSort('subject_name'),
+                label: const Text('Subject',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Questions',
+                numeric: true,
+                onSort: (_, __) => toggleSort('live_q_count'),
+                label: const Text('Questions',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Total Marks',
+                numeric: true,
+                onSort: (_, __) => toggleSort('total_marks'),
+                label: const Text('Total Marks',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Difficulty',
+                onSort: (_, __) => toggleSort('difficulty_level'),
+                label: const Text('Difficulty',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Status',
+                onSort: (_, __) => toggleSort('status'),
+                label: const Text('Status',
                     style: TextStyle(fontWeight: FontWeight.w800))),
             DataColumn(
-                label: Text('Attempts',
+                numeric: true,
+                onSort: (_, __) => toggleSort('attempt_count'),
+                label: const Text('Attempts',
                     style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(
+            const DataColumn(
                 label: Text('Actions',
                     style: TextStyle(fontWeight: FontWeight.w800))),
           ],
@@ -1310,7 +1346,8 @@ class _StudioPaperQuizBuilderViewState
               ],
             );
           }).toList(),
-        ),
+        );
+        }),
       ),
     );
   }

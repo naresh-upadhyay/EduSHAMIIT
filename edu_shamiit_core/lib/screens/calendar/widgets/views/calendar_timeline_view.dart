@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../models/calendar_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CalendarTimelineView extends StatelessWidget {
   final DateTime selectedDate;
@@ -199,7 +199,7 @@ class CalendarTimelineView extends StatelessWidget {
                                 final durationMin = (endMin - startMin).clamp(30, 24 * 60);
                                 final left = (startMin / 60.0) * 80.0;
                                 final width = (durationMin / 60.0) * 80.0;
-                                final tooltipMsg = '${event.title}\n⏰ ${DateFormat('hh:mm a').format(event.startTime)} – ${DateFormat('hh:mm a').format(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
+                                final tooltipMsg = '${event.title}\n⏰ ${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}\n📍 ${event.locationName ?? event.room ?? "General"}\n🏷️ Type: ${event.scheduleType}';
 
                                 return Positioned(
                                   left: left,
@@ -248,7 +248,7 @@ class CalendarTimelineView extends StatelessWidget {
                                           if (width > 55) ...[
                                             const SizedBox(height: 1),
                                             Text(
-                                              '${DateFormat('hh:mm a').format(event.startTime)} – ${DateFormat('hh:mm a').format(event.endTime)}',
+                                              '${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}',
                                               style: TextStyle(
                                                 fontSize: 8.5,
                                                 fontWeight: FontWeight.w700,

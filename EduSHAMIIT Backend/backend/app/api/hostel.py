@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Union
-from datetime import datetime, date, time
+from datetime import datetime, date, time, timezone
 from decimal import Decimal
 import os
 import json
@@ -30,6 +30,12 @@ from app.api.visitors import generate_qr_bytes, generate_qr_base64
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _current_academic_year() -> str:
+    now = datetime.utcnow()
+    start_year = now.year if now.month >= 4 else now.year - 1
+    return f"{start_year}-{str(start_year + 1)[-2:]}"
 
 
 # ============================================================================
@@ -165,7 +171,7 @@ class AssignStudentPayload(BaseModel):
     student_id: str
     room_id: str
     bed_id: Optional[str] = None
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
     monthly_fee: Optional[float] = None
     deposit_amount: Optional[float] = 10000.0
     allocation_reason: Optional[str] = "Student Allocation"
@@ -184,7 +190,7 @@ class TransferStudentPayload(BaseModel):
 
 class HostelAdmitPayload(BaseModel):
     student_id: str
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
     hostel_id: Optional[str] = None
     room_id: Optional[str] = None
     bed_id: Optional[str] = None
@@ -247,7 +253,7 @@ class HostelStaffAreaItem(BaseModel):
 class HostelStaffAssignPayload(BaseModel):
     profile_id: str
     hostel_id: str
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
     hostel_role: str
     assigned_area_text: Optional[str] = "Overall"
     shift_timings: Optional[str] = "6:00 AM - 10:00 PM"
@@ -330,7 +336,7 @@ class HostelFeePlanHeadItem(BaseModel):
     sort_order: int = 1
 
 class HostelFeePlanCreatePayload(BaseModel):
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
     name: str = Field(..., min_length=2, max_length=150)
     code: str = Field(..., min_length=2, max_length=50)
     description: Optional[str] = None
@@ -387,7 +393,7 @@ class HostelConcessionPayload(BaseModel):
     concession_value: Optional[float] = None
     concession_amount: Optional[float] = None
     concession_value_type: Optional[str] = "FIXED"
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
     reason: Optional[str] = None
     notes: Optional[str] = None
     approved_by: Optional[str] = None
@@ -397,7 +403,7 @@ class HostelPenaltyPayload(BaseModel):
     student_id: str
     penalty_type: Optional[str] = "DAMAGE_CHARGE"
     amount: float = Field(..., gt=0)
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
     description: Optional[str] = None
     reason: Optional[str] = None
     due_date: Optional[str] = None
@@ -418,7 +424,7 @@ class HostelRefundApprovePayload(BaseModel):
 class HostelAssignPlanPayload(BaseModel):
     student_id: str
     fee_plan_id: str
-    academic_year: Optional[str] = "2024-25"
+    academic_year: Optional[str] = Field(default_factory=_current_academic_year)
 
 class HostelReminderSendPayload(BaseModel):
     academic_year: Optional[str] = "2026-27"
@@ -455,6 +461,8 @@ async def get_reports(
     academic_year: str = Query("2026-27"),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
+    sort_by: Optional[str] = Query(None),
+    sort_order: Optional[str] = Query("ASC"),
     school_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
@@ -462,9 +470,11 @@ async def get_reports(
     school_id = _get_school_id(current_user, school_id_override)
     s_date = start_date.strip() if start_date and start_date.strip() else None
     e_date = end_date.strip() if end_date and end_date.strip() else None
+    sb = sort_by.strip() if isinstance(sort_by, str) and sort_by.strip() else None
+    so = "DESC" if isinstance(sort_order, str) and sort_order.strip().upper() == "DESC" else "ASC"
     rows = await exec_sql(
-        "SELECT public.fn_hostel_get_reports_data(%s::UUID, %s, %s, %s::DATE, %s::DATE) AS result;",
-        (school_id, report_type, academic_year, s_date, e_date)
+        "SELECT public.fn_hostel_get_reports_data(%s::UUID, %s, %s, %s::DATE, %s::DATE, %s, %s) AS result;",
+        (school_id, report_type, academic_year, s_date, e_date, sb, so)
     )
     result = rows[0]["result"] if rows else {"records": [], "record_count": 0, "report_type": report_type}
     return {"success": True, "data": _serialize_val(result)}
@@ -1046,7 +1056,7 @@ async def upload_room_photo(
     ext_map = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
     ext = ext_map.get(content_type, "jpg")
 
-    filename = f"hostel_room_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
+    filename = f"hostel_room_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
     storage_path = f"hostel_photos/{filename}"
 
     public_url = None
@@ -1118,7 +1128,7 @@ async def upload_complaint_attachment(
     safe_name = file.filename or "attachment.jpg"
     ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "jpg"
     content_type = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
-    filename = f"complaint_att_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
+    filename = f"complaint_att_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
     storage_path = f"hostel_complaints/{filename}"
 
     public_url = None
@@ -1177,7 +1187,7 @@ async def upload_attachment_to_existing_complaint(
     safe_name = file.filename or "attachment.jpg"
     ext = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "jpg"
     content_type = file.content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
-    filename = f"complaint_att_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
+    filename = f"complaint_att_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
     storage_path = f"hostel_complaints/{filename}"
 
     public_url = None
@@ -1208,7 +1218,7 @@ async def upload_attachment_to_existing_complaint(
         "name": safe_name,
         "url": public_url,
         "size": len(file_bytes),
-        "uploaded_at": datetime.utcnow().isoformat()
+        "uploaded_at": datetime.now(timezone.utc).isoformat()
     }
 
     # Append to public.hostel_complaints.attachments
@@ -1921,56 +1931,6 @@ async def upload_student_document_multipart(
     return {"success": True, "data": _serialize_val(res), "message": "Student document uploaded successfully"}
 
 
-def _generate_valid_fallback_pdf(title: str, subtitle: str) -> bytes:
-    """Generate a clean, valid PDF-1.4 binary stream for dummy/seeded documents without stored physical files."""
-    title_escaped = title.replace("(", "").replace(")", "").replace("\\", "")
-    subtitle_escaped = subtitle.replace("(", "").replace(")", "").replace("\\", "")
-    content = f"""%PDF-1.4
-1 0 obj
-<< /Type /Catalog /Pages 2 0 R >>
-endobj
-2 0 obj
-<< /Type /Pages /Kids [3 0 R] /Count 1 >>
-endobj
-3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
-endobj
-4 0 obj
-<< /Length 200 >>
-stream
-BT
-/F1 16 Tf
-50 720 Td
-({title_escaped}) Tj
-0 -24 Td
-/F1 11 Tf
-({subtitle_escaped}) Tj
-0 -18 Td
-/F1 10 Tf
-(Verified Campus Record - EduSHAMIIT Enterprise System) Tj
-ET
-endstream
-endobj
-5 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
-endobj
-xref
-0 6
-0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000115 00000 n 
-0000000244 00000 n 
-0000000494 00000 n 
-trailer
-<< /Size 6 /Root 1 0 R >>
-startxref
-575
-%%EOF
-"""
-    return content.encode("utf-8")
-
-
 async def _fetch_stored_document_bytes(file_url: str, mime_type: str = "application/pdf") -> tuple[bytes, str]:
     """Fetch original raw binary file bytes from Supabase storage, local HTTP, or base64 data URI."""
     if not file_url:
@@ -2067,9 +2027,8 @@ async def download_student_document(
 
     try:
         file_bytes, final_mime = await _fetch_stored_document_bytes(file_url, mime_type)
-    except Exception:
-        file_bytes = _generate_valid_fallback_pdf(doc_name, f"Document Type: {doc.get('document_type', 'General')}")
-        final_mime = "application/pdf"
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"Student document file is not available in storage: {exc}")
 
     # Determine extension and accurate MIME type
     if final_mime == "application/pdf" or file_bytes.startswith(b"%PDF"):
@@ -2660,9 +2619,8 @@ async def download_staff_document(
 
     try:
         file_bytes, final_mime = await _fetch_stored_document_bytes(file_url, mime_type)
-    except Exception:
-        file_bytes = _generate_valid_fallback_pdf(doc_name, f"Document Type: {doc.get('document_type', 'Compliance')}")
-        final_mime = "application/pdf"
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"Staff document file is not available in storage: {exc}")
 
     # Determine extension and accurate MIME type
     if final_mime == "application/pdf" or file_bytes.startswith(b"%PDF"):
@@ -3858,7 +3816,7 @@ async def apply_concession(
         "concession_type": payload.concession_type or payload.concession_value_type or "FIXED",
         "concession_value": val,
         "concession_amount": val,
-        "academic_year": payload.academic_year or "2024-2025",
+        "academic_year": payload.academic_year or _current_academic_year(),
         "reason": reason,
         "notes": reason,
         "approved_by": payload.approved_by,
@@ -4862,9 +4820,9 @@ async def list_gate_passes_endpoint(
             COALESCE(r.room_number, '-') AS room_number,
             p.id AS student_id,
             p.full_name AS student_name,
-            COALESCE(p.class, '10 A') AS class_name,
-            COALESCE(p.roll_number::TEXT, '0101') AS roll_number,
-            COALESCE(p.admission_number, 'ADM-2024-001') AS admission_number,
+            COALESCE(p.class, '') AS class_name,
+            COALESCE(p.roll_number::TEXT, '') AS roll_number,
+            COALESCE(p.admission_number, '') AS admission_number,
             p.avatar_url AS student_photo
         FROM public.hostel_gate_passes gp
         JOIN public.hostel_leave_outing_requests r ON r.id = gp.request_id AND r.deleted_at IS NULL
@@ -5164,6 +5122,30 @@ async def generate_gate_pass_endpoint(
         raise
     except Exception as e:
         logger.error(f"Error generating gate pass: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/gate-pass/{pass_id}")
+async def get_gate_pass_detail_endpoint(
+    pass_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Retrieve digital gate pass details by ID or pass number."""
+    school_id = _get_school_id(current_user)
+    clean_id = pass_id.strip()
+    try:
+        rows = await exec_sql(
+            "SELECT public.fn_hostel_leave_outing_verify_gatepass(%s::UUID, %s) AS result;",
+            (school_id, clean_id)
+        )
+        res = rows[0]["result"] if rows else None
+        if res and res.get("gate_pass"):
+            return {"success": True, "data": _serialize_val(res["gate_pass"]), **_serialize_val(res)}
+        raise HTTPException(status_code=404, detail="Gate pass not found")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching gate pass: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -5599,20 +5581,9 @@ async def download_leave_outing_document(
                 headers={"Content-Disposition": f'attachment; filename="{doc_name}"'}
             )
         except Exception as e:
-            logger.warning(f"File fetch failed, generating fallback: {e}")
+            raise HTTPException(status_code=404, detail=f"Leave/outing document file is not available in storage: {e}")
 
-    # Fallback generated PDF
-    req_num = rows[0]["request_number"]
-    doc_type = target.get("document_type") or "Supporting Document"
-    pdf_bytes = _generate_valid_fallback_pdf(
-        f"{doc_name} ({doc_type})",
-        f"Attached to Hostel Leave/Outing Request {req_num}"
-    )
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{doc_name}"'}
-    )
+    raise HTTPException(status_code=404, detail="No stored document file attached to this leave/outing request")
 
 
 @router.post("/leave-outing/{request_id}/notes")
@@ -6413,13 +6384,13 @@ async def get_students_for_night_roster(
             r.id as room_id,
             r.room_number,
             bed.id as bed_id,
-            bed.bed_number,
+            bed.bed_code as bed_number,
             CASE 
                 WHEN EXISTS (
                     SELECT 1 FROM public.hostel_leave_outing_requests lr
                     WHERE lr.student_id = ha.student_id 
                       AND lr.status IN ('APPROVED', 'CHECKED_OUT')
-                      AND CURRENT_TIMESTAMP BETWEEN lr.expected_out_time AND lr.expected_in_time
+                      AND CURRENT_TIMESTAMP BETWEEN lr.start_at AND lr.expected_return_at
                 ) THEN 'APPROVED_LEAVE'
                 ELSE 'PRESENT'
             END as default_status
@@ -6441,7 +6412,7 @@ async def get_students_for_night_roster(
     if floor_id:
         query += " AND f.id = %s::UUID"
         params.append(floor_id)
-    query += " ORDER BY b.name, f.floor_number, r.room_number, bed.bed_number;"
+    query += " ORDER BY b.name, f.floor_number, r.room_number, bed.bed_code;"
     rows = await exec_sql(query, tuple(params))
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -6670,7 +6641,7 @@ async def get_asset_audits(
     school_id = _get_school_id(current_user)
     query = """
         SELECT a.*, p.full_name as student_name, p.admission_number,
-               b.name as building_name, r.room_number, bed.bed_number,
+               b.name as building_name, r.room_number, bed.bed_code as bed_number,
                staff.full_name as conducted_by_name
         FROM public.hostel_asset_audits a
         JOIN public.profiles p ON a.student_id = p.id

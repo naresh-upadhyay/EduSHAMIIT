@@ -1206,12 +1206,25 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               _buildSubTabsBar(isDark),
               const SizedBox(height: 16),
 
-              if (_isLoading)
+              if (_isLoading &&
+                  _devicesList.isEmpty &&
+                  _locationBreakdowns.isEmpty &&
+                  _deviceTypeBreakdowns.isEmpty &&
+                  _tariffs.isEmpty &&
+                  _utilityBills.isEmpty &&
+                  _meters.isEmpty &&
+                  _reports.isEmpty)
                 const Center(
                     child: Padding(
                         padding: EdgeInsets.all(40),
                         child: CircularProgressIndicator()))
-              else if (_selectedSubTab == 'Overview') ...[
+              else ...[
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: LinearProgressIndicator(minHeight: 2.5),
+                  ),
+                if (_selectedSubTab == 'Overview') ...[
                 // 3. Top 6 KPI Cards
                 _buildKpiGrid(screenWidth, isDark),
                 const SizedBox(height: 20),
@@ -1256,6 +1269,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 _buildEfficiencySavingsView(isDark, screenWidth),
               ] else if (_selectedSubTab == 'Reports') ...[
                 _buildReportsView(isDark, screenWidth),
+              ],
               ],
               const SizedBox(height: 40),
             ],

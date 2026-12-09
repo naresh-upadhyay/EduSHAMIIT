@@ -32,8 +32,6 @@ class LeaderboardXpApiService {
 
   // ---- TAB 1: OVERVIEW ----
   Future<Map<String, dynamic>> getOverview({
-    String? institutionId,
-    String? campusId,
     String? academicYear,
     String? term,
     String? recipientType,
@@ -43,14 +41,13 @@ class LeaderboardXpApiService {
     String? startDate,
     String? endDate,
   }) async {
+    final effType = (recipientType ?? '').toUpperCase() == 'INSTITUTION' ? 'ALL' : recipientType;
     final res = await _api.get(
       '/v1/xp/overview',
       query: {
-        if (institutionId != null && institutionId.isNotEmpty) 'institution_id': institutionId,
-        if (campusId != null && campusId.isNotEmpty) 'campus_id': campusId,
         if (academicYear != null && academicYear.isNotEmpty) 'academic_year': academicYear,
         if (term != null && term.isNotEmpty) 'term': term,
-        if (recipientType != null && recipientType.isNotEmpty) 'recipient_type': recipientType,
+        if (effType != null && effType.isNotEmpty) 'recipient_type': effType,
         if (department != null && department.isNotEmpty) 'department': department,
         if (className != null && className.isNotEmpty) 'class_name': className,
         if (categoryCode != null && categoryCode.isNotEmpty) 'category_code': categoryCode,
@@ -65,8 +62,6 @@ class LeaderboardXpApiService {
   // ---- TAB 2: LEADERBOARD ----
   Future<Map<String, dynamic>> getLeaderboard({
     required String recipientType,
-    String? institutionId,
-    String? campusId,
     String? className,
     String? sectionName,
     String? department,
@@ -82,12 +77,11 @@ class LeaderboardXpApiService {
     int page = 1,
     int pageSize = 10,
   }) async {
+    final effType = recipientType.toUpperCase() == 'INSTITUTION' ? 'STUDENT' : recipientType;
     final res = await _api.get(
       '/v1/xp/leaderboard',
       query: {
-        'recipient_type': recipientType,
-        if (institutionId != null && institutionId.isNotEmpty) 'institution_id': institutionId,
-        if (campusId != null && campusId.isNotEmpty) 'campus_id': campusId,
+        'recipient_type': effType,
         if (className != null && className.isNotEmpty) 'class_name': className,
         if (sectionName != null && sectionName.isNotEmpty) 'section_name': sectionName,
         if (department != null && department.isNotEmpty) 'department': department,
@@ -477,15 +471,14 @@ class LeaderboardXpApiService {
 
   // ---- TAB 7: ANALYTICS & EXPORT ----
   Future<Map<String, dynamic>> getAnalyticsSummary({
-    String? institutionId,
     String recipientType = 'ALL',
     String? financialYear,
   }) async {
+    final effType = recipientType.toUpperCase() == 'INSTITUTION' ? 'ALL' : recipientType;
     final res = await _api.get(
       '/v1/xp/analytics/summary',
       query: {
-        if (institutionId != null) 'institution_id': institutionId,
-        'recipient_type': recipientType,
+        'recipient_type': effType,
         if (financialYear != null && financialYear.isNotEmpty) 'financial_year': financialYear,
       },
       useCache: false,

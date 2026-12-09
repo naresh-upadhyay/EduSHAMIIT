@@ -61,8 +61,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
         'public_student_ranking': _draft['public_student_ranking'],
         'show_full_names_public': _draft['show_full_names_public'],
         'allow_appeals': _draft['allow_appeals'],
-        'normalize_institution_scores': _draft['normalize_institution_scores'],
-        'default_ranking_period': _draft['default_ranking_period'],
+          'default_ranking_period': _draft['default_ranking_period'],
         'tie_handling': _draft['tie_handling'],
       });
       if (mounted) {
@@ -83,7 +82,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     final xpCtrl = TextEditingController(text: (existing?['xp_amount'] ?? 25).toString());
     final dailyCapCtrl = TextEditingController(text: existing?['max_per_day']?.toString() ?? '100');
     final cats = state.options.lookup('XP_ACTIVITY_CATEGORY');
-    final rTypes = state.options.lookup('RECIPIENT_TYPE');
+    final rTypes = state.options.lookup('RECIPIENT_TYPE').where((r) => r.code.toUpperCase() != 'INSTITUTION').toList();
     String cat = existing?['activity_category_code']?.toString() ?? (cats.isNotEmpty ? cats.first.code : 'ACADEMIC');
     String rType = existing?['recipient_type_code']?.toString() ?? (rTypes.isNotEmpty ? rTypes.first.code : 'STUDENT');
 
@@ -175,14 +174,16 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
 
   Future<void> _upsertLevelDialog({Map? existing}) async {
     final state = ref.read(leaderboardXpProvider);
-    final rawRTypes = state.options.lookup('RECIPIENT_TYPE');
+    final rawRTypes = state.options
+        .lookup('RECIPIENT_TYPE')
+        .where((r) => r.code.toUpperCase() != 'INSTITUTION')
+        .toList();
     final rTypes = rawRTypes.isNotEmpty
         ? rawRTypes
         : const [
             LookupOptionItem(id: 'STUDENT', code: 'STUDENT', label: 'Students'),
             LookupOptionItem(id: 'TEACHER', code: 'TEACHER', label: 'Teachers'),
             LookupOptionItem(id: 'NON_TEACHING_STAFF', code: 'NON_TEACHING_STAFF', label: 'Non-Teaching Staff'),
-            LookupOptionItem(id: 'INSTITUTION', code: 'INSTITUTION', label: 'Institutions'),
           ];
     final numCtrl = TextEditingController(text: (existing?['level_number'] ?? 7).toString());
     final nameCtrl = TextEditingController(text: existing?['level_name']?.toString() ?? '');
@@ -405,8 +406,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                     _toggle(c, 'rewards_enabled', 'Enable Rewards Store'),
                     _toggle(c, 'public_student_ranking', 'Public Student Rankings'),
                     _toggle(c, 'show_full_names_public', 'Show Full Names to Students'),
-                    _toggle(c, 'normalize_institution_scores', 'Normalize Institution Scores'),
-                    _toggle(c, 'allow_appeals', 'Allow XP Appeals'),
+                                  _toggle(c, 'allow_appeals', 'Allow XP Appeals'),
                   ],
                 ),
                 const Divider(height: 18),
@@ -532,6 +532,9 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
           Builder(builder: (context) {
             final q = _ruleSearch.trim().toLowerCase();
             final filteredRules = rules.where((r) {
+              if ((r['recipient_type_code']?.toString() ?? '').toUpperCase() == 'INSTITUTION') {
+                return false;
+              }
               if (q.isEmpty) return true;
               final txt = '${r['activity_name'] ?? ''} ${r['rule_code'] ?? ''} ${r['recipient_type_code'] ?? ''} ${r['activity_category_code'] ?? ''}'.toLowerCase();
               return txt.contains(q);
@@ -693,7 +696,9 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: levels.map((l) {
+              children: levels
+                  .where((l) => (l['recipient_type_code']?.toString() ?? '').toUpperCase() != 'INSTITUTION')
+                  .map((l) {
                 final iconChar = xpSafeEmoji(l['badge_icon']?.toString(), '🏅');
                 final hex = (l['badge_color']?.toString() ?? '').trim().replaceFirst('#', '');
                 final accentInt = hex.length == 6 ? int.tryParse('FF$hex', radix: 16) : null;

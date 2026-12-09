@@ -1,11 +1,17 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
+import '../models/broadcast_models.dart';
 import '../providers/broadcast_provider.dart';
 
 class ScheduleBroadcastDialog extends StatefulWidget {
   final BroadcastProvider provider;
+  final ScheduledBroadcastItem? existing;
 
-  const ScheduleBroadcastDialog({super.key, required this.provider});
+  const ScheduleBroadcastDialog({
+    super.key,
+    required this.provider,
+    this.existing,
+  });
 
   @override
   State<ScheduleBroadcastDialog> createState() =>
@@ -14,16 +20,44 @@ class ScheduleBroadcastDialog extends StatefulWidget {
 
 class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _descController = TextEditingController();
-  final _classSubjectController =
-      TextEditingController(text: 'Class 10 - Mathematics');
-  DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
-  TimeOfDay _selectedTime = const TimeOfDay(hour: 10, minute: 0);
-  String _selectedPlatform = 'youtube';
-  String _selectedPrivacy = 'Public';
-  final String _selectedQuality = '1080p (Full HD)';
+  late final TextEditingController _titleController;
+  late final TextEditingController _descController;
+  late final TextEditingController _classSubjectController;
+  late DateTime _selectedDate;
+  late TimeOfDay _selectedTime;
+  late String _selectedPlatform;
+  late String _selectedPrivacy;
+  late String _selectedQuality;
+  String? _selectedSessionId;
   bool _isSubmitting = false;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _titleController = TextEditingController(text: e?.title ?? '');
+    _descController = TextEditingController(text: e?.description ?? '');
+    _classSubjectController = TextEditingController(
+      text: (e?.classSubject != null && e!.classSubject.isNotEmpty)
+          ? e.classSubject
+          : 'Class 10 - Mathematics',
+    );
+    DateTime parsed = DateTime.now().add(const Duration(days: 1));
+    if (e?.scheduledIso != null && e!.scheduledIso!.isNotEmpty) {
+      final dt = DateTime.tryParse(e.scheduledIso!);
+      if (dt != null) parsed = dt.toLocal();
+    }
+    _selectedDate = parsed;
+    _selectedTime = e != null
+        ? TimeOfDay(hour: parsed.hour, minute: parsed.minute)
+        : const TimeOfDay(hour: 10, minute: 0);
+    _selectedPlatform = e?.platform ?? 'youtube';
+    _selectedPrivacy = e?.privacy ?? 'Public';
+    _selectedQuality = e?.quality ?? '1080p (Full HD)';
+    _selectedSessionId = e?.sessionId;
+  }
 
   @override
   void dispose() {
@@ -45,30 +79,47 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
       _selectedTime.minute,
     );
 
-    final success = await widget.provider.scheduleBroadcast(
-      title: _titleController.text.trim(),
-      description: _descController.text.trim(),
-      classSubject: _classSubjectController.text.trim(),
-      scheduledTime: dt.toIso8601String(),
-      platform: _selectedPlatform,
-      privacy: _selectedPrivacy,
-      quality: _selectedQuality,
-    );
+    bool success;
+    if (_isEdit) {
+      success = await widget.provider.updateScheduledBroadcast(
+        widget.existing!.id,
+        title: _titleController.text.trim(),
+        description: _descController.text.trim(),
+        classSubject: _classSubjectController.text.trim(),
+        scheduledTime: dt.toIso8601String(),
+        platform: _selectedPlatform,
+        privacy: _selectedPrivacy,
+        quality: _selectedQuality,
+      );
+    } else {
+      success = await widget.provider.scheduleBroadcast(
+        title: _titleController.text.trim(),
+        description: _descController.text.trim(),
+        classSubject: _classSubjectController.text.trim(),
+        scheduledTime: dt.toIso8601String(),
+        platform: _selectedPlatform,
+        privacy: _selectedPrivacy,
+        quality: _selectedQuality,
+        sessionId: _selectedSessionId,
+      );
+    }
 
     if (mounted) {
       setState(() => _isSubmitting = false);
       if (success) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Broadcast scheduled successfully!'),
-            backgroundColor: Color(0xFF16A34A),
+          SnackBar(
+            content: Text(_isEdit
+                ? 'Scheduled broadcast updated!'
+                : 'Broadcast scheduled successfully!'),
+            backgroundColor: const Color(0xFF16A34A),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Failed to schedule broadcast. Please try again.'),
+            content: Text('Failed to save scheduled broadcast.'),
             backgroundColor: Color(0xFFDC2626),
           ),
         );
@@ -78,10 +129,13 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sessions = widget.provider.overview?.liveSessions ?? [];
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Form(
@@ -94,17 +148,24 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Icon(Icons.calendar_month,
-                              color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Schedule Live Broadcast',
-                            style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                      Flexible(
+                        child: Row(
+                          children: [
+                            Icon(Icons.calendar_month,
+                                color: theme.colorScheme.primary),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _isEdit
+                                    ? 'Edit Scheduled Broadcast'
+                                    : 'Schedule Live Broadcast',
+                                style: const TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.bold),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close),
@@ -113,8 +174,58 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                     ],
                   ),
                   const Divider(height: 24),
-
-                  // Title
+                  if (!_isEdit && sessions.isNotEmpty) ...[
+                    const Text('Link Existing Live Class (Optional)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 13)),
+                    const SizedBox(height: 6),
+                    AppSearchableDropdownFormField<String>.fromMenuItems(
+                      initialValue:
+                          (_selectedSessionId != null &&
+                                  sessions.any((s) => s.id == _selectedSessionId))
+                              ? _selectedSessionId
+                              : '__none__',
+                      items: [
+                        const DropdownMenuItem<String>(
+                          value: '__none__',
+                          child: Text('Standalone Broadcast'),
+                        ),
+                        ...sessions.map(
+                          (s) => DropdownMenuItem<String>(
+                            value: s.id,
+                            child: Text(s.displayLabel,
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        setState(() {
+                          _selectedSessionId = v == '__none__' ? null : v;
+                          final s = sessions
+                              .where((x) => x.id == _selectedSessionId)
+                              .firstOrNull;
+                          if (s != null) {
+                            if (_titleController.text.trim().isEmpty) {
+                              _titleController.text = s.title;
+                            }
+                            if (s.subject.isNotEmpty) {
+                              _classSubjectController.text =
+                                  s.className.isNotEmpty
+                                      ? '${s.className} - ${s.subject}'
+                                      : s.subject;
+                            }
+                          }
+                        });
+                      },
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   const Text('Stream Title *',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -134,8 +245,6 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                         : null,
                   ),
                   const SizedBox(height: 14),
-
-                  // Class / Subject
                   const Text('Class & Subject *',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -154,8 +263,6 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                         : null,
                   ),
                   const SizedBox(height: 14),
-
-                  // Date & Time Row
                   Row(
                     children: [
                       Expanded(
@@ -171,19 +278,21 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                 final d = await showDatePicker(
                                   context: context,
                                   initialDate: _selectedDate,
-                                  firstDate: DateTime.now(),
+                                  firstDate: DateTime.now()
+                                      .subtract(const Duration(days: 1)),
                                   lastDate: DateTime.now()
                                       .add(const Duration(days: 365)),
                                 );
-                                if (d != null)
+                                if (d != null) {
                                   setState(() => _selectedDate = d);
+                                }
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 10),
                                 decoration: BoxDecoration(
-                                  border:
-                                      Border.all(color: Colors.grey.shade400),
+                                  border: Border.all(
+                                      color: theme.colorScheme.outlineVariant),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
@@ -191,7 +300,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                        '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}'),
+                                        '${_selectedDate.day.toString().padLeft(2, '0')}/${_selectedDate.month.toString().padLeft(2, '0')}/${_selectedDate.year}'),
                                     const Icon(Icons.calendar_today,
                                         size: 16, color: Colors.grey),
                                   ],
@@ -213,17 +322,19 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                             InkWell(
                               onTap: () async {
                                 final t = await showTimePicker(
-                                    context: context,
-                                    initialTime: _selectedTime);
-                                if (t != null)
+                                  context: context,
+                                  initialTime: _selectedTime,
+                                );
+                                if (t != null) {
                                   setState(() => _selectedTime = t);
+                                }
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 10),
                                 decoration: BoxDecoration(
-                                  border:
-                                      Border.all(color: Colors.grey.shade400),
+                                  border: Border.all(
+                                      color: theme.colorScheme.outlineVariant),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
@@ -243,8 +354,6 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
-                  // Primary Platform & Privacy
                   Row(
                     children: [
                       Expanded(
@@ -255,8 +364,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                 style: TextStyle(
                                     fontWeight: FontWeight.w600, fontSize: 13)),
                             const SizedBox(height: 6),
-                            AppSearchableDropdownFormField<
-                                String>.fromMenuItems(
+                            AppSearchableDropdownFormField<String>.fromMenuItems(
                               initialValue: _selectedPlatform,
                               items: const [
                                 DropdownMenuItem(
@@ -266,11 +374,19 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                     value: 'facebook',
                                     child: Text('Facebook Live')),
                                 DropdownMenuItem(
+                                    value: 'teams',
+                                    child: Text('Microsoft Teams')),
+                                DropdownMenuItem(
+                                    value: 'zoom', child: Text('Zoom Webinar')),
+                                DropdownMenuItem(
                                     value: 'custom_rtmp',
                                     child: Text('Custom RTMP')),
                               ],
-                              onChanged: (v) =>
-                                  setState(() => _selectedPlatform = v!),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _selectedPlatform = v);
+                                }
+                              },
                               decoration: InputDecoration(
                                 border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(8)),
@@ -290,8 +406,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                 style: TextStyle(
                                     fontWeight: FontWeight.w600, fontSize: 13)),
                             const SizedBox(height: 6),
-                            AppSearchableDropdownFormField<
-                                String>.fromMenuItems(
+                            AppSearchableDropdownFormField<String>.fromMenuItems(
                               initialValue: _selectedPrivacy,
                               items: const [
                                 DropdownMenuItem(
@@ -301,8 +416,11 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                 DropdownMenuItem(
                                     value: 'Private', child: Text('Private')),
                               ],
-                              onChanged: (v) =>
-                                  setState(() => _selectedPrivacy = v!),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _selectedPrivacy = v);
+                                }
+                              },
                               decoration: InputDecoration(
                                 border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(8)),
@@ -316,8 +434,34 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                     ],
                   ),
                   const SizedBox(height: 14),
-
-                  // Description
+                  const Text('Stream Quality',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  AppSearchableDropdownFormField<String>.fromMenuItems(
+                    initialValue: _selectedQuality,
+                    items: const [
+                      DropdownMenuItem(
+                          value: '1080p (Full HD)',
+                          child: Text('1080p (Full HD)')),
+                      DropdownMenuItem(
+                          value: '720p (HD)', child: Text('720p (HD)')),
+                      DropdownMenuItem(
+                          value: '480p (SD)', child: Text('480p (SD)')),
+                      DropdownMenuItem(
+                          value: '4K (Ultra HD)', child: Text('4K (Ultra HD)')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _selectedQuality = v);
+                    },
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   const Text('Description (Optional)',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -335,8 +479,6 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Action Buttons
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -348,8 +490,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                       ElevatedButton(
                         onPressed: _isSubmitting ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              Theme.of(context).colorScheme.primary,
+                          backgroundColor: theme.colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 12),
@@ -362,7 +503,9 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                     strokeWidth: 2, color: Colors.white))
-                            : const Text('Schedule Broadcast'),
+                            : Text(_isEdit
+                                ? 'Save Changes'
+                                : 'Schedule Broadcast'),
                       ),
                     ],
                   ),

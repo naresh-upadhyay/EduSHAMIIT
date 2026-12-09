@@ -365,8 +365,17 @@ class TableQuery:
         return self
 
     def is_(self, column: str, value: str):
-        """Filter by is (null, not null, etc)."""
-        self._filters.append(f"{column}=is.{value}")
+        """Filter by is (null, not.null, true, false)."""
+        norm = str(value).strip().lower()
+        if norm in ("not.null", "not null"):
+            self._filters.append(f"{column}=not.is.null")
+        else:
+            self._filters.append(f"{column}=is.{norm}")
+        return self
+
+    def not_is(self, column: str, value: str):
+        """Filter by negated is (e.g. not.is.null)."""
+        self._filters.append(f"{column}=not.is.{value}")
         return self
 
     def in_(self, column: str, values: list):
@@ -386,9 +395,10 @@ class TableQuery:
         return self
 
     def order(self, column: str, ascending: bool = True):
-        """Order results."""
+        """Order results. Appends clauses cleanly when chained for PostgREST multi-column ordering."""
         direction = "asc" if ascending else "desc"
-        self._order = f"{column}.{direction}"
+        clause = f"{column}.{direction}"
+        self._order = f"{self._order},{clause}" if self._order else clause
         return self
 
     def limit(self, count: int):

@@ -13,7 +13,6 @@ import 'package:edu_shamiit_admin/screens/modules/users/users_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/config/system_config_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/roles/admin_roles_screen.dart';
 import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart';
-import 'package:edu_shamiit_admin/screens/tabs/support_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/quick_access_screens.dart';
@@ -122,6 +121,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
         return loggedIn ? '/admin/dashboard' : '/login';
       }
+      if (path == '/admin/modules') {
+        if (platformAuth.isAuthenticated) {
+          return state.uri.hasQuery ? '/platform/modules?${state.uri.query}' : '/platform/modules';
+        }
+        return loggedIn ? '/admin/dashboard' : '/login';
+      }
+      if (path == '/admin/support') {
+        if (platformAuth.isAuthenticated) {
+          return '/platform/tickets';
+        }
+        return loggedIn ? '/admin/dashboard' : '/login';
+      }
 
       // Allow active audited support session into School ERP routes
       if (supportSess.isActive && platformAuth.isAuthenticated && path.startsWith('/admin')) {
@@ -155,8 +166,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (redir != null && redir.startsWith('/meet/')) {
           return redir;
         }
-        if (path.startsWith('/careers')) {
-          return null; // Allow authenticated users to preview / view careers portal
+        if (path.startsWith('/careers') ||
+            path == '/contact' ||
+            path == '/help-center' ||
+            path == '/privacy-policy' ||
+            path == '/terms-conditions' ||
+            path == '/faq' ||
+            path == '/user-guides') {
+          return null; // Allow authenticated users to preview / view public informational portals
         }
         final perm = ref.read(permissionProvider);
         if (perm.isLoaded) {
@@ -453,6 +470,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/platform/data-management/deletions', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_data_2'), child: PlatformDataBackupsScreen(initialTab: 2))),
           GoRoute(path: '/platform/data-management/integrity', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_data_3'), child: PlatformDataBackupsScreen(initialTab: 3))),
           GoRoute(path: '/platform/tickets', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_tickets'), child: PlatformTicketsScreen())),
+          GoRoute(path: '/platform/support', redirect: (_, __) => '/platform/tickets'),
+          GoRoute(
+            path: '/platform/modules',
+            pageBuilder: (_, state) {
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(
+                key: ValueKey('plat_modules_$tab'),
+                child: ModuleToggleScreen(initialTab: tab),
+              );
+            },
+          ),
           GoRoute(path: '/platform/compliance', redirect: (_, __) => '/platform/compliance/documents'),
           GoRoute(path: '/platform/compliance/documents', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_0'), child: PlatformComplianceScreen(initialTab: 0))),
           GoRoute(path: '/platform/compliance/agreements', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_1'), child: PlatformComplianceScreen(initialTab: 1))),
@@ -481,7 +509,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/platform/messages', pageBuilder: (_, state) => NoTransitionPage(child: MessagingScreen(initialChatId: state.uri.queryParameters['chat_id'], role: 'platform_owner'))),
           GoRoute(path: '/platform/ai-chat', pageBuilder: (_, __) => const NoTransitionPage(child: AiChatScreen(launchedFrom: 'platform'))),
           GoRoute(path: '/platform/security', redirect: (_, __) => '/platform/profile'),
-          GoRoute(path: '/platform/profile', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_profile'), child: MyProfileScreen())),
+          GoRoute(
+            path: '/platform/profile',
+            pageBuilder: (_, __) => NoTransitionPage(
+              key: const ValueKey('plat_profile'),
+              child: Consumer(
+                builder: (context, ref, _) => MyProfileScreen(
+                  onSignOut: () async {
+                    await ref.read(platformAuthProvider.notifier).logout();
+                    if (context.mounted) context.go('/platform/login');
+                  },
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       GoRoute(
@@ -1172,11 +1213,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           // Sub-routes for the operational tabs
           GoRoute(
             path: '/admin/finance',
-            pageBuilder: (_, __) => const NoTransitionPage(child: FinanceTab()),
+            pageBuilder: (_, state) {
+              final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: FinanceTab(initialTab: tabIdx));
+            },
           ),
           GoRoute(
             path: '/admin/support',
-            pageBuilder: (_, __) => const NoTransitionPage(child: SupportTab()),
+            redirect: (_, __) => ref.read(platformAuthProvider).isAuthenticated ? '/platform/tickets' : '/admin/dashboard',
           ),
           GoRoute(
             path: '/admin/live-chat',
@@ -1248,9 +1292,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
           GoRoute(
             path: '/admin/modules',
-            pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: ModuleToggleScreen(initialTab: tab));
+            redirect: (_, state) {
+              if (ref.read(platformAuthProvider).isAuthenticated) {
+                return state.uri.hasQuery ? '/platform/modules?${state.uri.query}' : '/platform/modules';
+              }
+              return '/admin/dashboard';
             },
           ),
 
@@ -1319,34 +1365,34 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/fleet',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: FleetManagementScreen(key: ValueKey('fleet_$tab'), initialTab: tab));
+              return NoTransitionPage(child: FleetManagementScreen(key: const ValueKey('admin_fleet_screen'), initialTab: tab));
             },
           ),
           GoRoute(
             path: '/admin/driver-management',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: DriverManagementScreen(key: ValueKey('driver_$tab'), initialTab: tab));
+              return NoTransitionPage(child: DriverManagementScreen(key: const ValueKey('admin_driver_screen'), initialTab: tab));
             },
           ),
           GoRoute(
             path: '/admin/route-management',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: RouteManagementScreen(key: ValueKey('route_$tab'), initialIndex: tab));
+              return NoTransitionPage(child: RouteManagementScreen(key: const ValueKey('admin_route_screen'), initialIndex: tab));
             },
           ),
           GoRoute(
             path: '/admin/trips-schedule',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('trips_sched'), initialIndex: 2)),
+            redirect: (_, __) => '/admin/route-management?tab=2',
           ),
           GoRoute(
             path: '/admin/stops',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('stops_route'), initialIndex: 4)),
+            redirect: (_, __) => '/admin/route-management?tab=4',
           ),
           GoRoute(
             path: '/admin/students',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('passenger_assign'), initialIndex: 5)),
+            redirect: (_, __) => '/admin/route-management?tab=5',
           ),
           GoRoute(
             path: '/admin/attendance',
@@ -1503,19 +1549,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/incidents',
-            pageBuilder: (_, __) => const NoTransitionPage(child: DriverManagementScreen(key: ValueKey('incidents'), initialTab: 4)),
+            redirect: (_, __) => '/admin/driver-management?tab=4',
           ),
           GoRoute(
             path: '/admin/maintenance',
-            pageBuilder: (_, __) => const NoTransitionPage(child: FleetManagementScreen(key: ValueKey('maintenance'), initialTab: 1)),
+            redirect: (_, __) => '/admin/fleet?tab=1',
           ),
           GoRoute(
             path: '/admin/fuel-management',
-            pageBuilder: (_, __) => const NoTransitionPage(child: FleetManagementScreen(key: ValueKey('fuel'), initialTab: 0)),
+            redirect: (_, __) => '/admin/fleet?tab=0',
           ),
           GoRoute(
             path: '/admin/reports',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('reports'), initialIndex: 3)),
+            redirect: (_, __) => '/admin/route-management?tab=3',
           ),
           GoRoute(
             path: '/admin/notifications',

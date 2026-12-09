@@ -1022,8 +1022,8 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
                     scale: 0.8,
                     child: Switch(
                       value: _recoverLoanEmi,
-                      activeThumbColor: const Color(0xFF16A34A),
-                      activeTrackColor: const Color(0xFF16A34A).withValues(alpha: 0.5),
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: const Color(0xFF16A34A),
                       onChanged: (val) {
                         setState(() {
                           _recoverLoanEmi = val;

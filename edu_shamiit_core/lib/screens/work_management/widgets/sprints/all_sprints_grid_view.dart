@@ -30,8 +30,6 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
   String _boardFilter = 'All Boards';
   String _teamFilter = 'All';
   bool _isMoreFiltersOpen = false;
-  String _sortColumn = 'sprintNumber';
-  bool _sortAsc = true;
 
   int get _extraFiltersCount {
     int count = 0;
@@ -99,34 +97,6 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
       }
       return true;
     }).toList();
-
-    // Sort sprints
-    filtered.sort((a, b) {
-      int cmp = 0;
-      switch (_sortColumn) {
-        case 'sprintNumber':
-          cmp = a.sprintNumber.compareTo(b.sprintNumber);
-          break;
-        case 'name':
-          cmp = a.name.compareTo(b.name);
-          break;
-        case 'status':
-          cmp = a.status.compareTo(b.status);
-          break;
-        case 'startDate':
-          cmp = (a.startDate ?? '').compareTo(b.startDate ?? '');
-          break;
-        case 'totalItems':
-          cmp = a.totalItems.compareTo(b.totalItems);
-          break;
-        case 'capacity':
-          cmp = a.capacityHours.compareTo(b.capacityHours);
-          break;
-        default:
-          cmp = a.sprintNumber.compareTo(b.sprintNumber);
-      }
-      return _sortAsc ? cmp : -cmp;
-    });
 
     final totalCount = sprints.length;
     final activeCount =
@@ -723,20 +693,13 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
 
   Widget _buildSortHeader(String title, String columnKey,
       {required int flex, required bool isDark}) {
-    final isSelected = _sortColumn == columnKey;
+    final sprintsState = ref.watch(allSprintsProvider);
+    final isSelected = sprintsState.sortBy == columnKey;
+    final asc = sprintsState.sortAsc;
     return Expanded(
       flex: flex,
       child: InkWell(
-        onTap: () {
-          setState(() {
-            if (_sortColumn == columnKey) {
-              _sortAsc = !_sortAsc;
-            } else {
-              _sortColumn = columnKey;
-              _sortAsc = true;
-            }
-          });
-        },
+        onTap: () => ref.read(allSprintsProvider.notifier).setSort(columnKey),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -757,7 +720,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             if (isSelected) ...[
               const SizedBox(width: 3),
               Icon(
-                _sortAsc
+                asc
                     ? Icons.arrow_upward_rounded
                     : Icons.arrow_downward_rounded,
                 size: 13,

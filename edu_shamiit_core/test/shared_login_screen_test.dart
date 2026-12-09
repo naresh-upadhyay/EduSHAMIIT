@@ -42,6 +42,12 @@ class FakeAuthNotifier extends StateNotifier<AuthState> implements AuthNotifier 
   }
 
   @override
+  Future<bool> verifyMfaLogin({required String code}) async => true;
+
+  @override
+  void cancelMfa() {}
+
+  @override
   Future<void> updateUserData(Map<String, dynamic> patch) async {}
 
   @override

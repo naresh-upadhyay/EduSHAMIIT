@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
@@ -6,6 +7,7 @@ import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -23,6 +25,7 @@ class DriverManagementTabState extends State<DriverManagementTab>
     with TickerProviderStateMixin {
   // ═══════════════════ State ═══════════════════
   late TabController _tabController;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
   List<dynamic> _drivers = [];
   List<dynamic> _vehicles = [];
   List<dynamic> _routes = [];
@@ -79,6 +82,27 @@ class DriverManagementTabState extends State<DriverManagementTab>
   int _violCurrentPage = 1;
   int _violPageSize = 10;
 
+  // DB sorting state per tab
+  String _drvSortBy = 'name';
+  String _drvSortDir = 'ASC';
+  int? _drvSortColIdx = 0;
+
+  String _docSortBy = 'expiry_date';
+  String _docSortDir = 'ASC';
+  int? _docSortColIdx = 4;
+
+  String _perfSortBy = 'updated_at';
+  String _perfSortDir = 'DESC';
+  int? _perfSortColIdx = 2;
+
+  String _trainSortBy = 'start_date';
+  String _trainSortDir = 'DESC';
+  int? _trainSortColIdx = 4;
+
+  String _violSortBy = 'date_time';
+  String _violSortDir = 'DESC';
+  int? _violSortColIdx = 2;
+
   // Theme Constants matching fleet management mockup
   static const _accent = Color(0xFF4F46E5);
   static const _green = Color(0xFF22C55E);
@@ -113,7 +137,7 @@ class DriverManagementTabState extends State<DriverManagementTab>
           Future.microtask(() {
             try {
               final idx = _tabController.index;
-              updateTabUrl('/admin/driver-management?tab=$idx', idx);
+              updateTabUrl('/admin/driver-management', idx);
               dispatchTabChanged();
             } catch (_) {}
           });
@@ -146,6 +170,15 @@ class DriverManagementTabState extends State<DriverManagementTab>
         _violCurrentPage = 1;
       });
     });
+    _tabSyncSub = listenTabSyncForPath('/admin/driver-management', (tab) {
+      if (!mounted) return;
+      final targetIdx = tab.clamp(0, 4);
+      _visitedTabs.add(targetIdx);
+      if (_tabController.index != targetIdx) {
+        _tabController.animateTo(targetIdx);
+      }
+      _loadTabIfNeeded(targetIdx);
+    });
   }
 
   @override
@@ -163,6 +196,7 @@ class DriverManagementTabState extends State<DriverManagementTab>
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _tabController.dispose();
     _searchController.dispose();
     _docSearchController.dispose();
@@ -192,8 +226,8 @@ class DriverManagementTabState extends State<DriverManagementTab>
       switch (tabIndex) {
         case 0: // Drivers
           final drvEndpoint = schoolId != null
-              ? '/transport/drivers?school_id=$schoolId'
-              : '/transport/drivers';
+              ? '/transport/drivers?school_id=$schoolId&sort_by=$_drvSortBy&sort_dir=$_drvSortDir'
+              : '/transport/drivers?sort_by=$_drvSortBy&sort_dir=$_drvSortDir';
           final drvRes = await ApiService().get(drvEndpoint, useCache: false);
           final rawDrivers = drvRes['data'];
           _drivers = (rawDrivers is List) ? rawDrivers : [];
@@ -203,24 +237,24 @@ class DriverManagementTabState extends State<DriverManagementTab>
           break;
         case 1: // Documents
           final docsEndpoint = schoolId != null
-              ? '/transport/drivers/documents?school_id=$schoolId'
-              : '/transport/drivers/documents';
+              ? '/transport/drivers/documents?school_id=$schoolId&sort_by=$_docSortBy&sort_dir=$_docSortDir'
+              : '/transport/drivers/documents?sort_by=$_docSortBy&sort_dir=$_docSortDir';
           final docsRes = await ApiService().get(docsEndpoint, useCache: false);
           final rawDocs = docsRes['data'];
           _driverDocuments = (rawDocs is List) ? rawDocs : [];
           break;
         case 2: // Performance
           final perfEndpoint = schoolId != null
-              ? '/transport/drivers/performance?school_id=$schoolId'
-              : '/transport/drivers/performance';
+              ? '/transport/drivers/performance?school_id=$schoolId&sort_by=$_perfSortBy&sort_dir=$_perfSortDir'
+              : '/transport/drivers/performance?sort_by=$_perfSortBy&sort_dir=$_perfSortDir';
           final perfRes = await ApiService().get(perfEndpoint, useCache: false);
           final rawPerf = perfRes['data'];
           _driverPerformance = (rawPerf is List) ? rawPerf : [];
           break;
         case 3: // Training
           final trainEndpoint = schoolId != null
-              ? '/transport/drivers/training?school_id=$schoolId'
-              : '/transport/drivers/training';
+              ? '/transport/drivers/training?school_id=$schoolId&sort_by=$_trainSortBy&sort_dir=$_trainSortDir'
+              : '/transport/drivers/training?sort_by=$_trainSortBy&sort_dir=$_trainSortDir';
           final trainRes =
               await ApiService().get(trainEndpoint, useCache: false);
           final rawTrain = trainRes['data'];
@@ -228,8 +262,8 @@ class DriverManagementTabState extends State<DriverManagementTab>
           break;
         case 4: // Violations
           final violEndpoint = schoolId != null
-              ? '/transport/drivers/violations?school_id=$schoolId'
-              : '/transport/drivers/violations';
+              ? '/transport/drivers/violations?school_id=$schoolId&sort_by=$_violSortBy&sort_dir=$_violSortDir'
+              : '/transport/drivers/violations?sort_by=$_violSortBy&sort_dir=$_violSortDir';
           final violRes = await ApiService().get(violEndpoint, useCache: false);
           final rawViol = violRes['data'];
           _driverViolations = (rawViol is List) ? rawViol : [];
@@ -374,7 +408,7 @@ Issuing Authority:    $authority
 Verification Status:  $status
 
 --------------------------------------------------------------------------------
-Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
+Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds: true)}
 ================================================================================
 ''';
 
@@ -405,15 +439,29 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   // Helper date selection
   Future<void> _selectDate(
-      BuildContext context, TextEditingController controller) async {
+    BuildContext context,
+    TextEditingController controller, {
+    DateTime? firstDate,
+    DateTime? lastDate,
+    DateTime? initialDate,
+    VoidCallback? onPicked,
+  }) async {
+    final minDate = firstDate ?? DateTime(1950);
+    final maxDate = lastDate ?? DateTime(2100);
+    DateTime init = DateTime.tryParse(controller.text.trim()) ??
+        initialDate ??
+        DateTime.now();
+    if (init.isBefore(minDate)) init = minDate;
+    if (init.isAfter(maxDate)) init = maxDate;
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.tryParse(controller.text) ?? DateTime.now(),
-      firstDate: DateTime(1950),
-      lastDate: DateTime(2100),
+      initialDate: init,
+      firstDate: minDate,
+      lastDate: maxDate,
     );
     if (picked != null) {
       controller.text = DateFormat('yyyy-MM-dd').format(picked);
+      onPicked?.call();
     }
   }
 
@@ -651,7 +699,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   // ═══════════════════ build ═══════════════════
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    if (_isLoading && _loadedTabs.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(40),
         child: Center(
@@ -711,6 +759,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           onTap: (index) {
             if (_tabController.index != index) {
               _tabController.animateTo(index);
+            }
+            if (kIsWeb) {
+              updateTabUrl('/admin/driver-management', index);
+              dispatchTabChanged();
             }
           },
           isScrollable: true,
@@ -1161,9 +1213,48 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
+  void _onSortDrivers(int tab, int colIdx, String field, bool asc) {
+    setState(() {
+      switch (tab) {
+        case 0:
+          _drvSortColIdx = colIdx;
+          _drvSortBy = field;
+          _drvSortDir = asc ? 'ASC' : 'DESC';
+          _currentPage = 1;
+          break;
+        case 1:
+          _docSortColIdx = colIdx;
+          _docSortBy = field;
+          _docSortDir = asc ? 'ASC' : 'DESC';
+          _docCurrentPage = 1;
+          break;
+        case 2:
+          _perfSortColIdx = colIdx;
+          _perfSortBy = field;
+          _perfSortDir = asc ? 'ASC' : 'DESC';
+          _perfCurrentPage = 1;
+          break;
+        case 3:
+          _trainSortColIdx = colIdx;
+          _trainSortBy = field;
+          _trainSortDir = asc ? 'ASC' : 'DESC';
+          _trainCurrentPage = 1;
+          break;
+        case 4:
+          _violSortColIdx = colIdx;
+          _violSortBy = field;
+          _violSortDir = asc ? 'ASC' : 'DESC';
+          _violCurrentPage = 1;
+          break;
+      }
+    });
+    _loadTabIfNeeded(tab, forceReload: true);
+  }
+
   /// Uniform DataColumn header
-  DataColumn _dataCol(String label) {
+  DataColumn _dataCol(String label, {void Function(int, bool)? onSort}) {
     return DataColumn(
+      onSort: onSort,
       label: Text(
         label,
         style: GoogleFonts.inter(
@@ -1246,7 +1337,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
-          if (w >= 960) {
+          if (w >= 1120) {
             return Row(
               children: [
                 Expanded(child: searchField),
@@ -1300,25 +1391,38 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 1000),
-            child: DataTable(
-              showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(
-                  _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
-              horizontalMargin: 16,
-              columnSpacing: 20,
-              dataRowMinHeight: 52,
-              dataRowMaxHeight: 56,
+        LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints:
+                  BoxConstraints(minWidth: math.max(constraints.maxWidth, 1000)),
+              child: DataTable(
+                showCheckboxColumn: false,
+                sortColumnIndex: _drvSortColIdx,
+                sortAscending: _drvSortDir == 'ASC',
+                headingRowColor: WidgetStateProperty.all(
+                    _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                headingRowHeight: 44,
+                horizontalMargin: 16,
+                columnSpacing: 20,
+                dataRowMinHeight: 52,
+                dataRowMaxHeight: 56,
               columns: [
-                _dataCol('Driver'),
-                _dataCol('License'),
-                _dataCol('Contact'),
-                _dataCol('Exp.'),
-                _dataCol('Status'),
-                _dataCol('Assignment'),
+                _dataCol('Driver',
+                    onSort: (i, a) => _onSortDrivers(0, i, 'name', a)),
+                _dataCol('License',
+                    onSort: (i, a) => _onSortDrivers(0, i, 'license_no', a)),
+                _dataCol('Contact',
+                    onSort: (i, a) => _onSortDrivers(0, i, 'phone', a)),
+                _dataCol('Exp.',
+                    onSort: (i, a) =>
+                        _onSortDrivers(0, i, 'experience_years', a)),
+                _dataCol('Status',
+                    onSort: (i, a) => _onSortDrivers(0, i, 'status', a)),
+                _dataCol('Assignment',
+                    onSort: (i, a) =>
+                        _onSortDrivers(0, i, 'assigned_vehicle', a)),
                 _dataCol('Actions'),
               ],
               rows: paginated.map((dev) {
@@ -1557,6 +1661,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   ],
                 );
               }).toList(),
+              ),
             ),
           ),
         ),
@@ -2131,7 +2236,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
-          if (w >= 960) {
+          if (w >= 1120) {
             return Row(
               children: [
                 SizedBox(width: 200, child: searchField),
@@ -2179,7 +2284,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   Widget _buildDocTableSection(List<dynamic> docs, double availableWidth) {
-    if (_isLoading) {
+    if (_isLoading && docs.isEmpty) {
       return const SizedBox(
           height: 200, child: Center(child: CircularProgressIndicator()));
     }
@@ -2215,20 +2320,31 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 BoxConstraints(minWidth: math.max(availableWidth, 1000)),
             child: DataTable(
               showCheckboxColumn: false,
+              sortColumnIndex: _docSortColIdx,
+              sortAscending: _docSortDir == 'ASC',
               headingRowColor: WidgetStateProperty.all(
                   _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               dividerThickness: 1.0,
+              headingRowHeight: 44,
+              horizontalMargin: 16,
               columnSpacing: 20,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 56,
               columns: [
-                _dataCol('Driver'),
-                _dataCol('Type'),
-                _dataCol('Doc No.'),
-                _dataCol('Issued'),
-                _dataCol('Expiry'),
-                _dataCol('Status'),
-                _dataCol('Days Left'),
+                _dataCol('Driver',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'driver_name', a)),
+                _dataCol('Type',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'document_type', a)),
+                _dataCol('Doc No.',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'document_no', a)),
+                _dataCol('Issued',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'issued_date', a)),
+                _dataCol('Expiry',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'expiry_date', a)),
+                _dataCol('Status',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'status', a)),
+                _dataCol('Days Left',
+                    onSort: (i, a) => _onSortDrivers(1, i, 'expiry_date', a)),
                 _dataCol('Actions'),
               ],
               rows: paginated.map((doc) {
@@ -3463,8 +3579,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         builder: (context, constraints) {
           final w = constraints.maxWidth;
 
-          if (w >= 860) {
-            // Desktop: single row
+          if (w >= 1060) {
+            // Desktop: single row only when width comfortably fits all controls
             return Row(
               children: [
                 SizedBox(width: 150, child: perfDriverFilterDropdown),
@@ -3484,19 +3600,34 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             );
           }
 
-          // Narrower screens: wrap
+          // Narrower or split-pane widths: wrap gracefully without overflow
           return Wrap(
             spacing: 8,
             runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SizedBox(width: 145, child: perfDriverFilterDropdown),
-              SizedBox(width: 145, child: perfVehicleFilterDropdown),
-              SizedBox(width: 150, child: perfTimePeriodDropdown),
-              resetButton,
-              refreshButton,
-              addButton,
-              exportButton,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(width: w < 320 ? w : 145, child: perfDriverFilterDropdown),
+                  SizedBox(width: w < 320 ? w : 145, child: perfVehicleFilterDropdown),
+                  SizedBox(width: w < 320 ? w : 150, child: perfTimePeriodDropdown),
+                  resetButton,
+                  refreshButton,
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  addButton,
+                  exportButton,
+                ],
+              ),
             ],
           );
         },
@@ -3505,8 +3636,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   // --- Column header helper for premium table ---
-  DataColumn _perfCol(String label) {
+  DataColumn _perfCol(String label, {void Function(int, bool)? onSort}) {
     return DataColumn(
+      onSort: onSort,
       label: Text(
         label,
         style: GoogleFonts.inter(
@@ -3521,7 +3653,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   Widget _buildPerfTableSection(List<dynamic> records, double availableWidth) {
-    if (_isLoading) {
+    if (_isLoading && records.isEmpty) {
       return const SizedBox(
           height: 200, child: Center(child: CircularProgressIndicator()));
     }
@@ -3559,6 +3691,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 minWidth: availableWidth > 1200 ? availableWidth : 1200),
             child: DataTable(
               showCheckboxColumn: false,
+              sortColumnIndex: _perfSortColIdx,
+              sortAscending: _perfSortDir == 'ASC',
               headingRowColor: WidgetStateProperty.all(
                   _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               headingRowHeight: 44,
@@ -3568,16 +3702,30 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               dataRowMinHeight: 56,
               dataRowMaxHeight: 56,
               columns: [
-                _perfCol('Driver'),
-                _perfCol('Vehicle'),
-                _perfCol('Score'),
-                _perfCol('Attend.'),
-                _perfCol('Safety'),
-                _perfCol('Route'),
-                _perfCol('Care'),
-                _perfCol('Feedback'),
-                _perfCol('Trips'),
-                _perfCol('Status'),
+                _perfCol('Driver',
+                    onSort: (i, a) => _onSortDrivers(2, i, 'driver_name', a)),
+                _perfCol('Vehicle',
+                    onSort: (i, a) => _onSortDrivers(2, i, 'vehicle_no', a)),
+                _perfCol('Score',
+                    onSort: (i, a) => _onSortDrivers(2, i, 'overall_rating', a)),
+                _perfCol('Attend.',
+                    onSort: (i, a) =>
+                        _onSortDrivers(2, i, 'attendance_score', a)),
+                _perfCol('Safety',
+                    onSort: (i, a) => _onSortDrivers(2, i, 'safety_score', a)),
+                _perfCol('Route',
+                    onSort: (i, a) =>
+                        _onSortDrivers(2, i, 'route_adherence_score', a)),
+                _perfCol('Care',
+                    onSort: (i, a) =>
+                        _onSortDrivers(2, i, 'vehicle_care_score', a)),
+                _perfCol('Feedback',
+                    onSort: (i, a) => _onSortDrivers(2, i, 'feedback_score', a)),
+                _perfCol('Trips',
+                    onSort: (i, a) =>
+                        _onSortDrivers(2, i, 'trips_completed', a)),
+                _perfCol('Status',
+                    onSort: (i, a) => _onSortDrivers(2, i, 'status', a)),
                 _perfCol('Actions'),
               ],
               rows: paginated.map((perf) {
@@ -4034,7 +4182,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () {},
+              onPressed: () {
+                final drvId = perf['driver_id']?.toString() ?? perf['id']?.toString();
+                final matched = _drivers.cast<dynamic>().firstWhere(
+                      (d) => d is Map && d['id']?.toString() == drvId,
+                      orElse: () => perf,
+                    );
+                _showDriverDetailsDialog(matched);
+              },
               style: OutlinedButton.styleFrom(
                 foregroundColor: _accent,
                 side: const BorderSide(color: _accent),
@@ -4244,8 +4399,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   'Defensive Driving Techniques',
                   'Safety',
                   'Road Safety Academy',
-                  DateFormat('dd MMM yyyy')
-                      .format(DateTime.now().add(const Duration(days: 7))),
+                  DateFormatter.formatDate(
+                      DateTime.now().add(const Duration(days: 7))),
                   '09:00 AM - 05:00 PM',
                   12,
                 ),
@@ -4254,8 +4409,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   'Advanced First Aid',
                   'Medical',
                   'Red Cross Society',
-                  DateFormat('dd MMM yyyy')
-                      .format(DateTime.now().add(const Duration(days: 14))),
+                  DateFormatter.formatDate(
+                      DateTime.now().add(const Duration(days: 14))),
                   '10:00 AM - 04:00 PM',
                   8,
                 ),
@@ -4264,8 +4419,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   'Eco-Driving Seminar',
                   'Awareness',
                   'Green Earth Foundation',
-                  DateFormat('dd MMM yyyy')
-                      .format(DateTime.now().add(const Duration(days: 21))),
+                  DateFormatter.formatDate(
+                      DateTime.now().add(const Duration(days: 21))),
                   '11:00 AM - 01:00 PM',
                   15,
                 ),
@@ -4453,7 +4608,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
-          if (w >= 860) {
+          if (w >= 1060) {
             return Row(
               children: [
                 Expanded(child: searchField),
@@ -4465,7 +4620,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 resetButton,
                 const SizedBox(width: 6),
                 refreshButton,
-                const Spacer(),
+                const SizedBox(width: 8),
                 addBtn,
               ],
             );
@@ -4524,21 +4679,36 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 BoxConstraints(minWidth: math.max(availableWidth, 1000)),
             child: DataTable(
               showCheckboxColumn: false,
+              sortColumnIndex: _trainSortColIdx,
+              sortAscending: _trainSortDir == 'ASC',
               headingRowColor: WidgetStateProperty.all(
                   _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowHeight: 44,
+              horizontalMargin: 16,
               columnSpacing: 18,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 56,
               columns: [
-                _dataCol('Driver'),
-                _dataCol('Program'),
-                _dataCol('Type'),
-                _dataCol('Provider'),
-                _dataCol('Start'),
-                _dataCol('End'),
-                _dataCol('Status'),
-                _dataCol('Cert.'),
-                _dataCol('Next Due'),
+                _dataCol('Driver',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'driver_name', a)),
+                _dataCol('Program',
+                    onSort: (i, a) =>
+                        _onSortDrivers(3, i, 'training_program', a)),
+                _dataCol('Type',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'training_type', a)),
+                _dataCol('Provider',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'provider', a)),
+                _dataCol('Start',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'start_date', a)),
+                _dataCol('End',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'end_date', a)),
+                _dataCol('Status',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'status', a)),
+                _dataCol('Cert.',
+                    onSort: (i, a) =>
+                        _onSortDrivers(3, i, 'certificate_url', a)),
+                _dataCol('Next Due',
+                    onSort: (i, a) => _onSortDrivers(3, i, 'next_due_date', a)),
                 _dataCol('Actions'),
               ],
               rows: paginated.map((train) {
@@ -5618,7 +5788,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
-          if (w >= 860) {
+          if (w >= 1060) {
             return Row(
               children: [
                 Expanded(child: searchField),
@@ -5630,7 +5800,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 resetButton,
                 const SizedBox(width: 6),
                 refreshButton,
-                const Spacer(),
+                const SizedBox(width: 8),
                 addBtn,
               ],
             );
@@ -5690,20 +5860,33 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 BoxConstraints(minWidth: math.max(availableWidth, 1000)),
             child: DataTable(
               showCheckboxColumn: false,
+              sortColumnIndex: _violSortColIdx,
+              sortAscending: _violSortDir == 'ASC',
               headingRowColor: WidgetStateProperty.all(
                   _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowHeight: 44,
+              horizontalMargin: 16,
               columnSpacing: 20,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 56,
               columns: [
-                _dataCol('Driver'),
-                _dataCol('Violation'),
-                _dataCol('Date'),
-                _dataCol('Location'),
-                _dataCol('Vehicle'),
-                _dataCol('Severity'),
-                _dataCol('Status'),
-                _dataCol('Fine'),
+                _dataCol('Driver',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'driver_name', a)),
+                _dataCol('Violation',
+                    onSort: (i, a) =>
+                        _onSortDrivers(4, i, 'violation_type', a)),
+                _dataCol('Date',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'date_time', a)),
+                _dataCol('Location',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'location', a)),
+                _dataCol('Vehicle',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'vehicle_no', a)),
+                _dataCol('Severity',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'severity', a)),
+                _dataCol('Status',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'status', a)),
+                _dataCol('Fine',
+                    onSort: (i, a) => _onSortDrivers(4, i, 'fine_amount', a)),
                 _dataCol('Actions'),
               ],
               rows: paginated.map((viol) {
@@ -5766,16 +5949,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     sevBg = _blue.withValues(alpha: 0.12);
                 }
 
-                // Format DateTime
-                String formattedDt = '—';
-                if (viol['date_time'] != null) {
-                  try {
-                    formattedDt = DateFormat('dd MMM yyyy, hh:mm a')
-                        .format(DateTime.parse(viol['date_time']));
-                  } catch (_) {
-                    formattedDt = viol['date_time'];
-                  }
-                }
+                final String formattedDt = viol['date_time'] != null
+                    ? DateFormatter.formatDateTime(viol['date_time'],
+                        fallback: viol['date_time'].toString())
+                    : '—';
 
                 return DataRow(
                   selected: isSelected,
@@ -6011,15 +6188,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         sevColor = _blue;
     }
 
-    String formattedDt = '—';
-    if (viol['date_time'] != null) {
-      try {
-        formattedDt = DateFormat('dd MMM yyyy, hh:mm a')
-            .format(DateTime.parse(viol['date_time']));
-      } catch (_) {
-        formattedDt = viol['date_time'];
-      }
-    }
+    final String formattedDt = viol['date_time'] != null
+        ? DateFormatter.formatDateTime(viol['date_time'],
+            fallback: viol['date_time'].toString())
+        : '—';
 
     // Dynamic stats computations for top violation types
     final String driverId = viol['driver_id'] ?? '';
@@ -6749,40 +6921,45 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   child: docs.isEmpty
                       ? const Center(
                           child: Text('No documents found for this driver.'))
-                      : SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: SingleChildScrollView(
-                            child: DataTable(
-                              columns: const [
-                                DataColumn(
-                                    label: Text('Driver',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                                DataColumn(
-                                    label: Text('Document Type',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                                DataColumn(
-                                    label: Text('Document Number',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                                DataColumn(
-                                    label: Text('Issuing Authority',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                                DataColumn(
-                                    label: Text('Issue Date',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                                DataColumn(
-                                    label: Text('Expiry Date',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                                DataColumn(
-                                    label: Text('Status',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.bold))),
-                              ],
+                      : LayoutBuilder(
+                          builder: (context, constraints) => SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SingleChildScrollView(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                    minWidth: math.max(constraints.maxWidth, 820)),
+                                child: DataTable(
+                                  headingRowColor: WidgetStateProperty.all(_isDark
+                                      ? const Color(0xFF0F172A)
+                                      : const Color(0xFFF8FAFC)),
+                                  headingRowHeight: 44,
+                                  horizontalMargin: 16,
+                                  columnSpacing: 20,
+                                  sortColumnIndex: _docSortColIdx,
+                                  sortAscending: _docSortDir == 'ASC',
+                                  columns: [
+                                    _dataCol('Driver',
+                                        onSort: (i, a) => _onSortDrivers(
+                                            1, i, 'driver_name', a)),
+                                    _dataCol('Document Type',
+                                        onSort: (i, a) => _onSortDrivers(
+                                            1, i, 'document_type', a)),
+                                    _dataCol('Document Number',
+                                        onSort: (i, a) => _onSortDrivers(
+                                            1, i, 'document_no', a)),
+                                    _dataCol('Issuing Authority',
+                                        onSort: (i, a) => _onSortDrivers(
+                                            1, i, 'issuing_authority', a)),
+                                    _dataCol('Issue Date',
+                                        onSort: (i, a) => _onSortDrivers(
+                                            1, i, 'issued_date', a)),
+                                    _dataCol('Expiry Date',
+                                        onSort: (i, a) => _onSortDrivers(
+                                            1, i, 'expiry_date', a)),
+                                    _dataCol('Status',
+                                        onSort: (i, a) =>
+                                            _onSortDrivers(1, i, 'status', a)),
+                                  ],
                               rows: docs.map<DataRow>((d) {
                                 final drv = _drivers.firstWhere(
                                     (drv) =>
@@ -6822,6 +6999,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                                   ],
                                 );
                               }).toList(),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -7728,127 +7907,450 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     _showDriverFormDialog(dev);
   }
 
+  String _nextAvailableDriverCode() {
+    final existingCodes = _drivers
+        .map((d) => (d['driver_code'] ?? '').toString().trim().toUpperCase())
+        .toSet();
+    int seq = _drivers.length + 1001;
+    while (existingCodes.contains('DRV-$seq')) {
+      seq++;
+    }
+    return 'DRV-$seq';
+  }
+
   void _showDriverFormDialog(dynamic existing) {
     final bool isEdit = existing != null;
     final formKey = GlobalKey<FormState>();
 
     final codeController = TextEditingController(
-        text: existing?['driver_code'] ?? 'DRV-${_drivers.length + 1001}');
-    final nameController = TextEditingController(text: existing?['name']);
-    final emailController = TextEditingController(text: existing?['email']);
-    final phoneController = TextEditingController(text: existing?['phone']);
-    final licController = TextEditingController(text: existing?['license_no']);
+      text: (existing?['driver_code'] ?? _nextAvailableDriverCode())
+          .toString()
+          .toUpperCase(),
+    );
+    final nameController =
+        TextEditingController(text: existing?['name']?.toString() ?? '');
+    final emailController =
+        TextEditingController(text: existing?['email']?.toString() ?? '');
+    final phoneController = TextEditingController(
+      text: (existing?['phone']?.toString() ?? '')
+          .replaceAll(RegExp(r'[\s\-()]'), ''),
+    );
+    final licController = TextEditingController(
+      text: (existing?['license_no']?.toString() ?? '').toUpperCase(),
+    );
     final authorityController = TextEditingController(
-        text: existing?['issuing_authority'] ?? 'RTO Noida');
+        text: existing?['issuing_authority']?.toString() ?? '');
     final expController = TextEditingController(
-        text: existing?['experience_years']?.toString() ?? '5');
+        text: existing?['experience_years']?.toString() ?? '');
 
     // Dates
-    final dobController =
-        TextEditingController(text: existing?['date_of_birth'] ?? '1990-01-01');
-    final joinedController =
-        TextEditingController(text: existing?['joined_date'] ?? '2024-01-01');
+    final dobController = TextEditingController(
+        text: existing?['date_of_birth']?.toString() ?? '');
+    final joinedController = TextEditingController(
+        text: existing?['joined_date']?.toString() ??
+            DateFormat('yyyy-MM-dd').format(DateTime.now()));
     final licIssueController = TextEditingController(
-        text: existing?['license_issue_date'] ?? '2020-01-01');
+        text: existing?['license_issue_date']?.toString() ?? '');
     final licExpiryController = TextEditingController(
-        text: existing?['license_expiry_date'] ?? '2030-01-01');
+        text: existing?['license_expiry_date']?.toString() ?? '');
 
-    final bloodController =
-        TextEditingController(text: existing?['blood_group'] ?? 'B+');
     final aadharController =
-        TextEditingController(text: existing?['aadhar_no'] ?? 'XXXX XXXX 1234');
-    final addressController = TextEditingController(
-        text: existing?['address'] ?? 'Sector 62, Noida, UP');
+        TextEditingController(text: existing?['aadhar_no']?.toString() ?? '');
+    final addressController =
+        TextEditingController(text: existing?['address']?.toString() ?? '');
 
-    String licenseType = existing?['license_type'] ?? 'LMV';
-    String status = existing?['status'] ?? 'Active';
-    String? assignedVehicleId = existing?['assigned_vehicle_id'];
+    const licenseTypes = [
+      'LMV',
+      'HMV',
+      'HPMV',
+      'HTV',
+      'MCWG',
+      'Transport',
+    ];
+    final rawLicType = existing?['license_type']?.toString() ?? 'LMV';
+    String licenseType =
+        licenseTypes.contains(rawLicType) ? rawLicType : 'LMV';
+
+    const statusOptions = ['Active', 'On Duty', 'On Leave', 'Inactive'];
+    final rawStatus = existing?['status']?.toString() ?? 'Active';
+    String status = statusOptions.contains(rawStatus) ? rawStatus : 'Active';
+
+    const bloodGroups = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+    final rawBlood =
+        (existing?['blood_group']?.toString() ?? '').trim().toUpperCase();
+    String bloodGroup = bloodGroups.contains(rawBlood) ? rawBlood : '';
+
+    final rawVehId = existing?['assigned_vehicle_id']?.toString();
+    String? assignedVehicleId = (rawVehId != null &&
+            _vehicles.any((v) => v['id']?.toString() == rawVehId))
+        ? rawVehId
+        : null;
+
+    bool isSubmitting = false;
+    String? dialogError;
+
+    String? validateDriverCode(String? val) {
+      final v = (val ?? '').trim().toUpperCase();
+      if (v.isEmpty) return 'Driver code is required';
+      if (!RegExp(r'^[A-Z0-9][A-Z0-9_-]{2,23}$').hasMatch(v)) {
+        return '3-24 chars: letters, digits, - or _';
+      }
+      return null;
+    }
+
+    String? validateFullName(String? val) {
+      final v = (val ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (v.isEmpty) return 'Full name is required';
+      if (v.length < 2 || v.length > 80) return 'Must be 2-80 characters';
+      if (!RegExp(r"^[A-Za-z][A-Za-z\s.''-]{1,79}$").hasMatch(v)) {
+        return 'Use letters and spaces only';
+      }
+      return null;
+    }
+
+    String? validatePhone(String? val) {
+      final v = (val ?? '').trim().replaceAll(RegExp(r'[\s\-()]'), '');
+      if (v.isEmpty) return 'Phone number is required';
+      if (!RegExp(r'^[0-9]{10}$').hasMatch(v)) {
+        return 'Enter a valid 10-digit phone number';
+      }
+      if (RegExp(r'^(\d)\1{9}$').hasMatch(v)) {
+        return 'Enter a real phone number';
+      }
+      return null;
+    }
+
+    String? validateEmail(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      if (!RegExp(r'^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$')
+          .hasMatch(v)) {
+        return 'Enter a valid email address';
+      }
+      return null;
+    }
+
+    String? validateLicenseNo(String? val) {
+      final v =
+          (val ?? '').trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
+      if (v.isEmpty) return 'License number is required';
+      if (v.length < 6 || v.length > 25) {
+        return 'Must be 6-25 characters';
+      }
+      if (!RegExp(r'^[A-Z0-9][A-Z0-9\s\-]{4,24}$').hasMatch(v) ||
+          !RegExp(r'[A-Z]').hasMatch(v) ||
+          !RegExp(r'[0-9]').hasMatch(v)) {
+        return 'Must include letters & digits (e.g. UP16-20200012345)';
+      }
+      return null;
+    }
+
+    String? validateExperience(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      final n = int.tryParse(v);
+      if (n == null || n < 0 || n > 60) {
+        return 'Enter 0 to 60 years';
+      }
+      return null;
+    }
+
+    String? validateDob(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      final dt = DateTime.tryParse(v);
+      if (dt == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v)) {
+        return 'Use YYYY-MM-DD';
+      }
+      final now = DateTime.now();
+      final minAdultDob = DateTime(now.year - 18, now.month, now.day);
+      final maxAgeDob = DateTime(now.year - 85, now.month, now.day);
+      if (dt.isAfter(minAdultDob)) return 'Driver must be at least 18 years old';
+      if (dt.isBefore(maxAgeDob)) return 'Age cannot exceed 85 years';
+      return null;
+    }
+
+    String? validateLicIssue(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      final dt = DateTime.tryParse(v);
+      if (dt == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v)) {
+        return 'Use YYYY-MM-DD';
+      }
+      final todayEnd = DateTime.now().add(const Duration(days: 1));
+      if (dt.isAfter(todayEnd)) return 'Cannot be in the future';
+      final expDt = DateTime.tryParse(licExpiryController.text.trim());
+      if (expDt != null && !expDt.isAfter(dt)) {
+        return 'Must be before expiry date';
+      }
+      return null;
+    }
+
+    String? validateLicExpiry(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      final dt = DateTime.tryParse(v);
+      if (dt == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v)) {
+        return 'Use YYYY-MM-DD';
+      }
+      final issueDt = DateTime.tryParse(licIssueController.text.trim());
+      if (issueDt != null && !dt.isAfter(issueDt)) {
+        return 'Must be after issue date';
+      }
+      return null;
+    }
+
+    String? validateJoinedDate(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      final dt = DateTime.tryParse(v);
+      if (dt == null || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v)) {
+        return 'Use YYYY-MM-DD';
+      }
+      final dob = DateTime.tryParse(dobController.text.trim());
+      if (dob != null) {
+        final adultDate = DateTime(dob.year + 18, dob.month, dob.day);
+        if (dt.isBefore(adultDate)) {
+          return 'Cannot be before turning 18';
+        }
+      }
+      return null;
+    }
+
+    String? validateAadhar(String? val) {
+      final v = (val ?? '').trim().replaceAll(RegExp(r'[\s\-]'), '');
+      if (v.isEmpty) return null;
+      if (!RegExp(r'^[0-9]{12}$').hasMatch(v) ||
+          RegExp(r'^(\d)\1{11}$').hasMatch(v)) {
+        return 'Aadhar number must be exactly 12 valid digits';
+      }
+      return null;
+    }
+
+    String? validateAddress(String? val) {
+      final v = (val ?? '').trim();
+      if (v.isEmpty) return null;
+      if (v.length < 5) return 'Enter at least 5 characters';
+      if (v.length > 300) return 'Maximum 300 characters';
+      return null;
+    }
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) {
+        final now = DateTime.now();
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            Widget dateField({
+              required TextEditingController controller,
+              required String label,
+              required String? Function(String?) validator,
+              DateTime? firstDate,
+              DateTime? lastDate,
+              DateTime? initialDate,
+            }) {
+              return TextFormField(
+                controller: controller,
+                readOnly: true,
+                onTap: () => _selectDate(
+                  context,
+                  controller,
+                  firstDate: firstDate,
+                  lastDate: lastDate,
+                  initialDate: initialDate,
+                  onPicked: () {
+                    setDialogState(() => dialogError = null);
+                    formKey.currentState?.validate();
+                  },
+                ),
+                decoration: InputDecoration(
+                  labelText: label,
+                  hintText: 'YYYY-MM-DD',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (controller.text.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Clear date',
+                          icon: const Icon(Icons.close, size: 16),
+                          onPressed: () {
+                            setDialogState(() {
+                              controller.clear();
+                              dialogError = null;
+                            });
+                            formKey.currentState?.validate();
+                          },
+                        ),
+                      IconButton(
+                        tooltip: 'Pick date',
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        onPressed: () => _selectDate(
+                          context,
+                          controller,
+                          firstDate: firstDate,
+                          lastDate: lastDate,
+                          initialDate: initialDate,
+                          onPicked: () {
+                            setDialogState(() => dialogError = null);
+                            formKey.currentState?.validate();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                validator: validator,
+              );
+            }
+
             return AlertDialog(
-              insetPadding: const ResponsiveInsetPadding(maxWidth: 640),
-              title: Text(isEdit ? 'Edit Driver Details' : 'Add New Driver',
-                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              insetPadding: const ResponsiveInsetPadding(maxWidth: 660),
+              title: Text(
+                isEdit ? 'Edit Driver Details' : 'Add New Driver',
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+              ),
               content: SizedBox(
-                width: math.min(600.0, MediaQuery.sizeOf(context).width - 80),
+                width: math.min(620.0, MediaQuery.sizeOf(context).width - 80),
                 height: (MediaQuery.sizeOf(context).height -
                         MediaQuery.viewInsetsOf(context).bottom -
                         160)
-                    .clamp(200.0, 520.0),
+                    .clamp(220.0, 560.0),
                 child: Form(
                   key: formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   child: ListView(
-                    padding: const EdgeInsets.only(top: 10, bottom: 6),
-                    clipBehavior: Clip.none,
+                    padding: const EdgeInsets.only(top: 16, bottom: 8),
                     children: [
+                      if (dialogError != null) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _red.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border:
+                                Border.all(color: _red.withValues(alpha: 0.45)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error_outline,
+                                  color: _red, size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  dialogError!,
+                                  style: GoogleFonts.inter(
+                                    color: _red,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: codeController,
+                              inputFormatters: [
+                                _DriverUpperCaseFormatter(),
+                                FilteringTextInputFormatter.allow(
+                                    RegExp(r'[A-Za-z0-9_-]')),
+                                LengthLimitingTextInputFormatter(24),
+                              ],
                               decoration: const InputDecoration(
-                                  labelText: 'Driver Code *',
-                                  border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty
-                                  ? 'Required'
-                                  : null,
+                                labelText: 'Driver Code *',
+                                hintText: 'DRV-1001',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: validateDriverCode,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: nameController,
+                              textCapitalization: TextCapitalization.words,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                    RegExp(r"[A-Za-z\s.''-]")),
+                                LengthLimitingTextInputFormatter(80),
+                              ],
                               decoration: const InputDecoration(
-                                  labelText: 'Full Name *',
-                                  border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty
-                                  ? 'Required'
-                                  : null,
+                                labelText: 'Full Name *',
+                                hintText: 'e.g. Mohan Kumar',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: validateFullName,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: phoneController,
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(10),
+                              ],
                               decoration: const InputDecoration(
-                                  labelText: 'Phone Number *',
-                                  border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty
-                                  ? 'Required'
-                                  : null,
+                                labelText: 'Phone Number *',
+                                hintText: '10-digit mobile number',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: validatePhone,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                                LengthLimitingTextInputFormatter(100),
+                              ],
                               decoration: const InputDecoration(
-                                  labelText: 'Email Address',
-                                  border: OutlineInputBorder()),
+                                labelText: 'Email Address',
+                                hintText: 'driver@school.org',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: validateEmail,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: licController,
+                              inputFormatters: [
+                                _DriverUpperCaseFormatter(),
+                                FilteringTextInputFormatter.allow(
+                                    RegExp(r'[A-Za-z0-9\-\s]')),
+                                LengthLimitingTextInputFormatter(25),
+                              ],
                               decoration: const InputDecoration(
-                                  labelText: 'License Number *',
-                                  border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty
-                                  ? 'Required'
-                                  : null,
+                                labelText: 'License Number *',
+                                hintText: 'e.g. UP16-20200012345',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: validateLicenseNo,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -7859,7 +8361,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                               decoration: const InputDecoration(
                                   labelText: 'License Type',
                                   border: OutlineInputBorder()),
-                              items: ['LMV', 'HMV']
+                              items: licenseTypes
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s)))
                                   .toList(),
@@ -7871,14 +8373,22 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       ),
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: expController,
-                              decoration: const InputDecoration(
-                                  labelText: 'Experience (Years)',
-                                  border: OutlineInputBorder()),
                               keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(2),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Experience (Years)',
+                                hintText: '0 - 60',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: validateExperience,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -7889,12 +8399,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                               decoration: const InputDecoration(
                                   labelText: 'Status',
                                   border: OutlineInputBorder()),
-                              items: [
-                                'Active',
-                                'On Duty',
-                                'On Leave',
-                                'Inactive'
-                              ]
+                              items: statusOptions
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s)))
                                   .toList(),
@@ -7906,90 +8411,96 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       ),
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: TextFormField(
+                            child: dateField(
                               controller: dobController,
-                              decoration: InputDecoration(
-                                labelText: 'Date of Birth (YYYY-MM-DD)',
-                                border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                    icon: const Icon(Icons.calendar_today,
-                                        size: 16),
-                                    onPressed: () =>
-                                        _selectDate(context, dobController)),
-                              ),
+                              label: 'Date of Birth (YYYY-MM-DD)',
+                              firstDate: DateTime(now.year - 85),
+                              lastDate:
+                                  DateTime(now.year - 18, now.month, now.day),
+                              initialDate: DateTime(now.year - 30),
+                              validator: validateDob,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: TextFormField(
-                              controller: bloodController,
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
+                              initialValue: bloodGroup,
                               decoration: const InputDecoration(
-                                  labelText: 'Blood Group',
-                                  border: OutlineInputBorder()),
+                                labelText: 'Blood Group',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: bloodGroups
+                                  .map((bg) => DropdownMenuItem(
+                                        value: bg,
+                                        child: Text(
+                                            bg.isEmpty ? 'Not Specified' : bg),
+                                      ))
+                                  .toList(),
+                              onChanged: (val) => setDialogState(
+                                  () => bloodGroup = val ?? ''),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: TextFormField(
+                            child: dateField(
                               controller: licIssueController,
-                              decoration: InputDecoration(
-                                labelText: 'License Issue Date',
-                                border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                    icon: const Icon(Icons.calendar_today,
-                                        size: 16),
-                                    onPressed: () => _selectDate(
-                                        context, licIssueController)),
-                              ),
+                              label: 'License Issue Date',
+                              firstDate: DateTime(1960),
+                              lastDate: now,
+                              initialDate: now,
+                              validator: validateLicIssue,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: TextFormField(
+                            child: dateField(
                               controller: licExpiryController,
-                              decoration: InputDecoration(
-                                labelText: 'License Expiry Date',
-                                border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                    icon: const Icon(Icons.calendar_today,
-                                        size: 16),
-                                    onPressed: () => _selectDate(
-                                        context, licExpiryController)),
-                              ),
+                              label: 'License Expiry Date',
+                              firstDate: DateTime(1980),
+                              lastDate: DateTime(now.year + 40),
+                              initialDate: DateTime(now.year + 5),
+                              validator: validateLicExpiry,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextFormField(
                               controller: authorityController,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                    RegExp(r"[A-Za-z0-9\s,.\-/()]")),
+                                LengthLimitingTextInputFormatter(80),
+                              ],
                               decoration: const InputDecoration(
-                                  labelText: 'Issuing Authority',
-                                  border: OutlineInputBorder()),
+                                labelText: 'Issuing Authority',
+                                hintText: 'e.g. RTO Noida, UP',
+                                border: OutlineInputBorder(),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: TextFormField(
+                            child: dateField(
                               controller: joinedController,
-                              decoration: InputDecoration(
-                                labelText: 'Joined Date',
-                                border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(
-                                    icon: const Icon(Icons.calendar_today,
-                                        size: 16),
-                                    onPressed: () =>
-                                        _selectDate(context, joinedController)),
-                              ),
+                              label: 'Joined Date',
+                              firstDate: DateTime(1970),
+                              lastDate: DateTime(now.year + 1),
+                              initialDate: now,
+                              validator: validateJoinedDate,
                             ),
                           ),
                         ],
@@ -8005,7 +8516,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                               value: null, child: Text('Unassigned / None')),
                           ..._vehicles.map((v) {
                             final label =
-                                '${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['vehicle_type'] ?? 'Bus'})';
+                                '${v['registration_no'] ?? v['bus_number'] ?? v['vehicle_no'] ?? 'Bus'} (${v['vehicle_type'] ?? 'Bus'})';
                             return DropdownMenuItem<String>(
                                 value: v['id'].toString(), child: Text(label));
                           }),
@@ -8016,15 +8527,31 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: aadharController,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(12),
+                        ],
                         decoration: const InputDecoration(
-                            labelText: 'Aadhar Card Number',
-                            border: OutlineInputBorder()),
+                          labelText: 'Aadhar Card Number',
+                          hintText: '12-digit Aadhar number',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: validateAadhar,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: addressController,
+                        maxLines: 2,
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(300),
+                        ],
                         decoration: const InputDecoration(
-                            labelText: 'Address', border: OutlineInputBorder()),
+                          labelText: 'Address',
+                          hintText: 'Residential street, city, state',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: validateAddress,
                       ),
                     ],
                   ),
@@ -8032,65 +8559,116 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(ctx),
+                  onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
-                  onPressed: () async {
-                    if (formKey.currentState!.validate()) {
-                      final data = {
-                        "school_id": widget.schoolId ?? '',
-                        "driver_code": codeController.text,
-                        "name": nameController.text,
-                        "phone": phoneController.text,
-                        "email": emailController.text.isNotEmpty
-                            ? emailController.text
-                            : null,
-                        "license_no": licController.text,
-                        "license_type": licenseType,
-                        "experience_years":
-                            int.tryParse(expController.text) ?? 5,
-                        "status": status,
-                        "assigned_vehicle_id": assignedVehicleId,
-                        "issuing_authority": authorityController.text,
-                        "date_of_birth": dobController.text,
-                        "blood_group": bloodController.text,
-                        "aadhar_no": aadharController.text,
-                        "address": addressController.text,
-                        "joined_date": joinedController.text,
-                        "license_issue_date": licIssueController.text,
-                        "license_expiry_date": licExpiryController.text,
-                      };
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          setDialogState(() => dialogError = null);
+                          if (!(formKey.currentState?.validate() ?? false)) {
+                            return;
+                          }
+                          setDialogState(() => isSubmitting = true);
 
-                      try {
-                        if (isEdit) {
-                          await ApiService().put(
-                              '/transport/drivers/${existing['id']}', data);
-                        } else {
-                          await ApiService().post('/transport/drivers', data);
-                        }
-                        Navigator.pop(ctx);
-                        _loadData();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(isEdit
-                                  ? 'Driver updated successfully'
-                                  : 'Driver added successfully'),
-                              backgroundColor: _green),
-                        );
-                      } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content:
-                                  Text('Failed to save driver details: $e'),
-                              backgroundColor: _red),
-                        );
-                      }
-                    }
-                  },
+                          final cleanPhone = phoneController.text
+                              .trim()
+                              .replaceAll(RegExp(r'[\s\-()]'), '');
+                          final cleanEmail = emailController.text.trim();
+                          final cleanAuth = authorityController.text.trim();
+                          final cleanAadhar = aadharController.text.trim();
+                          final cleanAddr = addressController.text.trim();
+
+                          final data = {
+                            if (widget.schoolId != null &&
+                                widget.schoolId!.isNotEmpty)
+                              "school_id": widget.schoolId,
+                            "driver_code":
+                                codeController.text.trim().toUpperCase(),
+                            "name": nameController.text
+                                .trim()
+                                .replaceAll(RegExp(r'\s+'), ' '),
+                            "phone": cleanPhone,
+                            "email": cleanEmail.isNotEmpty ? cleanEmail : null,
+                            "license_no": licController.text
+                                .trim()
+                                .toUpperCase()
+                                .replaceAll(RegExp(r'\s+'), ' '),
+                            "license_type": licenseType,
+                            "experience_years":
+                                int.tryParse(expController.text.trim()) ?? 0,
+                            "status": status,
+                            "assigned_vehicle_id": assignedVehicleId,
+                            "issuing_authority":
+                                cleanAuth.isNotEmpty ? cleanAuth : null,
+                            "date_of_birth":
+                                dobController.text.trim().isNotEmpty
+                                    ? dobController.text.trim()
+                                    : null,
+                            "blood_group":
+                                bloodGroup.isNotEmpty ? bloodGroup : null,
+                            "aadhar_no":
+                                cleanAadhar.isNotEmpty ? cleanAadhar : null,
+                            "address": cleanAddr.isNotEmpty ? cleanAddr : null,
+                            "joined_date":
+                                joinedController.text.trim().isNotEmpty
+                                    ? joinedController.text.trim()
+                                    : null,
+                            "license_issue_date":
+                                licIssueController.text.trim().isNotEmpty
+                                    ? licIssueController.text.trim()
+                                    : null,
+                            "license_expiry_date":
+                                licExpiryController.text.trim().isNotEmpty
+                                    ? licExpiryController.text.trim()
+                                    : null,
+                          };
+
+                          try {
+                            if (isEdit) {
+                              await ApiService().put(
+                                  '/transport/drivers/${existing['id']}', data);
+                            } else {
+                              await ApiService()
+                                  .post('/transport/drivers', data);
+                            }
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            _loadData();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(isEdit
+                                    ? 'Driver updated successfully'
+                                    : 'Driver added successfully'),
+                                backgroundColor: _green,
+                              ),
+                            );
+                          } catch (e) {
+                            final errMsg = e
+                                .toString()
+                                .replaceAll(
+                                    RegExp(r'^(ApiException:|Exception:)\s*'),
+                                    '')
+                                .trim();
+                            setDialogState(() {
+                              isSubmitting = false;
+                              dialogError = errMsg.isNotEmpty
+                                  ? errMsg
+                                  : 'Failed to save driver details';
+                            });
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                       backgroundColor: _accent, foregroundColor: Colors.white),
-                  child: Text(isEdit ? 'Save Changes' : 'Add Driver'),
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(isEdit ? 'Save Changes' : 'Add Driver'),
                 ),
               ],
             );
@@ -8152,11 +8730,19 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   String _formatDate(String? dateStr) {
     if (dateStr == null || dateStr.isEmpty) return '—';
-    try {
-      final date = DateTime.parse(dateStr);
-      return DateFormat('dd MMM yyyy').format(date);
-    } catch (_) {
-      return dateStr;
-    }
+    return DateFormatter.formatDate(dateStr, fallback: dateStr);
+  }
+}
+
+class _DriverUpperCaseFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return newValue.copyWith(
+      text: newValue.text.toUpperCase(),
+      selection: newValue.selection,
+    );
   }
 }

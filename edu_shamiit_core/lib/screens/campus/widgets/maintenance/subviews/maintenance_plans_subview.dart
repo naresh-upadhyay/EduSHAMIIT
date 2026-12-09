@@ -1,10 +1,10 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../models/maintenance_models.dart';
 import '../../../providers/maintenance_provider.dart';
 import '../dialogs/maintenance_plan_dialog.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class MaintenancePlansSubview extends ConsumerStatefulWidget {
   const MaintenancePlansSubview({super.key});
@@ -382,7 +382,22 @@ class _MaintenancePlansSubviewState
                         scrollDirection: Axis.horizontal,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minWidth: 1000),
-                          child: DataTable(
+                          child: Builder(builder: (context) {
+                            const sortKeys = [
+                              'plan_code',
+                              'title',
+                              'category',
+                              'frequency',
+                              'building_name',
+                              'vendor_name',
+                              'next_due_date',
+                              'is_active',
+                            ];
+                            final sIdx = sortKeys.indexOf(state.planSortBy);
+                            final mNotifier = ref.read(maintenanceProvider.notifier);
+                            return DataTable(
+                            sortColumnIndex: sIdx >= 0 ? sIdx : null,
+                            sortAscending: state.planSortAsc,
                             headingRowHeight: 36,
                             dataRowMinHeight: 44,
                             dataRowMaxHeight: 52,
@@ -393,48 +408,56 @@ class _MaintenancePlansSubviewState
                                   ? const Color(0xFF0F172A)
                                   : const Color(0xFFF8FAFC),
                             ),
-                            columns: const [
+                            columns: [
                               DataColumn(
-                                  label: Text('Plan Code',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('plan_code'),
+                                  label: const Text('Plan Code',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Plan Title',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('title'),
+                                  label: const Text('Plan Title',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Category',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('category'),
+                                  label: const Text('Category',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Frequency',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('frequency'),
+                                  label: const Text('Frequency',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Target Locations',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('building_name'),
+                                  label: const Text('Target Locations',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Assigned Vendor & Contact',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('vendor_name'),
+                                  label: const Text('Assigned Vendor & Contact',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Next Due Date',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('next_due_date'),
+                                  label: const Text('Next Due Date',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
                               DataColumn(
-                                  label: Text('Status',
+                                  onSort: (_, __) => mNotifier.togglePlanSort('is_active'),
+                                  label: const Text('Status',
                                       style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w700))),
-                              DataColumn(
+                              const DataColumn(
                                   label: Text('Actions',
                                       style: TextStyle(
                                           fontSize: 11.5,
@@ -599,8 +622,7 @@ class _MaintenancePlansSubviewState
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
-                                        DateFormat('dd MMM yyyy')
-                                            .format(p.nextDueDate),
+                                        DateFormatter.formatDate(p.nextDueDate),
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
@@ -678,7 +700,8 @@ class _MaintenancePlansSubviewState
                                 ],
                               );
                             }),
-                          ),
+                          );
+                          }),
                         ),
                       ),
               ],

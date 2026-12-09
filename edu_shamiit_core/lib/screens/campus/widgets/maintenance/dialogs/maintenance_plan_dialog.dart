@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../models/maintenance_models.dart';
 import '../../../providers/maintenance_provider.dart';
 import '../widgets/location_multi_selector.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class MaintenancePlanDialog extends ConsumerStatefulWidget {
   final MaintenancePlanItem? plan;
@@ -343,7 +344,7 @@ class _MaintenancePlanDialogState extends ConsumerState<MaintenancePlanDialog> {
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                 ),
-                                child: Text(DateFormat('dd MMM yyyy').format(_nextDueDate), style: TextStyle(fontSize: 12, color: textPrimary)),
+                                child: Text(DateFormatter.formatDate(_nextDueDate), style: TextStyle(fontSize: 12, color: textPrimary)),
                               ),
                             ),
                           ),

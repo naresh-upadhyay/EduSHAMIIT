@@ -1856,7 +1856,8 @@ class _DeviceAccessPermissionsSubviewState
                             icon: const Icon(Icons.more_vert_rounded,
                                 size: 16, color: Color(0xFF64748B)),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                             onSelected: (action) {
                               if (action == 'duplicate') {
                                 _duplicateRole(r);
@@ -3638,7 +3639,8 @@ class _DeviceAccessPermissionsSubviewState
                         );
                       });
                     },
-                    activeThumbColor: const Color(0xFF10B981),
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: const Color(0xFF10B981),
                   ),
                 ],
               ),

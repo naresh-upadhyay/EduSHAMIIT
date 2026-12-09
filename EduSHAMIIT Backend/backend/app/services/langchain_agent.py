@@ -3,7 +3,7 @@ import uuid
 import re
 import ast
 from typing import AsyncGenerator, Optional, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import AIMessage, HumanMessage
@@ -338,12 +338,12 @@ async def sync_conversation_on_message(
                 new_title = generate_smart_title(user_text)
                 await sb.table("ai_conversations").update({
                     "title": new_title,
-                    "updated_at": datetime.utcnow().isoformat()
+                    "updated_at": datetime.now(timezone.utc).isoformat()
                 }).eq("id", session_id).aexecute()
                 return new_title
             else:
                 await sb.table("ai_conversations").update({
-                    "updated_at": datetime.utcnow().isoformat()
+                    "updated_at": datetime.now(timezone.utc).isoformat()
                 }).eq("id", session_id).aexecute()
                 return current_title
         else:
@@ -357,8 +357,8 @@ async def sync_conversation_on_message(
                 "context_module": "general",
                 "is_pinned": False,
                 "is_archived": False,
-                "created_at": datetime.utcnow().isoformat(),
-                "updated_at": datetime.utcnow().isoformat()
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
             }).aexecute()
             return title
     except Exception as e:
@@ -394,7 +394,7 @@ async def save_message(session_id: str, user_id: str, role: str, content: str, s
         # Update updated_at, last_message, and last_message_at on ai_conversations
         if session_id and user_id:
             try:
-                now_iso = datetime.utcnow().isoformat()
+                now_iso = datetime.now(timezone.utc).isoformat()
                 snippet = (content or "").replace("\n", " ").strip()
                 if len(snippet) > 80:
                     snippet = snippet[:77] + "..."

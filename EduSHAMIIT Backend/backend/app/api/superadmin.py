@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, Request, Response
 from typing import Optional, List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import logging
 import uuid
 import io
@@ -1361,8 +1361,8 @@ async def create_school(
     subscription_tier = payload.get("subscription_tier", "premium")
     
     # Expiry Dates
-    start_date = payload.get("subscription_start_date") or datetime.utcnow().isoformat()
-    end_date = payload.get("subscription_end_date") or (datetime.utcnow() + timedelta(days=365)).isoformat()
+    start_date = payload.get("subscription_start_date") or datetime.now(timezone.utc).isoformat()
+    end_date = payload.get("subscription_end_date") or (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
 
     # Owner details
     owner_name = payload.get("owner_name") or "School Administrator"
@@ -1584,7 +1584,7 @@ async def upload_school_logo(
     ext = ext_map.get(content_type, "jpg")
     
     # Generate unique filename
-    filename = f"school_logo_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
+    filename = f"school_logo_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
     storage_path = f"schools/{filename}"
 
     # Upload to Supabase Storage via REST API
@@ -1609,7 +1609,7 @@ async def upload_school_logo(
         )
 
     # Build public URL with a cache-busting query parameter
-    timestamp = int(datetime.utcnow().timestamp())
+    timestamp = int(datetime.now(timezone.utc).timestamp())
     from app.middleware.auth import get_public_supabase_url
     public_url_base = get_public_supabase_url(supabase_url)
     public_url = f"{public_url_base}/storage/v1/object/public/avatars/{storage_path}?t={timestamp}"
@@ -1665,7 +1665,7 @@ async def update_mail_subscription(
         
     update_data = {
         "school_id": school_id,
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
     # Support basic & advanced configs
@@ -1878,7 +1878,7 @@ async def update_plan(
         raise HTTPException(status_code=404, detail="Plan not found")
         
     update_data = {
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }
     for key in ["name", "code", "plan_type", "price_per_month", "price_per_year", "features", "discount_percent", "offer_text"]:
         if key in payload:
@@ -1916,11 +1916,19 @@ async def delete_plan(
 # Module Categories CRUD
 # ===========================================================
 
+def _reject_school_admin_module_mgmt() -> None:
+    raise HTTPException(
+        status_code=403,
+        detail="Modules Management has moved to Platform Users (/api/platform/modules).",
+    )
+
+
 @router.get("/modules/categories")
 async def list_module_categories(
     user=Depends(require_super_admin_or_director),
 ):
-    """List all module categories."""
+    """Moved to Platform Users (/api/platform/modules/categories)."""
+    _reject_school_admin_module_mgmt()
     sb = get_supabase()
     res = await sb.table("module_categories").select("*").order("name").aexecute()
     return {"success": True, "data": res.data or []}
@@ -1930,7 +1938,8 @@ async def create_module_category(
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Create a new module category."""
+    """Moved to Platform Users (/api/platform/modules/categories)."""
+    _reject_school_admin_module_mgmt()
     name = payload.get("name")
     if not name:
         raise HTTPException(status_code=400, detail="Category name is required")
@@ -1954,7 +1963,8 @@ async def update_module_category(
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Update module category."""
+    """Moved to Platform Users (/api/platform/modules/categories)."""
+    _reject_school_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("module_categories").select("name").eq("name", name).aexecute()
     if not check.data:
@@ -1974,7 +1984,8 @@ async def delete_module_category(
     name: str,
     user=Depends(require_super_admin_or_director),
 ):
-    """Delete a module category."""
+    """Moved to Platform Users (/api/platform/modules/categories)."""
+    _reject_school_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("module_categories").select("name").eq("name", name).aexecute()
     if not check.data:
@@ -2001,7 +2012,8 @@ async def create_module(
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Create a new system module."""
+    """Moved to Platform Users (/api/platform/modules/catalog)."""
+    _reject_school_admin_module_mgmt()
     module_id = payload.get("id")
     name = payload.get("name")
     if not module_id or not name:
@@ -2035,7 +2047,8 @@ async def update_module(
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Update system module details and configurations."""
+    """Moved to Platform Users (/api/platform/modules/catalog)."""
+    _reject_school_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("modules").select("id").eq("id", module_id).aexecute()
     if not check.data:
@@ -2075,7 +2088,8 @@ async def delete_module(
     module_id: str,
     user=Depends(require_super_admin_or_director),
 ):
-    """Delete a system module."""
+    """Moved to Platform Users (/api/platform/modules/catalog)."""
+    _reject_school_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("modules").select("id").eq("id", module_id).aexecute()
     if not check.data:
@@ -2108,7 +2122,8 @@ async def delete_module(
 async def list_module_requests(
     user=Depends(require_super_admin_or_director),
 ):
-    """List all module requests with joined school and module details."""
+    """Moved to Platform Users (/api/platform/modules/requests)."""
+    _reject_school_admin_module_mgmt()
     sb = get_supabase()
     res = await sb.table("module_requests").select("*, modules(*), schools(*)").order("created_at", ascending=False).aexecute()
     return {"success": True, "data": res.data or []}
@@ -2119,7 +2134,8 @@ async def update_module_request(
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Update a module request status and automatically update school modules if approved."""
+    """Moved to Platform Users (/api/platform/modules/requests)."""
+    _reject_school_admin_module_mgmt()
     status = payload.get("status")
     if not status or status not in ["Pending", "Approved", "Rejected"]:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -2146,12 +2162,16 @@ async def update_module_request(
 
 @vault_router.get("/vault/secrets")
 async def list_vault_secrets(
+    sort_by: str = Query("name"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     user=Depends(require_super_admin_or_director),
 ):
     """List all environment variables and API keys from Supabase Vault."""
     sb = get_supabase()
     user_id = user.get("id") if isinstance(user, dict) else getattr(user, "id", None)
-    res = await sb.rpc("get_vault_secrets", {"p_user_id": user_id}).aexecute()
+    sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
+    res = await sb.rpc("get_vault_secrets", {"p_user_id": user_id, "p_sort_by": sort_by or "name", "p_sort_dir": sd}).aexecute()
     return {"success": True, "data": res.data}
 
 @vault_router.get("/vault/secrets/{secret_id}/value")
@@ -2339,7 +2359,7 @@ async def get_gateway_stats(
     path_stats = path_stats_res.data or []
     
     # 4. Fetch daily stats for the last 7 days from views
-    seven_days_ago_date = (datetime.utcnow() - timedelta(days=7)).date().isoformat()
+    seven_days_ago_date = (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat()
     daily_stats_res = await sb.table("api_daily_stats").select("*").gte("log_date", seven_days_ago_date).aexecute()
     daily_stats = daily_stats_res.data or []
     
@@ -2354,7 +2374,7 @@ async def get_gateway_stats(
     # 6. Traffic Overview (last 7 days grouped by day)
     traffic_by_day = {}
     for i in range(7):
-        day_str = (datetime.utcnow() - timedelta(days=i)).strftime("%Y-%m-%d")
+        day_str = (datetime.now(timezone.utc) - timedelta(days=i)).strftime("%Y-%m-%d")
         traffic_by_day[day_str] = {"requests": 0, "successful": 0, "failed": 0}
         
     for row in daily_stats:
@@ -2537,7 +2557,7 @@ async def update_gateway_config(
             is_act = is_act.lower() == "true" or is_act == "Active"
         update_data["is_active"] = is_act
         
-    update_data["updated_at"] = datetime.utcnow().isoformat()
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     
     await sb.table("api_gateway_configs").update(update_data).eq("path_prefix", path_prefix).aexecute()
     return {"success": True, "message": "API Gateway configuration updated successfully"}
@@ -2766,6 +2786,31 @@ async def run_infra_terminal_command(
     return {"success": True, "output": output}
 
 
+@router.get("/infra/containers/{container_name}/logs")
+async def get_infra_container_logs_admin(
+    container_name: str,
+    tail: int = Query(120, ge=10, le=500),
+    user=Depends(require_super_admin_or_director),
+):
+    from app.platform.compat import fetch_docker_container_logs
+    res = await fetch_docker_container_logs(container_name, tail=tail)
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Container logs unavailable")
+    return {"success": True, "data": res}
+
+
+@router.post("/infra/alerts/{alert_id}/ack")
+async def ack_infra_alert_admin(
+    alert_id: str,
+    user=Depends(require_super_admin_or_director),
+):
+    from app.services.db_pool import call_sp
+    res = await call_sp("fn_platform_acknowledge_infra_alert", "%s::UUID", (alert_id,))
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Alert not found"))
+    return {"success": True, "data": res}
+
+
 @router.get("/infra/stats")
 async def get_infra_stats(
     user=Depends(require_super_admin_or_director),
@@ -2852,7 +2897,7 @@ async def get_infra_stats(
     # Query Real Live API Request logs counts (Last 24 hours)
     live_requests_24h = 0
     try:
-        req_count_res = await sb.table("api_request_logs").select("id", count="exact").filter("created_at", "gte", (datetime.utcnow() - timedelta(hours=24)).isoformat()).aexecute()
+        req_count_res = await sb.table("api_request_logs").select("id", count="exact").filter("created_at", "gte", (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()).aexecute()
         live_requests_24h = req_count_res.count or 0
     except Exception:
         pass
@@ -3818,7 +3863,7 @@ async def update_my_profile(
         "category": request.get("category"),
         "qualification": request.get("qualification"),
         "experience_years": request.get("experienceYears") or request.get("experience_years"),
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }
 
     # Only include house if explicitly sent by an admin or student
@@ -3873,7 +3918,7 @@ async def update_my_preferences(
         "preferred_theme": request.get("preferredTheme") or request.get("theme"),
         "preferred_primary_color": request.get("preferredPrimaryColor") or request.get("preferred_primary_color"),
         "timezone": request.get("timezone"),
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }
     update_data = {k: v for k, v in allowed_prefs.items() if v is not None}
 
@@ -3886,19 +3931,28 @@ async def update_my_preferences(
 async def setup_two_factor(
     user=Depends(get_current_user),
 ):
-    user_email = user.get("email", "user@edushamiit.com")
+    from urllib.parse import quote
+    user_email = str(user.get("email") or "user@edushamiit.com")
     secret = _generate_totp_secret()
     issuer = "EduSHAMIIT"
-    otpauth_url = f"otpauth://totp/{issuer}:{user_email}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
-    
+    account_label = f"{quote(issuer)}:{quote(user_email)}"
+    otpauth_url = f"otpauth://totp/{account_label}?secret={secret}&issuer={quote(issuer)}&algorithm=SHA1&digits=6&period=30"
+
     # Generate 8 recovery backup codes (8 characters each)
     backup_codes = [secrets.token_hex(4).upper() for _ in range(8)]
+    qr_code_base64 = None
+    try:
+        from app.api.visitors import generate_qr_base64
+        qr_code_base64 = generate_qr_base64(otpauth_url)
+    except Exception:
+        qr_code_base64 = None
 
     return {
         "success": True,
         "secret": secret,
         "otpauth_url": otpauth_url,
-        "backup_codes": backup_codes
+        "qr_code_base64": qr_code_base64,
+        "backup_codes": backup_codes,
     }
 
 @router.post("/my-profile/two-factor/verify", summary="Verify TOTP code and enable Two-Factor Authentication")
@@ -3910,7 +3964,8 @@ async def verify_two_factor(
     user_id = user["id"]
     secret = request.get("secret")
     code = request.get("code")
-    backup_codes = request.get("backupCodes") or []
+    raw_backup_codes = request.get("backupCodes") or request.get("backup_codes") or []
+    backup_codes = [str(c).strip().upper() for c in raw_backup_codes if str(c).strip()]
 
     if not secret or not code:
         raise HTTPException(status_code=400, detail="Secret and 6-digit code are required")
@@ -3923,7 +3978,7 @@ async def verify_two_factor(
         "two_factor_enabled": True,
         "two_factor_secret": secret,
         "two_factor_backup_codes": backup_codes,
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", user_id).aexecute()
 
     # Log security event
@@ -3951,16 +4006,18 @@ async def disable_two_factor(
 ):
     sb = get_supabase()
     user_id = user["id"]
-    code = request.get("code")
-    
-    # Verify profile current 2FA status
-    prof = (await sb.table("profiles").select("two_factor_secret, two_factor_backup_codes").eq("id", user_id).maybe_single().aexecute()).data or {}
-    secret = prof.get("two_factor_secret")
-    backup_codes = prof.get("two_factor_backup_codes") or []
+    code = str(request.get("code") or request.get("totp_code") or "").strip()
 
-    if secret and code:
+    # Verify profile current 2FA status
+    prof = (await sb.table("profiles").select("two_factor_enabled, two_factor_secret, two_factor_backup_codes").eq("id", user_id).maybe_single().aexecute()).data or {}
+    secret = prof.get("two_factor_secret")
+    backup_codes = [str(c).strip().upper() for c in (prof.get("two_factor_backup_codes") or [])]
+
+    if prof.get("two_factor_enabled") and secret:
+        if not code:
+            raise HTTPException(status_code=400, detail="Enter your 6-digit authenticator code or backup code to disable 2FA")
         is_totp_valid = _verify_totp_code(secret, code)
-        is_backup_valid = code.strip().upper() in backup_codes
+        is_backup_valid = code.upper() in backup_codes
         if not is_totp_valid and not is_backup_valid:
             raise HTTPException(status_code=400, detail="Invalid 2FA code or backup code")
 
@@ -3968,8 +4025,23 @@ async def disable_two_factor(
         "two_factor_enabled": False,
         "two_factor_secret": None,
         "two_factor_backup_codes": [],
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", user_id).aexecute()
+
+    try:
+        await sb.table("audit_logs").insert({
+            "user_id": user_id,
+            "user_email": user.get("email"),
+            "user_name": user.get("email", "User"),
+            "user_role": user.get("role", "user"),
+            "event_type": "Security",
+            "module": "Authentication",
+            "action": "Disabled Two-Factor Authentication (TOTP)",
+            "status": "Success",
+            "ip_address": "127.0.0.1"
+        }).aexecute()
+    except Exception:
+        pass
 
     return {"success": True, "message": "Two-Factor Authentication disabled successfully"}
 
@@ -3980,9 +4052,19 @@ async def toggle_2fa(
 ):
     sb = get_supabase()
     user_id = user["id"]
-    enabled = request.get("enabled", False)
-    
-    await sb.table("profiles").update({"two_factor_enabled": enabled}).eq("id", user_id).aexecute()
+    enabled = bool(request.get("enabled", False))
+    if enabled:
+        prof = (await sb.table("profiles").select("two_factor_secret").eq("id", user_id).maybe_single().aexecute()).data or {}
+        if not prof.get("two_factor_secret"):
+            raise HTTPException(status_code=400, detail="Complete QR authenticator setup first to enable 2FA")
+        await sb.table("profiles").update({"two_factor_enabled": True, "updated_at": datetime.now(timezone.utc).isoformat()}).eq("id", user_id).aexecute()
+    else:
+        await sb.table("profiles").update({
+            "two_factor_enabled": False,
+            "two_factor_secret": None,
+            "two_factor_backup_codes": [],
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }).eq("id", user_id).aexecute()
     return {"success": True, "message": f"2FA {'enabled' if enabled else 'disabled'} successfully"}
 
 @router.post("/my-profile/document", summary="Upload user document (Standard or Custom)")
@@ -4112,7 +4194,7 @@ async def export_my_user_data(
         "uploaded_documents": docs_res.data or [],
         "logs": logs_res.data or [],
         "security_audit_logs": logs_res.data or [],
-        "exported_at": datetime.utcnow().isoformat(),
+        "exported_at": datetime.now(timezone.utc).isoformat(),
         "data_controller": "EduSHAMIIT Unified Academic & ERP Management"
     }
 

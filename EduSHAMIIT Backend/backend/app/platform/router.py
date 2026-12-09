@@ -12,6 +12,7 @@ from app.platform import (
     dashboard,
     infra_apis,
     lookups,
+    modules_admin,
     operations,
     schools,
     subscriptions,
@@ -29,6 +30,7 @@ router.include_router(users_roles.router)
 router.include_router(support_sessions.router)
 router.include_router(subscriptions.router)
 router.include_router(operations.router)
+router.include_router(modules_admin.router)
 router.include_router(infra_apis.router)
 router.include_router(workspace.router)
 router.include_router(compat.router)

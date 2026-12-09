@@ -1,9 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/member_models.dart';
 import '../../providers/member_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class AddMemberDialog extends ConsumerStatefulWidget {
   const AddMemberDialog({super.key});
@@ -407,7 +407,6 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
   }
 
   Widget _buildStep1ConfigureMembership(bool isDark) {
-    final dateFormat = DateFormat('dd MMM yyyy');
     final memberState = ref.watch(memberProvider);
     final availableMemberTypes = memberState
             .filterOptions.memberTypes.isNotEmpty
@@ -536,7 +535,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                     },
                     child: InputDecorator(
                       decoration: _inputDecoration(isDark),
-                      child: Text(dateFormat.format(_startDate),
+                      child: Text(DateFormatter.formatDate(_startDate),
                           style: const TextStyle(fontSize: 13)),
                     ),
                   ),
@@ -558,7 +557,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                     },
                     child: InputDecorator(
                       decoration: _inputDecoration(isDark),
-                      child: Text(dateFormat.format(_expiryDate),
+                      child: Text(DateFormatter.formatDate(_expiryDate),
                           style: const TextStyle(fontSize: 13)),
                     ),
                   ),

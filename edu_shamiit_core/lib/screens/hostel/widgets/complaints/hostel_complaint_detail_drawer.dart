@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../../utils/download_helper.dart';
+import '../../../../utils/date_formatter.dart';
 import '../../providers/hostel_provider.dart';
 import '../../models/hostel_complaint_models.dart';
 import 'dialogs/assign_complaint_dialog.dart';
@@ -501,9 +501,9 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
     bool isDark,
   ) {
     final resolutionDue = c.resolutionDueAt != null
-        ? DateFormat('dd MMM yyyy').format(c.resolutionDueAt!)
+        ? DateFormatter.formatDate(c.resolutionDueAt!)
         : '14 May 2024';
-    final lastUpdated = DateFormat('dd MMM yyyy, hh:mm a').format(c.updatedAt);
+    final lastUpdated = DateFormatter.formatDateTime(c.updatedAt);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

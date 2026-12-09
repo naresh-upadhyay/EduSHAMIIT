@@ -467,8 +467,18 @@ async def build_infra_payload(
     region: Optional[str] = None,
     stack: Optional[str] = None,
     force_refresh: bool = False,
+    c_sort_by: Optional[str] = None,
+    c_sort_dir: str = "ASC",
+    ep_sort_by: Optional[str] = None,
+    ep_sort_dir: str = "DESC",
+    inst_sort_by: Optional[str] = None,
+    inst_sort_dir: str = "DESC",
 ) -> Dict[str, Any]:
-    cache_key = f"{search or ''}|{status or ''}|{region or ''}|{stack or ''}"
+    cache_key = (
+        f"{search or ''}|{status or ''}|{region or ''}|{stack or ''}|"
+        f"{c_sort_by or ''}:{c_sort_dir}|{ep_sort_by or ''}:{ep_sort_dir}|"
+        f"{inst_sort_by or ''}:{inst_sort_dir}"
+    )
     now = time.monotonic()
     if not force_refresh:
         cached = _OVERVIEW_CACHE.get(cache_key)
@@ -478,7 +488,19 @@ async def build_infra_payload(
     loop = asyncio.get_running_loop()
 
     # Run SQL SP + Docker snapshot + Redis probe concurrently
-    sp_task = call_sp("fn_platform_get_infra_overview", "%s, %s, %s", (search, status, region))
+    sp_task = call_sp(
+        "fn_platform_get_infra_overview",
+        "%s, %s, %s, %s, %s, %s, %s",
+        (
+            search,
+            status,
+            region,
+            ep_sort_by or "hits",
+            "ASC" if (ep_sort_dir or "DESC").strip().upper() == "ASC" else "DESC",
+            inst_sort_by or "requests_24h",
+            "ASC" if (inst_sort_dir or "DESC").strip().upper() == "ASC" else "DESC",
+        ),
+    )
     docker_task = loop.run_in_executor(None, _collect_docker_snapshot_sync, force_refresh)
     redis_task = _get_redis_telemetry()
 
@@ -502,6 +524,14 @@ async def build_infra_payload(
     if status and status.lower() not in ("all", "all status"):
         st_low = status.lower()
         filtered_c = [c for c in filtered_c if c.get("health", "").lower() == st_low or c.get("state", "").lower() == st_low]
+
+    if c_sort_by:
+        c_key = c_sort_by.strip().lower()
+        c_rev = (c_sort_dir or "ASC").strip().upper() == "DESC"
+        if c_key in ("name", "project", "state", "health", "status_text"):
+            filtered_c.sort(key=lambda c: str(c.get(c_key) or "").lower(), reverse=c_rev)
+        elif c_key in ("cpu_pct", "memory_pct", "net_rx_mb", "net_tx_mb"):
+            filtered_c.sort(key=lambda c: float(c.get(c_key) or 0.0), reverse=c_rev)
 
     # Build topology / server nodes from live containers (fallback to DB servers if Docker unavailable)
     db_servers = data.get("servers") or []
@@ -680,6 +710,27 @@ async def build_infra_payload(
             "active_users_15m": int(inst.get("active_users_15m") or 0),
         })
 
+    if inst_sort_by:
+        ik = inst_sort_by.strip().lower()
+        irev = (inst_sort_dir or "DESC").strip().upper() == "DESC"
+        if ik in ("name", "status"):
+            institutions.sort(key=lambda x: str(x.get(ik) or "").lower(), reverse=irev)
+        elif ik in ("uptime", "response_ms", "p95_ms", "storage_mb", "quota_mb"):
+            institutions.sort(key=lambda x: float(str(x.get(ik) or "0").replace("%", "")) if ik == "uptime" else float(x.get(ik) or 0.0), reverse=irev)
+        elif ik in ("requests_24h", "active_users_15m", "alerts"):
+            institutions.sort(key=lambda x: int(x.get(ik) or 0), reverse=irev)
+
+    top_endpoints: List[Dict[str, Any]] = list(data.get("top_endpoints") or [])
+    if ep_sort_by:
+        ek = ep_sort_by.strip().lower()
+        erev = (ep_sort_dir or "DESC").strip().upper() == "DESC"
+        if ek in ("method", "path"):
+            top_endpoints.sort(key=lambda x: str(x.get(ek) or "").lower(), reverse=erev)
+        elif ek in ("hits", "err_5xx", "err_4xx"):
+            top_endpoints.sort(key=lambda x: int(x.get(ek) or 0), reverse=erev)
+        elif ek in ("avg_ms", "p95_ms"):
+            top_endpoints.sort(key=lambda x: float(x.get(ek) or 0.0), reverse=erev)
+
     schools_sum = data.get("schools_summary") or {}
     total_inst = int(schools_sum.get("total") or len(institutions))
     active_inst = int(schools_sum.get("active") or total_inst)
@@ -753,7 +804,7 @@ async def build_infra_payload(
             "response_time_chart": chart_data,
             "hourly_chart": hourly_chart,
             "http_telemetry": http_tel,
-            "top_endpoints": data.get("top_endpoints") or [],
+            "top_endpoints": top_endpoints,
             "recent_errors": data.get("recent_errors") or [],
             "pg_health": pg_health,
             "active_queries": data.get("active_queries") or [],

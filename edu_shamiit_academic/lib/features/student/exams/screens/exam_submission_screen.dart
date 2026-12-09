@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class ExamSubmissionScreen extends ConsumerStatefulWidget {
   final String examId;
@@ -25,7 +26,7 @@ class _ExamSubmissionScreenState extends ConsumerState<ExamSubmissionScreen> {
   @override
   void initState() {
     super.initState();
-    _timestamp = DateTime.now().toString().substring(0, 19);
+    _timestamp = DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds: true);
     _processSubmission();
   }
 

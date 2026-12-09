@@ -41,8 +41,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _mfaCodeController = TextEditingController();
   final _emailFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
+  final _mfaFocusNode = FocusNode();
   bool _obscurePassword = true;
   bool _rememberMe = false;
   
@@ -57,6 +59,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     super.initState();
     _emailController.addListener(_clearWarning);
     _passwordController.addListener(_clearWarning);
+    _mfaCodeController.addListener(_clearWarning);
     _loadRememberedCredentials();
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -108,10 +111,13 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   void dispose() {
     _emailController.removeListener(_clearWarning);
     _passwordController.removeListener(_clearWarning);
+    _mfaCodeController.removeListener(_clearWarning);
     _emailController.dispose();
     _passwordController.dispose();
+    _mfaCodeController.dispose();
     _emailFocusNode.dispose();
     _passwordFocusNode.dispose();
+    _mfaFocusNode.dispose();
     super.dispose();
   }
 
@@ -204,6 +210,18 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         });
         _showSnackBar('Successfully authenticated!', Colors.green);
         _navigateAfterLogin();
+      } else if (ref.read(authProvider).mfaRequired) {
+        _mfaCodeController.clear();
+        setState(() {
+          _warningMessage = null;
+        });
+        _showSnackBar(
+          'Two-Factor Authentication required. Enter code from your Authenticator app.',
+          const Color(0xFF4F46E5),
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _mfaFocusNode.requestFocus();
+        });
       } else {
         final errorMessage = ref.read(authProvider).error ??
             'Login failed. Please check your credentials.';
@@ -218,6 +236,48 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         _warningMessage = errorMsg;
       });
       _showSnackBar('Error: $errorMsg', Colors.red);
+    }
+  }
+
+  Future<void> _handleMfaVerify() async {
+    final authState = ref.read(authProvider);
+    if (authState.isLoading) return;
+    final code = _mfaCodeController.text.trim();
+    if (code.length < 6) {
+      const msg = 'Enter your 6-digit authenticator code or 8-character backup code.';
+      setState(() => _warningMessage = msg);
+      _showSnackBar(msg, Colors.orange);
+      return;
+    }
+
+    setState(() => _warningMessage = null);
+    final success = await ref.read(authProvider.notifier).verifyMfaLogin(code: code);
+    if (!mounted) return;
+
+    if (success) {
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+      if (email.isNotEmpty && password.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        if (_rememberMe) {
+          await prefs.setString('remembered_email', email);
+          await prefs.setString('remembered_password', password);
+          await prefs.setBool('remember_me_state', true);
+        } else {
+          await prefs.remove('remembered_email');
+          await prefs.remove('remembered_password');
+          await prefs.setBool('remember_me_state', false);
+        }
+      }
+      _mfaCodeController.clear();
+      TextInput.finishAutofillContext();
+      if (!mounted) return;
+      _showSnackBar('Two-Factor Verification successful!', Colors.green);
+      _navigateAfterLogin();
+    } else {
+      final errorMessage = ref.read(authProvider).error ?? 'Invalid authenticator or backup code.';
+      setState(() => _warningMessage = errorMessage);
+      _showSnackBar(errorMessage, Colors.red);
     }
   }
 
@@ -728,6 +788,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Widget _buildRightLoginForm(bool isLoading, {bool isMobile = false}) {
+    final authState = ref.watch(authProvider);
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 0 : 48,
@@ -845,7 +906,9 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Login to Your Account',
+                          authState.mfaRequired
+                              ? 'Two-Factor Verification'
+                              : 'Login to Your Account',
                           style: GoogleFonts.outfit(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -854,13 +917,15 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Enter your email to login with password or OTP',
+                          authState.mfaRequired
+                              ? 'Enter the 6-digit code from your Authenticator app or an 8-character recovery code'
+                              : 'Enter your email to login with password or OTP',
                           style: GoogleFonts.dmSans(
                             fontSize: 13,
                             color: const Color(0xFF64748B),
                           ),
                         ),
-                        if (_activeTab == 0 && _warningMessage != null) ...[
+                        if ((_activeTab == 0 || authState.mfaRequired) && _warningMessage != null) ...[
                           const SizedBox(height: 16),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -914,185 +979,251 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 24),
-                        // Email
-                        _buildInputLabel('Email Address'),
-                        const SizedBox(height: 8),
-                        _buildTextField(
-                          controller: _emailController,
-                          focusNode: _emailFocusNode,
-                          hint: 'Enter your email address',
-                          icon: Icons.email_outlined,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: _activeTab == 0 ? TextInputAction.next : TextInputAction.done,
-                          autofillHints: const [AutofillHints.email, AutofillHints.username],
-                          onFieldSubmitted: (_) {
-                            if (_activeTab == 0) {
-                              if (_passwordController.text.isNotEmpty) {
-                                _handlePasswordLogin();
-                              } else {
-                                _passwordFocusNode.requestFocus();
-                              }
-                            } else {
-                              _handleSendOtp();
-                            }
-                          },
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Email is required';
-                            }
-                            final emailRegex = RegExp(
-                                r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
-                            if (!emailRegex.hasMatch(value.trim())) {
-                              return 'Please enter a valid email';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 20),
-                        // Tab Selection
-                        _buildMethodSelector(),
-                        const SizedBox(height: 20),
-                        if (_activeTab == 0) ...[
-                          // Password Form
-                          _buildInputLabel('Password'),
+                        if (authState.mfaRequired) ...[
+                          const SizedBox(height: 20),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEEF2FF),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFC7D2FE)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.verified_user_rounded, color: Color(0xFF4F46E5), size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'MFA protected account: ${authState.mfaEmail ?? _emailController.text.trim()}',
+                                    style: GoogleFonts.dmSans(
+                                      color: const Color(0xFF312E81),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          _buildInputLabel('Authenticator or Backup Code'),
                           const SizedBox(height: 8),
                           _buildTextField(
-                            controller: _passwordController,
-                            focusNode: _passwordFocusNode,
-                            hint: 'Enter your password',
-                            icon: Icons.lock_outline,
-                            obscureText: _obscurePassword,
+                            controller: _mfaCodeController,
+                            focusNode: _mfaFocusNode,
+                            hint: 'Enter 6-digit code or backup code',
+                            icon: Icons.security_rounded,
                             textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            onFieldSubmitted: (_) {
-                              _handlePasswordLogin();
-                            },
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                size: 18,
-                                color: const Color(0xFF94A3B8),
+                            onFieldSubmitted: (_) => _handleMfaVerify(),
+                          ),
+                          const SizedBox(height: 22),
+                          _buildPrimaryButton(
+                            label: 'Verify & Sign In',
+                            icon: Icons.verified_user_outlined,
+                            isLoading: isLoading,
+                            onPressed: _handleMfaVerify,
+                          ),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      _mfaCodeController.clear();
+                                      setState(() => _warningMessage = null);
+                                      ref.read(authProvider.notifier).cancelMfa();
+                                    },
+                              icon: const Icon(Icons.arrow_back, size: 15),
+                              label: Text(
+                                'Back to Password Sign In',
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                             ),
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 24),
+                          // Email
+                          _buildInputLabel('Email Address'),
+                          const SizedBox(height: 8),
+                          _buildTextField(
+                            controller: _emailController,
+                            focusNode: _emailFocusNode,
+                            hint: 'Enter your email address',
+                            icon: Icons.email_outlined,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: _activeTab == 0 ? TextInputAction.next : TextInputAction.done,
+                            autofillHints: const [AutofillHints.email, AutofillHints.username],
+                            onFieldSubmitted: (_) {
+                              if (_activeTab == 0) {
+                                if (_passwordController.text.isNotEmpty) {
+                                  _handlePasswordLogin();
+                                } else {
+                                  _passwordFocusNode.requestFocus();
+                                }
+                              } else {
+                                _handleSendOtp();
+                              }
+                            },
                             validator: (value) {
-                              if (_activeTab == 0 && (value == null || value.isEmpty)) {
-                                return 'Password is required';
+                              if (value == null || value.trim().isEmpty) {
+                                return 'Email is required';
+                              }
+                              final emailRegex = RegExp(
+                                  r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
+                              if (!emailRegex.hasMatch(value.trim())) {
+                                return 'Please enter a valid email';
                               }
                               return null;
                             },
                           ),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              InkWell(
-                                onTap: () async {
-                                  final newVal = !_rememberMe;
-                                  setState(() {
-                                    _rememberMe = newVal;
-                                  });
-                                  try {
-                                    final prefs = await SharedPreferences.getInstance();
-                                    await prefs.setBool('remember_me_state', newVal);
-                                    if (!newVal) {
-                                      await prefs.remove('remembered_email');
-                                      await prefs.remove('remembered_password');
-                                    }
-                                  } catch (_) {}
-                                },
-                                borderRadius: BorderRadius.circular(6),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: Checkbox(
-                                          value: _rememberMe,
-                                          activeColor: const Color(0xFF6366F1),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          onChanged: (val) async {
-                                            final newVal = val ?? false;
-                                            setState(() {
-                                              _rememberMe = newVal;
-                                            });
-                                            try {
-                                              final prefs = await SharedPreferences.getInstance();
-                                              await prefs.setBool('remember_me_state', newVal);
-                                              if (!newVal) {
-                                                await prefs.remove('remembered_email');
-                                                await prefs.remove('remembered_password');
-                                              }
-                                            } catch (_) {}
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'Remember me',
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 12,
-                                          color: const Color(0xFF475569),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                          const SizedBox(height: 20),
+                          // Tab Selection
+                          _buildMethodSelector(),
+                          const SizedBox(height: 20),
+                          if (_activeTab == 0) ...[
+                            // Password Form
+                            _buildInputLabel('Password'),
+                            const SizedBox(height: 8),
+                            _buildTextField(
+                              controller: _passwordController,
+                              focusNode: _passwordFocusNode,
+                              hint: 'Enter your password',
+                              icon: Icons.lock_outline,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) {
+                                _handlePasswordLogin();
+                              },
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  size: 18,
+                                  color: const Color(0xFF94A3B8),
                                 ),
+                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
-                              TextButton(
-                                onPressed: () => context.go('/forgot-password'),
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  'Forgot Password?',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF4F46E5),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-                          // Login Button
-                          _buildPrimaryButton(
-                            label: 'Login',
-                            icon: Icons.arrow_forward,
-                            isLoading: isLoading,
-                            onPressed: _handlePasswordLogin,
-                          ),
-                        ] else ...[
-                          // OTP Form details
-                          const SizedBox(height: 12),
-                          Text(
-                            'Click below to send a secure one-time passcode to your email.',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 13,
-                              color: const Color(0xFF64748B),
+                              validator: (value) {
+                                if (_activeTab == 0 && (value == null || value.isEmpty)) {
+                                  return 'Password is required';
+                                }
+                                return null;
+                              },
                             ),
-                          ),
-                          const SizedBox(height: 24),
-                          _buildPrimaryButton(
-                            label: 'Send OTP to Email',
-                            icon: Icons.mail_outline,
-                            isLoading: _isSendingOtp,
-                            onPressed: _handleSendOtp,
-                          ),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                InkWell(
+                                  onTap: () async {
+                                    final newVal = !_rememberMe;
+                                    setState(() {
+                                      _rememberMe = newVal;
+                                    });
+                                    try {
+                                      final prefs = await SharedPreferences.getInstance();
+                                      await prefs.setBool('remember_me_state', newVal);
+                                      if (!newVal) {
+                                        await prefs.remove('remembered_email');
+                                        await prefs.remove('remembered_password');
+                                      }
+                                    } catch (_) {}
+                                  },
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: Checkbox(
+                                            value: _rememberMe,
+                                            activeColor: const Color(0xFF6366F1),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            onChanged: (val) async {
+                                              final newVal = val ?? false;
+                                              setState(() {
+                                                _rememberMe = newVal;
+                                              });
+                                              try {
+                                                final prefs = await SharedPreferences.getInstance();
+                                                await prefs.setBool('remember_me_state', newVal);
+                                                if (!newVal) {
+                                                  await prefs.remove('remembered_email');
+                                                  await prefs.remove('remembered_password');
+                                                }
+                                              } catch (_) {}
+                                            },
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Remember me',
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 12,
+                                            color: const Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => context.go('/forgot-password'),
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: Text(
+                                    'Forgot Password?',
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF4F46E5),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+                            // Login Button
+                            _buildPrimaryButton(
+                              label: 'Login',
+                              icon: Icons.arrow_forward,
+                              isLoading: isLoading,
+                              onPressed: _handlePasswordLogin,
+                            ),
+                          ] else ...[
+                            // OTP Form details
+                            const SizedBox(height: 12),
+                            Text(
+                              'Click below to send a secure one-time passcode to your email.',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 13,
+                                color: const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            _buildPrimaryButton(
+                              label: 'Send OTP to Email',
+                              icon: Icons.mail_outline,
+                              isLoading: _isSendingOtp,
+                              onPressed: _handleSendOtp,
+                            ),
+                          ],
                         ],
 
                         const SizedBox(height: 24),

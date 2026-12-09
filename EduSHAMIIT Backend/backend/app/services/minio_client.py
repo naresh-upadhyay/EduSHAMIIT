@@ -16,11 +16,15 @@ class StorageClient:
         else:
             self.endpoint_url = f"http://{raw_endpoint}"
 
-        self.access_key = os.environ.get("STORAGE_S3_ACCESS_KEY", os.environ.get("S3_PROTOCOL_ACCESS_KEY_ID", os.environ.get("MINIO_ROOT_USER", "625729a08b95bf1b7ff351a663f3a23c")))
-        self.secret_key = os.environ.get("STORAGE_S3_SECRET_KEY", os.environ.get("S3_PROTOCOL_ACCESS_KEY_SECRET", os.environ.get("MINIO_ROOT_PASSWORD", "850181e4652dd023b7a98c58ae0d2d34bd487ee0cc3254aed6eda37307425907")))
+        self.access_key = os.environ.get("STORAGE_S3_ACCESS_KEY") or os.environ.get("S3_PROTOCOL_ACCESS_KEY_ID") or os.environ.get("MINIO_ROOT_USER") or ""
+        self.secret_key = os.environ.get("STORAGE_S3_SECRET_KEY") or os.environ.get("S3_PROTOCOL_ACCESS_KEY_SECRET") or os.environ.get("MINIO_ROOT_PASSWORD") or ""
         self.bucket_name = os.environ.get("STORAGE_BUCKET", os.environ.get("MINIO_BUCKET", "live-classes"))
         
         # Configure S3 client pointing to Supabase Storage S3 protocol gateway
+        if not self.access_key or not self.secret_key:
+            print("[Storage] S3 credentials not configured in environment; S3 client disabled.")
+            self.s3 = None
+            return
         try:
             self.s3 = boto3.client(
                 "s3",

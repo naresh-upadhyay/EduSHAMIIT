@@ -22,12 +22,14 @@ async def get_platform_dashboard(
     days: int = Query(30, ge=1, le=3650),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
+    sort_by: str = Query("students"),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.dashboard.read")),
 ):
     data = await call_sp(
         "fn_platform_get_dashboard_summary",
-        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ",
-        (days, start_date, end_date),
+        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s",
+        (days, start_date, end_date, sort_by, sort_order),
     )
     return {"success": True, "data": data or {}}
 

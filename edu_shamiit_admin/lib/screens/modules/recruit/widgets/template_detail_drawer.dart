@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_template_presets.dart';
 import 'template_editor_dialog.dart';
 import 'institutional_document_renderer.dart';
@@ -31,8 +31,6 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer>
   bool _isUpgrading = false;
   String? _errorMessage;
   Map<String, dynamic>? _templateData;
-
-  final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
 
   @override
   void initState() {
@@ -666,7 +664,7 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer>
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF64748B))),
-                    Text('Date: ${_dateFormat.format(DateTime.now())}',
+                    Text('Date: ${DateFormatter.formatDate(DateTime.now())}',
                         style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -898,8 +896,7 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer>
                 _buildInfoRow(
                     'Last Updated',
                     updatedAt != null
-                        ? _dateFormat
-                            .format(DateTime.parse(updatedAt.toString()))
+                        ? DateFormatter.formatDateTime(updatedAt)
                         : '—',
                     isDark),
               ],

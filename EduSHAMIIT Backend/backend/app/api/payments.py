@@ -1,8 +1,9 @@
 """Payments API - Full UPI/Bank payment lifecycle with all realistic fields."""
 import uuid
+import hmac
 import hashlib
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -22,6 +23,9 @@ class DirectPaymentRequest(BaseModel):
     card_expiry: Optional[str] = None
     card_cvv: Optional[str] = None
     bank_name: Optional[str] = None
+    gateway_payment_id: Optional[str] = None
+    gateway_order_id: Optional[str] = None
+    gateway_signature: Optional[str] = None
     description: Optional[str] = "EduSHAMIIT Fee Payment"
 
 
@@ -34,6 +38,9 @@ class BulkPaymentRequest(BaseModel):
     card_expiry: Optional[str] = None
     card_cvv: Optional[str] = None
     bank_name: Optional[str] = None
+    gateway_payment_id: Optional[str] = None
+    gateway_order_id: Optional[str] = None
+    gateway_signature: Optional[str] = None
     description: Optional[str] = "EduSHAMIIT Bulk Fee Payment"
 
 
@@ -44,6 +51,7 @@ MERCHANT_NAME  = os.getenv("UPI_MERCHANT_NAME",  "EduSHAMIIT")
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET",      "eduSHAMIIT-webhook-secret-2026")
 DEFAULT_CURRENCY = "INR"
 UPI_LINK_TTL_MINS = 30   # UPI links expire in 30 minutes
+_FINANCE_STAFF_ROLES = {"super_admin", "admin", "director", "accountant", "finance_manager"}
 
 
 def generate_transaction_id() -> str:
@@ -54,8 +62,26 @@ def generate_transaction_id() -> str:
 
 
 def _verify_webhook_sig(body: str, sig: str) -> bool:
-    expected = hashlib.sha256(f"{body}{WEBHOOK_SECRET}".encode()).hexdigest()
-    return sig == expected
+    if not sig or not WEBHOOK_SECRET:
+        return False
+    expected = hmac.new(WEBHOOK_SECRET.encode(), body.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig.strip().lower(), expected.lower())
+
+
+def _has_verified_gateway_proof(
+    gateway_payment_id: Optional[str],
+    gateway_order_id: Optional[str],
+    gateway_signature: Optional[str],
+) -> bool:
+    """Verify HMAC-SHA256 gateway order/payment signature using RAZORPAY_SECRET."""
+    secret = (settings.RAZORPAY_SECRET or "").strip()
+    if not secret or secret == "razorpay_placeholder_secret":
+        return False
+    if not (gateway_payment_id and gateway_order_id and gateway_signature):
+        return False
+    msg = f"{gateway_order_id}|{gateway_payment_id}".encode()
+    expected = hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(gateway_signature.strip().lower(), expected.lower())
 
 
 # ─── GET /api/payments/history ────────────────────────────────
@@ -118,7 +144,7 @@ async def create_upi_link(
         raise HTTPException(status_code=400, detail="Invalid payment amount")
 
     tx      = generate_transaction_id()
-    expires = (datetime.utcnow() + timedelta(minutes=UPI_LINK_TTL_MINS)).isoformat()
+    expires = (datetime.now(timezone.utc) + timedelta(minutes=UPI_LINK_TTL_MINS)).isoformat()
     desc    = request.description or f"{fd.get('fee_type','Fee')} - {fd.get('fee_period','')}"
 
     # Generate UPI deep link / QR
@@ -144,7 +170,7 @@ async def create_upi_link(
         "expires_at":      expires,
         "refund_amount":   0,
         "refund_status":   "none",
-        "created_at":      datetime.utcnow().isoformat(),
+        "created_at":      datetime.now(timezone.utc).isoformat(),
     }
     pi = await sb.table("payments").insert(payment_row).aexecute()
     if not pi.data:
@@ -203,13 +229,13 @@ async def verify_payment(
             }
         )
 
-    if request.status == "success" and user.get("role") == "student" and settings.ENVIRONMENT == "production":
+    if request.status == "success" and (user.get("role") or "").lower() not in _FINANCE_STAFF_ROLES:
         raise HTTPException(
             status_code=403,
-            detail="Students cannot manually mark payments as successful in production. Payments must be verified via gateway webhook."
+            detail="Only finance staff or verified gateway webhooks can mark payments as successful."
         )
 
-    now = datetime.utcnow().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     update_data = {
         "status":              request.status,
         "upi_transaction_id":  request.upi_transaction_id,
@@ -268,6 +294,8 @@ async def initiate_refund(
     school_id: str = Depends(require_school_id)
 ):
     """Initiate a partial or full refund for a successful payment."""
+    if (user.get("role") or "").lower() not in _FINANCE_STAFF_ROLES:
+        raise HTTPException(status_code=403, detail="Only finance administrators can issue payment refunds")
     sb = get_supabase()
 
     p = await (sb.table("payments")
@@ -294,7 +322,7 @@ async def initiate_refund(
     new_ref_total  = already_ref + req_refund
     refund_status  = "full" if new_ref_total >= amount else "partial"
     new_pay_status = "refunded" if refund_status == "full" else "success"
-    now            = datetime.utcnow().isoformat()
+    now            = datetime.now(timezone.utc).isoformat()
 
     await sb.table("payments").update({
         "refund_amount":  new_ref_total,
@@ -342,16 +370,10 @@ async def payment_webhook(request: Request):
         body_raw  = await request.body()
         body      = await request.json()
 
-        # Verify signature
+        # Always require valid HMAC-SHA256 webhook signature
         sig = request.headers.get("X-Webhook-Signature", "")
-        if not sig:
-            if settings.ENVIRONMENT == "production":
-                raise HTTPException(status_code=401, detail="Missing webhook signature")
-            else:
-                import logging
-                logging.warning("Missing webhook signature (allowed in development environment)")
-        elif not _verify_webhook_sig(body_raw.decode(), sig):
-            raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        if not sig or not _verify_webhook_sig(body_raw.decode(), sig):
+            raise HTTPException(status_code=401, detail="Missing or invalid webhook signature")
 
         tx   = body.get("transaction_id") or body.get("tr") or body.get("orderId")
         utx  = body.get("upi_transaction_id") or body.get("txnId") or body.get("upiTxnId")
@@ -360,7 +382,7 @@ async def payment_webhook(request: Request):
         raw_status = body.get("status", "").lower()
 
         if not tx:
-            return {"status": "error", "message": "Missing transaction_id"}
+            raise HTTPException(status_code=400, detail="Missing transaction_id")
 
         STATUS_MAP = {
             "success": "success", "completed": "success", "captured": "success",
@@ -380,7 +402,18 @@ async def payment_webhook(request: Request):
             return {"status": "received", "message": "Transaction not found", "transaction_id": tx}
 
         xd  = p.data
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
+
+        payload_amount = body.get("amount")
+        payload_currency = body.get("currency")
+        if payload_amount is not None:
+            try:
+                if abs(float(payload_amount) - float(xd.get("amount") or 0)) > 0.01:
+                    raise HTTPException(status_code=400, detail="Webhook amount mismatch")
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="Invalid webhook amount")
+        if payload_currency and str(payload_currency).upper() != str(xd.get("currency") or DEFAULT_CURRENCY).upper():
+            raise HTTPException(status_code=400, detail="Webhook currency mismatch")
 
         if xd["status"] == "success" and st == "success":
             return {"status": "received", "message": "Already processed", "transaction_id": tx}
@@ -401,8 +434,10 @@ async def payment_webhook(request: Request):
             "bank_ref_no":     brf,
             "processed_at":    now,
         }
+    except HTTPException:
+        raise
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        raise HTTPException(status_code=500, detail=f"Webhook processing failed: {e}")
 
 
 @router.post("/pay-direct", response_model=PaymentResponse)
@@ -448,6 +483,20 @@ async def pay_direct(
             },
         )
 
+    if float(request.amount or 0) <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than zero")
+
+    user_role = (user.get("role") or "").lower()
+    is_gateway_verified = (
+        user_role in _FINANCE_STAFF_ROLES
+        or _has_verified_gateway_proof(
+            request.gateway_payment_id,
+            request.gateway_order_id,
+            request.gateway_signature,
+        )
+    )
+    submit_for_verification = not is_gateway_verified
+
     res = await call_sp(
         "fn_student_self_pay_fees",
         "%s::UUID, %s::UUID, %s::UUID[], %s::NUMERIC, %s, %s, %s, %s::BOOLEAN",
@@ -459,7 +508,7 @@ async def pay_direct(
             method_label,
             tx,
             request.description or f"Direct payment via {method_label}",
-            False,
+            submit_for_verification,
         ),
     )
     if not res or not res.get("success"):
@@ -476,7 +525,7 @@ async def pay_direct(
             "transaction_id": res.get("transaction_reference") or tx,
             "amount": float(res.get("total_paid") or request.amount),
             "currency": DEFAULT_CURRENCY,
-            "status": "success",
+            "status": "pending_verification" if submit_for_verification else "success",
             "failure_reason": None,
             "fee_type": first_rec.get("invoice_title") or "Fee Payment",
             "fee_period": first_rec.get("invoice_number"),
@@ -533,6 +582,20 @@ async def pay_bulk(
             },
         )
 
+    if float(request.amount or 0) <= 0:
+        raise HTTPException(status_code=400, detail="Bulk payment amount must be greater than zero")
+
+    user_role = (user.get("role") or "").lower()
+    is_gateway_verified = (
+        user_role in _FINANCE_STAFF_ROLES
+        or _has_verified_gateway_proof(
+            request.gateway_payment_id,
+            request.gateway_order_id,
+            request.gateway_signature,
+        )
+    )
+    submit_for_verification = not is_gateway_verified
+
     res = await call_sp(
         "fn_student_self_pay_fees",
         "%s::UUID, %s::UUID, %s::UUID[], %s::NUMERIC, %s, %s, %s, %s::BOOLEAN",
@@ -544,7 +607,7 @@ async def pay_bulk(
             method_label,
             tx,
             request.description or f"Bulk payment via {method_label}",
-            False,
+            submit_for_verification,
         ),
     )
     if not res or not res.get("success"):
@@ -561,7 +624,7 @@ async def pay_bulk(
             "transaction_id": res.get("transaction_reference") or tx,
             "amount": float(res.get("total_paid") or request.amount),
             "currency": DEFAULT_CURRENCY,
-            "status": "success",
+            "status": "pending_verification" if submit_for_verification else "success",
             "failure_reason": None,
             "fee_type": "Outstanding Fees",
             "fee_period": f"{len(receipts)} Invoices Settled",

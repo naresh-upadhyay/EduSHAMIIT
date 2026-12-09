@@ -19,7 +19,7 @@ Covers:
 
 from fastapi import APIRouter, Depends, HTTPException
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 import asyncio
 
@@ -81,7 +81,7 @@ async def _send_notifications(
             "type": notification_type,
             "reference_id": reference_id,
             "is_read": False,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         for uid in user_ids
     ]
@@ -100,7 +100,7 @@ async def _log_distribution(sb, school_id, sender_id, content_type, content_id, 
         "target_student_ids": target_student_ids or [],
         "include_parents": include_parents,
         "resolved_recipient_count": recipient_count,
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }).aexecute()
 
 
@@ -171,8 +171,8 @@ async def create_teacher(
         "experience_years": request.get("experience_years"),
         "joining_date": request.get("joining_date"),
         "bio": request.get("bio"),
-        "created_at": datetime.utcnow().isoformat(),
-        "updated_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("profiles").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -195,7 +195,7 @@ async def update_teacher(
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    update_data["updated_at"] = datetime.utcnow().isoformat()
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     await sb.table("profiles").update(update_data).eq("id", teacher_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Teacher profile updated"}
 
@@ -208,7 +208,7 @@ async def deactivate_teacher(
 ):
     """Soft-deactivate a teacher."""
     sb = get_supabase()
-    await sb.table("profiles").update({"is_active": False, "updated_at": datetime.utcnow().isoformat()}).eq(
+    await sb.table("profiles").update({"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}).eq(
         "id", teacher_id
     ).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Teacher deactivated"}
@@ -234,28 +234,19 @@ async def assign_classes(
 
     assigned = []
     for cls in classes:
-        # Check if already exists in timetable
+        # Verify whether a real timetable slot exists; avoid creating synthetic dummy timetable slots
         exist_res = await sb.table("timetable").select("id").eq("school_id", school_id).eq("teacher_id", teacher_id).eq("class", cls).aexecute()
         if not exist_res.data:
-            # Find a subject for this class, or default to None
-            sub_res = await sb.table("subjects").select("id").eq("school_id", school_id).eq("class", cls).limit(1).aexecute()
-            subject_id = sub_res.data[0]["id"] if sub_res.data else None
-            
-            # Insert a dummy slot for Monday 9:00 - 10:00
-            insert_data = {
-                "school_id": school_id,
-                "teacher_id": teacher_id,
-                "subject_id": subject_id,
-                "class": cls,
-                "day_of_week": 1,
-                "start_time": "09:00:00",
-                "end_time": "10:00:00",
-                "room": "Interactive Room"
-            }
-            await sb.table("timetable").insert(insert_data).aexecute()
             assigned.append(cls)
-            
-    return {"success": True, "message": f"Successfully assigned classes: {assigned}"}
+
+    return {
+        "success": True,
+        "message": (
+            f"Verified class assignments ({len(assigned)} require explicit timetable slot configuration): {assigned}"
+            if assigned else "All selected classes already have active timetable slots."
+        ),
+        "pending_timetable_classes": assigned,
+    }
 
 
 # ===========================================================
@@ -324,7 +315,7 @@ async def create_homework(
         "class": request.get("target_class", target_classes[0] if target_classes else ""),
         "target_student_ids": target_student_ids or None,
         "status": "active",
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await sb.table("homework").insert(data).aexecute()
 
@@ -395,7 +386,8 @@ async def list_exams(
     for e in exams:
         e["subject"] = e.get("subject_name") or "Unknown"
         if not e.get("class"):
-            e["class"] = subj.get("class", "Unknown")
+            tc = e.get("target_classes")
+            e["class"] = e.get("class_name") or (tc[0] if isinstance(tc, list) and tc else "Unknown")
         if not e.get("exam_date"):
             e["exam_date"] = e.get("start_time")
         e["duration"] = str(e.get("duration_minutes", 0)) + " mins"
@@ -436,7 +428,7 @@ async def create_exam(
         "venue": request.get("venue"),
         "target_classes": target_classes,
         "status": "upcoming",
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await sb.table("exams").insert(data).aexecute()
 
@@ -541,7 +533,7 @@ async def create_notice(
         "status": request.get("status", "published"),
         "target_classes": target_classes or None,
         "target_student_ids": target_student_ids or None,
-        "published_at": datetime.utcnow().isoformat(),
+        "published_at": datetime.now(timezone.utc).isoformat(),
     }
     await sb.table("notices").insert(data).aexecute()
 
@@ -647,7 +639,7 @@ async def create_material(
         "target_classes": target_classes or None,
         "target_student_ids": target_student_ids or None,
         "attachment_urls": request.get("attachment_urls"),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await sb.table("study_materials").insert(data).aexecute()
 
@@ -748,13 +740,13 @@ async def schedule_live_class(
         "teacher_id": teacher_id,
         "subject_id": request["subject_id"],
         "title": request["title"],
-        "scheduled_at": request.get("scheduled_at", datetime.utcnow().isoformat()),
+        "scheduled_at": request.get("scheduled_at", datetime.now(timezone.utc).isoformat()),
         "duration_minutes": request.get("duration_minutes", 60),
         "target_class": request.get("target_class", target_classes[0] if target_classes else ""),
         "meeting_link": request.get("meeting_url") or request.get("meeting_link"),
         "status": request.get("status", "scheduled"),
         "is_live": request.get("status") == "live",
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await sb.table("live_classes").insert(data).aexecute()
 
@@ -801,7 +793,7 @@ async def end_live_class(
     sb = get_supabase()
     await sb.table("live_classes").update({
         "status": "ended", "is_live": False,
-        "ended_at": datetime.utcnow().isoformat(),
+        "ended_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", live_class_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Live class ended"}
 
@@ -901,8 +893,8 @@ async def create_salary(
             "net_pay": request.get("net_pay", amount_val),
             "status": request.get("status", "unpaid"),
             "remarks": request.get("remarks", ""),
-            "created_at": datetime.utcnow().isoformat(),
-            "updated_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
         })
 
     await sb.table("salary").upsert(records).aexecute()
@@ -932,9 +924,9 @@ async def update_salary(
         raise HTTPException(status_code=400, detail="No valid fields provided")
     if "net_pay" in update_data:
         update_data["amount"] = update_data["net_pay"]
-    update_data["updated_at"] = datetime.utcnow().isoformat()
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     if update_data.get("status") == "paid" and not update_data.get("paid_at"):
-        update_data["paid_at"] = datetime.utcnow().isoformat()
+        update_data["paid_at"] = datetime.now(timezone.utc).isoformat()
     await sb.table("salary").update(update_data).eq("id", salary_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Salary record updated"}
 
@@ -995,7 +987,7 @@ async def create_timetable_slot(
         "start_time": request["start_time"],
         "end_time": request["end_time"],
         "room": request.get("room"),
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("timetable").insert(data).aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -1059,7 +1051,7 @@ async def approve_leave(
     await sb.table("leave_applications").update({
         "status": "approved",
         "reviewed_by": user["id"],
-        "reviewed_at": datetime.utcnow().isoformat(),
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", leave_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Leave approved"}
 
@@ -1075,7 +1067,7 @@ async def reject_leave(
     await sb.table("leave_applications").update({
         "status": "rejected",
         "reviewed_by": user["id"],
-        "reviewed_at": datetime.utcnow().isoformat(),
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
         "rejection_reason": request.get("reason", ""),
     }).eq("id", leave_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Leave rejected"}
@@ -1121,7 +1113,7 @@ async def create_grading_config(
         "assignment_weight": request.get("assignment_weight", 10),
         "class_test_weight": request.get("class_test_weight", 10),
         "lab_weight": request.get("lab_weight", 5),
-        "updated_at": datetime.utcnow().isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("grading_policies").upsert(data, on_conflict="school_id,class,subject_id").aexecute()
     return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
@@ -1137,7 +1129,7 @@ async def update_grading_config(
     sb = get_supabase()
     allowed = {"mid_term_weight", "final_term_weight", "attendance_weight", "assignment_weight", "class_test_weight", "lab_weight"}
     update_data = {k: v for k, v in request.items() if k in allowed}
-    update_data["updated_at"] = datetime.utcnow().isoformat()
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     await sb.table("grading_policies").update(update_data).eq("id", config_id).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Grading config updated"}
 

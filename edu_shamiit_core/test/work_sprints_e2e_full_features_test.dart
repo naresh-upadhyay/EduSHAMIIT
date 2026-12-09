@@ -31,7 +31,12 @@ class FakeWorkApiService extends WorkApiService {
   }
 
   @override
-  Future<List<WorkSprintModel>> getSprints({String? boardId, bool forceRefresh = false}) async {
+  Future<List<WorkSprintModel>> getSprints({
+    String? boardId,
+    bool forceRefresh = false,
+    String sortBy = 'sprint_number',
+    bool sortAsc = true,
+  }) async {
     return const [
       WorkSprintModel(id: 's8', name: 'Sprint 8', status: 'ACTIVE', sprintNumber: 8),
       WorkSprintModel(id: 's9', name: 'Sprint 9', status: 'PLANNED', sprintNumber: 9),

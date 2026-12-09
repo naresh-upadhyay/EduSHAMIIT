@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_school_id, is_cross_institution_caller
+from app.middleware.auth import get_current_user, require_school_id
 from app.services.xp_engine import (
     approve_pending_xp,
     award_xp_event,
@@ -44,15 +44,18 @@ async def _require_permission(user: dict, perm: str):
         )
 
 
-def _resolve_target_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> Optional[str]:
-    is_cross = is_cross_institution_caller(user)
-    if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", ""):
-        if is_cross or requested_school_id == header_school_id:
-            return requested_school_id
+def _resolve_target_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> str:
+    """Strictly isolate every request to the caller's logged-in institute."""
+    if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", "") and requested_school_id != header_school_id:
         raise HTTPException(status_code=403, detail="Cross-institution access denied.")
-    if requested_school_id and requested_school_id.lower() in ("all", "all institutions") and is_cross:
-        return None
     return header_school_id
+
+
+def _sanitize_recipient_type(raw: Optional[str], default: str = "STUDENT") -> str:
+    val = (raw or "").strip().upper()
+    if not val or val == "INSTITUTION":
+        return default
+    return val
 
 
 class XPAwardRequest(BaseModel):
@@ -125,11 +128,11 @@ async def get_xp_overview(
 ):
     await _require_permission(user, "xp.view")
     eff_school = _resolve_target_school(user, school_id, institution_id)
-    eff_campus = campus_id if campus_id and campus_id.lower() != "all" else None
+    eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     data = await call_proc(
         "fn_xp_get_overview",
         ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (eff_school, eff_campus, academic_year, term, recipient_type or "ALL", department, class_name, category_code, start_date, end_date),
+        (eff_school, None, academic_year, term, eff_rtype, department, class_name, category_code, start_date, end_date),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -159,7 +162,7 @@ async def get_unified_leaderboard(
 ):
     await _require_permission(user, "xp.view")
     eff_school = _resolve_target_school(user, school_id, institution_id)
-    eff_campus = campus_id if campus_id and campus_id.lower() != "all" else None
+    eff_rtype = _sanitize_recipient_type(recipient_type, "STUDENT")
     eff_fy = financial_year or academic_year
     try:
         data = await call_proc(
@@ -171,8 +174,8 @@ async def get_unified_leaderboard(
                 "%s::TEXT", "%s::TEXT", "%s::TEXT",
             ],
             (
-                eff_school, user.get("id"), user.get("role") or "", recipient_type,
-                eff_campus, class_name, section_name, department, designation,
+                eff_school, user.get("id"), user.get("role") or "", eff_rtype,
+                None, class_name, section_name, department, designation,
                 category_code, level_name, period, sort_mode, search, page, page_size,
                 sort_by, sort_order, eff_fy,
             ),
@@ -317,6 +320,8 @@ async def create_xp_rule(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
+    if (req.recipient_type_code or "").strip().upper() == "INSTITUTION":
+        raise HTTPException(status_code=400, detail="Institution-level XP rules are disabled; use Student or Staff.")
     row = await call_proc("fn_xp_upsert_rule", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
@@ -329,6 +334,8 @@ async def update_xp_rule(
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
+    if (req.recipient_type_code or "").strip().upper() == "INSTITUTION":
+        raise HTTPException(status_code=400, detail="Institution-level XP rules are disabled; use Student or Staff.")
     row = await call_proc("fn_xp_upsert_rule", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), rule_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="XP rule not found")

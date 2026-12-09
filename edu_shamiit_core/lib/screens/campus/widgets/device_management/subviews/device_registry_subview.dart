@@ -1271,8 +1271,13 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_isLoading && _devices.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
           // Table Body with Horizontal Scroll
-          _isLoading
+          _isLoading && _devices.isEmpty
               ? Container(
                   height: 320,
                   alignment: Alignment.center,
@@ -1693,8 +1698,9 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                   child: Switch(
                     value: d.powerState,
                     onChanged: (_) => _togglePower(d),
-                    activeThumbColor: const Color(0xFF10B981),
+                    activeThumbColor: Colors.white,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    activeTrackColor: const Color(0xFF10B981),
                   ),
                 ),
               ],
@@ -1766,8 +1772,8 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                   icon: const Icon(Icons.more_vert_rounded, size: 18),
                   tooltip: 'Options',
                   padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(32, 32), fixedSize: const Size(32, 32), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   onSelected: (val) {
                     if (val == 'details') {
                       setState(() => _activeDrawerDevice = d);

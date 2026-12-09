@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../models/hostel_fee_models.dart';
 import '../../leave/scannable_hostel_qr_widget.dart';
 import '../../../../../utils/js_helper.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class HostelPosReceiptDialog extends StatelessWidget {
   final HostelPaymentReceiptModel? receipt;
@@ -39,7 +40,12 @@ class HostelPosReceiptDialog extends StatelessWidget {
     final rAmt = receipt?.amount ?? amount ?? 0.0;
     final rMethod = receipt?.paymentMethod ?? paymentMethod ?? 'Cash / Online';
     final rRef = receipt?.transactionReference ?? transactionRef ?? 'TXN-ONLINE-SUCCESS';
-    final rDate = receipt?.paymentDate ?? paymentDate ?? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+    final rDate = receipt?.paymentDate != null
+        ? DateFormatter.formatDateTime(receipt!.paymentDate!,
+            fallback: receipt!.paymentDate!)
+        : (paymentDate != null
+            ? DateFormatter.formatDateTime(paymentDate!, fallback: paymentDate!)
+            : DateFormatter.formatDateTime(DateTime.now().toUtc()));
     final rNotes = receipt?.notes ?? notes;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;

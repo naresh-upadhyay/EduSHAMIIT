@@ -1286,6 +1286,7 @@ class _VisitorProfilesGatePassDialogState
                 style: TextStyle(fontSize: 11)),
             activeTrackColor: const Color(0xFF16A34A),
             contentPadding: EdgeInsets.zero,
+            activeThumbColor: Colors.white,
           ),
           const SizedBox(height: 16),
 

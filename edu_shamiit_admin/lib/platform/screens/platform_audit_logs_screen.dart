@@ -24,6 +24,8 @@ class _PlatformAuditLogsScreenState
   String _search = '';
   String _statusFilter = 'All';
   String _actorTypeFilter = 'All';
+  String _sortBy = 'created_at';
+  String _sortDir = 'desc';
 
   @override
   void initState() {
@@ -42,6 +44,8 @@ class _PlatformAuditLogsScreenState
           if (_actorTypeFilter != 'All') 'actor_type': _actorTypeFilter,
           'page': _page,
           'page_size': _pageSize,
+          'sort_by': _sortBy,
+          'sort_dir': _sortDir,
         },
         useCache: false,
       );
@@ -132,6 +136,16 @@ class _PlatformAuditLogsScreenState
                 });
                 _load();
               },
+              onSortChanged: (colIdx, sortKey, asc) {
+                if (sortKey != null) {
+                  setState(() {
+                    _sortBy = sortKey;
+                    _sortDir = asc ? 'asc' : 'desc';
+                    _page = 1;
+                  });
+                  _load();
+                }
+              },
               extraCommandFilters: [
                 SizedBox(
                   width: 210,
@@ -182,12 +196,12 @@ class _PlatformAuditLogsScreenState
                 ),
               ],
               columns: [
-                AzureGridColumn(label: 'Timestamp', width: 170, cellBuilder: (l) => Text('${l['created_at']}'.replaceAll('T', ' ').split('.').first)),
-                AzureGridColumn(label: 'Actor', width: 200, cellBuilder: (l) => Text('${l['actor_email'] ?? l['actor_type']}')),
-                AzureGridColumn(label: 'Action', width: 210, cellBuilder: (l) => Text('${l['action']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                AzureGridColumn(label: 'Resource', width: 160, cellBuilder: (l) => Text('${l['resource']}')),
-                AzureGridColumn(label: 'School', width: 170, cellBuilder: (l) => Text('${l['target_school_name'] ?? '-'}')),
-                AzureGridColumn(label: 'Status', width: 110, cellBuilder: (l) => PlatformStatusBadge('${l['status']}')),
+                AzureGridColumn(label: 'Timestamp', sortKey: 'created_at', width: 170, cellBuilder: (l) => Text('${l['created_at']}'.replaceAll('T', ' ').split('.').first)),
+                AzureGridColumn(label: 'Actor', sortKey: 'actor_email', width: 200, cellBuilder: (l) => Text('${l['actor_email'] ?? l['actor_type']}')),
+                AzureGridColumn(label: 'Action', sortKey: 'action', width: 210, cellBuilder: (l) => Text('${l['action']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                AzureGridColumn(label: 'Resource', sortKey: 'resource', width: 160, cellBuilder: (l) => Text('${l['resource']}')),
+                AzureGridColumn(label: 'School', sortKey: 'target_school_name', width: 170, cellBuilder: (l) => Text('${l['target_school_name'] ?? '-'}')),
+                AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (l) => PlatformStatusBadge('${l['status']}')),
                 AzureGridColumn(
                   label: 'Inspect',
                   width: 80,

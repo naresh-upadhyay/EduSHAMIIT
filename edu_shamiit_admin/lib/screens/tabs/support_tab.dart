@@ -1,10 +1,9 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
-import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../platform/platform_providers.dart';
 
 class SupportTab extends ConsumerStatefulWidget {
   const SupportTab({super.key});
@@ -38,6 +37,35 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   String _selectedPriority = "All Priorities";
   String _selectedCategory = "All Categories";
   String _selectedInstitution = "All Institutions";
+  String _sortBy = 'updated_at';
+  String _sortDir = 'DESC';
+
+  int? get _ticketSortColIndex {
+    final isPlat = ApiService.isPlatformMode;
+    return switch (_sortBy) {
+      'ticket_number' => 0,
+      'subject' => 1,
+      'priority' => 2,
+      'requested_by' => 3,
+      'school_name' => isPlat ? 4 : null,
+      'status' => isPlat ? 5 : 4,
+      'updated_at' => isPlat ? 6 : 5,
+      _ => null,
+    };
+  }
+
+  void _onSortTickets(String sortKey, bool ascending) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = ascending ? 'ASC' : 'DESC';
+      }
+      _currentPage = 0;
+    });
+    _fetchTickets();
+  }
 
   List<dynamic> _schools = [];
   List<dynamic> _users = [];
@@ -69,8 +97,22 @@ class _SupportTabState extends ConsumerState<SupportTab> {
     'Others'
   ];
 
-  final List<String> _priorities = ['Low', 'Medium', 'High'];
-  final List<String> _statuses = ['Open', 'In Progress', 'Pending User', 'Resolved', 'Closed'];
+  final List<String> _priorities = ['Low', 'Medium', 'High', 'Critical'];
+  final List<String> _statuses = [
+    'Open',
+    'In Progress',
+    'Pending User',
+    'Escalated',
+    'Resolved',
+    'Closed',
+  ];
+
+  String get _ticketsBasePath =>
+      ApiService.isPlatformMode ? '/platform/tickets' : '/admin/tickets';
+
+  Map<String, dynamic>? get _currentActor => ApiService.isPlatformMode
+      ? ref.read(platformAuthProvider).user
+      : ref.read(authProvider).userData;
 
   @override
   void initState() {
@@ -91,7 +133,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   }
 
   Future<void> _fetchInitialData() async {
-    final user = ref.read(authProvider).userData;
+    final user = _currentActor;
     final sid = user?['school_id']?.toString();
     if (!ApiService.isPlatformMode && sid != null && sid.isNotEmpty) {
       _selectedInstitution = sid;
@@ -112,7 +154,10 @@ class _SupportTabState extends ConsumerState<SupportTab> {
         _createSchoolId = _schools.first['id'].toString();
       }
     }
-    if (_users.isNotEmpty) {
+    final actorId = user?['id']?.toString();
+    if (actorId != null && _users.any((u) => u['id']?.toString() == actorId)) {
+      _createRequestedById = actorId;
+    } else if (_users.isNotEmpty) {
       _createRequestedById = _users.first['id'].toString();
     }
     _fetchTickets();
@@ -120,7 +165,8 @@ class _SupportTabState extends ConsumerState<SupportTab> {
 
   Future<void> _fetchSchools() async {
     try {
-      final res = await ApiService().get('/admin/schools', useCache: false);
+      final path = ApiService.isPlatformMode ? '/platform/schools' : '/admin/schools';
+      final res = await ApiService().get(path, useCache: false);
       if (res['success'] == true) {
         setState(() {
           _schools = res['data']['schools'] as List<dynamic>? ?? [];
@@ -133,7 +179,9 @@ class _SupportTabState extends ConsumerState<SupportTab> {
 
   Future<void> _fetchUsers() async {
     try {
-      final res = await ApiService().get('/auth/users', useCache: false);
+      final path =
+          ApiService.isPlatformMode ? '/platform/tickets/assignees' : '/auth/users';
+      final res = await ApiService().get(path, useCache: false);
       if (res['success'] == true) {
         setState(() {
           _users = res['data'] as List<dynamic>? ?? [];
@@ -152,6 +200,9 @@ class _SupportTabState extends ConsumerState<SupportTab> {
       final queryParams = <String, String>{
         'page': (_currentPage + 1).toString(),
         'page_size': _pageSize.toString(),
+        'sort_by': _sortBy,
+        'sort_dir': _sortDir,
+        'sort_order': _sortDir.toLowerCase(),
       };
       if (_selectedStatus != "All Status") {
         queryParams['status'] = _selectedStatus;
@@ -169,7 +220,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
         queryParams['search'] = _searchQuery;
       }
 
-      final uri = Uri(path: '/admin/tickets', queryParameters: queryParams);
+      final uri = Uri(path: _ticketsBasePath, queryParameters: queryParams);
       final res = await ApiService().get(uri.toString(), useCache: false);
       if (res['success'] == true) {
         setState(() {
@@ -209,7 +260,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
     // Fetch both messages and attachments
     _fetchTicketAttachments(ticketId);
     try {
-      final res = await ApiService().get('/admin/tickets/$ticketId/messages', useCache: false);
+      final res = await ApiService().get('$_ticketsBasePath/$ticketId/messages', useCache: false);
       if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
@@ -233,7 +284,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
       _isLoadingAttachments = true;
     });
     try {
-      final res = await ApiService().get('/admin/tickets/$ticketId/attachments', useCache: false);
+      final res = await ApiService().get('$_ticketsBasePath/$ticketId/attachments', useCache: false);
       if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
@@ -268,7 +319,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
       });
 
       final response = await ApiService().multipartPostBytes(
-        '/admin/tickets/${_selectedTicket['id']}/attachments',
+        '$_ticketsBasePath/${_selectedTicket['id']}/attachments',
         bytes,
         picked.name,
         'file',
@@ -310,7 +361,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
     final messageText = _replyController.text.trim();
     _replyController.clear();
 
-    final currentUser = ref.read(authProvider).userData;
+    final currentUser = _currentActor;
     final senderId = currentUser?['id'];
     if (senderId == null) return;
 
@@ -320,7 +371,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
         'message': messageText,
         'message_type': _messageType
       };
-      final res = await ApiService().post('/admin/tickets/${_selectedTicket['id']}/messages', payload);
+      final res = await ApiService().post('$_ticketsBasePath/${_selectedTicket['id']}/messages', payload);
       if (res['success'] == true) {
         setState(() {
           _messages.add(res['data']);
@@ -339,7 +390,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   Future<void> _updateTicketStatus(String status) async {
     if (_selectedTicket == null) return;
     try {
-      final res = await ApiService().put('/admin/tickets/${_selectedTicket['id']}', {'status': status});
+      final res = await ApiService().put('$_ticketsBasePath/${_selectedTicket['id']}', {'status': status});
       if (res['success'] == true) {
         setState(() {
           _selectedTicket['status'] = status;
@@ -363,7 +414,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   Future<void> _updateTicketPriority(String priority) async {
     if (_selectedTicket == null) return;
     try {
-      final res = await ApiService().put('/admin/tickets/${_selectedTicket['id']}', {'priority': priority});
+      final res = await ApiService().put('$_ticketsBasePath/${_selectedTicket['id']}', {'priority': priority});
       if (res['success'] == true) {
         setState(() {
           _selectedTicket['priority'] = priority;
@@ -387,7 +438,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   Future<void> _updateTicketCategory(String category) async {
     if (_selectedTicket == null) return;
     try {
-      final res = await ApiService().put('/admin/tickets/${_selectedTicket['id']}', {'category': category});
+      final res = await ApiService().put('$_ticketsBasePath/${_selectedTicket['id']}', {'category': category});
       if (res['success'] == true) {
         setState(() {
           _selectedTicket['category'] = category;
@@ -411,7 +462,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   Future<void> _updateTicketAssignment(String? userId) async {
     if (_selectedTicket == null) return;
     try {
-      final res = await ApiService().put('/admin/tickets/${_selectedTicket['id']}', {'assigned_to_id': userId ?? ""});
+      final res = await ApiService().put('$_ticketsBasePath/${_selectedTicket['id']}', {'assigned_to_id': userId ?? ""});
       if (res['success'] == true) {
         _fetchTickets();
         if (mounted) {
@@ -431,7 +482,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
 
   Future<void> _deleteTicket(String id) async {
     try {
-      final res = await ApiService().delete('/admin/tickets/$id');
+      final res = await ApiService().delete('$_ticketsBasePath/$id');
       if (res['success'] == true) {
         setState(() {
           if (_selectedTicket?['id'] == id) {
@@ -459,81 +510,91 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    _isWideScreen = MediaQuery.of(context).size.width >= 1100;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _isWideScreen = constraints.maxWidth >= 960;
 
-    if (_isWideScreen) {
-      // Desktop / Tablet Landscape Split-Screen View
-      return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-        body: Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(theme, isDark),
-                    const SizedBox(height: 24),
-                    _buildMetricsGrid(isDark),
-                    const SizedBox(height: 24),
-                    _buildFiltersRow(theme, isDark),
-                    const SizedBox(height: 16),
-                    _buildTicketsTable(theme, isDark),
-                    const SizedBox(height: 16),
-                    _buildPaginationFooter(theme, isDark),
-                  ],
+        if (_isWideScreen) {
+          // Desktop / Tablet Landscape Split-Screen View
+          return Scaffold(
+            backgroundColor:
+                isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+            body: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildHeader(theme, isDark),
+                        const SizedBox(height: 24),
+                        _buildMetricsGrid(isDark),
+                        const SizedBox(height: 24),
+                        _buildFiltersRow(theme, isDark),
+                        const SizedBox(height: 16),
+                        _buildTicketsTable(theme, isDark),
+                        const SizedBox(height: 16),
+                        _buildPaginationFooter(theme, isDark),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0))),
-                  color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                Expanded(
+                  flex: 2,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border(
+                          left: BorderSide(
+                              color: isDark
+                                  ? Colors.white10
+                                  : const Color(0xFFE2E8F0))),
+                      color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                    ),
+                    child: _isCreating
+                        ? _buildCreateTicketForm(theme, isDark)
+                        : _buildDetailsPanel(theme, isDark),
+                  ),
                 ),
-                child: _isCreating
-                    ? _buildCreateTicketForm(theme, isDark)
-                    : _buildDetailsPanel(theme, isDark),
-              ),
+              ],
             ),
-          ],
-        ),
-      );
-    } else {
-      // Mobile / Webview Navigation Stack View (Zero popup dialog overlays)
-      Widget currentBody;
-      if (_currentView == 'create') {
-        currentBody = _buildCreateTicketForm(theme, isDark);
-      } else if (_currentView == 'details') {
-        currentBody = _buildDetailsPanel(theme, isDark);
-      } else {
-        currentBody = SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(theme, isDark),
-              const SizedBox(height: 16),
-              _buildMetricsGrid(isDark),
-              const SizedBox(height: 16),
-              _buildFiltersRow(theme, isDark),
-              const SizedBox(height: 16),
-              _buildTicketsTable(theme, isDark),
-              const SizedBox(height: 16),
-              _buildPaginationFooter(theme, isDark),
-            ],
-          ),
-        );
-      }
+          );
+        } else {
+          // Mobile / Webview Navigation Stack View (Zero popup dialog overlays)
+          Widget currentBody;
+          if (_currentView == 'create') {
+            currentBody = _buildCreateTicketForm(theme, isDark);
+          } else if (_currentView == 'details') {
+            currentBody = _buildDetailsPanel(theme, isDark);
+          } else {
+            currentBody = SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(theme, isDark),
+                  const SizedBox(height: 16),
+                  _buildMetricsGrid(isDark),
+                  const SizedBox(height: 16),
+                  _buildFiltersRow(theme, isDark),
+                  const SizedBox(height: 16),
+                  _buildTicketsTable(theme, isDark),
+                  const SizedBox(height: 16),
+                  _buildPaginationFooter(theme, isDark),
+                ],
+              ),
+            );
+          }
 
-      return Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-        body: SafeArea(child: currentBody),
-      );
-    }
+          return Scaffold(
+            backgroundColor:
+                isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+            body: SafeArea(child: currentBody),
+          );
+        }
+      },
+    );
   }
 
   // ===========================================================
@@ -589,7 +650,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   }
 
   Widget _buildMetricsGrid(bool isDark) {
-    const double cardWidth = 150.0;
+    const double cardWidth = 175.0;
     final cardStats = [
       {'title': 'Total Tickets', 'key': 'total', 'icon': Icons.all_inbox_rounded, 'color': Theme.of(context).colorScheme.primary},
       {'title': 'Open Tickets', 'key': 'open', 'icon': Icons.folder_open_rounded, 'color': const Color(0xFF3B82F6)},
@@ -627,12 +688,16 @@ class _SupportTabState extends ConsumerState<SupportTab> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      item['title'] as String,
-                      style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        item['title'] as String,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
                     ),
+                    const SizedBox(width: 6),
                     Icon(item['icon'] as IconData, color: accentColor.withValues(alpha: 0.8), size: 16),
                   ],
                 ),
@@ -811,7 +876,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   }
 
   Widget _buildTicketsTable(ThemeData theme, bool isDark) {
-    if (_isLoading) {
+    if (_isLoading && _tickets.isEmpty) {
       return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
     }
 
@@ -854,14 +919,38 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                     headingRowHeight: 46,
                     dataRowMinHeight: 58,
                     dataRowMaxHeight: 74,
+                    sortColumnIndex: _ticketSortColIndex,
+                    sortAscending: _sortDir == 'ASC',
                     columns: [
-                      DataColumn(label: Text('Ticket ID', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
-                      DataColumn(label: Text('Subject', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
-                      DataColumn(label: Text('Priority', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
-                      DataColumn(label: Text('Requested By', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
-                      DataColumn(label: Text('Institution', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
-                      DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
-                      DataColumn(label: Text('Updated On', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
+                      DataColumn(
+                        label: Text('Ticket ID', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                        onSort: (_, asc) => _onSortTickets('ticket_number', asc),
+                      ),
+                      DataColumn(
+                        label: Text('Subject', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                        onSort: (_, asc) => _onSortTickets('subject', asc),
+                      ),
+                      DataColumn(
+                        label: Text('Priority', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                        onSort: (_, asc) => _onSortTickets('priority', asc),
+                      ),
+                      DataColumn(
+                        label: Text('Requested By', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                        onSort: (_, asc) => _onSortTickets('requested_by', asc),
+                      ),
+                      if (ApiService.isPlatformMode)
+                        DataColumn(
+                          label: Text('Institution', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                          onSort: (_, asc) => _onSortTickets('school_name', asc),
+                        ),
+                      DataColumn(
+                        label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                        onSort: (_, asc) => _onSortTickets('status', asc),
+                      ),
+                      DataColumn(
+                        label: Text('Updated On', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A))),
+                        onSort: (_, asc) => _onSortTickets('updated_at', asc),
+                      ),
                       DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: isDark ? Colors.white70 : const Color(0xFF0F172A)))),
                     ],
                     rows: _tickets.map((ticket) {
@@ -870,15 +959,10 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                       final school = ticket['school'] ?? {};
 
                       final String updatedOnRaw = ticket['updated_at'] ?? ticket['created_at'] ?? '';
-                      String formattedDate = '';
-                      if (updatedOnRaw.isNotEmpty) {
-                        try {
-                          final date = DateTime.parse(updatedOnRaw);
-                          formattedDate = DateFormat('MMM dd, yyyy\nhh:mm a').format(date);
-                        } catch (_) {
-                          formattedDate = updatedOnRaw;
-                        }
-                      }
+                      final String formattedDate = updatedOnRaw.isNotEmpty
+                          ? DateFormatter.formatDateTime(updatedOnRaw,
+                              separator: '\n', fallback: updatedOnRaw)
+                          : '';
 
                       return DataRow(
                         selected: isSelected,
@@ -978,17 +1062,18 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                               ),
                             ),
                           ),
-                          DataCell(
-                            Container(
-                              constraints: const BoxConstraints(minWidth: 150, maxWidth: 180),
-                              child: Text(
-                                school['name'] ?? 'Global System',
-                                style: TextStyle(color: isDark ? Colors.white60 : const Color(0xFF0F172A), fontSize: 11),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                          if (ApiService.isPlatformMode)
+                            DataCell(
+                              Container(
+                                constraints: const BoxConstraints(minWidth: 150, maxWidth: 180),
+                                child: Text(
+                                  school['name'] ?? 'Global System',
+                                  style: TextStyle(color: isDark ? Colors.white60 : const Color(0xFF0F172A), fontSize: 11),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
-                          ),
                           DataCell(
                             Container(
                               constraints: const BoxConstraints(minWidth: 95, maxWidth: 110),
@@ -1125,28 +1210,38 @@ class _SupportTabState extends ConsumerState<SupportTab> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      if (!_isWideScreen)
-                        IconButton(
-                          icon: const Icon(Icons.arrow_back),
-                          onPressed: () {
-                            setState(() {
-                              _currentView = 'list';
-                            });
-                          },
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (!_isWideScreen)
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            onPressed: () {
+                              setState(() {
+                                _currentView = 'list';
+                              });
+                            },
+                          ),
+                        Expanded(
+                          child: Text(
+                            "Ticket ID: ${_selectedTicket['ticket_code']}",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.bold),
+                          ),
                         ),
-                      Text(
-                        "Ticket ID: ${_selectedTicket['ticket_code']}",
-                        style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildStatusBadge(_selectedTicket['status'] ?? 'Open'),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                         icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
                         onPressed: () {
                           _showConfirmDeleteDialog(_selectedTicket['id']);
@@ -1356,32 +1451,36 @@ class _SupportTabState extends ConsumerState<SupportTab> {
           child: Column(
             children: [
               // Message Type Switcher
-              Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Reply Customer', style: TextStyle(fontSize: 10)),
-                    selected: _messageType == 'conversation',
-                    onSelected: (val) {
-                      setState(() {
-                        _messageType = 'conversation';
-                      });
-                    },
-                    selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
-                    checkmarkColor: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('Internal Note', style: TextStyle(fontSize: 10)),
-                    selected: _messageType == 'note',
-                    onSelected: (val) {
-                      setState(() {
-                        _messageType = 'note';
-                      });
-                    },
-                    selectedColor: Colors.amber.withValues(alpha: 0.2),
-                    checkmarkColor: Colors.amber,
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Reply Customer', style: TextStyle(fontSize: 10)),
+                      selected: _messageType == 'conversation',
+                      onSelected: (val) {
+                        setState(() {
+                          _messageType = 'conversation';
+                        });
+                      },
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                      checkmarkColor: Theme.of(context).colorScheme.primary,
+                    ),
+                    ChoiceChip(
+                      label: const Text('Internal Note', style: TextStyle(fontSize: 10)),
+                      selected: _messageType == 'note',
+                      onSelected: (val) {
+                        setState(() {
+                          _messageType = 'note';
+                        });
+                      },
+                      selectedColor: Colors.amber.withValues(alpha: 0.2),
+                      checkmarkColor: Colors.amber,
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               Row(
@@ -1479,14 +1578,9 @@ class _SupportTabState extends ConsumerState<SupportTab> {
         final bool isNote = msg['message_type'] == 'note';
 
         final String dateRaw = msg['created_at'] ?? '';
-        String formattedDate = '';
-        if (dateRaw.isNotEmpty) {
-          try {
-            formattedDate = DateFormat('MMM dd, hh:mm a').format(DateTime.parse(dateRaw));
-          } catch (_) {
-            formattedDate = dateRaw;
-          }
-        }
+        final String formattedDate = dateRaw.isNotEmpty
+            ? DateFormatter.formatShortDateTime(dateRaw, fallback: dateRaw)
+            : '';
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -1603,7 +1697,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                       final uploaderId = att['uploaded_by']?.toString();
                       final uploader = _users.firstWhere((u) => u['id'].toString() == uploaderId, orElse: () => {});
                       final dateStr = att['created_at'] != null
-                          ? DateFormat('MMM dd, yyyy hh:mm a').format(DateTime.parse(att['created_at']))
+                          ? DateFormatter.formatDateTime(att['created_at'], fallback: '')
                           : '';
                       final sizeKb = att['file_size'] != null
                           ? '${(att['file_size'] / 1024).toStringAsFixed(1)} KB'
@@ -1843,10 +1937,17 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                       'description': _createDescriptionController.text.trim(),
                       'category': _createCategory,
                       'priority': _createPriority,
-                      'school_id': _createSchoolId ?? _schools.first['id'].toString(),
-                      'requested_by_id': _createRequestedById ?? _users.first['id'].toString()
+                      if (_createSchoolId != null || _schools.isNotEmpty)
+                        'school_id': _createSchoolId ?? _schools.first['id'].toString(),
+                      if (_createRequestedById != null ||
+                          _users.isNotEmpty ||
+                          _currentActor?['id'] != null)
+                        'requested_by_id': _createRequestedById ??
+                            (_users.isNotEmpty
+                                ? _users.first['id'].toString()
+                                : _currentActor?['id']?.toString()),
                     };
-                    final res = await ApiService().post('/admin/tickets', payload);
+                    final res = await ApiService().post(_ticketsBasePath, payload);
                     if (res['success'] == true) {
                       _createSubjectController.clear();
                       _createDescriptionController.clear();

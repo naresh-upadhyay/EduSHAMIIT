@@ -1,9 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/notice_models.dart';
 import '../../providers/notice_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class NoticeAcknowledgementsDialog extends ConsumerStatefulWidget {
   final String noticeId;
@@ -82,7 +82,6 @@ class _NoticeAcknowledgementsDialogState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final df = DateFormat('dd MMM, hh:mm a');
 
     final total = _summary['total_recipients'] ?? _recipients.length;
     final ack = _summary['acknowledged'] ??
@@ -356,7 +355,7 @@ class _NoticeAcknowledgementsDialogState
                                     ),
                                   ),
                                   if (r.acknowledgedAt != null)
-                                    Text(df.format(r.acknowledgedAt!.toLocal()),
+                                    Text(DateFormatter.formatShortDateTime(r.acknowledgedAt!),
                                         style: TextStyle(
                                             fontSize: 9,
                                             color: isDark

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class AssignAssessmentDialog extends StatefulWidget {
@@ -283,7 +284,7 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
                             prefixIcon: Icon(Icons.calendar_month_rounded),
                           ),
                           child: Text(
-                            DateFormat('EEEE, dd MMMM yyyy').format(_assessmentDate),
+                            DateFormatter.formatDateWithWeekday(_assessmentDate, shortWeekday: false),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -341,6 +342,7 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
                           value: _sendEmail,
                           activeTrackColor: Theme.of(context).colorScheme.primary,
                           onChanged: (val) => setState(() => _sendEmail = val),
+                          activeThumbColor: Colors.white,
                         ),
                       ),
                     ],

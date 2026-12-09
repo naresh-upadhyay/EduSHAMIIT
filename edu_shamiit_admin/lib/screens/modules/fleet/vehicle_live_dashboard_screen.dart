@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
@@ -39,6 +40,9 @@ class _VehicleLiveDashboardScreenState
   DateTime _lastUpdated = DateTime.now();
   Timer? _refreshTimer;
   final MapController _mapController = MapController();
+  String _tripsSortBy = 'scheduled_start';
+  String _tripsSortDir = 'ASC';
+  int? _tripsSortColIdx = 3;
 
   // ═══════════════════ Lifecycle ═══════════════════
   @override
@@ -113,7 +117,8 @@ class _VehicleLiveDashboardScreenState
         _fetch('/transport/dashboard/summary'),
         _fetch('/transport/vehicles?page_size=100'),
         _fetch('/transport/alerts?is_resolved=false&page_size=50'),
-        _fetch('/transport/trips?page_size=50&today=true'),
+        _fetch(
+            '/transport/trips?page_size=50&today=true&sort_by=$_tripsSortBy&sort_dir=$_tripsSortDir'),
         _fetch('/transport/top-delayed?limit=5'),
         _fetch('/transport/routes?page_size=100'),
       ]);
@@ -157,6 +162,21 @@ class _VehicleLiveDashboardScreenState
           _errorMessage = 'Failed to load live dashboard: $e';
         });
       }
+    }
+  }
+
+  Future<void> _onSortTrips(int colIdx, String field, bool asc) async {
+    setState(() {
+      _tripsSortColIdx = colIdx;
+      _tripsSortBy = field;
+      _tripsSortDir = asc ? 'ASC' : 'DESC';
+    });
+    final res = await _fetch(
+        '/transport/trips?page_size=50&today=true&sort_by=$_tripsSortBy&sort_dir=$_tripsSortDir');
+    if (mounted && res != null) {
+      setState(() {
+        _trips = _extractList(res['data'], ['trips', 'items']);
+      });
     }
   }
 
@@ -279,6 +299,10 @@ class _VehicleLiveDashboardScreenState
   int get _delayed => _asInt(_summary['delayed']);
   int get _offline => _asInt(_summary['offline']);
   int get _studentsOnBoard => _asInt(_summary['students_on_board']);
+  int get _activeTripsCount {
+    final v = _asInt(_summary['active_trips']);
+    return v > 0 ? v : _ongoingTrips.length;
+  }
 
   List<dynamic> get _upcomingTrips =>
       _filteredTrips.where((t) => t['status'] == 'scheduled').toList();
@@ -343,11 +367,7 @@ class _VehicleLiveDashboardScreenState
 
   String _fmtTime(String? iso) {
     if (iso == null) return '—';
-    try {
-      return DateFormat('hh:mm a').format(DateTime.parse(iso).toLocal());
-    } catch (_) {
-      return '—';
-    }
+    return DateFormatter.formatTime(iso, fallback: '—');
   }
 
   // ═══════════════════ BUILD ═══════════════════
@@ -537,7 +557,7 @@ class _VehicleLiveDashboardScreenState
   }
 
   Widget _buildHeader(bool isMobile) {
-    final lastStr = DateFormat('hh:mm:ss a').format(_lastUpdated);
+    final lastStr = DateFormatter.formatTime(_lastUpdated.toUtc(), withSeconds: true);
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -682,6 +702,9 @@ class _VehicleLiveDashboardScreenState
           Icons.timer_outlined, _red),
       _M('Offline', _offline, _pct(_offline, _totalVehicles),
           Icons.wifi_off_rounded, _gray),
+      _M('Active Trips', _activeTripsCount,
+          _pct(_activeTripsCount, _totalVehicles),
+          Icons.alt_route_rounded, const Color(0xFF0EA5E9)),
     ];
 
     if (w < 768) {
@@ -716,9 +739,9 @@ class _VehicleLiveDashboardScreenState
 
     final int cols;
     const double spacing = 12.0;
-    if (w >= 1440) {
-      cols = 7;
-    } else if (w >= 1050) {
+    if (w >= 1650) {
+      cols = 8;
+    } else if (w >= 980) {
       cols = 4;
     } else {
       cols = 2;
@@ -1691,64 +1714,166 @@ class _VehicleLiveDashboardScreenState
       ]),
       child: allUpcoming.isEmpty
           ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('No upcoming trips',
+              padding: const EdgeInsets.all(20),
+              child: Text('No upcoming trips scheduled',
                   style:
                       GoogleFonts.inter(color: _textSecondary, fontSize: 12)))
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                headingRowHeight: 36,
-                dataRowMinHeight: 38,
-                dataRowMaxHeight: 42,
-                columnSpacing: 16,
-                horizontalMargin: 14,
-                headingTextStyle: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: _textSecondary),
-                dataTextStyle:
-                    GoogleFonts.inter(fontSize: 11, color: _textPrimary),
-                columns: const [
-                  DataColumn(label: Text('Route')),
-                  DataColumn(label: Text('Vehicle')),
-                  DataColumn(label: Text('Driver')),
-                  DataColumn(label: Text('Start Time')),
-                  DataColumn(label: Text('Status')),
-                ],
-                rows: allUpcoming.map((t) {
-                  final route = t['transport_routes'] ?? t['bus_routes'];
-                  final status = t['status'] ?? 'scheduled';
-                  final isStarting = status == 'in_progress';
-                  return DataRow(cells: [
-                    DataCell(Text(route?['route_name'] ?? '—',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w600))),
-                    DataCell(Text(route?['vehicle_no'] ??
-                        route?['registration_no'] ??
-                        route?['bus_number'] ??
-                        '—')),
-                    DataCell(Text(route?['driver_name'] ?? '—')),
-                    DataCell(Text(_fmtTime(t['scheduled_start']))),
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 520) {
+                  return ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(12),
+                    itemCount: allUpcoming.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final t = allUpcoming[idx];
+                      final route = t['transport_routes'] ?? t['bus_routes'];
+                      final status = t['status'] ?? 'scheduled';
+                      final isStarting = status == 'in_progress';
+                      return Container(
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isStarting
-                              ? _orange.withValues(alpha: 0.1)
-                              : _blue.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
+                          color: _bg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _border),
                         ),
-                        child: Text(isStarting ? 'Starting Soon' : 'Scheduled',
-                            style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: isStarting ? _orange : _blue)),
-                      ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(route?['route_name'] ?? '—',
+                                      style: GoogleFonts.inter(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                          color: _textPrimary)),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: (isStarting ? _orange : _blue)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                      isStarting
+                                          ? 'Starting Soon'
+                                          : 'Scheduled',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color:
+                                              isStarting ? _orange : _blue)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '${route?['vehicle_no'] ?? route?['registration_no'] ?? route?['bus_number'] ?? '—'} • ${route?['driver_name'] ?? 'Unassigned'}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11, color: _textSecondary),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Start: ${_fmtTime(t['scheduled_start'])}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textPrimary),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                }
+
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                        minWidth: math.max(constraints.maxWidth, 620)),
+                    child: DataTable(
+                      headingRowHeight: 42,
+                      dataRowMinHeight: 44,
+                      dataRowMaxHeight: 48,
+                      columnSpacing: 20,
+                      horizontalMargin: 16,
+                      headingRowColor: WidgetStateProperty.all(_isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF8FAFC)),
+                      headingTextStyle: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                          color: _textSecondary),
+                      dataTextStyle:
+                          GoogleFonts.inter(fontSize: 12, color: _textPrimary),
+                      sortColumnIndex: _tripsSortColIdx,
+                      sortAscending: _tripsSortDir == 'ASC',
+                      columns: [
+                        DataColumn(
+                            label: const Text('ROUTE'),
+                            onSort: (i, a) =>
+                                _onSortTrips(i, 'route_name', a)),
+                        DataColumn(
+                            label: const Text('VEHICLE'),
+                            onSort: (i, a) =>
+                                _onSortTrips(i, 'vehicle_no', a)),
+                        DataColumn(
+                            label: const Text('DRIVER'),
+                            onSort: (i, a) =>
+                                _onSortTrips(i, 'driver_name', a)),
+                        DataColumn(
+                            label: const Text('START TIME'),
+                            onSort: (i, a) =>
+                                _onSortTrips(i, 'scheduled_start', a)),
+                        DataColumn(
+                            label: const Text('STATUS'),
+                            onSort: (i, a) => _onSortTrips(i, 'status', a)),
+                      ],
+                      rows: allUpcoming.map((t) {
+                        final route = t['transport_routes'] ?? t['bus_routes'];
+                        final status = t['status'] ?? 'scheduled';
+                        final isStarting = status == 'in_progress';
+                        return DataRow(cells: [
+                          DataCell(Text(route?['route_name'] ?? '—',
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600))),
+                          DataCell(Text(route?['vehicle_no'] ??
+                              route?['registration_no'] ??
+                              route?['bus_number'] ??
+                              '—')),
+                          DataCell(Text(route?['driver_name'] ?? '—')),
+                          DataCell(Text(_fmtTime(t['scheduled_start']))),
+                          DataCell(
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isStarting
+                                    ? _orange.withValues(alpha: 0.1)
+                                    : _blue.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                  isStarting ? 'Starting Soon' : 'Scheduled',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: isStarting ? _orange : _blue)),
+                            ),
+                          ),
+                        ]);
+                      }).toList(),
                     ),
-                  ]);
-                }).toList(),
-              ),
+                  ),
+                );
+              },
             ),
     );
   }
@@ -1774,7 +1899,7 @@ class _VehicleLiveDashboardScreenState
         border: Border.all(color: _border),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),

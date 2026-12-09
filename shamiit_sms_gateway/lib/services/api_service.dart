@@ -15,8 +15,8 @@ class ApiService {
   ApiService._internal();
 
   String _baseUrl = AppConstants.liveSmsApiBaseUrl;
-  String _schoolId = '11111111-1111-1111-1111-111111111111';
-  String _institutionName = 'Shami Innovation Academy';
+  String _schoolId = '';
+  String _institutionName = '';
   String _deviceId = '';
   String _authToken = '';
   String _deviceToken = '';
@@ -39,8 +39,8 @@ class ApiService {
     }
     _deviceId = storedDeviceId;
 
-    _schoolId = prefs.getString(AppConstants.prefsSchoolIdKey) ?? '11111111-1111-1111-1111-111111111111';
-    _institutionName = prefs.getString(AppConstants.prefsInstitutionKey) ?? 'Shami Innovation Academy';
+    _schoolId = prefs.getString(AppConstants.prefsSchoolIdKey) ?? '';
+    _institutionName = prefs.getString(AppConstants.prefsInstitutionKey) ?? '';
     _authToken = prefs.getString(AppConstants.prefsUserTokenKey) ?? '';
     _deviceToken = prefs.getString(AppConstants.prefsDeviceTokenKey) ?? '';
 
@@ -99,7 +99,7 @@ class ApiService {
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'X-School-ID': _schoolId,
+        if (_schoolId.isNotEmpty) 'X-School-ID': _schoolId,
         if (_deviceId.isNotEmpty) 'X-Device-ID': _deviceId,
         if (_deviceToken.isNotEmpty) 'X-Device-Token': _deviceToken,
         if (_authToken.isNotEmpty) 'Authorization': 'Bearer $_authToken',

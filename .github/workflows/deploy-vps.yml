@@ -22,12 +22,19 @@ jobs:
           rm -f project.zip app.zip
           zip -q -r project.zip . -x "*.git*" "*.github*" "*.idea*" "*.vscode*" "*node_modules/*" "*/build/*" "build/*" "*/.dart_tool/*" ".dart_tool/*" "app.zip" "project.zip" "*.apk" "*.aab" "*.ipa" "*.tar.gz" "scratch/*"
 
-      - name: Upload and Deploy
+      - name: Configure SSH Known Hosts
         run: |
-          ssh -o StrictHostKeyChecking=no root@${{ secrets.VPS_HOST }} "mkdir -p /root/app"
-          cat project.zip | ssh -o StrictHostKeyChecking=no root@${{ secrets.VPS_HOST }} "cat > /root/app/project.zip"
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
 
-          ssh -o StrictHostKeyChecking=no root@${{ secrets.VPS_HOST }} '
+      - name: Upload and Deploy
+        env:
+          VPS_DATABASE_URL: ${{ secrets.VPS_DATABASE_URL }}
+        run: |
+          ssh root@${{ secrets.VPS_HOST }} "mkdir -p /root/app"
+          cat project.zip | ssh root@${{ secrets.VPS_HOST }} "cat > /root/app/project.zip"
+
+          ssh root@${{ secrets.VPS_HOST }} "VPS_DATABASE_URL='${VPS_DATABASE_URL}'" '
             exec > /root/app/deploy.log 2>&1
             set -e
             set -x
@@ -45,8 +52,7 @@ jobs:
             echo "=== [3/6] Setting SSL paths and restarting Docker containers ==="
             export NGINX_SSL_CERT_PATH=/home/user/conf/web/eduapi.shamiit.com/ssl/eduapi.shamiit.com.pem
             export NGINX_SSL_KEY_PATH=/home/user/conf/web/eduapi.shamiit.com/ssl/eduapi.shamiit.com.key
-            docker compose down
-            docker compose up -d --build
+            docker compose up -d --build --remove-orphans
 
             echo "=== [4/6] Waiting for edushamiit-api container to be running ==="
             for i in $(seq 1 30); do
@@ -64,13 +70,17 @@ jobs:
             docker cp "/root/app/EduSHAMIIT Database" edushamiit-api:/app/
 
             echo "=== [6/6] Executing database migrations ==="
-            docker exec edushamiit-api pip install psycopg2-binary || true
-            docker exec edushamiit-api python3 /app/run_migrations.py "postgresql://supabase_admin:eduSHAMIIT2026_pg@db:5432/postgres"
+            docker exec edushamiit-api python3 -c "import psycopg2" || docker exec edushamiit-api pip install psycopg2-binary
+            if [ -n "$VPS_DATABASE_URL" ]; then
+              docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py "$VPS_DATABASE_URL"
+            else
+              docker exec edushamiit-api python3 /app/run_migrations.py
+            fi
 
             echo "=== [SUCCESS] Deployment and migrations completed successfully! ==="
           ' || {
-            ERR_MSG=$(ssh -o StrictHostKeyChecking=no root@${{ secrets.VPS_HOST }} "tail -n 30 /root/app/deploy.log | tr '\n' ' '")
+            ERR_MSG=$(ssh root@${{ secrets.VPS_HOST }} "tail -n 30 /root/app/deploy.log | tr '\n' ' '")
             echo "::error::VPS deployment failed: $ERR_MSG"
-            ssh -o StrictHostKeyChecking=no root@${{ secrets.VPS_HOST }} "tail -n 100 /root/app/deploy.log"
+            ssh root@${{ secrets.VPS_HOST }} "tail -n 100 /root/app/deploy.log"
             exit 1
           }

@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../../../../constants/app_fonts.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 import '../../classes/services/academic_lookup_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class AttendanceInsightsTab extends ConsumerStatefulWidget {
   const AttendanceInsightsTab({super.key});
@@ -184,7 +186,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
         DateTime.now().subtract(const Duration(days: 30));
     final eDate = _selectedDateRange?.end ?? DateTime.now();
     final dateRangeFormatted =
-        '${DateFormat('dd MMM yyyy').format(sDate)} - ${DateFormat('dd MMM yyyy').format(eDate)}';
+        '${DateFormatter.formatDate(sDate)} - ${DateFormatter.formatDate(eDate)}';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1508,7 +1510,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       BuildContext context, bool isDark, AttendanceState state) {
     final dateStr = _selectedDateRange == null
         ? 'Select Date Range'
-        : '${DateFormat('dd MMM yyyy').format(_selectedDateRange!.start)} - ${DateFormat('dd MMM yyyy').format(_selectedDateRange!.end)}';
+        : '${DateFormatter.formatDate(_selectedDateRange!.start)} - ${DateFormatter.formatDate(_selectedDateRange!.end)}';
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -2099,24 +2101,12 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
   }
 
   Future<void> _pickDateRange(BuildContext context) async {
-    final picked = await showDateRangePicker(
-      context: context,
+    final picked = await PremiumDateRangeDialog.showRange(
+      context,
       firstDate: DateTime(2024),
       lastDate: DateTime(2028),
       initialDateRange: _selectedDateRange,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: Theme.of(context).colorScheme.primary,
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: const Color(0xFF0F172A),
-            ),
-          ),
-          child: child!,
-        );
-      },
+      title: 'Attendance Insights Date Range',
     );
 
     if (picked != null) {
@@ -2994,8 +2984,7 @@ class _StudentInsightsDrawerState
                                     children: [
                                       Text(
                                         date.isNotEmpty
-                                            ? DateFormat('EEE, dd MMM yyyy')
-                                                .format(DateTime.parse(date))
+                                            ? DateFormatter.formatDateWithWeekday(date)
                                             : '',
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w700,

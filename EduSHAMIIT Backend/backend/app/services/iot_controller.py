@@ -87,15 +87,18 @@ class IoTController:
         except Exception as e:
             print(f"Status update error: {e}")
 
-    def _log(self, room, device, action):
+    def _log(self, room, device, action, school_id=None):
         """Log control action to database."""
         try:
-            get_supabase().table("iot_control_log").insert({
+            payload = {
                 "room_id": room,
                 "device": device,
                 "action": action,
                 "triggered_by": "ai_assistant",
-            }).execute()
+            }
+            if school_id:
+                payload["school_id"] = school_id
+            get_supabase().table("iot_control_log").insert(payload).execute()
         except Exception:
             pass
 

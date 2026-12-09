@@ -126,11 +126,13 @@ class StaffSalaryTable extends ConsumerWidget {
                                       state,
                                       () => notifier.toggleSort('name')),
                                 ),
-                                const DataColumn(
-                                    label: Text('DEPARTMENT',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeader(
+                                      'DEPARTMENT',
+                                      'department',
+                                      state,
+                                      () => notifier.toggleSort('department')),
+                                ),
                                 DataColumn(
                                   label: _buildSortableHeader(
                                       'GROSS SALARY',
@@ -1170,11 +1172,15 @@ class StaffSalaryTable extends ConsumerWidget {
                                   onSort: (_, __) =>
                                       notifier.toggleStructuresSort('name'),
                                 ),
-                                const DataColumn(
-                                    label: Text('DEPARTMENT',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'DEPARTMENT',
+                                      'department',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .toggleStructuresSort('department'),
+                                ),
                                 DataColumn(
                                   label: _buildSortableHeaderGeneric(
                                       'BASIC PAY',
@@ -1184,11 +1190,15 @@ class StaffSalaryTable extends ConsumerWidget {
                                   onSort: (_, __) =>
                                       notifier.toggleStructuresSort('basic'),
                                 ),
-                                const DataColumn(
-                                    label: Text('ALLOWANCES',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'ALLOWANCES',
+                                      'total_allowances',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .toggleStructuresSort('total_allowances'),
+                                ),
                                 DataColumn(
                                   label: _buildSortableHeaderGeneric(
                                       'GROSS SALARY',
@@ -1216,11 +1226,15 @@ class StaffSalaryTable extends ConsumerWidget {
                                   onSort: (_, __) =>
                                       notifier.toggleStructuresSort('net'),
                                 ),
-                                const DataColumn(
-                                    label: Text('BANK / DISBURSAL',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'BANK / DISBURSAL',
+                                      'bank_name',
+                                      state.structuresSortColumn,
+                                      state.structuresSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .toggleStructuresSort('bank_name'),
+                                ),
                                 const DataColumn(
                                     label: Text('ACTIONS',
                                         style: TextStyle(
@@ -1594,16 +1608,24 @@ class StaffSalaryTable extends ConsumerWidget {
                                   onSort: (_, __) =>
                                       notifier.togglePayslipsSort('name'),
                                 ),
-                                const DataColumn(
-                                    label: Text('DEPARTMENT',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
-                                const DataColumn(
-                                    label: Text('PERIOD',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'DEPARTMENT',
+                                      'department',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.togglePayslipsSort('department'),
+                                ),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'PERIOD',
+                                      'month_str',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) =>
+                                      notifier.togglePayslipsSort('month_str'),
+                                ),
                                 DataColumn(
                                   label: _buildSortableHeaderGeneric(
                                       'GROSS',
@@ -1631,16 +1653,24 @@ class StaffSalaryTable extends ConsumerWidget {
                                   onSort: (_, __) =>
                                       notifier.togglePayslipsSort('net'),
                                 ),
-                                const DataColumn(
-                                    label: Text('MODE',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
-                                const DataColumn(
-                                    label: Text('STATUS',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'MODE',
+                                      'payment_mode',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .togglePayslipsSort('payment_mode'),
+                                ),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'STATUS',
+                                      'payment_status',
+                                      state.payslipsSortColumn,
+                                      state.payslipsSortAscending),
+                                  onSort: (_, __) => notifier
+                                      .togglePayslipsSort('payment_status'),
+                                ),
                                 const DataColumn(
                                     label: Text('ACTIONS',
                                         style: TextStyle(
@@ -2010,16 +2040,28 @@ class StaffSalaryTable extends ConsumerWidget {
                                       () =>
                                           notifier.toggleAdvancesSort('name')),
                                 ),
-                                const DataColumn(
-                                    label: Text('DEPARTMENT',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
-                                const DataColumn(
-                                    label: Text('PURPOSE',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'DEPARTMENT',
+                                      'department',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier
+                                          .toggleAdvancesSort('department')),
+                                  onSort: (_, __) => notifier
+                                      .toggleAdvancesSort('department'),
+                                ),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'PURPOSE',
+                                      'purpose_type',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier
+                                          .toggleAdvancesSort('purpose_type')),
+                                  onSort: (_, __) => notifier
+                                      .toggleAdvancesSort('purpose_type'),
+                                ),
                                 DataColumn(
                                   label: _buildSortableHeaderGeneric(
                                       'ADVANCE AMOUNT',
@@ -2029,26 +2071,50 @@ class StaffSalaryTable extends ConsumerWidget {
                                       () => notifier
                                           .toggleAdvancesSort('amount')),
                                 ),
-                                const DataColumn(
-                                    label: Text('REPAID',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
-                                const DataColumn(
-                                    label: Text('OUTSTANDING',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
-                                const DataColumn(
-                                    label: Text('REPAYMENT PROGRESS',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
-                                const DataColumn(
-                                    label: Text('MONTHLY EMI',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12))),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'REPAID',
+                                      'amount_repaid',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier
+                                          .toggleAdvancesSort('amount_repaid')),
+                                  onSort: (_, __) => notifier
+                                      .toggleAdvancesSort('amount_repaid'),
+                                ),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'OUTSTANDING',
+                                      'outstanding_balance',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier.toggleAdvancesSort(
+                                          'outstanding_balance')),
+                                  onSort: (_, __) => notifier
+                                      .toggleAdvancesSort('outstanding_balance'),
+                                ),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'REPAYMENT PROGRESS',
+                                      'progress_pct',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier
+                                          .toggleAdvancesSort('progress_pct')),
+                                  onSort: (_, __) => notifier
+                                      .toggleAdvancesSort('progress_pct'),
+                                ),
+                                DataColumn(
+                                  label: _buildSortableHeaderGeneric(
+                                      'MONTHLY EMI',
+                                      'monthly_deduction',
+                                      state.advancesSortColumn,
+                                      state.advancesSortAscending,
+                                      () => notifier.toggleAdvancesSort(
+                                          'monthly_deduction')),
+                                  onSort: (_, __) => notifier
+                                      .toggleAdvancesSort('monthly_deduction'),
+                                ),
                                 DataColumn(
                                   label: _buildSortableHeaderGeneric(
                                       'STATUS',

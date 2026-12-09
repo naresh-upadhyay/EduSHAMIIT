@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../utils/date_formatter.dart';
 
 /// Supported Attendance Statuses across the EduSHAMIIT ERP
 enum AttendanceStatus {
@@ -926,13 +927,13 @@ class UpcomingLeaveItemModel {
       if (sDate.year == eDate.year &&
           sDate.month == eDate.month &&
           sDate.day == eDate.day) {
-        formattedDate = DateFormat('dd MMM').format(sDate);
+        formattedDate = DateFormatter.formatShortDate(sDate);
       } else if (sDate.month == eDate.month && sDate.year == eDate.year) {
         formattedDate =
-            '${DateFormat('dd').format(sDate)} - ${DateFormat('dd MMM').format(eDate)}';
+            '${DateFormat('dd').format(sDate)} - ${DateFormatter.formatShortDate(eDate)}';
       } else {
         formattedDate =
-            '${DateFormat('dd MMM').format(sDate)} - ${DateFormat('dd MMM').format(eDate)}';
+            '${DateFormatter.formatShortDate(sDate)} - ${DateFormatter.formatShortDate(eDate)}';
       }
     }
 
@@ -2034,6 +2035,45 @@ class StudentPickerItem {
       className: json['class_name']?.toString() ?? 'Unassigned',
       sectionName: json['section_name']?.toString() ?? '—',
       guardianPhone: json['guardian_phone']?.toString() ?? '',
+    );
+  }
+}
+
+class StaffAttendanceSummaryModel {
+  final int totalStaff;
+  final int presentCount;
+  final int absentCount;
+  final int lateCount;
+  final int onLeaveCount;
+  final int halfDayCount;
+  final int wfhCount;
+  final int notMarkedCount;
+  final int markedCount;
+
+  const StaffAttendanceSummaryModel({
+    this.totalStaff = 0,
+    this.presentCount = 0,
+    this.absentCount = 0,
+    this.lateCount = 0,
+    this.onLeaveCount = 0,
+    this.halfDayCount = 0,
+    this.wfhCount = 0,
+    this.notMarkedCount = 0,
+    this.markedCount = 0,
+  });
+
+  factory StaffAttendanceSummaryModel.fromJson(Map<String, dynamic> json) {
+    int toInt(dynamic v) => (v is int) ? v : int.tryParse(v?.toString() ?? '0') ?? 0;
+    return StaffAttendanceSummaryModel(
+      totalStaff: toInt(json['total_staff']),
+      presentCount: toInt(json['present_count']),
+      absentCount: toInt(json['absent_count']),
+      lateCount: toInt(json['late_count']),
+      onLeaveCount: toInt(json['on_leave_count']),
+      halfDayCount: toInt(json['half_day_count']),
+      wfhCount: toInt(json['wfh_count']),
+      notMarkedCount: toInt(json['not_marked_count']),
+      markedCount: toInt(json['marked_count']),
     );
   }
 }

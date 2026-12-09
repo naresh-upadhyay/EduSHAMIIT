@@ -31,7 +31,7 @@ def get_redis():
             if redis_url.startswith("rediss://"):
                 ssl_params["ssl_cert_reqs"] = None
             
-            redis_pass = os.getenv("REDIS_PASSWORD", "redis_password_2026")
+            redis_pass = os.getenv("REDIS_PASSWORD", "")
             if redis_pass and "@" not in redis_url:
                 if redis_url.startswith("redis://"):
                     redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
@@ -45,12 +45,6 @@ def get_redis():
                 socket_connect_timeout=2.0,
                 **ssl_params
             )
-            # Verify connection works
-            import asyncio
-            try:
-                asyncio.get_event_loop().run_until_complete(_redis_client.ping())
-            except (RuntimeError, Exception):
-                pass  # Event loop may not be available, connection will be tested on first use
         except Exception:
             _redis_enabled = False
             return None

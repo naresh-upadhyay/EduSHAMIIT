@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../utils/tab_url_sync.dart';
 import 'providers/class_provider.dart';
 import 'widgets/class_header_bar.dart';
 import 'widgets/class_tabs_bar.dart';
@@ -7,12 +9,61 @@ import 'widgets/classes_tab_view.dart';
 import 'widgets/sections_tab_view.dart';
 import 'widgets/subjects_tab_view.dart';
 
-class ClassManagementScreen extends ConsumerWidget {
+class ClassManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
   const ClassManagementScreen({super.key, this.initialTab = 0});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ClassManagementScreen> createState() =>
+      _ClassManagementScreenState();
+}
+
+class _ClassManagementScreenState
+    extends ConsumerState<ClassManagementScreen> {
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
+
+  void _applyTab(int tabIndex, {bool updateUrl = false}) {
+    final target = tabIndex.clamp(0, 2);
+    if (updateUrl) {
+      updateTabUrl('/admin/classes', target);
+    }
+    if (ref.read(classProvider).activeTab != target) {
+      ref.read(classProvider.notifier).setActiveTab(target);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _applyTab(widget.initialTab, updateUrl: true);
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/classes', (tab) {
+      if (!mounted) return;
+      _applyTab(tab);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ClassManagementScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _applyTab(widget.initialTab, updateUrl: true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(classProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

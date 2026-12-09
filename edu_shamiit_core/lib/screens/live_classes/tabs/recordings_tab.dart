@@ -1554,8 +1554,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                                     size: 16,
                                                     color: textSecondary),
                                                 padding: EdgeInsets.zero,
-                                                constraints:
-                                                    const BoxConstraints(),
+                                                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                                 onSelected: (val) {
                                                   if (val == 'play') {
                                                     setState(() =>
@@ -2398,7 +2398,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             value: value,
             onChanged: onChanged,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            activeThumbColor: Theme.of(context).colorScheme.primary,
+            activeThumbColor: Colors.white,
+            activeTrackColor: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),

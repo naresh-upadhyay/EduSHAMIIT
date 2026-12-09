@@ -63,6 +63,14 @@ class _ExamReviewEcosystemScreenState extends ConsumerState<ExamReviewEcosystemS
   }
 
   @override
+  void didUpdateWidget(covariant ExamReviewEcosystemScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) {
+      setState(() => _activeTab = widget.initialTab.clamp(0, 3));
+    }
+  }
+
+  @override
   void dispose() {
     _unlockCountdownTimer?.cancel();
     super.dispose();

@@ -2097,8 +2097,9 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               scale: 0.75,
               child: Switch(
                 value: isActive,
-                activeThumbColor: const Color(0xFF16A34A),
+                activeThumbColor: Colors.white,
                 onChanged: (_) => _handleToggleRule(id),
+                activeTrackColor: const Color(0xFF16A34A),
               ),
             ),
 

@@ -87,6 +87,8 @@ class _RecipientDetailDrawerState extends State<RecipientDetailDrawer> {
     final competitions = (_data['competitions'] as List?) ?? [];
     final goals = (_data['goals'] as List?) ?? [];
     final redemptions = (_data['redemptions'] as List?) ?? [];
+    final workSummary = (_data['work_items_summary'] as Map?) ?? {};
+    final workItemsList = (workSummary['recent'] as List?) ?? [];
 
     final lifetimeXp = (profile['lifetime_xp'] as num?)?.toInt() ?? 0;
     final availableXp = (profile['available_xp'] as num?)?.toInt() ?? 0;
@@ -133,7 +135,7 @@ class _RecipientDetailDrawerState extends State<RecipientDetailDrawer> {
                                   style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
                                 ),
                                 Text(
-                                  '${profile['role'] ?? ''} • ${profile['class'] ?? profile['department'] ?? 'Institution'}',
+                                  '${profile['role'] ?? ''} • ${profile['class'] ?? profile['department'] ?? 'General'}',
                                   style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.85)),
                                 ),
                               ],
@@ -187,7 +189,7 @@ class _RecipientDetailDrawerState extends State<RecipientDetailDrawer> {
                                 slices: List.generate(breakdown.length, (i) {
                                   final b = breakdown[i];
                                   return (
-                                    label: b['category']?.toString() ?? 'Other',
+                                    label: (b['category_code'] ?? b['category'] ?? 'Other').toString(),
                                     value: ((b['total_xp'] as num?) ?? 0).toDouble(),
                                     color: XpPalette.chartColors[i % XpPalette.chartColors.length],
                                   );
@@ -253,6 +255,37 @@ class _RecipientDetailDrawerState extends State<RecipientDetailDrawer> {
                             ),
                           ),
                           const SizedBox(height: 12),
+                          if ((workSummary['completed_count'] as num? ?? 0) > 0 || workItemsList.isNotEmpty) ...[
+                            XpSectionCard(
+                              title: 'Completed Work Items (${workSummary['completed_count'] ?? workItemsList.length}) • +${workSummary['total_xp'] ?? 0} XP',
+                              child: Column(
+                                children: workItemsList.map((w) {
+                                  final assigneesCnt = (w['assignees_count'] as num?)?.toInt() ?? 1;
+                                  final poolXp = (w['total_pool_xp'] as num?)?.toInt() ?? 0;
+                                  final earnedXp = (w['earned_xp'] as num?)?.toInt() ?? 0;
+                                  final tc = XpThemeColors.of(context);
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(Icons.task_alt_rounded, color: XpPalette.emerald, size: 18),
+                                    title: Text(
+                                      '${w['item_number'] ?? ''} • ${w['title'] ?? ''}',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tc.textPrimary),
+                                    ),
+                                    subtitle: Text(
+                                      '${w['work_type'] ?? 'TASK'} • ${assigneesCnt > 1 ? 'Equal split ($poolXp XP ÷ $assigneesCnt members)' : 'Solo reward'}',
+                                      style: TextStyle(fontSize: 10.5, color: tc.textSecondary),
+                                    ),
+                                    trailing: Text(
+                                      '+$earnedXp XP',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: XpPalette.emerald),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           XpSectionCard(
                             title: 'Redeemed Rewards (${redemptions.length})',
                             child: redemptions.isEmpty
@@ -662,7 +695,10 @@ class _CreateCompetitionWizardDialogState extends State<CreateCompetitionWizardD
     final c = XpThemeColors.of(context);
     final cats = widget.options.lookup('COMPETITION_CATEGORY');
     final types = widget.options.lookup('COMPETITION_TYPE');
-    final recTypes = widget.options.lookup('RECIPIENT_TYPE');
+    final recTypes = widget.options
+        .lookup('RECIPIENT_TYPE')
+        .where((r) => r.code.toUpperCase() != 'INSTITUTION')
+        .toList();
     final depts = widget.options.lookup('DEPARTMENT');
     final isEdit = widget.existingCompetition != null;
     const stepLabels = ['Basic', 'Audience', 'Schedule', 'Scoring', 'Participation', 'Evidence', 'Rewards', 'Review'];

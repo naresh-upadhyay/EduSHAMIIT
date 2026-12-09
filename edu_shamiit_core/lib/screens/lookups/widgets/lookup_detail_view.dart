@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/lookup_models.dart';
 import '../providers/lookup_provider.dart';
+import '../../../utils/date_formatter.dart';
 import 'dialogs/create_edit_lookup_key_dialog.dart';
 import 'dialogs/delete_lookup_confirmation_dialog.dart';
 import 'dialogs/lookup_audit_log_drawer.dart';
@@ -74,27 +75,7 @@ class LookupDetailView extends ConsumerWidget {
 
   String _formatDate(DateTime? dt) {
     if (dt == null) return 'N/A';
-    // Format in Indian Standard Time (IST)
-    final local = dt.toLocal();
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    final hour =
-        local.hour > 12 ? local.hour - 12 : (local.hour == 0 ? 12 : local.hour);
-    final ampm = local.hour >= 12 ? 'PM' : 'AM';
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '${local.day} ${months[local.month - 1]} ${local.year}, $hour:$minute $ampm';
+    return DateFormatter.formatDateTime(dt, fallback: 'N/A');
   }
 
   void _exportSingleKey(BuildContext context, WidgetRef ref) {

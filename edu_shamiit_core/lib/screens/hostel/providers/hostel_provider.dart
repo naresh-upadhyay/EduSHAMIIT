@@ -938,6 +938,8 @@ class HostelNotifier extends StateNotifier<HostelState> {
     DateTime? startDate,
     DateTime? endDate,
     bool clearDates = false,
+    String? sortBy,
+    String? sortOrder,
   }) async {
     final type = reportType ?? state.selectedReportType;
     final effectiveStart = clearDates ? null : (startDate ?? state.reportsStartDate);
@@ -955,6 +957,8 @@ class HostelNotifier extends StateNotifier<HostelState> {
         academicYear: state.selectedAcademicYear,
         startDate: effectiveStart,
         endDate: effectiveEnd,
+        sortBy: sortBy,
+        sortOrder: sortOrder,
       );
       state = state.copyWith(reportsData: res, isReportsLoading: false);
     } catch (e) {

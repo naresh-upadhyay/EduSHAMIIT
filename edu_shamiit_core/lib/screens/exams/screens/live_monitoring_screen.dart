@@ -9,6 +9,7 @@ import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 import 'package:edu_shamiit_core/screens/exams/widgets/monitoring_donut_chart.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class LiveMonitoringScreen extends ConsumerStatefulWidget {
   final String examId;
@@ -786,16 +787,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
 
   String _formatRelativeTime(dynamic raw) {
     if (raw == null) return '—';
-    final dt = DateTime.tryParse(raw.toString())?.toLocal();
-    if (dt == null) return raw.toString();
-    final diff = DateTime.now().difference(dt);
+    final utc = DateFormatter.parseUtc(raw);
+    if (utc == null) return raw.toString();
+    final diff = DateTime.now().toUtc().difference(utc);
     if (diff.inSeconds < 15) return 'Just now';
     if (diff.inSeconds < 60) return '${diff.inSeconds}s ago';
     if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final m = dt.minute.toString().padLeft(2, '0');
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:$m $ampm';
+    return DateFormatter.formatTime(utc, fallback: raw.toString());
   }
 
   ({String label, Color bg, Color fg, Color border}) _statusStyle(

@@ -251,9 +251,9 @@ def ensure_tracking_table(conn):
                 CREATE SCHEMA IF NOT EXISTS public;
                 ALTER TABLE IF EXISTS public.lookup_keys ALTER COLUMN created_by DROP NOT NULL;
                 ALTER TABLE IF EXISTS public.lookup_values ALTER COLUMN created_by DROP NOT NULL;
+                REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated;
+                GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
                 GRANT ALL ON SCHEMA public TO postgres;
-                GRANT ALL ON SCHEMA public TO anon;
-                GRANT ALL ON SCHEMA public TO authenticated;
                 GRANT ALL ON SCHEMA public TO service_role;
                 GRANT ALL ON SCHEMA public TO supabase_admin;
             """)
@@ -264,9 +264,8 @@ def ensure_tracking_table(conn):
                 version VARCHAR(255) PRIMARY KEY,
                 applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
             );
+            REVOKE ALL ON TABLE public.schema_migrations FROM PUBLIC, anon, authenticated;
             GRANT ALL ON TABLE public.schema_migrations TO postgres;
-            GRANT ALL ON TABLE public.schema_migrations TO anon;
-            GRANT ALL ON TABLE public.schema_migrations TO authenticated;
             GRANT ALL ON TABLE public.schema_migrations TO service_role;
             GRANT ALL ON TABLE public.schema_migrations TO supabase_admin;
         """)
@@ -334,7 +333,15 @@ def main():
     ensure_tracking_table(conn)
     applied = get_applied_migrations(conn)
 
-    migration_files = sorted(glob.glob(os.path.join(MIGRATIONS_DIR, "*.sql")))
+    import re
+    def _natural_sort_key(path: str):
+        base = os.path.basename(path)
+        m = re.match(r'^(\d+)([a-zA-Z]*)_(.*)$', base)
+        if m:
+            return (0, int(m.group(1)), m.group(2), m.group(3))
+        return (1, 0, '', base)
+
+    migration_files = sorted(glob.glob(os.path.join(MIGRATIONS_DIR, "*.sql")), key=_natural_sort_key)
 
     if not migration_files:
         print(f"[ERROR] No migration files found in {MIGRATIONS_DIR}")

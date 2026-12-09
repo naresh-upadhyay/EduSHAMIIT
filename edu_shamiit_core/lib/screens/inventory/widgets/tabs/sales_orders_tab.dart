@@ -1,10 +1,12 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../models/inventory_models.dart';
 import '../../providers/inventory_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class SalesOrdersTab extends ConsumerStatefulWidget {
   final Function(SalesOrder so)? onViewOrder;
@@ -119,7 +121,12 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
         children: [
           _buildFilterToolbar(context, state, isDark),
           const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-          if (state.isLoadingSo)
+          if (state.isLoadingSo && state.salesOrders.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
+          if (state.isLoadingSo && state.salesOrders.isEmpty)
             const SizedBox(
               height: 260,
               child: Center(child: CircularProgressIndicator()),
@@ -221,16 +228,23 @@ class _SalesOrdersTabState extends ConsumerState<SalesOrdersTab> {
               // Date Range picker chip
               InkWell(
                 onTap: () async {
-                  final range = await showDateRangePicker(
-                    context: context,
+                  final res = await PremiumDateRangeDialog.show(
+                    context,
                     firstDate: DateTime(2024),
                     lastDate: DateTime(2027),
+                    title: 'Sales Orders Date Range',
                   );
+                  if (res == null) return;
+                  if (res.isCleared) {
+                    setState(() => _dateRangeText = 'Select Date Range');
+                    ref.read(inventoryProvider.notifier).setSoDateRange(null, null);
+                    return;
+                  }
+                  final range = res.toDateTimeRange();
                   if (range != null) {
-                    final fmt = DateFormat('dd MMM yyyy');
                     setState(() {
                       _dateRangeText =
-                          '${fmt.format(range.start)} - ${fmt.format(range.end)}';
+                          '${DateFormatter.formatDate(range.start)} - ${DateFormatter.formatDate(range.end)}';
                     });
                     ref.read(inventoryProvider.notifier).setSoDateRange(
                           range.start.toIso8601String().split('T')[0],

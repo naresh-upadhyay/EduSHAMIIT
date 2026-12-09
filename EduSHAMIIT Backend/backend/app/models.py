@@ -10,6 +10,7 @@ class LoginRequest(BaseModel):
     email: str
     password: str
     role: Optional[str] = None
+    totp_code: Optional[str] = None
 
     class Config:
         json_schema_extra = {
@@ -19,6 +20,13 @@ class LoginRequest(BaseModel):
                 "role": "student"
             }
         }
+
+
+class MfaVerifyRequest(BaseModel):
+    """Request model for completing tenant MFA login challenge"""
+    mfa_token: str
+    code: Optional[str] = None
+    totp_code: Optional[str] = None
 
 
 class RegisterRequest(BaseModel):
@@ -108,9 +116,12 @@ class ResetPasswordRequest(BaseModel):
 class LoginResponse(BaseModel):
     """Response model for login"""
     success: bool
-    school_id: Optional[str]
+    school_id: Optional[str] = None
     school_name: Optional[str] = None
-    data: Optional[Dict[str, Any]]
+    mfa_required: bool = False
+    mfa_token: Optional[str] = None
+    mfa_method: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
     message: Optional[str] = None
 
 

@@ -31,6 +31,15 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
   }
 
   @override
+  void didUpdateWidget(PlatformRolesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      final target = widget.initialTab.clamp(0, 2);
+      if (_tabCtrl.index != target) _tabCtrl.animateTo(target);
+    }
+  }
+
+  @override
   void dispose() {
     _tabCtrl.dispose();
     super.dispose();

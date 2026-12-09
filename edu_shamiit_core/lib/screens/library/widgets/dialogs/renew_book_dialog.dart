@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../providers/circulation_provider.dart';
 import '../../models/circulation_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 
 class RenewBookDialog extends ConsumerStatefulWidget {
@@ -181,7 +182,7 @@ class _RenewBookDialogState extends ConsumerState<RenewBookDialog> {
                       children: [
                         const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF8B5CF6)),
                         const SizedBox(width: 8),
-                        Text('New Due Date: ${DateFormat('dd MMM yyyy').format(_newDueDate)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text('New Due Date: ${DateFormatter.formatDate(_newDueDate)}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       ],
                     ),
                     const Text('Change', style: TextStyle(color: Color(0xFF8B5CF6), fontWeight: FontWeight.w600, fontSize: 12)),

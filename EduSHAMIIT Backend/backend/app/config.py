@@ -129,7 +129,26 @@ class Settings(BaseSettings):
         # Clean trailing slash if present
         if self.SUPABASE_URL:
             self.SUPABASE_URL = self.SUPABASE_URL.rstrip("/")
-            
+
+        # Fail-fast security guardrail: never boot in production with default dev secrets
+        if (self.ENVIRONMENT or "").strip().lower() == "production":
+            insecure_defaults = {
+                "APP_SECRET_KEY": ("eduSHAMIIT-secret-key-2026", ""),
+                "JWT_SECRET": ("eduSHAMIIT-jwt-secret-2026", ""),
+                "SUPABASE_JWT_SECRET": ("eduSHAMIIT-jwt-secret-2026", ""),
+                "SUPABASE_SERVICE_ROLE_KEY": ("your-supabase-service-role-key", ""),
+            }
+            bad_fields = [
+                name for name, bad_vals in insecure_defaults.items()
+                if (getattr(self, name, "") or "").strip() in bad_vals
+            ]
+            if "eduSHAMIIT2026_pg" in (self.DATABASE_URL or "") or "eduSHAMIIT2026_pg" == (self.POSTGRES_PASSWORD or ""):
+                bad_fields.append("DATABASE_URL/POSTGRES_PASSWORD")
+            if bad_fields:
+                raise RuntimeError(
+                    f"Refusing to start in production with insecure default secret(s): {', '.join(bad_fields)}"
+                )
+
         return self
 
     class Config:

@@ -18,10 +18,26 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
   String? _error;
   Map<String, dynamic> _data = {};
   int _days = 30;
+  String _sortBy = 'students';
+  String _sortOrder = 'DESC';
+  int? _sortColumnIndex = 4;
 
   @override
   void initState() {
     super.initState();
+    _load();
+  }
+
+  void _onSortSchools(String col, int colIdx, bool asc) {
+    setState(() {
+      if (_sortBy == col) {
+        _sortOrder = _sortOrder == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = col;
+        _sortOrder = asc ? 'ASC' : 'DESC';
+      }
+      _sortColumnIndex = colIdx;
+    });
     _load();
   }
 
@@ -31,7 +47,11 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
       _error = null;
     });
     try {
-      final res = await ApiService().get('/platform/dashboard', query: {'days': _days}, useCache: false);
+      final res = await ApiService().get(
+        '/platform/dashboard',
+        query: {'days': _days, 'sort_by': _sortBy, 'sort_order': _sortOrder},
+        useCache: false,
+      );
       if (res['success'] == true && res['data'] is Map) {
         setState(() {
           _data = Map<String, dynamic>.from(res['data'] as Map);
@@ -415,15 +435,17 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
                   showCheckboxColumn: false,
-                  columns: const [
-                    DataColumn(label: Text('School')),
-                    DataColumn(label: Text('Code')),
-                    DataColumn(label: Text('Status')),
-                    DataColumn(label: Text('Plan')),
-                    DataColumn(label: Text('Students')),
-                    DataColumn(label: Text('Teachers')),
-                    DataColumn(label: Text('Parents')),
-                    DataColumn(label: Text('Storage (MB)')),
+                  sortColumnIndex: _sortColumnIndex,
+                  sortAscending: _sortOrder == 'ASC',
+                  columns: [
+                    DataColumn(label: const Text('School'), onSort: (i, asc) => _onSortSchools('name', i, asc)),
+                    DataColumn(label: const Text('Code'), onSort: (i, asc) => _onSortSchools('school_code', i, asc)),
+                    DataColumn(label: const Text('Status'), onSort: (i, asc) => _onSortSchools('subscription_status', i, asc)),
+                    DataColumn(label: const Text('Plan'), onSort: (i, asc) => _onSortSchools('subscription_tier', i, asc)),
+                    DataColumn(label: const Text('Students'), numeric: true, onSort: (i, asc) => _onSortSchools('students', i, asc)),
+                    DataColumn(label: const Text('Teachers'), numeric: true, onSort: (i, asc) => _onSortSchools('teachers', i, asc)),
+                    DataColumn(label: const Text('Parents'), numeric: true, onSort: (i, asc) => _onSortSchools('parents', i, asc)),
+                    DataColumn(label: const Text('Storage (MB)'), numeric: true, onSort: (i, asc) => _onSortSchools('storage_mb', i, asc)),
                   ],
                   rows: schoolComparison.map((s) {
                     return DataRow(

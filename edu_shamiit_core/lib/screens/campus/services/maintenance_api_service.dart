@@ -151,9 +151,20 @@ class MaintenanceApiService {
   }
 
   /// 8. Fetch Preventive Plans
-  Future<List<MaintenancePlanItem>> getPlans() async {
+  Future<List<MaintenancePlanItem>> getPlans({
+    String sortBy = 'created_at',
+    bool sortAsc = false,
+  }) async {
     try {
-      final res = await _api.get('/v1/maintenance/plans', useCache: false);
+      final res = await _api.get(
+        '/v1/maintenance/plans',
+        query: {
+          'sort_by': sortBy,
+          'sort_dir': sortAsc ? 'ASC' : 'DESC',
+          'sort_order': sortAsc ? 'ASC' : 'DESC',
+        },
+        useCache: false,
+      );
       final raw = res['data'] is List ? res['data'] as List : (res['plans'] is List ? res['plans'] as List : []);
       return raw.map((e) => MaintenancePlanItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     } catch (_) {}
@@ -171,9 +182,20 @@ class MaintenanceApiService {
   }
 
   /// 10. Fetch Service Vendors & AMCs
-  Future<List<MaintenanceVendorItem>> getVendors() async {
+  Future<List<MaintenanceVendorItem>> getVendors({
+    String sortBy = 'vendor_name',
+    bool sortAsc = true,
+  }) async {
     try {
-      final res = await _api.get('/v1/maintenance/vendors', useCache: false);
+      final res = await _api.get(
+        '/v1/maintenance/vendors',
+        query: {
+          'sort_by': sortBy,
+          'sort_dir': sortAsc ? 'ASC' : 'DESC',
+          'sort_order': sortAsc ? 'ASC' : 'DESC',
+        },
+        useCache: false,
+      );
       final raw = res['data'] is List ? res['data'] as List : (res['vendors'] is List ? res['vendors'] as List : []);
       return raw.map((e) => MaintenanceVendorItem.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     } catch (_) {}

@@ -10,6 +10,7 @@ import 'dialogs/visitor_gate_pass_dialog.dart';
 import 'dialogs/visitor_extend_dialog.dart';
 import 'dialogs/visitor_restriction_dialog.dart';
 import 'dialogs/visitor_schedule_dialog.dart';
+import '../../../utils/date_formatter.dart';
 
 class VisitorsDataTable extends ConsumerStatefulWidget {
   final Function(VisitorItem) onSelectVisitor;
@@ -866,10 +867,7 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                                                         : const Color(
                                                             0xFF64748B)),
                                                 padding: EdgeInsets.zero,
-                                                constraints:
-                                                    const BoxConstraints(
-                                                        minWidth: 24,
-                                                        minHeight: 24),
+                                                constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
                                                 onSelected: (val) async {
                                                   if (val == 'unblock') {
                                                     final confirm =
@@ -1326,29 +1324,7 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
 
   String _formatDateTime(String? raw) {
     if (raw == null || raw.isEmpty) return '-';
-    try {
-      final dt = DateTime.parse(raw).toLocal();
-      final months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec'
-      ];
-      final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-      final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-      final min = dt.minute.toString().padLeft(2, '0');
-      return '${dt.day} ${months[dt.month - 1]} ${dt.year}\n${hour.toString().padLeft(2, '0')}:$min $ampm';
-    } catch (_) {
-      return raw;
-    }
+    return DateFormatter.formatDateTime(raw, separator: '\n', fallback: raw);
   }
 
   Widget _buildSortableHeaderCell({

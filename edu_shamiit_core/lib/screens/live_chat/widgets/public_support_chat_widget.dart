@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../config/app_config.dart';
+import '../../../utils/date_formatter.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
 import '../models/live_chat_models.dart';
 import '../services/live_chat_api_service.dart';
@@ -997,8 +997,7 @@ class _PublicSupportChatWidgetState extends State<PublicSupportChatWidget> {
     final isVisitor = m.senderType.toUpperCase() == 'VISITOR';
     final isSystem = m.senderType.toUpperCase() == 'SYSTEM';
     final isAi = m.senderType.toUpperCase() == 'AI';
-    final dt = DateTime.tryParse(m.createdAt)?.toLocal();
-    final timeStr = dt != null ? DateFormat('hh:mm a').format(dt) : '';
+    final timeStr = DateFormatter.formatTime(m.createdAt, fallback: '');
 
     if (isSystem) {
       final isConnectingMsg = m.bodyText.contains('Wait for agent acceptance') ||

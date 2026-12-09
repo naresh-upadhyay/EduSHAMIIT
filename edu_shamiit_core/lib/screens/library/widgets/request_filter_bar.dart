@@ -1,10 +1,10 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import '../providers/request_provider.dart';
 import 'dialogs/premium_date_range_dialog.dart';
+import '../../../utils/date_formatter.dart';
 
 class RequestFilterBar extends ConsumerStatefulWidget {
   const RequestFilterBar({super.key});
@@ -447,9 +447,8 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
   Widget _buildDateRangeButton(BuildContext context, RequestState state,
       RequestNotifier notifier, bool isDark) {
     final hasDateRange = state.dateRange != null;
-    final formatter = DateFormat('dd MMM yyyy');
     final labelText = hasDateRange
-        ? '${formatter.format(state.dateRange!.start)} - ${formatter.format(state.dateRange!.end)}'
+        ? '${DateFormatter.formatDate(state.dateRange!.start)} - ${DateFormatter.formatDate(state.dateRange!.end)}'
         : 'Date Range';
 
     return Material(

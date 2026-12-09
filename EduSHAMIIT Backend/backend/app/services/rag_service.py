@@ -11,11 +11,14 @@ from typing import List
 
 import httpx
 
-GEMINI_API_KEY = os.getenv("GOOGLE_API_KEY", "AIza-placeholder-google-key")
-_EMBED_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    "text-embedding-004:embedContent?key=" + GEMINI_API_KEY
-)
+def _get_embed_url() -> str:
+    key = (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+    if not key or key.startswith("AIza-placeholder"):
+        raise RuntimeError("GOOGLE_API_KEY is missing or configured with placeholder value")
+    return (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"text-embedding-004:embedContent?key={key}"
+    )
 
 TARGET_DIM = 1536   # schema column: vector(1536)
 NATIVE_DIM  = 768   # text-embedding-004 output
@@ -43,7 +46,7 @@ class PaddedGoogleEmbeddings:
             "content": {"parts": [{"text": text}]},
             "taskType": "RETRIEVAL_DOCUMENT",
         }
-        resp = httpx.post(_EMBED_URL, json=payload, timeout=30.0)
+        resp = httpx.post(_get_embed_url(), json=payload, timeout=30.0)
         resp.raise_for_status()
         raw = resp.json()["embedding"]["values"]
         # Zero-pad: 768 native + 768 zeros = 1536
@@ -56,7 +59,7 @@ class PaddedGoogleEmbeddings:
             "content": {"parts": [{"text": text}]},
             "taskType": "RETRIEVAL_QUERY",
         }
-        resp = httpx.post(_EMBED_URL, json=payload, timeout=30.0)
+        resp = httpx.post(_get_embed_url(), json=payload, timeout=30.0)
         resp.raise_for_status()
         raw = resp.json()["embedding"]["values"]
         return raw + [0.0] * (TARGET_DIM - len(raw))

@@ -1017,7 +1017,12 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
           ],
 
           // Main Table or Grid View
-          if (state.isLoading)
+          if (state.isLoading && state.teams.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
+          if (state.isLoading && state.teams.isEmpty)
             const Padding(
               padding: EdgeInsets.all(40),
               child: Center(child: CircularProgressIndicator()),
@@ -2463,7 +2468,34 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               ),
             ),
             InkWell(
-              onTap: () {},
+              onTap: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('All Recent Team Activity'),
+                    content: SizedBox(
+                      width: 440,
+                      height: 320,
+                      child: team.activities.isEmpty
+                          ? const Center(child: Text('No recorded activity yet.'))
+                          : ListView.separated(
+                              itemCount: team.activities.length,
+                              separatorBuilder: (_, __) => const Divider(height: 12),
+                              itemBuilder: (_, i) => Text(
+                                team.activities[i].description,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              },
               child: Text(
                 'View All',
                 style: TextStyle(

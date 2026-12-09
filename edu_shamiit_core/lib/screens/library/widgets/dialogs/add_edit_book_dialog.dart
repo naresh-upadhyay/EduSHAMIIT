@@ -1162,9 +1162,9 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                             subtitle: const Text(
                                 'Enable multi-asset reading, audio listening, video lectures, and live streaming.'),
                             value: _isDigital,
-                            activeThumbColor:
-                                Theme.of(context).colorScheme.primary,
+                            activeThumbColor: Colors.white,
                             onChanged: (v) => setState(() => _isDigital = v),
+                            activeTrackColor: Theme.of(context).colorScheme.primary,
                           ),
                           const Divider(),
                           if (_isDigital) ...[

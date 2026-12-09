@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../models/space_booking_models.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class SpaceBookingMonthView extends StatelessWidget {
   final DateTime selectedDate;
@@ -218,7 +219,7 @@ class SpaceBookingMonthView extends StatelessWidget {
                                           isApproved: true,
                                           bookingDate: b.bookingDate.isNotEmpty
                                               ? b.bookingDate
-                                              : DateFormat('d MMM yyyy').format(cellDate!),
+                                              : DateFormatter.formatDate(cellDate!),
                                           startTime: b.startTime,
                                           endTime: b.endTime,
                                           formattedSchedule: '${b.startTime} - ${b.endTime}',

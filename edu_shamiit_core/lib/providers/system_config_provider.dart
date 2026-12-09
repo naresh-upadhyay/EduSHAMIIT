@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class SystemConfig {
   final String systemName;
@@ -9,6 +10,9 @@ class SystemConfig {
   final String? favicon;
   final String primaryColor;
   final String theme;
+  final String defaultTimezone;
+  final String dateFormat;
+  final String timeFormat;
   final String loginPageMessage;
   final String loginTitle;
   final String loginSubtitle;
@@ -33,6 +37,9 @@ class SystemConfig {
     this.favicon,
     required this.primaryColor,
     required this.theme,
+    required this.defaultTimezone,
+    required this.dateFormat,
+    required this.timeFormat,
     required this.loginPageMessage,
     required this.loginTitle,
     required this.loginSubtitle,
@@ -51,12 +58,61 @@ class SystemConfig {
     required this.liveChatInfo,
   });
 
+  SystemConfig copyWith({
+    String? defaultTimezone,
+    String? dateFormat,
+    String? timeFormat,
+  }) {
+    return SystemConfig(
+      systemName: systemName,
+      systemTitle: systemTitle,
+      systemLogo: systemLogo,
+      favicon: favicon,
+      primaryColor: primaryColor,
+      theme: theme,
+      defaultTimezone: defaultTimezone ?? this.defaultTimezone,
+      dateFormat: dateFormat ?? this.dateFormat,
+      timeFormat: timeFormat ?? this.timeFormat,
+      loginPageMessage: loginPageMessage,
+      loginTitle: loginTitle,
+      loginSubtitle: loginSubtitle,
+      loginDesc: loginDesc,
+      loginFeature1: loginFeature1,
+      loginFeature2: loginFeature2,
+      loginFeature3: loginFeature3,
+      loginFeature4: loginFeature4,
+      loginIllustration: loginIllustration,
+      forgotPasswordIllustration: forgotPasswordIllustration,
+      resetPasswordIllustration: resetPasswordIllustration,
+      otpVerificationIllustration: otpVerificationIllustration,
+      contactEmail: contactEmail,
+      contactPhone: contactPhone,
+      contactAddress: contactAddress,
+      liveChatInfo: liveChatInfo,
+    );
+  }
+
   factory SystemConfig.fromJson(Map<String, dynamic> json) {
     final appearance = json['appearance_settings'] ?? {};
     final email = json['contact_email'] ?? '';
     final phone = json['contact_phone'] ?? '';
     final address = json['contact_address'] ?? '';
     final chatInfo = json['live_chat_info'] ?? 'Available in the application';
+
+    final tz = json['default_timezone']?.toString().trim();
+    final df = json['date_format']?.toString().trim();
+    final tf = json['time_format']?.toString().trim();
+
+    final resolvedTz =
+        (tz != null && tz.isNotEmpty) ? tz : AppConfig.defaultTimezone;
+    final resolvedDf = (df != null && df.isNotEmpty) ? df : AppConfig.dateFormat;
+    final resolvedTf = (tf != null && tf.isNotEmpty) ? tf : AppConfig.timeFormat;
+
+    DateFormatter.configure(
+      timezone: resolvedTz,
+      dateFormat: resolvedDf,
+      timeFormat: resolvedTf,
+    );
 
     // Update AppConfig static fields dynamically
     AppConfig.contactEmail = email;
@@ -65,8 +121,10 @@ class SystemConfig {
     AppConfig.liveChatInfo = chatInfo;
 
     final footer = appearance['footer'] ?? {};
-    AppConfig.footerDesc = footer['description'] ?? 'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
-    AppConfig.footerCopyright = footer['copyright'] ?? '© 2025 \$name. All rights reserved.';
+    AppConfig.footerDesc = footer['description'] ??
+        'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
+    AppConfig.footerCopyright =
+        footer['copyright'] ?? '© 2025 \$name. All rights reserved.';
     if (footer['quick_links'] != null) {
       AppConfig.footerQuickLinks = (footer['quick_links'] as List)
           .map((item) => FooterLink.fromJson(Map<String, dynamic>.from(item)))
@@ -74,8 +132,8 @@ class SystemConfig {
       if (!AppConfig.footerQuickLinks.any((link) =>
           link.url.contains('careers') ||
           link.label.toLowerCase() == 'careers')) {
-        final aboutIndex = AppConfig.footerQuickLinks.indexWhere(
-            (link) => link.label.toLowerCase().contains('about'));
+        final aboutIndex = AppConfig.footerQuickLinks
+            .indexWhere((link) => link.label.toLowerCase().contains('about'));
         final insertIndex = aboutIndex != -1
             ? aboutIndex + 1
             : AppConfig.footerQuickLinks.length;
@@ -95,7 +153,8 @@ class SystemConfig {
     }
     if (footer['social_links'] != null) {
       AppConfig.footerSocialLinks = (footer['social_links'] as List)
-          .map((item) => FooterSocialLink.fromJson(Map<String, dynamic>.from(item)))
+          .map((item) =>
+              FooterSocialLink.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     }
 
@@ -106,18 +165,24 @@ class SystemConfig {
       favicon: json['favicon'],
       primaryColor: appearance['primary_color'] ?? '#4F46E5',
       theme: appearance['theme'] ?? 'Dark',
+      defaultTimezone: resolvedTz,
+      dateFormat: resolvedDf,
+      timeFormat: resolvedTf,
       loginPageMessage: json['login_page_message'] ?? '',
       loginTitle: appearance['login_title'] ?? 'Welcome Back!',
       loginSubtitle: appearance['login_subtitle'] ?? 'your account',
-      loginDesc: appearance['login_desc'] ?? 'Access your dashboard and manage your institution with ease.',
+      loginDesc: appearance['login_desc'] ??
+          'Access your dashboard and manage your institution with ease.',
       loginFeature1: appearance['login_feature1'] ?? 'Secure Access',
       loginFeature2: appearance['login_feature2'] ?? 'Smart Insights',
       loginFeature3: appearance['login_feature3'] ?? 'Role Based Dashboard',
       loginFeature4: appearance['login_feature4'] ?? 'Centralized Management',
       loginIllustration: appearance['login_illustration'] ?? '',
-      forgotPasswordIllustration: appearance['forgot_password_illustration'] ?? '',
+      forgotPasswordIllustration:
+          appearance['forgot_password_illustration'] ?? '',
       resetPasswordIllustration: appearance['reset_password_illustration'] ?? '',
-      otpVerificationIllustration: appearance['otp_verification_illustration'] ?? '',
+      otpVerificationIllustration:
+          appearance['otp_verification_illustration'] ?? '',
       contactEmail: email,
       contactPhone: phone,
       contactAddress: address,
@@ -131,9 +196,15 @@ class SystemConfigNotifier extends StateNotifier<SystemConfig?> {
     loadConfig();
   }
 
-  Future<void> loadConfig() async {
+  Future<void> loadConfig({String? schoolId}) async {
     try {
-      final res = await ApiService().get('/admin/system-config/public', useCache: false);
+      final q = (schoolId != null &&
+              schoolId.isNotEmpty &&
+              schoolId != 'All Institutions')
+          ? '?school_id=${Uri.encodeComponent(schoolId)}'
+          : '';
+      final res =
+          await ApiService().get('/admin/system-config/public$q', useCache: false);
       if (res['success'] == true && res['data'] != null) {
         state = SystemConfig.fromJson(res['data']);
       }
@@ -142,11 +213,36 @@ class SystemConfigNotifier extends StateNotifier<SystemConfig?> {
     }
   }
 
+  void applyDateTimeSettings({
+    required String timezone,
+    required String dateFormat,
+    required String timeFormat,
+  }) {
+    DateFormatter.configure(
+      timezone: timezone,
+      dateFormat: dateFormat,
+      timeFormat: timeFormat,
+    );
+    if (state != null) {
+      state = state!.copyWith(
+        defaultTimezone: timezone,
+        dateFormat: dateFormat,
+        timeFormat: timeFormat,
+      );
+    }
+  }
+
   void updateConfig(SystemConfig newConfig) {
+    DateFormatter.configure(
+      timezone: newConfig.defaultTimezone,
+      dateFormat: newConfig.dateFormat,
+      timeFormat: newConfig.timeFormat,
+    );
     state = newConfig;
   }
 }
 
-final systemConfigProvider = StateNotifierProvider<SystemConfigNotifier, SystemConfig?>((ref) {
+final systemConfigProvider =
+    StateNotifierProvider<SystemConfigNotifier, SystemConfig?>((ref) {
   return SystemConfigNotifier();
 });

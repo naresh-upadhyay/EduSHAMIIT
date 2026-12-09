@@ -173,34 +173,6 @@ class _FacilitiesTabViewState extends ConsumerState<FacilitiesTabView> {
       return true;
     }).toList();
 
-    // Sorting
-    filtered.sort((a, b) {
-      int cmp = 0;
-      switch (sortColIndex) {
-        case 0:
-          cmp = (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString());
-          break;
-        case 1:
-          cmp = (a['category'] ?? '').toString().compareTo((b['category'] ?? '').toString());
-          break;
-        case 2:
-          cmp = (a['building_name'] ?? '').toString().compareTo((b['building_name'] ?? '').toString());
-          break;
-        case 3:
-          cmp = ((a['capacity'] as num?) ?? 0).compareTo((b['capacity'] as num?) ?? 0);
-          break;
-        case 4:
-          cmp = (a['manager_name'] ?? '').toString().compareTo((b['manager_name'] ?? '').toString());
-          break;
-        case 5:
-          cmp = (a['status'] ?? '').toString().compareTo((b['status'] ?? '').toString());
-          break;
-        default:
-          cmp = 0;
-      }
-      return sortAsc ? cmp : -cmp;
-    });
-
     final totalFiltered = filtered.length;
     final totalPages = math.max(1, (totalFiltered / pageSize).ceil());
     final effectivePage = page > totalPages ? totalPages : page;
@@ -385,7 +357,12 @@ class _FacilitiesTabViewState extends ConsumerState<FacilitiesTabView> {
             const SizedBox(height: 16),
 
             // 3. Main Facilities Grid / Table
-            if (isLoading)
+            if (isLoading && filtered.isNotEmpty)
+              const LinearProgressIndicator(
+                minHeight: 2.5,
+                backgroundColor: Colors.transparent,
+              ),
+            if (isLoading && filtered.isEmpty)
               const SizedBox(
                 height: 250,
                 child: Center(child: CircularProgressIndicator()),

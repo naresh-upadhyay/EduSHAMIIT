@@ -192,7 +192,6 @@ class _PaymentConfigurationCenterWidgetState
     {'label': 'QR & Behaviour', 'icon': Icons.timer_outlined},
     {'label': 'Receipts & Alerts', 'icon': Icons.receipt_long_rounded},
     {'label': 'Security & Roles', 'icon': Icons.shield_outlined},
-    {'label': 'Reports & Audit', 'icon': Icons.analytics_outlined},
   ];
 
   @override
@@ -347,8 +346,6 @@ class _PaymentConfigurationCenterWidgetState
         return _buildReceiptsTab(isDark);
       case 7:
         return _buildSecurityRolesTab(isDark);
-      case 8:
-        return _buildReportsAuditTab(isDark);
       default:
         return _buildGeneralTab(isDark);
     }
@@ -2607,110 +2604,6 @@ class _PaymentConfigurationCenterWidgetState
   }
 
   // =========================================================================
-  // TAB 8: REPORTS & AUDIT
-  // =========================================================================
-
-  Widget _buildReportsAuditTab(bool isDark) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-                child: _kpiMini('Online UPI Today', '₹ 3,16,750',
-                    const Color(0xFF16A34A), isDark)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: _kpiMini('Direct Bank Transfers', '₹ 84,000',
-                    const Color(0xFF0D9488), isDark)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: _kpiMini('Active Payment Intents', '2 Intents',
-                    const Color(0xFF2563EB), isDark)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: _kpiMini('Bridge Ingestions', '142 Events',
-                    const Color(0xFF8B5CF6), isDark)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _buildCard(
-          isDark,
-          title: 'Immutable Payment Audit Trail',
-          subtitle:
-              'All payment intent creations, unique paise allocations, and Bridge notifications are logged.',
-          child: Column(
-            children: [
-              _auditRow(
-                  'PAYMENT_INTENT_CREATED',
-                  'Allocated 2 unique paise for intent EDU202611160012 (₹ 12,500.02)',
-                  '10:14 AM'),
-              const Divider(height: 12),
-              _auditRow(
-                  'NOTIFICATION_INGESTED',
-                  'Payment Bridge captured PhonePe UPI Ref 438729106731 for ₹ 12,500.02',
-                  '10:15 AM'),
-              const Divider(height: 12),
-              _auditRow(
-                  'VERIFIED_SUCCESS',
-                  'Candidate matched! Student fee invoice settled. Receipt REC-2026-63075 issued.',
-                  '10:15 AM'),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _kpiMini(String label, String value, Color color, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B))),
-          const SizedBox(height: 4),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w800, color: color)),
-        ],
-      ),
-    );
-  }
-
-  Widget _auditRow(String action, String detail, String time) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(4)),
-          child: Text(action,
-              style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF2563EB))),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(detail, style: const TextStyle(fontSize: 12))),
-        Text(time, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-      ],
-    );
-  }
-
-  // =========================================================================
   // HELPER WIDGETS
   // =========================================================================
 
@@ -2883,7 +2776,8 @@ class _PaymentConfigurationCenterWidgetState
         Switch(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: const Color(0xFF2563EB)),
+            activeThumbColor: Colors.white,
+            activeTrackColor: const Color(0xFF2563EB),),
       ],
     );
   }

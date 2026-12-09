@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class RequestAcknowledgementDialog extends StatefulWidget {
@@ -809,7 +810,7 @@ class _RequestAcknowledgementDialogState
                             suffixIcon: const Icon(Icons.calendar_today_rounded,
                                 size: 18),
                           ),
-                          child: Text(_dateFormat.format(_deadline)),
+                          child: Text(DateFormatter.formatDate(_deadline)),
                         ),
                       ),
                       const SizedBox(height: 16),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../providers/notice_provider.dart';
+import '../../../utils/date_formatter.dart';
 
 class NoticeActiveFilterChips extends ConsumerWidget {
   const NoticeActiveFilterChips({super.key});
@@ -57,9 +57,8 @@ class NoticeActiveFilterChips extends ConsumerWidget {
     }
 
     if (state.fromDate != null || state.toDate != null) {
-      final df = DateFormat('dd MMM yyyy');
       final dateStr =
-          '${state.fromDate != null ? df.format(state.fromDate!.toLocal()) : 'Any'} - ${state.toDate != null ? df.format(state.toDate!.toLocal()) : 'Any'}';
+          '${state.fromDate != null ? DateFormatter.formatDate(state.fromDate!) : 'Any'} - ${state.toDate != null ? DateFormatter.formatDate(state.toDate!) : 'Any'}';
       chips.add(_buildChip(
         label: 'Date: $dateStr',
         onDeleted: () => notifier.clearDateRange(),

@@ -10,6 +10,7 @@ import '../../../services/space_booking_api_service.dart';
 import 'space_conflict_warning_dialog.dart';
 import '../../../services/campus_api_service.dart';
 import '../../../providers/facilities_provider.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class CreateEditBookingDialog extends ConsumerStatefulWidget {
   final SpaceBookingRequestItem? initialItem;
@@ -811,7 +812,7 @@ class _CreateEditBookingDialogState
           'Repeats on ${_recurrenceDays.join(", ")} (Custom interval $_recurrenceInterval)';
     }
 
-    final dateStr = DateFormat('dd MMM yyyy').format(_bookingDate);
+    final dateStr = DateFormatter.formatDate(_bookingDate);
     final timeStr =
         '${_formatTimeOfDay(_startTime)} – ${_formatTimeOfDay(_endTime)}';
 
@@ -822,7 +823,7 @@ class _CreateEditBookingDialogState
           ' starting $dateStr ($timeStr) for $_recurrenceCount occurrences';
     } else if (_recurrenceEndType == 'date') {
       summary +=
-          ' starting $dateStr ($timeStr) until ${DateFormat('dd MMM yyyy').format(_recurrenceUntilDate)}';
+          ' starting $dateStr ($timeStr) until ${DateFormatter.formatDate(_recurrenceUntilDate)}';
     }
     return summary;
   }
@@ -2850,7 +2851,7 @@ class _CreateEditBookingDialogState
                         const Icon(Icons.calendar_month_outlined,
                             size: 16, color: Color(0xFF3B82F6)),
                         const SizedBox(width: 8),
-                        Text(DateFormat('dd MMM yyyy').format(_bookingDate),
+                        Text(DateFormatter.formatDate(_bookingDate),
                             style: TextStyle(fontSize: 13, color: textPrimary)),
                       ],
                     ),
@@ -3278,7 +3279,7 @@ class _CreateEditBookingDialogState
                             size: 15, color: Color(0xFF3B82F6)),
                         const SizedBox(width: 8),
                         Text(
-                          DateFormat('EEE, dd MMM yyyy').format(_bookingDate),
+                          DateFormatter.formatDateWithWeekday(_bookingDate),
                           style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -3397,8 +3398,7 @@ class _CreateEditBookingDialogState
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  DateFormat('EEE, dd MMM yyyy')
-                                      .format(_bookingDate),
+                                  DateFormatter.formatDateWithWeekday(_bookingDate),
                                   style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
@@ -3728,7 +3728,7 @@ class _CreateEditBookingDialogState
                       border: Border.all(color: inputBorder),
                     ),
                     child: Text(
-                      DateFormat('dd MMM yyyy').format(_recurrenceUntilDate),
+                      DateFormatter.formatDate(_recurrenceUntilDate),
                       style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,

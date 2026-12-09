@@ -6,7 +6,7 @@ from app.services.supabase_client import get_supabase
 from app.services.email_service import get_email_service
 from app.config import settings
 from app.models import (
-    LoginRequest, RegisterRequest, RefreshRequest, SendOtpRequest, 
+    LoginRequest, MfaVerifyRequest, RegisterRequest, RefreshRequest, SendOtpRequest,
     VerifyOtpRequest, ResetPasswordRequest, LoginResponse, RegisterResponse,
     RefreshResponse, OtpResponse, VerifyOtpResponse, ResetPasswordResponse,
     ErrorResponse, SendLoginOtpRequest, VerifyLoginOtpRequest, OnboardSchoolRequest
@@ -14,7 +14,9 @@ from app.models import (
 from jose import jwt
 from datetime import datetime, timedelta, timezone
 import httpx
+import json
 import os
+import time
 import uuid
 import random
 import logging
@@ -161,6 +163,252 @@ class EnhancedResetPasswordRequest(ResetPasswordRequest):
         if len(v) != settings.OTP_LENGTH:
             raise ValueError(f"OTP must be {settings.OTP_LENGTH} digits long")
         return v
+
+
+_PENDING_MFA_STORE: Dict[str, Dict[str, Any]] = {}
+
+
+async def _store_pending_mfa_challenge(jti: str, payload: Dict[str, Any], ttl_seconds: int = 600) -> None:
+    """Persist short-lived pending tenant MFA challenge in Redis with in-memory fallback."""
+    now = time.time()
+    _PENDING_MFA_STORE[jti] = {**payload, "_expires_at": now + ttl_seconds}
+    stale_keys = [k for k, v in _PENDING_MFA_STORE.items() if float(v.get("_expires_at", 0)) < now]
+    for k in stale_keys:
+        _PENDING_MFA_STORE.pop(k, None)
+    try:
+        redis_url = getattr(settings, "REDIS_URL", None)
+        if redis_url:
+            import redis.asyncio as aioredis
+            client = aioredis.from_url(redis_url, decode_responses=True)
+            try:
+                await client.setex(f"mfa:challenge:{jti}", ttl_seconds, json.dumps(payload))
+            finally:
+                await client.close()
+    except Exception as e:
+        logger.debug(f"Redis MFA challenge store skipped (using memory): {e}")
+
+
+async def _get_pending_mfa_challenge(jti: str, consume: bool = False) -> Optional[Dict[str, Any]]:
+    """Fetch (and atomically consume across both memory and Redis) a pending MFA challenge."""
+    now = time.time()
+    result: Optional[Dict[str, Any]] = None
+    mem_val = _PENDING_MFA_STORE.pop(jti, None) if consume else _PENDING_MFA_STORE.get(jti)
+    if mem_val:
+        if float(mem_val.get("_expires_at", 0)) >= now:
+            result = {k: v for k, v in mem_val.items() if k != "_expires_at"}
+        elif not consume:
+            _PENDING_MFA_STORE.pop(jti, None)
+
+    try:
+        redis_url = getattr(settings, "REDIS_URL", None)
+        if redis_url:
+            import redis.asyncio as aioredis
+            client = aioredis.from_url(redis_url, decode_responses=True)
+            try:
+                key = f"mfa:challenge:{jti}"
+                if consume:
+                    raw = await client.get(key)
+                    await client.delete(key)
+                    if raw and result is None:
+                        result = json.loads(raw)
+                elif result is None:
+                    raw = await client.get(key)
+                    if raw:
+                        result = json.loads(raw)
+            finally:
+                await client.close()
+    except Exception as e:
+        logger.debug(f"Redis MFA challenge read skipped: {e}")
+    return result
+
+
+async def _verify_tenant_mfa_code(sb, user_id: str, profile_data: Dict[str, Any], raw_code: str) -> Optional[str]:
+    """Validate 6-digit TOTP or consume single-use 8-char recovery backup code."""
+    from app.api.superadmin import _verify_totp_code
+
+    code = (raw_code or "").strip()
+    if not code:
+        return None
+    secret = str(profile_data.get("two_factor_secret") or "").strip()
+    if secret and _verify_totp_code(secret, code):
+        return "totp"
+
+    backup_codes = profile_data.get("two_factor_backup_codes") or []
+    norm_code = code.upper()
+    norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
+    if norm_code in norm_backups:
+        norm_backups.remove(norm_code)
+        await sb.table("profiles").update({
+            "two_factor_backup_codes": norm_backups,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }).eq("id", user_id).aexecute()
+        return "backup"
+    return None
+
+
+async def _build_mfa_challenge_response(
+    user_id: str,
+    p: Dict[str, Any],
+    auth_method: str = "password",
+    supabase_access_token: Optional[str] = None,
+    supabase_refresh_token: Optional[str] = None,
+) -> LoginResponse:
+    """Issue short-lived single-use mfa_token without creating active session yet."""
+    jti = str(uuid.uuid4())
+    exp = datetime.now(timezone.utc) + timedelta(minutes=10)
+    await _store_pending_mfa_challenge(
+        jti,
+        {
+            "user_id": user_id,
+            "school_id": p.get("school_id"),
+            "auth_method": auth_method,
+            "supabase_access_token": supabase_access_token,
+            "supabase_refresh_token": supabase_refresh_token,
+        },
+        ttl_seconds=600,
+    )
+    mfa_token = jwt.encode(
+        {
+            "sub": user_id,
+            "email": p.get("email"),
+            "school_id": p.get("school_id"),
+            "jti": jti,
+            "token_domain": "tenant_mfa",
+            "mfa_pending": True,
+            "exp": exp,
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    return LoginResponse(
+        success=True,
+        school_id=p.get("school_id"),
+        mfa_required=True,
+        mfa_token=mfa_token,
+        mfa_method="totp",
+        message="Two-factor authentication required",
+        data={
+            "mfa_required": True,
+            "mfa_token": mfa_token,
+            "mfa_method": "totp",
+            "email": p.get("email"),
+            "full_name": p.get("full_name"),
+        },
+    )
+
+
+async def _issue_tenant_login_session(
+    sb,
+    raw_req: Request,
+    p: Dict[str, Any],
+    sec_settings: Dict[str, Any],
+    supabase_access_token: Optional[str] = None,
+    supabase_refresh_token: Optional[str] = None,
+) -> LoginResponse:
+    """Mint tenant JWT, enforce session_limit, register session, and return LoginResponse."""
+    user_id = str(p["id"])
+    token = jwt.encode(
+        {
+            "sub": user_id,
+            "school_id": p.get("school_id"),
+            "role": p.get("role"),
+            "class": p.get("class"),
+            "email": p.get("email"),
+            "exp": datetime.now(timezone.utc) + timedelta(days=7),
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+
+    session_limit = int((sec_settings or {}).get("session_limit") or 5)
+    active_sess_res = await sb.table("user_active_sessions").select("*").eq("user_id", user_id).order("created_at").aexecute()
+    active_sessions = active_sess_res.data or []
+    if len(active_sessions) >= session_limit:
+        prune_count = len(active_sessions) - session_limit + 1
+        for old_sess in active_sessions[:prune_count]:
+            await sb.table("user_active_sessions").delete().eq("id", old_sess["id"]).aexecute()
+
+    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+    user_agent = raw_req.headers.get("user-agent", "")
+    ip_address = raw_req.headers.get("x-forwarded-for") or (raw_req.client.host if raw_req.client else "127.0.0.1")
+    if "," in ip_address:
+        ip_address = ip_address.split(",")[0].strip()
+
+    device_name = "Unknown Device"
+    browser_name = "Unknown Browser"
+    ua_lower = user_agent.lower()
+    if "windows" in ua_lower:
+        device_name = "Windows"
+    elif "macintosh" in ua_lower or "mac os x" in ua_lower:
+        device_name = "MacOS"
+    elif "iphone" in ua_lower or "ipad" in ua_lower:
+        device_name = "iOS"
+    elif "android" in ua_lower:
+        device_name = "Android"
+    elif "linux" in ua_lower:
+        device_name = "Linux"
+
+    if "edg" in ua_lower:
+        browser_name = "Edge"
+    elif "opr" in ua_lower or "opera" in ua_lower:
+        browser_name = "Opera"
+    elif "chrome" in ua_lower:
+        browser_name = "Chrome"
+    elif "safari" in ua_lower:
+        browser_name = "Safari"
+    elif "firefox" in ua_lower:
+        browser_name = "Firefox"
+
+    if ip_address in ("127.0.0.1", "localhost", "::1") or ip_address.startswith("172.") or ip_address.startswith("192.168.") or ip_address.startswith("10."):
+        location = "Local Network"
+    else:
+        location = "Noida, India"
+
+    await sb.table("user_active_sessions").insert({
+        "user_id": user_id,
+        "token": token,
+        "device_name": device_name,
+        "browser_name": browser_name,
+        "ip_address": ip_address,
+        "location": location,
+        "expires_at": expires_at.isoformat(),
+    }).aexecute()
+
+    school_name = "Shami Innovation Academy"
+    if p.get("school_id"):
+        try:
+            sc_res = await sb.table("schools").select("name").eq("id", p["school_id"]).maybe_single().aexecute()
+            if sc_res.data and sc_res.data.get("name"):
+                school_name = sc_res.data["name"]
+        except Exception:
+            pass
+
+    data_payload: Dict[str, Any] = {
+        "token": token,
+        "school_name": school_name,
+        "user": {
+            "id": user_id,
+            "email": p.get("email"),
+            "full_name": p.get("full_name"),
+            "role": p.get("role"),
+            "class": p.get("class"),
+            "school_id": p.get("school_id"),
+            "school_name": school_name,
+            "avatar_url": p.get("avatar_url"),
+            "two_factor_enabled": bool(p.get("two_factor_enabled")),
+        },
+    }
+    if supabase_refresh_token:
+        data_payload["refresh_token"] = supabase_refresh_token
+    if supabase_access_token:
+        data_payload["supabase_access_token"] = supabase_access_token
+
+    return LoginResponse(
+        success=True,
+        school_id=p.get("school_id"),
+        school_name=school_name,
+        data=data_payload,
+    )
 
 
 @router.post("/login", 
@@ -350,113 +598,126 @@ async def login(request: LoginRequest, raw_req: Request):
                 detail=f"Access denied: Selected role '{request.role}' does not match user's registered role"
             )
 
-        token = jwt.encode(
-            {
-                "sub": user_id,
-                "school_id": p["school_id"],
-                "role": p["role"],
-                "class": p.get("class"),
-                "email": p.get("email"),
-                "exp": datetime.now(timezone.utc) + timedelta(days=7),
-            },
-            JWT_SECRET,
-            algorithm=JWT_ALGORITHM,
-        )
+        if bool(p.get("two_factor_enabled")) and bool(p.get("two_factor_secret")):
+            if request.totp_code:
+                mfa_kind = await _verify_tenant_mfa_code(sb, user_id, p, request.totp_code)
+                if not mfa_kind:
+                    try:
+                        await sb.table("audit_logs").insert({
+                            "user_id": user_id,
+                            "user_email": p.get("email"),
+                            "user_name": p.get("full_name") or p.get("email"),
+                            "user_role": p.get("role", "user"),
+                            "event_type": "Security",
+                            "module": "Authentication",
+                            "action": "Failed Two-Factor Login Attempt",
+                            "status": "Failed",
+                            "ip_address": raw_req.client.host if raw_req.client else "127.0.0.1",
+                        }).aexecute()
+                    except Exception:
+                        pass
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="Invalid 6-digit authenticator code or backup code",
+                    )
+            else:
+                return await _build_mfa_challenge_response(
+                    user_id=user_id,
+                    p=p,
+                    auth_method="password",
+                    supabase_access_token=auth_response.session.access_token if auth_response.session else None,
+                    supabase_refresh_token=auth_response.session.refresh_token if auth_response.session else None,
+                )
 
-        # Enforce session limit
-        session_limit = int(sec_settings.get("session_limit") or 5)
-        active_sess_res = await sb.table("user_active_sessions").select("*").eq("user_id", user_id).order("created_at").aexecute()
-        active_sessions = active_sess_res.data or []
-        
-        if len(active_sessions) >= session_limit:
-            prune_count = len(active_sessions) - session_limit + 1
-            oldest_sessions = active_sessions[:prune_count]
-            for old_sess in oldest_sessions:
-                await sb.table("user_active_sessions").delete().eq("id", old_sess["id"]).aexecute()
-                
-        # Register new session
-        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-        
-        # Parse client details from Request
-        user_agent = raw_req.headers.get("user-agent", "")
-        ip_address = raw_req.headers.get("x-forwarded-for") or (raw_req.client.host if raw_req.client else "127.0.0.1")
-        if "," in ip_address:
-            ip_address = ip_address.split(",")[0].strip()
-            
-        device_name = "Unknown Device"
-        browser_name = "Unknown Browser"
-        ua_lower = user_agent.lower()
-        if "windows" in ua_lower:
-            device_name = "Windows"
-        elif "macintosh" in ua_lower or "mac os x" in ua_lower:
-            device_name = "MacOS"
-        elif "iphone" in ua_lower or "ipad" in ua_lower:
-            device_name = "iOS"
-        elif "android" in ua_lower:
-            device_name = "Android"
-        elif "linux" in ua_lower:
-            device_name = "Linux"
-            
-        if "edg" in ua_lower:
-            browser_name = "Edge"
-        elif "opr" in ua_lower or "opera" in ua_lower:
-            browser_name = "Opera"
-        elif "chrome" in ua_lower:
-            browser_name = "Chrome"
-        elif "safari" in ua_lower:
-            browser_name = "Safari"
-        elif "firefox" in ua_lower:
-            browser_name = "Firefox"
-            
-        if ip_address in ("127.0.0.1", "localhost", "::1") or ip_address.startswith("172.") or ip_address.startswith("192.168.") or ip_address.startswith("10."):
-            location = "Local Network"
-        else:
-            location = "Noida, India"
-
-        await sb.table("user_active_sessions").insert({
-            "user_id": user_id,
-            "token": token,
-            "device_name": device_name,
-            "browser_name": browser_name,
-            "ip_address": ip_address,
-            "location": location,
-            "expires_at": expires_at.isoformat()
-        }).aexecute()
-
-        school_name = "Shami Innovation Academy"
-        if p.get("school_id"):
-            try:
-                sc_res = await sb.table("schools").select("name").eq("id", p["school_id"]).maybe_single().aexecute()
-                if sc_res.data and sc_res.data.get("name"):
-                    school_name = sc_res.data["name"]
-            except Exception:
-                pass
-
-        return LoginResponse(
-            success=True,
-            school_id=p["school_id"],
-            school_name=school_name,
-            data={
-                "token": token,
-                "refresh_token": auth_response.session.refresh_token,
-                "supabase_access_token": auth_response.session.access_token,
-                "school_name": school_name,
-                "user": {
-                    "id": user_id,
-                    "email": p.get("email"),
-                    "full_name": p["full_name"],
-                    "role": p["role"],
-                    "class": p.get("class"),
-                    "school_id": p["school_id"],
-                    "school_name": school_name,
-                    "avatar_url": p.get("avatar_url"),
-                },
-            }
+        return await _issue_tenant_login_session(
+            sb=sb,
+            raw_req=raw_req,
+            p=p,
+            sec_settings=sec_settings,
+            supabase_access_token=auth_response.session.access_token if auth_response.session else None,
+            supabase_refresh_token=auth_response.session.refresh_token if auth_response.session else None,
         )
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(status_code=401, detail=f"Login failed: {str(e)}")
+
+
+@router.post("/verify-mfa", response_model=LoginResponse, summary="Verify TOTP or backup code to complete login")
+async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
+    """Verify tenant 2FA challenge using Authenticator TOTP or single-use recovery backup code."""
+    submitted_code = (request.code or request.totp_code or "").strip()
+    if not submitted_code:
+        raise HTTPException(status_code=400, detail="Enter a 6-digit authenticator code or backup code")
+
+    try:
+        payload = jwt.decode(request.mfa_token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except Exception:
+        raise HTTPException(status_code=401, detail="MFA session expired or invalid. Please sign in again.")
+
+    if payload.get("token_domain") != "tenant_mfa" or not payload.get("mfa_pending"):
+        raise HTTPException(status_code=401, detail="Invalid MFA challenge token")
+
+    jti = str(payload.get("jti") or "")
+    user_id = str(payload.get("sub") or "")
+    if not jti or not user_id:
+        raise HTTPException(status_code=401, detail="Malformed MFA challenge token")
+
+    challenge = await _get_pending_mfa_challenge(jti, consume=False)
+    if not challenge:
+        raise HTTPException(status_code=401, detail="MFA challenge expired or already used. Please sign in again.")
+
+    sb = get_supabase()
+    prof_res = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
+    p = prof_res.data
+    if not p:
+        raise HTTPException(status_code=404, detail="User profile not found")
+
+    mfa_kind = await _verify_tenant_mfa_code(sb, user_id, p, submitted_code)
+    if not mfa_kind:
+        try:
+            await sb.table("audit_logs").insert({
+                "user_id": user_id,
+                "user_email": p.get("email"),
+                "user_name": p.get("full_name") or p.get("email"),
+                "user_role": p.get("role", "user"),
+                "event_type": "Security",
+                "module": "Authentication",
+                "action": "Failed Two-Factor Verification",
+                "status": "Failed",
+                "ip_address": raw_req.client.host if raw_req.client else "127.0.0.1",
+            }).aexecute()
+        except Exception:
+            pass
+        raise HTTPException(status_code=401, detail="Invalid 6-digit authenticator code or backup code")
+
+    # Single-use consumption after successful verification
+    await _get_pending_mfa_challenge(jti, consume=True)
+
+    try:
+        await sb.table("audit_logs").insert({
+            "user_id": user_id,
+            "user_email": p.get("email"),
+            "user_name": p.get("full_name") or p.get("email"),
+            "user_role": p.get("role", "user"),
+            "event_type": "Security",
+            "module": "Authentication",
+            "action": f"Completed Two-Factor Login ({'Backup Recovery Code' if mfa_kind == 'backup' else 'Authenticator TOTP'})",
+            "status": "Success",
+            "ip_address": raw_req.client.host if raw_req.client else "127.0.0.1",
+        }).aexecute()
+    except Exception:
+        pass
+
+    sec_settings = get_security_settings(p.get("school_id"))
+    return await _issue_tenant_login_session(
+        sb=sb,
+        raw_req=raw_req,
+        p=p,
+        sec_settings=sec_settings,
+        supabase_access_token=challenge.get("supabase_access_token"),
+        supabase_refresh_token=challenge.get("supabase_refresh_token"),
+    )
 
 
 @router.post("/register",
@@ -943,11 +1204,15 @@ async def send_otp(request: EnhancedSendOtpRequest):
         }).aexecute()
         
         # Send email with OTP
-        email_sent = email_service.send_otp_email(user_email, otp, full_name)
+        import asyncio
+        email_sent = await asyncio.to_thread(email_service.send_otp_email, user_email, otp, full_name)
         
         if not email_sent:
-            # Log the failure but don't fail the request
-            logging.warning(f"Failed to send OTP email to {user_email}, but OTP was generated")
+            logging.error(f"Failed to send OTP email to {user_email}")
+            raise HTTPException(
+                status_code=502,
+                detail="Failed to deliver OTP email via SMTP provider. Check SMTP settings or try again.",
+            )
         
         expires_in = int(settings.OTP_EXPIRATION_MINUTES * 60)
         
@@ -1399,7 +1664,7 @@ async def send_login_otp(request: SendLoginOtpRequest):
         raise HTTPException(status_code=500, detail=f"Failed to send login OTP: {str(e)}")
 
 @router.post("/verify-login-otp")
-async def verify_login_otp(request: VerifyLoginOtpRequest):
+async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
     try:
         sb = get_supabase()
         user = await find_user_by_identifier(sb, request.identifier)
@@ -1509,46 +1774,19 @@ async def verify_login_otp(request: VerifyLoginOtpRequest):
             )
 
         
-        token = jwt.encode(
-            {
-                "sub": user_id,
-                "school_id": user["school_id"],
-                "role": user["role"],
-                "class": user.get("class"),
-                "email": user.get("email"),
-                "exp": datetime.now(timezone.utc) + timedelta(days=7),
-            },
-            JWT_SECRET,
-            algorithm=JWT_ALGORITHM,
-        )
-        
-        school_name = "Shami Innovation Academy"
-        if user.get("school_id"):
-            try:
-                sc_res = await sb.table("schools").select("name").eq("id", user["school_id"]).maybe_single().aexecute()
-                if sc_res.data and sc_res.data.get("name"):
-                    school_name = sc_res.data["name"]
-            except Exception:
-                pass
+        if bool(user.get("two_factor_enabled")) and bool(user.get("two_factor_secret")):
+            return await _build_mfa_challenge_response(
+                user_id=user_id,
+                p=user,
+                auth_method="email_otp",
+            )
 
-        return LoginResponse(
-            success=True,
-            school_id=user["school_id"],
-            school_name=school_name,
-            data={
-                "token": token,
-                "school_name": school_name,
-                "user": {
-                    "id": user_id,
-                    "email": user.get("email"),
-                    "full_name": user["full_name"],
-                    "role": user["role"],
-                    "class": user.get("class"),
-                    "school_id": user["school_id"],
-                    "school_name": school_name,
-                    "avatar_url": user.get("avatar_url"),
-                },
-            }
+        sec_settings = get_security_settings(user.get("school_id"))
+        return await _issue_tenant_login_session(
+            sb=sb,
+            raw_req=raw_req,
+            p=user,
+            sec_settings=sec_settings,
         )
     except HTTPException:
         raise
@@ -1720,6 +1958,9 @@ async def list_users(
     department: Optional[str] = None,
     limit: Optional[int] = Query(None, ge=1, le=5000),
     offset: int = Query(0, ge=0),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     user=Depends(get_current_user)
 ):
     try:
@@ -1735,13 +1976,14 @@ async def list_users(
         eff_search = (q or search or "").strip() or None
         eff_status = status if (status and status.lower() != "all") else None
         eff_dept = department if (department and department.lower() != "all") else None
+        eff_sort_dir = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
 
         try:
             from app.services.db_pool import call_sp
             sp_res = await call_sp(
                 "fn_perf_get_users_list",
-                "%s, %s::UUID, %s, %s, %s, %s::INT, %s::INT",
-                (eff_role, effective_school_id, eff_search, eff_status, eff_dept, limit, offset),
+                "%s, %s::UUID, %s, %s, %s, %s::INT, %s::INT, %s::TEXT, %s::TEXT",
+                (eff_role, effective_school_id, eff_search, eff_status, eff_dept, limit, offset, sort_by or "created_at", eff_sort_dir),
             )
             if isinstance(sp_res, dict) and isinstance(sp_res.get("users"), list):
                 seen_user_ids = set()
@@ -1781,7 +2023,14 @@ async def list_users(
         if eff_search:
             query = query.or_(f"full_name.ilike.%{eff_search}%,email.ilike.%{eff_search}%,user_id.ilike.%{eff_search}%")
             
-        res = await query.order("created_at", ascending=False).aexecute()
+        fallback_sort_map = {
+            "user": "full_name", "full_name": "full_name", "name": "full_name",
+            "email": "email", "role": "role", "department": "department",
+            "status": "status", "last_login": "last_login_at", "last_login_at": "last_login_at",
+            "created_at": "created_at", "user_id": "user_id",
+        }
+        fb_col = fallback_sort_map.get((sort_by or "created_at").lower(), "created_at")
+        res = await query.order(fb_col, ascending=(eff_sort_dir == "ASC")).aexecute()
         users = res.data or []
         
         # Batch resolve reporting manager info
@@ -2040,7 +2289,7 @@ async def update_user(
                 
         # Save profile update in database
         if update_data:
-            update_data["updated_at"] = datetime.utcnow().isoformat()
+            update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
             await sb.table("profiles").update(update_data).eq("id", real_profile_id).aexecute()
             
         return {"success": True, "message": "User updated successfully"}
@@ -2145,15 +2394,17 @@ async def list_eligible_managers(
                 subordinate_ids.update(next_gen)
                 curr_parents = next_gen
 
-        # 7. Count direct reports
+        # 7. Count direct reports in safe chunks so the PostgREST URL stays bounded
         direct_counts = {}
         if raw_profiles:
-            mgr_ids = [m["id"] for m in raw_profiles]
-            count_res = await sb.table("profiles").select("manager_id").in_("manager_id", mgr_ids).aexecute()
-            for r in (count_res.data or []):
-                m_id = r.get("manager_id")
-                if m_id:
-                    direct_counts[m_id] = direct_counts.get(m_id, 0) + 1
+            mgr_ids = [m["id"] for m in raw_profiles if m.get("id")]
+            for i in range(0, len(mgr_ids), 40):
+                chunk = mgr_ids[i:i + 40]
+                count_res = await sb.table("profiles").select("manager_id").in_("manager_id", chunk).aexecute()
+                for r in (count_res.data or []):
+                    m_id = r.get("manager_id")
+                    if m_id:
+                        direct_counts[m_id] = direct_counts.get(m_id, 0) + 1
 
         managers_list = []
         eligible_roles_present = set()
@@ -2280,7 +2531,7 @@ async def assign_manager(
         # Update manager_id for all target users
         await sb.table("profiles").update({
             "manager_id": update_val,
-            "updated_at": datetime.utcnow().isoformat()
+            "updated_at": datetime.now(timezone.utc).isoformat()
         }).in_("id", valid_ids).aexecute()
 
         msg = f"Assigned {manager_data['full_name']} as reporting manager for {len(valid_ids)} user(s)" if manager_data else f"Cleared reporting manager for {len(valid_ids)} user(s)"

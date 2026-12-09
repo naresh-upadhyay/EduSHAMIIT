@@ -7,6 +7,7 @@ import 'dialogs/edit_member_dialog.dart';
 import 'dialogs/renew_membership_dialog.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class MemberDetailsDrawer extends ConsumerStatefulWidget {
   const MemberDetailsDrawer({super.key});
@@ -139,11 +140,10 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
   }
 
   Widget _buildProfileIdentityCard(LibraryMemberModel member, bool isDark) {
-    final dateFormat = DateFormat('dd MMM yyyy');
     final memberSince = member.createdAt != null
-        ? dateFormat.format(member.createdAt!)
+        ? DateFormatter.formatDate(member.createdAt!)
         : (member.membershipStartDate != null
-            ? dateFormat.format(member.membershipStartDate!)
+            ? DateFormatter.formatDate(member.membershipStartDate!)
             : '-');
 
     return Row(
@@ -299,7 +299,29 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
             ),
             if (count > 0)
               TextButton(
-                onPressed: () {},
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text('Issued Books ($count)'),
+                      content: SizedBox(
+                        width: 480,
+                        height: 360,
+                        child: ListView(
+                          children: books
+                              .map((b) => _buildBookItemRow(b, isDark))
+                              .toList(),
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
                   minimumSize: const Size(50, 24),
@@ -399,12 +421,10 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
   }
 
   Widget _buildBookItemRow(MemberBorrowItemModel book, bool isDark) {
-    final dateFormat = DateFormat('dd MMM yyyy');
-    final issueStr = book.issueDate != null
-        ? dateFormat.format(book.issueDate!)
-        : '16 May 2026';
+    final issueStr =
+        book.issueDate != null ? DateFormatter.formatDate(book.issueDate!) : '—';
     final dueStr =
-        book.dueDate != null ? dateFormat.format(book.dueDate!) : '30 May 2026';
+        book.dueDate != null ? DateFormatter.formatDate(book.dueDate!) : '—';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
@@ -647,7 +667,46 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
         ),
         const SizedBox(height: 8),
         InkWell(
-          onTap: () {},
+          onTap: () {
+            final overdueBooks =
+                state.selectedMemberBooks.where((b) => b.isOverdue).toList();
+            showDialog(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text('${member.memberName} — Fine Summary'),
+                content: SizedBox(
+                  width: 440,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total Outstanding Fine: ${currencyFormatter.format(member.outstandingFine)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('Overdue Books: $overdueCount'),
+                      if (overdueBooks.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        ...overdueBooks.map(
+                          (b) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('• ${b.title}'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            );
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
@@ -666,9 +725,8 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer>
 
   Widget _buildMembershipDetailsSection(
       BuildContext context, LibraryMemberModel member, bool isDark) {
-    final dateFormat = DateFormat('dd MMM yyyy');
     final validTill = member.membershipExpiryDate != null
-        ? dateFormat.format(member.membershipExpiryDate!)
+        ? DateFormatter.formatDate(member.membershipExpiryDate!)
         : '31 Mar 2027';
 
     return Column(

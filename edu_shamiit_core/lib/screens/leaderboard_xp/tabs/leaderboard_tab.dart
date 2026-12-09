@@ -34,7 +34,6 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
     final items = (data['items'] as List?) ?? [];
     final total = (data['total_records'] as num?)?.toInt() ?? 0;
     final rType = (data['recipient_type']?.toString() ?? state.recipientSubTab).toUpperCase();
-    final isInstitution = rType == 'INSTITUTION';
     final isStaffContext = rType == 'TEACHER' || rType == 'NON_TEACHING_STAFF' || rType == 'STAFF_ALL';
     if (state.searchQuery.isEmpty && _searchCtrl.text.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -70,18 +69,16 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
             cardHeight: 80,
             children: [
               XpRankSpotlightCard(
-                badge: isInstitution ? '#1 Institution' : (isStaffContext ? '#1 Staff Rank' : '#1 Student'),
+                badge: isStaffContext ? '#1 Staff Rank' : '#1 Student',
                 name: topRec?['full_name']?.toString() ?? topRec?['name']?.toString() ?? 'Top Leader',
-                meta: isInstitution
-                    ? 'Norm: ${topRec?['normalized_score'] ?? 0}'
-                    : (topRec?['class']?.toString() ?? topRec?['department']?.toString() ?? 'Leader'),
+                meta: topRec?['class']?.toString() ?? topRec?['department']?.toString() ?? 'Leader',
                 xpText: '${formatXpNumber(topRec?['total_xp'] as num?)} XP',
-                onTap: (!isInstitution && topRec != null)
+                onTap: topRec != null
                     ? () => _openInspector(context, topRec['id'].toString())
                     : null,
               ),
               XpKpiCard(
-                label: isInstitution ? 'Institutions Ranked' : 'Active Participants',
+                label: 'Active Participants',
                 value: '$total',
                 icon: Icons.groups_rounded,
                 accentColor: XpPalette.purple,
@@ -148,25 +145,6 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                       ),
                     ),
 
-                  if (isInstitution)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(gradient: XpPalette.heroGradient, borderRadius: BorderRadius.circular(14)),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.domain_verification_rounded, color: Colors.white),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Institution Fair-Play Normalization Active: Schools are ranked by per-capita XP + achievement & OKR weighting rather than raw headcount.',
-                              style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
                   // Filter & Sort Toolbar Card (Theme-Proof!)
                   XpSectionCard(
                     padding: const EdgeInsets.all(14),
@@ -185,22 +163,15 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                               label: 'Sort By',
                               icon: Icons.sort_rounded,
                               value: state.sortBy,
-                              items: isInstitution
-                                  ? const [
-                                      DropdownMenuItem(value: 'rank', child: Text('Rank')),
-                                      DropdownMenuItem(value: 'name', child: Text('Institution Name')),
-                                      DropdownMenuItem(value: 'normalized_score', child: Text('Normalized Score')),
-                                      DropdownMenuItem(value: 'total_xp', child: Text('Total XP Pool')),
-                                      DropdownMenuItem(value: 'participation', child: Text('Participation %')),
-                                    ]
-                                  : const [
-                                      DropdownMenuItem(value: 'rank', child: Text('Rank')),
-                                      DropdownMenuItem(value: 'name', child: Text('Participant Name')),
-                                      DropdownMenuItem(value: 'class', child: Text('Class / Dept')),
-                                      DropdownMenuItem(value: 'level', child: Text('Level Tier')),
-                                      DropdownMenuItem(value: 'badges', child: Text('Badges / Comp')),
-                                      DropdownMenuItem(value: 'total_xp', child: Text('Total XP')),
-                                    ],
+                              items: const [
+                                DropdownMenuItem(value: 'rank', child: Text('Rank')),
+                                DropdownMenuItem(value: 'name', child: Text('Participant Name')),
+                                DropdownMenuItem(value: 'class', child: Text('Class / Dept')),
+                                DropdownMenuItem(value: 'level', child: Text('Level Tier')),
+                                DropdownMenuItem(value: 'badges', child: Text('Badges / Comp')),
+                                DropdownMenuItem(value: 'work_xp', child: Text('Work Item XP')),
+                                DropdownMenuItem(value: 'total_xp', child: Text('Total XP')),
+                              ],
                               onChanged: (v) {
                                 if (v != null) {
                                   notifier.updateFilters(
@@ -223,7 +194,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: c.blueBorder)),
                               ),
                             ),
-                            if (widget.canManage && !isInstitution)
+                            if (widget.canManage)
                               OutlinedButton.icon(
                                 onPressed: () async {
                                   await LeaderboardXpApiService.instance.captureSnapshot(periodCode: state.period);
@@ -243,7 +214,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                           runSpacing: 8,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (!isInstitution && rType == 'STUDENT' && state.options.classes.isNotEmpty)
+                            if (rType == 'STUDENT' && state.options.classes.isNotEmpty)
                               XpFilterDropdown<String>(
                                 label: 'Class',
                                 icon: Icons.class_outlined,
@@ -254,7 +225,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                 ],
                                 onChanged: (v) => notifier.updateFilters(className: v, clearClass: v == null),
                               ),
-                            if (!isInstitution && rType != 'STUDENT' && depts.isNotEmpty)
+                            if (rType != 'STUDENT' && depts.isNotEmpty)
                               XpFilterDropdown<String>(
                                 label: 'Department',
                                 icon: Icons.apartment_rounded,
@@ -265,7 +236,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                 ],
                                 onChanged: (v) => notifier.updateFilters(department: v, clearDepartment: v == null),
                               ),
-                            if (!isInstitution && cats.isNotEmpty)
+                            if (cats.isNotEmpty)
                               XpFilterDropdown<String>(
                                 label: 'Category',
                                 icon: Icons.category_outlined,
@@ -276,7 +247,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                 ],
                                 onChanged: (v) => notifier.updateFilters(categoryCode: v, clearCategory: v == null),
                               ),
-                            if (!isInstitution && levelNames.isNotEmpty)
+                            if (levelNames.isNotEmpty)
                               XpFilterDropdown<String>(
                                 label: 'Level',
                                 icon: Icons.workspace_premium_outlined,
@@ -316,9 +287,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
 
                   // Ranked Leaderboard Standings (Mobile Cards on <680px, Full-Width DataTable on Tablet/Desktop)
                   XpSectionCard(
-                    title: isInstitution
-                        ? 'Institutional Rankings ($total)'
-                        : '${state.options.labelFor('RECIPIENT_TYPE', rType)} Standings ($total)',
+                    title: '${state.options.labelFor('RECIPIENT_TYPE', rType)} Standings ($total)',
                     titleIcon: Icons.emoji_events_rounded,
                     trailing: Text('Page ${state.page}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textSecondary)),
                     child: items.isEmpty
@@ -333,35 +302,6 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                   children: items.map((r) {
                                     final row = r as Map;
                                     final rank = (row['rank'] as num?)?.toInt() ?? 0;
-                                    if (isInstitution) {
-                                      return Container(
-                                        margin: const EdgeInsets.only(bottom: 8),
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(color: c.paleSurface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.blueBorder)),
-                                        child: Row(
-                                          children: [
-                                            _rankBadge(c, rank),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(row['name']?.toString() ?? '', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
-                                                  Text('${row['student_count'] ?? 0} students • Norm ${row['normalized_score'] ?? 0} pts', style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                                                  const SizedBox(height: 4),
-                                                  XpLevelPill(
-                                                    levelName: row['level_name']?.toString() ?? 'Emerging Campus',
-                                                    badgeIcon: row['level_icon']?.toString(),
-                                                    badgeColor: row['level_color']?.toString(),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Text('${formatXpNumber(row['total_xp'] as num?)} XP', style: const TextStyle(fontWeight: FontWeight.w900, color: XpPalette.primary)),
-                                          ],
-                                        ),
-                                      );
-                                    }
                                     return InkWell(
                                       onTap: () => _openInspector(context, row['id'].toString()),
                                       child: Container(
@@ -406,9 +346,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                 scrollDirection: Axis.horizontal,
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(minWidth: tblCons.maxWidth),
-                                  child: isInstitution
-                                      ? _buildInstitutionTable(c, state, notifier, items)
-                                      : _buildIndividualTable(context, c, state, notifier, items),
+                                  child: _buildIndividualTable(context, c, state, notifier, items),
                                 ),
                               );
                             },
@@ -460,7 +398,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                                 child: Text('#${row['rank']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: XpPalette.emerald)),
                               ),
                               title: Text(row['full_name']?.toString() ?? row['name']?.toString() ?? '', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                              subtitle: Text(row['class']?.toString() ?? row['department']?.toString() ?? row['institution_type']?.toString() ?? '', style: TextStyle(fontSize: 10, color: c.textSecondary)),
+                              subtitle: Text(row['class']?.toString() ?? row['department']?.toString() ?? '', style: TextStyle(fontSize: 10, color: c.textSecondary)),
                               trailing: Text('+${formatXpNumber(row['xp_7d'] as num? ?? row['gain_30d'] as num?)} XP', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: XpPalette.emerald)),
                             );
                           }).toList(),
@@ -478,7 +416,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
                 children: [
                   XpFeaturedHeroCard(
                     badge: 'LIVE COMPETITIONS',
-                    title: activeComps.isNotEmpty ? (activeComps.first['title']?.toString() ?? 'Institutional Challenge') : 'Live XP Challenges',
+                    title: activeComps.isNotEmpty ? (activeComps.first['title']?.toString() ?? 'Live XP Challenge') : 'Live XP Challenges',
                     subtitle: activeComps.isNotEmpty ? '${activeComps.first['participants_count'] ?? 0} participants competing right now' : 'Join active events to boost your ranking!',
                     meta: activeComps.isNotEmpty ? 'Up to +${activeComps.first['max_xp'] ?? 0} XP' : 'Competitions Open',
                     ctaLabel: 'View All Competitions →',
@@ -562,61 +500,6 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
     );
   }
 
-  Widget _buildInstitutionTable(
-    XpThemeColors c,
-    LeaderboardXpState state,
-    LeaderboardXpNotifier notifier,
-    List<dynamic> items,
-  ) {
-    final hdrStyle = TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: c.textSecondary);
-    final cellStyle = TextStyle(fontSize: 12.5, color: c.textPrimary);
-    return DataTable(
-      columnSpacing: 16,
-      horizontalMargin: 14,
-      headingRowColor: WidgetStateProperty.all(c.paleSurface),
-      headingTextStyle: hdrStyle,
-      dataTextStyle: cellStyle,
-      columns: [
-        DataColumn(label: XpSortableHeader(label: 'Rank', sortKey: 'rank', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('rank', defaultOrder: 'ASC'))),
-        DataColumn(label: XpSortableHeader(label: 'Institution', sortKey: 'name', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('name', defaultOrder: 'ASC'))),
-        DataColumn(label: XpSortableHeader(label: 'Type', sortKey: 'type', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('type', defaultOrder: 'ASC'))),
-        DataColumn(label: XpSortableHeader(label: 'Tier', sortKey: 'level', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('level', defaultOrder: 'DESC'))),
-        DataColumn(label: XpSortableHeader(label: 'Students / Staff', sortKey: 'students', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('students', defaultOrder: 'DESC'))),
-        DataColumn(label: XpSortableHeader(label: 'Participation', sortKey: 'participation', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('participation', defaultOrder: 'DESC'))),
-        DataColumn(label: XpSortableHeader(label: 'Normalized Score', sortKey: 'normalized_score', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('normalized_score', defaultOrder: 'DESC'))),
-        DataColumn(label: XpSortableHeader(label: 'Total XP Pool', sortKey: 'total_xp', activeSortBy: state.sortBy, sortOrder: state.sortOrder, onTap: () => notifier.toggleSort('total_xp', defaultOrder: 'DESC'))),
-      ],
-      rows: items.map((r) {
-        final rank = (r['rank'] as num?)?.toInt() ?? 0;
-        return DataRow(cells: [
-          DataCell(_rankBadge(c, rank)),
-          DataCell(Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(r['name']?.toString() ?? '', style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-              Text(r['region']?.toString() ?? '', style: TextStyle(fontSize: 10, color: c.textMuted)),
-            ],
-          )),
-          DataCell(Text(r['institution_type']?.toString() ?? '')),
-          DataCell(XpLevelPill(
-            levelName: r['level_name']?.toString() ?? 'Emerging Campus',
-            badgeIcon: r['level_icon']?.toString(),
-            badgeColor: r['level_color']?.toString(),
-          )),
-          DataCell(Text('${r['student_count'] ?? 0} / ${r['staff_count'] ?? 0}')),
-          DataCell(Text('${r['participation_rate'] ?? 0}%', style: const TextStyle(fontWeight: FontWeight.w700, color: XpPalette.emerald))),
-          DataCell(Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: c.paleSurface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.blueBorder)),
-            child: Text('${r['normalized_score'] ?? 0} pts', style: TextStyle(fontWeight: FontWeight.w900, color: c.isDark ? const Color(0xFF93C5FD) : XpPalette.indigo)),
-          )),
-          DataCell(Text('${formatXpNumber(r['total_xp'] as num?)} XP', style: const TextStyle(fontWeight: FontWeight.w800, color: XpPalette.primary))),
-        ]);
-      }).toList(),
-    );
-  }
-
   Widget _buildIndividualTable(
     BuildContext context,
     XpThemeColors c,
@@ -689,7 +572,16 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
             badgeIcon: r['level_icon']?.toString(),
             badgeColor: r['level_color']?.toString(),
           )),
-          DataCell(Text('A:${r['cat1_xp'] ?? 0} | C:${r['cat2_xp'] ?? 0} | G:${r['cat3_xp'] ?? 0}', style: TextStyle(fontSize: 11, color: c.textSecondary))),
+          DataCell(
+            Tooltip(
+              message:
+                  'Academic/Ops: ${r['cat1_xp'] ?? 0} XP\nWork Items: ${r['work_xp'] ?? 0} XP (${r['work_completed_count'] ?? 0} done)\nAssignments/Dev: ${r['cat2_xp'] ?? 0} XP\nAttendance/Innovation: ${r['cat3_xp'] ?? 0} XP\nComp/Goals/Collab: ${r['cat4_xp'] ?? 0} XP',
+              child: Text(
+                'Acad:${r['cat1_xp'] ?? 0} | Work:${r['work_xp'] ?? 0} | Comp:${(r['cat4_xp'] as num? ?? 0) + (r['cat2_xp'] as num? ?? 0)}',
+                style: TextStyle(fontSize: 11, color: c.textSecondary),
+              ),
+            ),
+          ),
           DataCell(Text('🏅 ${r['achievements_count'] ?? 0} • 🏆 ${r['competitions_count'] ?? 0}', style: TextStyle(fontSize: 12, color: c.textPrimary))),
           DataCell(Text('${formatXpNumber(r['total_xp'] as num?)} XP', style: const TextStyle(fontFamily: AppFonts.heading, fontWeight: FontWeight.w900, color: XpPalette.primary))),
           DataCell(Row(

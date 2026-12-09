@@ -116,7 +116,28 @@ class FacilitiesNotifier extends StateNotifier<FacilitiesState> {
       final statuses = ['All Statuses', ...statLookups];
 
       // 2. Fetch facilities from DB
-      final facRes = await _apiService.getFacilities(page: 1, pageSize: 100);
+      const sortCols = [
+        'name',
+        'category',
+        'building',
+        'capacity',
+        'manager_name',
+        'status',
+      ];
+      final sortCol = (state.sortColIndex != null &&
+              state.sortColIndex! >= 0 &&
+              state.sortColIndex! < sortCols.length)
+          ? sortCols[state.sortColIndex!]
+          : 'created_at';
+      final facRes = await _apiService.getFacilities(
+        page: 1,
+        pageSize: 100,
+        search: state.searchQuery,
+        category: state.selectedCategory,
+        status: state.selectedStatus,
+        sortBy: sortCol,
+        sortOrder: state.sortAsc ? 'asc' : 'desc',
+      );
       final facList = (facRes['data'] as List<dynamic>?) ?? [];
 
       List<Map<String, dynamic>> facs = [];
@@ -219,14 +240,17 @@ class FacilitiesNotifier extends StateNotifier<FacilitiesState> {
 
   void setSearchQuery(String q) {
     state = state.copyWith(searchQuery: q, currentPage: 1);
+    loadData();
   }
 
   void setCategory(String cat) {
     state = state.copyWith(selectedCategory: cat, currentPage: 1);
+    loadData();
   }
 
   void setStatus(String status) {
     state = state.copyWith(selectedStatus: status, currentPage: 1);
+    loadData();
   }
 
   void setViewMode(int mode) {
@@ -242,7 +266,8 @@ class FacilitiesNotifier extends StateNotifier<FacilitiesState> {
   }
 
   void setSorting(int? colIndex, bool asc) {
-    state = state.copyWith(sortColIndex: colIndex, sortAsc: asc);
+    state = state.copyWith(sortColIndex: colIndex, sortAsc: asc, currentPage: 1);
+    loadData();
   }
 
   Future<bool> saveFacility(Map<String, dynamic> payload, {String? facilityId}) async {

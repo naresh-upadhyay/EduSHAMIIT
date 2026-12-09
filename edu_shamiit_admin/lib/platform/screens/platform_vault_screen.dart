@@ -24,6 +24,31 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
   String _typeFilter = 'all';
   String _envFilter = 'all';
   String _statusFilter = 'all';
+  String _sortBy = 'secret_name';
+  String _sortDir = 'ASC';
+
+  int? get _sortColIdx => switch (_sortBy) {
+        'secret_name' => 0,
+        'secret_path' => 1,
+        'secret_type' => 2,
+        'environment' => 3,
+        'version' => 5,
+        'status' => 6,
+        _ => null,
+      };
+
+  void _onSort(String sortKey, bool asc) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = asc ? 'ASC' : 'DESC';
+      }
+      _page = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -44,6 +69,8 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
         if (_statusFilter != 'all') 'status=$_statusFilter',
         'page=$_page',
         'page_size=$_pageSize',
+        'sort_by=$_sortBy',
+        'sort_dir=$_sortDir',
       ].join('&');
       final res = await ApiService().get('/platform/vault/secrets?$q', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
@@ -384,15 +411,17 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: DataTable(
-                                  columns: const [
-                                    DataColumn(label: Text('Secret Name')),
-                                    DataColumn(label: Text('Path')),
-                                    DataColumn(label: Text('Type')),
-                                    DataColumn(label: Text('Environment')),
-                                    DataColumn(label: Text('Masked Value')),
-                                    DataColumn(label: Text('Ver')),
-                                    DataColumn(label: Text('Status')),
-                                    DataColumn(label: Text('Actions')),
+                                  sortColumnIndex: _sortColIdx,
+                                  sortAscending: _sortDir == 'ASC',
+                                  columns: [
+                                    DataColumn(label: const Text('Secret Name'), onSort: (_, asc) => _onSort('secret_name', asc)),
+                                    DataColumn(label: const Text('Path'), onSort: (_, asc) => _onSort('secret_path', asc)),
+                                    DataColumn(label: const Text('Type'), onSort: (_, asc) => _onSort('secret_type', asc)),
+                                    DataColumn(label: const Text('Environment'), onSort: (_, asc) => _onSort('environment', asc)),
+                                    const DataColumn(label: Text('Masked Value')),
+                                    DataColumn(label: const Text('Ver'), numeric: true, onSort: (_, asc) => _onSort('version', asc)),
+                                    DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('status', asc)),
+                                    const DataColumn(label: Text('Actions')),
                                   ],
                                   rows: _items.map((s) => DataRow(cells: [
                                     DataCell(Text('${s['secret_name']}', style: TextStyle(fontWeight: FontWeight.w700, color: cs.primary))),

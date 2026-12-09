@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Union
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from decimal import Decimal
 import json
 import uuid
@@ -2219,7 +2219,7 @@ async def get_executive_summary_report(
             "success": True,
             "data": {
                 "institution": "EduSHAMIIT ERP Enterprise Campus",
-                "generated_at": datetime.now().isoformat(),
+                "generated_at": datetime.now(timezone.utc).isoformat(),
                 "generated_by": current_user.get("full_name", "System Administrator"),
                 "date_range": {"from": date_from, "to": date_to},
                 "kpis": _serialize_val(kpis_row[0]["result"] if kpis_row else {}),

@@ -27,11 +27,20 @@ class WebSocketService {
     });
 
     try {
+      final tok = ApiService().authToken;
+      final devTok = ApiService().deviceToken;
+      final sid = ApiService().schoolId;
+      if ((tok.isEmpty && devTok.isEmpty) || sid.isEmpty) {
+        return;
+      }
       final base = ApiService()
           .baseUrl
           .replaceFirst('http://', 'ws://')
           .replaceFirst('https://', 'wss://');
-      final uri = Uri.parse('$base/sms-gateway/ws?school_id=${ApiService().schoolId}');
+      final qp = devTok.isNotEmpty
+          ? 'school_id=${Uri.encodeQueryComponent(sid)}&device_token=${Uri.encodeQueryComponent(devTok)}'
+          : 'school_id=${Uri.encodeQueryComponent(sid)}&token=${Uri.encodeQueryComponent(tok)}';
+      final uri = Uri.parse('$base/sms-gateway/ws?$qp');
       _channel = WebSocketChannel.connect(uri);
       isConnected = true;
       _reconnectAttempts = 0;

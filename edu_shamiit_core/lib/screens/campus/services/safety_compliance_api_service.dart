@@ -30,11 +30,16 @@ class SafetyComplianceApiService {
     String? search,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'inspection_date',
+    bool sortAsc = false,
   }) async {
     try {
       final query = <String, dynamic>{
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_dir': sortAsc ? 'ASC' : 'DESC',
+        'sort_order': sortAsc ? 'ASC' : 'DESC',
       };
       if (category != null && category.isNotEmpty && category != 'All') query['category'] = category;
       if (status != null && status.isNotEmpty && status != 'All') query['status'] = status;
@@ -76,11 +81,16 @@ class SafetyComplianceApiService {
     String? search,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'incident_time',
+    bool sortAsc = false,
   }) async {
     try {
       final query = <String, dynamic>{
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_dir': sortAsc ? 'ASC' : 'DESC',
+        'sort_order': sortAsc ? 'ASC' : 'DESC',
       };
       if (severity != null && severity.isNotEmpty && severity != 'All') query['severity'] = severity;
       if (status != null && status.isNotEmpty && status != 'All') query['status'] = status;
@@ -121,11 +131,16 @@ class SafetyComplianceApiService {
     String? search,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'expiry_date',
+    bool sortAsc = true,
   }) async {
     try {
       final query = <String, dynamic>{
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_dir': sortAsc ? 'ASC' : 'DESC',
+        'sort_order': sortAsc ? 'ASC' : 'DESC',
       };
       if (category != null && category.isNotEmpty && category != 'All') query['category'] = category;
       if (status != null && status.isNotEmpty && status != 'All') query['status'] = status;
@@ -164,11 +179,16 @@ class SafetyComplianceApiService {
     String? status,
     int page = 1,
     int pageSize = 10,
+    String sortBy = 'scheduled_date',
+    bool sortAsc = false,
   }) async {
     try {
       final query = <String, dynamic>{
         'page': page,
         'page_size': pageSize,
+        'sort_by': sortBy,
+        'sort_dir': sortAsc ? 'ASC' : 'DESC',
+        'sort_order': sortAsc ? 'ASC' : 'DESC',
       };
       if (status != null && status.isNotEmpty && status != 'All') query['status'] = status;
 

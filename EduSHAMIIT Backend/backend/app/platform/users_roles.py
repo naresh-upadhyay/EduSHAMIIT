@@ -66,9 +66,13 @@ async def list_platform_users(
     search: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     role_code: Optional[str] = Query(None),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.users.read")),
 ):
-    items = await call_sp("fn_platform_list_users", "%s, %s, %s", (search, status, role_code))
+    sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+    items = await call_sp("fn_platform_list_users", "%s, %s, %s, %s, %s", (search, status, role_code, sort_by or "created_at", sd))
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
@@ -199,9 +203,13 @@ async def update_platform_user(
 
 @router.get("/roles")
 async def list_platform_roles(
+    sort_by: str = Query("hierarchy_level"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("ASC"),
     _: dict = Depends(require_platform_permission("platform.roles.read")),
 ):
-    data = await call_sp("fn_platform_list_roles")
+    sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
+    data = await call_sp("fn_platform_list_roles", "%s, %s", (sort_by or "hierarchy_level", sd))
     return {"success": True, "data": data or {"roles": [], "catalog": []}}
 
 

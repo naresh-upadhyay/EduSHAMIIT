@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import '../../utils/tab_url_sync.dart';
 import 'providers/notice_provider.dart';
 import 'message_queue/message_queue_screen.dart';
@@ -50,16 +52,29 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
   };
 
   bool _isMessageQueueMode = false;
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
     super.initState();
     _isMessageQueueMode = widget.initialTab == 9;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      updateTabUrl('/admin/announcements', widget.initialTab);
       if (!_isMessageQueueMode && widget.initialTab >= 0 && widget.initialTab < _tabIds.length) {
         ref.read(noticeProvider.notifier).setTab(_tabIds[widget.initialTab]);
       }
       ref.read(noticeProvider.notifier).refreshAll();
+    });
+    _tabSyncSub = listenTabSyncForPath('/admin/announcements', (tab) {
+      if (!mounted) return;
+      if (tab == 9) {
+        if (!_isMessageQueueMode) setState(() => _isMessageQueueMode = true);
+      } else if (tab >= 0 && tab < _tabIds.length) {
+        if (_isMessageQueueMode) setState(() => _isMessageQueueMode = false);
+        if (ref.read(noticeProvider).activeTab != _tabIds[tab]) {
+          ref.read(noticeProvider.notifier).setTab(_tabIds[tab]);
+        }
+      }
     });
   }
 
@@ -103,6 +118,12 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
     }
   }
 
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
+  }
+
   void _openAdvancedFiltersDrawer(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -134,11 +155,21 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
               // Date Range Picker Button
               OutlinedButton.icon(
                 onPressed: () async {
-                  final range = await showDateRangePicker(
-                    context: context,
+                  final res = await PremiumDateRangeDialog.show(
+                    context,
                     firstDate: DateTime(2020),
                     lastDate: DateTime.now().add(const Duration(days: 365)),
+                    initialDateRange: (state.fromDate != null && state.toDate != null)
+                        ? DateTimeRange(start: state.fromDate!, end: state.toDate!)
+                        : null,
+                    title: 'Filter Notices by Date Range',
                   );
+                  if (res == null) return;
+                  if (res.isCleared) {
+                    notifier.setDateRange(null, null);
+                    return;
+                  }
+                  final range = res.toDateTimeRange();
                   if (range != null) {
                     notifier.setDateRange(range.start, range.end);
                   }

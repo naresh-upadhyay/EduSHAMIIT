@@ -1,5 +1,5 @@
 
-import 'package:intl/intl.dart';
+import '../../../utils/date_formatter.dart';
 
 /// KPI summary metrics for Hostel Leave & Outing module
 class LeaveOutingKpiData {
@@ -508,8 +508,7 @@ class LeaveOutingRequestItem {
       return fromDateFormatted!;
     }
     if (startAt != null) {
-      final ist = startAt!.toUtc().add(const Duration(hours: 5, minutes: 30));
-      return DateFormat('dd MMM yyyy').format(ist);
+      return DateFormatter.formatDate(startAt!);
     }
     return '—';
   }
@@ -519,8 +518,7 @@ class LeaveOutingRequestItem {
       return toDateFormatted!;
     }
     if (expectedReturnAt != null) {
-      final ist = expectedReturnAt!.toUtc().add(const Duration(hours: 5, minutes: 30));
-      return DateFormat('dd MMM yyyy').format(ist);
+      return DateFormatter.formatDate(expectedReturnAt!);
     }
     return '—';
   }
@@ -530,12 +528,10 @@ class LeaveOutingRequestItem {
       return requestedOnFormatted!;
     }
     if (createdAt != null) {
-      final ist = createdAt!.toUtc().add(const Duration(hours: 5, minutes: 30));
-      return DateFormat('dd MMM yyyy').format(ist);
+      return DateFormatter.formatDate(createdAt!);
     }
     if (startAt != null) {
-      final ist = startAt!.toUtc().add(const Duration(hours: 5, minutes: 30));
-      return DateFormat('dd MMM yyyy').format(ist);
+      return DateFormatter.formatDate(startAt!);
     }
     return '—';
   }

@@ -20,7 +20,32 @@ class _AttendanceCorrectionsTabState
   String _statusFilter = 'ALL';
   String _search = '';
   int _page = 1;
+  String _sortBy = 'created_at';
+  String _sortDir = 'DESC';
   final TextEditingController _searchCtrl = TextEditingController();
+
+  int? get _sortColIdx => switch (_sortBy) {
+        'request_code' => 0,
+        'student_name' => 1,
+        'attendance_date' => 2,
+        'change' => 3,
+        'reason' => 4,
+        'status' => 5,
+        _ => null,
+      };
+
+  void _onSort(String sortKey, bool asc) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = asc ? 'ASC' : 'DESC';
+      }
+      _page = 1;
+    });
+    _load();
+  }
 
   Map<String, dynamic> _summary = {
     'total': 0,
@@ -57,6 +82,8 @@ class _AttendanceCorrectionsTabState
         search: _search,
         page: _page,
         pageSize: 15,
+        sortBy: _sortBy,
+        sortOrder: _sortDir,
       );
       if (!mounted) return;
       setState(() {
@@ -294,7 +321,12 @@ class _AttendanceCorrectionsTabState
                 ),
                 const SizedBox(height: 16),
 
-                if (_loading)
+                if (_loading && _requests.isNotEmpty)
+                  const LinearProgressIndicator(
+                    minHeight: 2.5,
+                    backgroundColor: Colors.transparent,
+                  ),
+                if (_loading && _requests.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(36),
                     child: Center(child: CircularProgressIndicator()),
@@ -330,14 +362,16 @@ class _AttendanceCorrectionsTabState
                       headingRowColor: WidgetStateProperty.all(canvasBg),
                       dataRowMinHeight: 56,
                       dataRowMaxHeight: 72,
-                      columns: const [
-                        DataColumn(label: Text('CODE')),
-                        DataColumn(label: Text('STUDENT')),
-                        DataColumn(label: Text('DATE & SCOPE')),
-                        DataColumn(label: Text('CHANGE')),
-                        DataColumn(label: Text('REASON')),
-                        DataColumn(label: Text('STATUS')),
-                        DataColumn(label: Text('ACTIONS')),
+                      sortColumnIndex: _sortColIdx,
+                      sortAscending: _sortDir == 'ASC',
+                      columns: [
+                        DataColumn(label: const Text('CODE'), onSort: (_, asc) => _onSort('request_code', asc)),
+                        DataColumn(label: const Text('STUDENT'), onSort: (_, asc) => _onSort('student_name', asc)),
+                        DataColumn(label: const Text('DATE & SCOPE'), onSort: (_, asc) => _onSort('attendance_date', asc)),
+                        DataColumn(label: const Text('CHANGE'), onSort: (_, asc) => _onSort('change', asc)),
+                        DataColumn(label: const Text('REASON'), onSort: (_, asc) => _onSort('reason', asc)),
+                        DataColumn(label: const Text('STATUS'), onSort: (_, asc) => _onSort('status', asc)),
+                        const DataColumn(label: Text('ACTIONS')),
                       ],
                       rows: _requests.map((r) {
                         final st = r['status']?.toString() ?? 'PENDING';

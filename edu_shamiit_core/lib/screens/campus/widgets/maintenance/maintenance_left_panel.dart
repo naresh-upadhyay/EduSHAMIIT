@@ -1,8 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../providers/maintenance_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class MaintenanceLeftPanel extends ConsumerStatefulWidget {
   final VoidCallback onOpenRaiseModal;
@@ -356,8 +357,8 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                 const SizedBox(height: 4),
                 InkWell(
                   onTap: () async {
-                    final picked = await showDateRangePicker(
-                      context: context,
+                    final res = await PremiumDateRangeDialog.show(
+                      context,
                       firstDate: DateTime(2025),
                       lastDate: DateTime(2027),
                       initialDateRange: (state.dateRangeStart != null &&
@@ -370,7 +371,14 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                                   .subtract(const Duration(days: 7)),
                               end: DateTime.now(),
                             ),
+                      title: 'Maintenance Date Range',
                     );
+                    if (res == null) return;
+                    if (res.isCleared) {
+                      notifier.clearDateRange();
+                      return;
+                    }
+                    final picked = res.toDateTimeRange();
                     if (picked != null) {
                       notifier.setDateRange(picked.start, picked.end);
                     }
@@ -394,7 +402,7 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                           child: Text(
                             (state.dateRangeStart != null &&
                                     state.dateRangeEnd != null)
-                                ? '${DateFormat('dd MMM yyyy').format(state.dateRangeStart!)} - ${DateFormat('dd MMM yyyy').format(state.dateRangeEnd!)}'
+                                ? '${DateFormatter.formatDate(state.dateRangeStart!)} - ${DateFormatter.formatDate(state.dateRangeEnd!)}'
                                 : 'All Dates (No filter)',
                             style: TextStyle(
                                 fontSize: 11.5,

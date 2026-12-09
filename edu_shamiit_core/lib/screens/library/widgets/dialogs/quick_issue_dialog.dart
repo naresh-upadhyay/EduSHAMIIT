@@ -7,6 +7,7 @@ import '../../providers/member_provider.dart';
 import '../../providers/book_provider.dart';
 import '../../models/member_models.dart';
 import '../../models/book_models.dart';
+import '../../../../utils/date_formatter.dart';
 
 class QuickIssueDialog extends ConsumerStatefulWidget {
   final String? initialMemberQuery;
@@ -592,7 +593,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
               ),
               const SizedBox(height: 6),
               _buildConfirmRow('Issue Date:',
-                  DateFormat('dd MMM yyyy').format(DateTime.now())),
+                  DateFormatter.formatDate(DateTime.now())),
             ],
           ),
         ),
@@ -630,7 +631,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                         size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
-                        'Due Date: ${DateFormat('dd MMM yyyy').format(_dueDate)}',
+                        'Due Date: ${DateFormatter.formatDate(_dueDate)}',
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 13)),
                   ],

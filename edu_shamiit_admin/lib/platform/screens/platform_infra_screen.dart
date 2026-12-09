@@ -20,6 +20,30 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
   String _statusFilter = 'all';
   int _instPage = 1;
   int _instPageSize = 10;
+  String _instSortBy = 'requests_24h';
+  String _instSortDir = 'DESC';
+
+  int? get _instSortColIdx => switch (_instSortBy) {
+        'name' => 0,
+        'status' => 1,
+        'uptime' => 2,
+        'response_ms' => 3,
+        'storage_mb' => 4,
+        _ => null,
+      };
+
+  void _onSortInst(String sortKey, bool asc) {
+    setState(() {
+      if (_instSortBy == sortKey) {
+        _instSortDir = _instSortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _instSortBy = sortKey;
+        _instSortDir = asc ? 'ASC' : 'DESC';
+      }
+      _instPage = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -33,7 +57,10 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
       _error = null;
     });
     try {
-      final params = <String>[];
+      final params = <String>[
+        'inst_sort_by=$_instSortBy',
+        'inst_sort_dir=$_instSortDir',
+      ];
       if (_search.isNotEmpty) params.add('search=${Uri.encodeQueryComponent(_search)}');
       if (_statusFilter != 'all') params.add('status=$_statusFilter');
       final q = params.isEmpty ? '' : '?${params.join('&')}';
@@ -306,12 +333,14 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
-                      columns: const [
-                        DataColumn(label: Text('Institution')),
-                        DataColumn(label: Text('Health')),
-                        DataColumn(label: Text('Uptime')),
-                        DataColumn(label: Text('Resp. Time')),
-                        DataColumn(label: Text('Storage Used')),
+                      sortColumnIndex: _instSortColIdx,
+                      sortAscending: _instSortDir == 'ASC',
+                      columns: [
+                        DataColumn(label: const Text('Institution'), onSort: (_, asc) => _onSortInst('name', asc)),
+                        DataColumn(label: const Text('Health'), onSort: (_, asc) => _onSortInst('status', asc)),
+                        DataColumn(label: const Text('Uptime'), numeric: true, onSort: (_, asc) => _onSortInst('uptime', asc)),
+                        DataColumn(label: const Text('Resp. Time'), numeric: true, onSort: (_, asc) => _onSortInst('response_ms', asc)),
+                        DataColumn(label: const Text('Storage Used'), numeric: true, onSort: (_, asc) => _onSortInst('storage_mb', asc)),
                       ],
                       rows: pagedInsts.map((inst) => DataRow(cells: [
                         DataCell(Text('${inst['name']}', style: const TextStyle(fontWeight: FontWeight.w600))),

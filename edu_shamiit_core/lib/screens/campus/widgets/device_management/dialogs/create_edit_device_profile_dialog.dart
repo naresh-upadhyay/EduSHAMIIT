@@ -452,8 +452,9 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                                   Expanded(child: Text('Default Power State', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)))),
                                   Switch(
                                     value: _defaultPower,
-                                    activeThumbColor: Theme.of(context).colorScheme.primary,
+                                    activeThumbColor: Colors.white,
                                     onChanged: (v) => setState(() => _defaultPower = v),
+                                    activeTrackColor: Theme.of(context).colorScheme.primary,
                                   ),
                                 ],
                               ),

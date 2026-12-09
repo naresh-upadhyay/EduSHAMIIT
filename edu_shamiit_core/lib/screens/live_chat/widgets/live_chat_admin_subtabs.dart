@@ -54,9 +54,20 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
   String _viewMode = 'TABLE';
   int _page = 1;
   int _pageSize = 10;
-  int _sortCol = 4;
+  int? _sortCol;
   bool _sortAsc = false;
+  String _sortBy = 'last_seen_at';
   final Set<String> _selectedIds = <String>{};
+
+  void _toggleVisitorSort(int colIdx, String colKey) {
+    setState(() {
+      _sortAsc = _sortCol == colIdx ? !_sortAsc : true;
+      _sortCol = colIdx;
+      _sortBy = colKey;
+      _page = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -76,7 +87,10 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
       _error = null;
     });
     try {
-      final res = await LiveChatApiService.instance.fetchVisitors();
+      final res = await LiveChatApiService.instance.fetchVisitors(
+        sortBy: _sortBy,
+        sortAsc: _sortAsc,
+      );
       if (!mounted) return;
       setState(() {
         _visitors = (res['data'] as List? ?? [])
@@ -123,25 +137,6 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
       ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
       return blob.contains(q);
     }).toList();
-
-    list.sort((a, b) {
-      int cmp = 0;
-      if (_sortCol == 0) {
-        cmp = (a['full_name'] ?? a['anonymous_code'] ?? '')
-            .toString()
-            .compareTo(
-                (b['full_name'] ?? b['anonymous_code'] ?? '').toString());
-      } else if (_sortCol == 4) {
-        final da = double.tryParse('${a['duration_minutes'] ?? 0}') ?? 0;
-        final db = double.tryParse('${b['duration_minutes'] ?? 0}') ?? 0;
-        cmp = da.compareTo(db);
-      } else if (_sortCol == 5) {
-        final ca = int.tryParse('${a['conversation_count'] ?? 0}') ?? 0;
-        final cb = int.tryParse('${b['conversation_count'] ?? 0}') ?? 0;
-        cmp = ca.compareTo(cb);
-      }
-      return _sortAsc ? cmp : -cmp;
-    });
     return list;
   }
 
@@ -526,29 +521,26 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                   columns: [
                     DataColumn(
                       label: const Text('Visitor'),
-                      onSort: (_, asc) => setState(() {
-                        _sortCol = 0;
-                        _sortAsc = asc;
-                      }),
+                      onSort: (_, __) => _toggleVisitorSort(0, 'full_name'),
                     ),
-                    const DataColumn(label: Text('Status')),
-                    const DataColumn(label: Text('Contact Info')),
+                    DataColumn(
+                      label: const Text('Status'),
+                      onSort: (_, __) => _toggleVisitorSort(1, 'is_online'),
+                    ),
+                    DataColumn(
+                      label: const Text('Contact Info'),
+                      onSort: (_, __) => _toggleVisitorSort(2, 'email'),
+                    ),
                     const DataColumn(label: Text('Page Journey')),
                     DataColumn(
                       label: const Text('Duration'),
                       numeric: true,
-                      onSort: (_, asc) => setState(() {
-                        _sortCol = 4;
-                        _sortAsc = asc;
-                      }),
+                      onSort: (_, __) => _toggleVisitorSort(4, 'duration_minutes'),
                     ),
                     DataColumn(
                       label: const Text('Chats'),
                       numeric: true,
-                      onSort: (_, asc) => setState(() {
-                        _sortCol = 5;
-                        _sortAsc = asc;
-                      }),
+                      onSort: (_, __) => _toggleVisitorSort(5, 'conversation_count'),
                     ),
                     const DataColumn(label: Text('Actions')),
                   ],

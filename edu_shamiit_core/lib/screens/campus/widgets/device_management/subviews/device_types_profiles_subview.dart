@@ -1329,8 +1329,8 @@ class _DeviceTypesProfilesSubviewState
                     color: isDark ? const Color(0xFF1E293B) : Colors.white,
                     splashRadius: 16,
                     padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
+                    constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     onSelected: (action) {
                       if (action == 'duplicate') {
                         notifier.duplicateDeviceType(dt.id);
@@ -1795,7 +1795,33 @@ class _DeviceTypesProfilesSubviewState
                           : const Color(0xFF64748B)),
                   splashRadius: 16,
                   tooltip: 'Full Details',
-                  onPressed: () {},
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(type.name),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Category: ${type.categoryName}'),
+                            const SizedBox(height: 6),
+                            Text('Status: ${type.status}'),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Description: ${type.description.isNotEmpty ? type.description : "No description provided"}',
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: const Text('Close'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -1857,7 +1883,7 @@ class _DeviceTypesProfilesSubviewState
                           Text(
                             type.description.isNotEmpty
                                 ? type.description
-                                : 'IP/Network surveillance cameras',
+                                : 'No description provided',
                             style: TextStyle(
                                 fontSize: 11,
                                 color: isDark

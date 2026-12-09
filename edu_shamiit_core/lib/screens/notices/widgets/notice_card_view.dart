@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../models/notice_models.dart';
 import '../providers/notice_provider.dart';
 import 'dialogs/create_edit_notice_dialog.dart';
 import 'dialogs/notice_detail_dialog.dart';
 import 'dialogs/notice_acknowledgements_dialog.dart';
+import '../../../utils/date_formatter.dart';
 
 class NoticeCardView extends ConsumerWidget {
   final List<NoticeModel> notices;
@@ -102,7 +102,6 @@ class NoticeCardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(noticeProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final df = DateFormat('dd MMM yyyy, hh:mm a');
 
     return ListView.separated(
       shrinkWrap: true,
@@ -407,8 +406,8 @@ class NoticeCardView extends ConsumerWidget {
                         children: [
                           Text(
                             notice.publishedAt != null
-                                ? df.format(notice.publishedAt!.toLocal())
-                                : 'Created ${df.format(notice.createdAt.toLocal())}',
+                                ? DateFormatter.formatDateTime(notice.publishedAt!)
+                                : 'Created ${DateFormatter.formatDateTime(notice.createdAt)}',
                             style: TextStyle(
                                 fontSize: 10,
                                 color: isDark

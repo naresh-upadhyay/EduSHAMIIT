@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../models/circulation_models.dart';
 import '../../providers/circulation_provider.dart';
+import '../../../../utils/date_formatter.dart';
 
 class RequestRenewDialog extends ConsumerStatefulWidget {
   final LibraryTransactionModel transaction;
@@ -301,8 +302,7 @@ class _RequestRenewDialogState extends ConsumerState<RequestRenewDialog> {
                                   size: 16, color: Color(0xFF8B5CF6)),
                               const SizedBox(width: 8),
                               Text(
-                                  DateFormat('dd MMM yyyy')
-                                      .format(_requestedDueDate),
+                                  DateFormatter.formatDate(_requestedDueDate),
                                   style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600)),

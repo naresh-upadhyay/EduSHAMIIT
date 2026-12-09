@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/utils/l10n.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
 import 'package:edu_shamiit_academic/core/services/student_api_service.dart';
 
@@ -48,30 +49,9 @@ class _ExamDetailsScreenState extends ConsumerState<ExamDetailsScreen> {
 
   String _formatExamDateTime(String? rawTimeStr) {
     if (rawTimeStr == null) return 'TBD';
-    try {
-      final dt = DateTime.parse(rawTimeStr).toLocal();
-      const months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec'
-      ];
-      final String period = dt.hour >= 12 ? 'PM' : 'AM';
-      final int hour =
-          dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-      final String minutes = dt.minute.toString().padLeft(2, '0');
-      return '${months[dt.month - 1]} ${dt.day.toString().padLeft(2, '0')}, ${dt.year} at $hour:$minutes $period';
-    } catch (_) {
-      return rawTimeStr;
-    }
+    final d = DateFormatter.parse(rawTimeStr);
+    if (d == null) return rawTimeStr;
+    return '${DateFormatter.formatDate(rawTimeStr)} at ${DateFormatter.formatTime(rawTimeStr)}';
   }
 
   List<String> _getInstructions(String? instructions, bool camera, bool mic) {

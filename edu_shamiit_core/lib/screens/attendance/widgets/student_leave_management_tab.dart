@@ -12,6 +12,7 @@ import '../../../../constants/app_fonts.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 import 'leave_dialogs.dart';
+import '../../../../utils/date_formatter.dart';
 
 class StudentLeaveManagementTab extends ConsumerStatefulWidget {
   const StudentLeaveManagementTab({super.key});
@@ -480,7 +481,7 @@ class _StudentLeaveManagementTabState
           // From Date
           _buildDatePickerPill(
             label: _fromDate != null
-                ? DateFormat('dd MMM yyyy').format(_fromDate!)
+                ? DateFormatter.formatDate(_fromDate!)
                 : 'From Date',
             isDark: isDark,
             isSelected: _fromDate != null,
@@ -501,7 +502,7 @@ class _StudentLeaveManagementTabState
           // To Date
           _buildDatePickerPill(
             label: _toDate != null
-                ? DateFormat('dd MMM yyyy').format(_toDate!)
+                ? DateFormatter.formatDate(_toDate!)
                 : 'To Date',
             isDark: isDark,
             isSelected: _toDate != null,
@@ -1030,6 +1031,18 @@ class _StudentLeaveManagementTabState
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
                     child: DataTable(
                       showCheckboxColumn: true,
+                      sortColumnIndex: switch (state.studentLeaveSortBy) {
+                        'request_code' => 0,
+                        'student_name' => 1,
+                        'class_name' => 2,
+                        'leave_type' => 3,
+                        'start_date' => 4,
+                        'days_count' => 5,
+                        'status' => 6,
+                        'reason' => 7,
+                        _ => null,
+                      },
+                      sortAscending: state.studentLeaveSortOrder == 'ASC',
                       onSelectAll: (val) {
                         setState(() {
                           if (val == true) {
@@ -1050,66 +1063,83 @@ class _StudentLeaveManagementTabState
                       headingRowColor: WidgetStateProperty.all(isDark
                           ? const Color(0xFF0F172A)
                           : const Color(0xFFF8FAFC)),
-                      columns: const [
+                      columns: [
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('request_code', asc),
+                            label: const SizedBox(
                                 width: 85,
                                 child: Text('ID',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('student_name', asc),
+                            label: const SizedBox(
                                 width: 165,
                                 child: Text('Student',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('class_name', asc),
+                            label: const SizedBox(
                                 width: 115,
                                 child: Text('Class & Sec',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('leave_type', asc),
+                            label: const SizedBox(
                                 width: 110,
                                 child: Text('Leave Type',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('start_date', asc),
+                            label: const SizedBox(
                                 width: 135,
                                 child: Text('Period',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('days_count', asc),
+                            label: const SizedBox(
                                 width: 48,
                                 child: Text('Days',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('status', asc),
+                            label: const SizedBox(
                                 width: 85,
                                 child: Text('Status',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setStudentLeaveSort('reason', asc),
+                            label: const SizedBox(
                                 width: 130,
                                 child: Text('Reason & Proof',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
-                        DataColumn(
+                        const DataColumn(
                             label: SizedBox(
-                                width: 115,
+                                width: 140,
                                 child: Text('Actions',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
@@ -1324,9 +1354,8 @@ class _StudentLeaveManagementTabState
                                   children: [
                                     Text(
                                       req.startDate == req.endDate
-                                          ? DateFormat('dd MMM yyyy')
-                                              .format(req.startDate)
-                                          : '${DateFormat('dd MMM').format(req.startDate)} → ${DateFormat('dd MMM yy').format(req.endDate)}',
+                                          ? DateFormatter.formatDate(req.startDate)
+                                          : '${DateFormatter.formatShortDate(req.startDate)} → ${DateFormatter.formatDate(req.endDate)}',
                                       style: const TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600),
@@ -1334,7 +1363,7 @@ class _StudentLeaveManagementTabState
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      'Applied ${DateFormat('dd MMM').format(req.appliedAt)}',
+                                      'Applied ${DateFormatter.formatShortDate(req.appliedAt)}',
                                       style: TextStyle(
                                           fontSize: 10,
                                           color: isDark
@@ -1416,7 +1445,7 @@ class _StudentLeaveManagementTabState
                             // Actions
                             DataCell(
                               SizedBox(
-                                width: 115,
+                                width: 140,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -1438,7 +1467,7 @@ class _StudentLeaveManagementTabState
                                             ),
                                             child: const Icon(
                                                 Icons.check_rounded,
-                                                size: 15,
+                                                size: 14,
                                                 color: Color(0xFF10B981)),
                                           ),
                                         ),
@@ -1462,7 +1491,7 @@ class _StudentLeaveManagementTabState
                                             ),
                                             child: const Icon(
                                                 Icons.close_rounded,
-                                                size: 15,
+                                                size: 14,
                                                 color: Color(0xFFEF4444)),
                                           ),
                                         ),
@@ -1471,23 +1500,33 @@ class _StudentLeaveManagementTabState
                                     ],
                                     IconButton(
                                       icon: Icon(Icons.visibility_outlined,
-                                          size: 17,
+                                          size: 16,
                                           color: Theme.of(context)
                                               .colorScheme
                                               .primary),
                                       tooltip: 'View Details',
                                       padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
                                       constraints: const BoxConstraints(
-                                          minWidth: 24, minHeight: 24),
+                                          minWidth: 26,
+                                          minHeight: 26,
+                                          maxWidth: 28),
+                                      style: IconButton.styleFrom(
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
                                       onPressed: () =>
                                           _openStudentLeaveDrawer(req),
                                     ),
                                     PopupMenuButton<String>(
                                       icon: const Icon(Icons.more_vert,
-                                          size: 17),
+                                          size: 16),
                                       padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(
-                                          minWidth: 24, minHeight: 24),
+                                      constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                                      style: IconButton.styleFrom(
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
                                       onSelected: (val) async {
                                         if (val == 'VIEW') {
                                           _openStudentLeaveDrawer(req);
@@ -1977,60 +2016,72 @@ class _StudentLeaveManagementTabState
                   headingRowHeight: 44,
                   dataRowMinHeight: 48,
                   dataRowMaxHeight: 54,
+                  sortColumnIndex: switch (ref.watch(attendanceProvider).studentBalanceSortBy) {
+                    'full_name' => 0,
+                    'class_name' => 1,
+                    _ => null,
+                  },
+                  sortAscending: ref.watch(attendanceProvider).studentBalanceSortOrder == 'ASC',
                   headingRowColor: WidgetStateProperty.all(isDark
                       ? const Color(0xFF0F172A)
                       : const Color(0xFFF8FAFC)),
-                  columns: const [
+                  columns: [
                     DataColumn(
-                        label: SizedBox(
+                        onSort: (_, asc) => ref
+                            .read(attendanceProvider.notifier)
+                            .setStudentBalanceSort('full_name', asc),
+                        label: const SizedBox(
                             width: 170,
                             child: Text('Student',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
                     DataColumn(
-                        label: SizedBox(
+                        onSort: (_, asc) => ref
+                            .read(attendanceProvider.notifier)
+                            .setStudentBalanceSort('class_name', asc),
+                        label: const SizedBox(
                             width: 115,
                             child: Text('Class & Sec',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
-                    DataColumn(
+                    const DataColumn(
                         label: SizedBox(
                             width: 120,
                             child: Text('Leave Type',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
-                    DataColumn(
+                    const DataColumn(
                         label: SizedBox(
                             width: 65,
                             child: Text('Quota',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
-                    DataColumn(
+                    const DataColumn(
                         label: SizedBox(
                             width: 60,
                             child: Text('Used',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
-                    DataColumn(
+                    const DataColumn(
                         label: SizedBox(
                             width: 65,
                             child: Text('Pending',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
-                    DataColumn(
+                    const DataColumn(
                         label: SizedBox(
                             width: 75,
                             child: Text('Available',
                                 style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12)))),
-                    DataColumn(
+                    const DataColumn(
                         label: SizedBox(
                             width: 90,
                             child: Text('Actions',
@@ -2612,16 +2663,24 @@ class _StudentLeaveManagementTabState
           const SizedBox(width: 8),
           Expanded(
               child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: isDark
                           ? const Color(0xFFCBD5E1)
                           : const Color(0xFF475569)))),
-          Text('$count (${pct.toStringAsFixed(1)}%)',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A))),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text('$count (${pct.toStringAsFixed(1)}%)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A))),
+          ),
         ],
       ),
     );
@@ -3334,7 +3393,7 @@ class _ApplyStudentLeaveDialogState
                                   borderRadius: BorderRadius.circular(8)),
                             ),
                             child: Text(
-                                DateFormat('dd MMM yyyy').format(_startDate),
+                                DateFormatter.formatDate(_startDate),
                                 style: const TextStyle(fontSize: 12.5)),
                           ),
                         ),
@@ -3368,7 +3427,7 @@ class _ApplyStudentLeaveDialogState
                                   borderRadius: BorderRadius.circular(8)),
                             ),
                             child: Text(
-                                DateFormat('dd MMM yyyy').format(_endDate),
+                                DateFormatter.formatDate(_endDate),
                                 style: const TextStyle(fontSize: 12.5)),
                           ),
                         ),

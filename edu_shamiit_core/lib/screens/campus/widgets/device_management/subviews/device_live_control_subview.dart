@@ -2135,7 +2135,7 @@ class _DeviceLiveControlSubviewState
             scale: 0.8,
             child: Switch(
               value: device.powerState,
-              activeThumbColor: const Color(0xFF10B981),
+              activeThumbColor: Colors.white,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               onChanged: (val) {
                 notifier.executeLiveDeviceCommand(
@@ -2144,6 +2144,7 @@ class _DeviceLiveControlSubviewState
                   payload: {'power': val},
                 );
               },
+              activeTrackColor: const Color(0xFF10B981),
             ),
           ),
         ),
@@ -3171,7 +3172,31 @@ class _DeviceLiveControlSubviewState
               IconButton(
                 icon: const Icon(Icons.open_in_new, size: 16),
                 tooltip: 'Popout Controls',
-                onPressed: () {},
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text('${selectedDev.deviceName} • Live Controls'),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Location: ${selectedDev.buildingName} > ${selectedDev.floorName} > ${selectedDev.roomNumber}',
+                          ),
+                          const SizedBox(height: 8),
+                          Text('Device Type: ${selectedDev.deviceTypeName}'),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
@@ -3361,7 +3386,7 @@ class _DeviceLiveControlSubviewState
                 const SizedBox(width: 6),
                 Switch(
                   value: device.powerState,
-                  activeThumbColor: const Color(0xFF10B981),
+                  activeThumbColor: Colors.white,
                   onChanged: (val) {
                     notifier.executeLiveDeviceCommand(
                       deviceId: device.id,
@@ -3369,6 +3394,7 @@ class _DeviceLiveControlSubviewState
                       payload: {'power': val},
                     );
                   },
+                  activeTrackColor: const Color(0xFF10B981),
                 ),
               ],
             ),
@@ -3545,7 +3571,7 @@ class _DeviceLiveControlSubviewState
                       const SizedBox(width: 4),
                       Switch(
                         value: device.swing,
-                        activeThumbColor: const Color(0xFF10B981),
+                        activeThumbColor: Colors.white,
                         onChanged: (val) {
                           notifier.executeLiveDeviceCommand(
                             deviceId: device.id,
@@ -3553,6 +3579,7 @@ class _DeviceLiveControlSubviewState
                             payload: {'swing': val},
                           );
                         },
+                        activeTrackColor: const Color(0xFF10B981),
                       ),
                     ],
                   ),
@@ -3775,7 +3802,24 @@ class _DeviceLiveControlSubviewState
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: InkWell(
-              onTap: () {},
+              onTap: () {
+                final actionName = act['label'] as String;
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text('$actionName — Device Action'),
+                    content: Text(
+                      'Open the $actionName sub-module in Device Management to link or configure the selected device.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                );
+              },
               borderRadius: BorderRadius.circular(6),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 8),

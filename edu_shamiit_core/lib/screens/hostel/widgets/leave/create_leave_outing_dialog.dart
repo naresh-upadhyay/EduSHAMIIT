@@ -802,7 +802,8 @@ class _CreateLeaveOutingDialogState
           ),
           value: _isEmergency,
           onChanged: (v) => setState(() => _isEmergency = v),
-          activeThumbColor: const Color(0xFFDC2626),
+          activeThumbColor: Colors.white,
+          activeTrackColor: const Color(0xFFDC2626),
         ),
       ],
     );

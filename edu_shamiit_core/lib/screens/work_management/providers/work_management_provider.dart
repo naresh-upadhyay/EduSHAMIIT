@@ -2905,12 +2905,16 @@ class WorkAllSprintsState {
   final List<WorkSprintModel> sprints;
   final String? selectedSprintId;
   final String? errorMessage;
+  final String sortBy;
+  final bool sortAsc;
 
   const WorkAllSprintsState({
     this.isLoading = false,
     this.sprints = const [],
     this.selectedSprintId,
     this.errorMessage,
+    this.sortBy = 'sprintNumber',
+    this.sortAsc = true,
   });
 
   WorkSprintModel? get activeSprint {
@@ -2932,12 +2936,16 @@ class WorkAllSprintsState {
     List<WorkSprintModel>? sprints,
     String? selectedSprintId,
     String? errorMessage,
+    String? sortBy,
+    bool? sortAsc,
   }) {
     return WorkAllSprintsState(
       isLoading: isLoading ?? this.isLoading,
       sprints: sprints ?? this.sprints,
       selectedSprintId: selectedSprintId ?? this.selectedSprintId,
       errorMessage: errorMessage ?? this.errorMessage,
+      sortBy: sortBy ?? this.sortBy,
+      sortAsc: sortAsc ?? this.sortAsc,
     );
   }
 }
@@ -2957,7 +2965,12 @@ class WorkAllSprintsNotifier extends StateNotifier<WorkAllSprintsState> {
   Future<void> loadSprints({String? boardId, bool forceRefresh = false}) async {
     state = state.copyWith(isLoading: true);
     try {
-      final sprints = await _api.getSprints(boardId: boardId, forceRefresh: forceRefresh);
+      final sprints = await _api.getSprints(
+        boardId: boardId,
+        forceRefresh: forceRefresh,
+        sortBy: state.sortBy,
+        sortAsc: state.sortAsc,
+      );
       final active = sprints.firstWhere(
         (s) => s.status == 'ACTIVE',
         orElse: () => sprints.isNotEmpty ? sprints.first : const WorkSprintModel(id: 's8', name: 'Sprint 8'),
@@ -2982,6 +2995,12 @@ class WorkAllSprintsNotifier extends StateNotifier<WorkAllSprintsState> {
     if (state.selectedSprintId != sprintId) {
       state = state.copyWith(selectedSprintId: sprintId);
     }
+  }
+
+  void setSort(String columnKey) {
+    final asc = state.sortBy == columnKey ? !state.sortAsc : true;
+    state = state.copyWith(sortBy: columnKey, sortAsc: asc);
+    loadSprints(forceRefresh: true);
   }
 
   Future<bool> createSprint(Map<String, dynamic> data) async {

@@ -366,6 +366,7 @@ class _VisitorsMoreFiltersDialogState
                 value: _onlyOverstay,
                 activeTrackColor: const Color(0xFFEF4444),
                 onChanged: (val) => setState(() => _onlyOverstay = val),
+                activeThumbColor: Colors.white,
               ),
               const SizedBox(height: 20),
 

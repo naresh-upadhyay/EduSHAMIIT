@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/message_queue_models.dart';
 import '../../services/message_queue_api_service.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class RecurringSchedulesDialog extends ConsumerStatefulWidget {
   const RecurringSchedulesDialog({super.key});
@@ -94,7 +94,7 @@ class _RecurringSchedulesDialogState extends ConsumerState<RecurringSchedulesDia
                                         ),
                                         if (s.nextRunAt != null)
                                           Text(
-                                            'Next run: ${DateFormat('dd MMM yyyy, hh:mm a').format(s.nextRunAt!.toLocal())}',
+                                            'Next run: ${DateFormatter.formatDateTime(s.nextRunAt!)}',
                                             style: const TextStyle(fontSize: 11, color: Color(0xFF3B82F6)),
                                           ),
                                       ],

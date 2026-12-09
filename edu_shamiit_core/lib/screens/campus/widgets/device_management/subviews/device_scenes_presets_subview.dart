@@ -212,41 +212,11 @@ class _DeviceScenesPresetsSubviewState
   }
 
   void _loadFallbackExecutions() {
-    _executionHistory = [
-      const DeviceSceneExecutionRecord(
-        id: '1',
-        executionCode: 'EXEC-SCN-20250110-141500',
-        executedAt: '10 Jan 2025, 02:15 PM',
-        executedByName: 'Admin',
-        status: 'success',
-        durationMs: 420,
-        affectedDevicesCount: 8,
-        successCount: 8,
-        failedCount: 0,
-      ),
-      const DeviceSceneExecutionRecord(
-        id: '2',
-        executionCode: 'EXEC-SCN-20250110-090000',
-        executedAt: '10 Jan 2025, 09:00 AM',
-        executedByName: 'Automated Schedule',
-        status: 'success',
-        durationMs: 385,
-        affectedDevicesCount: 8,
-        successCount: 8,
-        failedCount: 0,
-      ),
-      const DeviceSceneExecutionRecord(
-        id: '3',
-        executionCode: 'EXEC-SCN-20250109-141500',
-        executedAt: '09 Jan 2025, 02:15 PM',
-        executedByName: 'Facility Officer',
-        status: 'success',
-        durationMs: 450,
-        affectedDevicesCount: 8,
-        successCount: 8,
-        failedCount: 0,
-      ),
-    ];
+    if (mounted) {
+      setState(() {
+        _executionHistory = const [];
+      });
+    }
   }
 
   void _loadFallbackData() {

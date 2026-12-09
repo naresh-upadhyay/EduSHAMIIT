@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
+import '../../../utils/date_formatter.dart';
 
 class RaPublishResultsTab extends ConsumerStatefulWidget {
   const RaPublishResultsTab({super.key});
@@ -339,7 +340,7 @@ class _RaPublishResultsTabState extends ConsumerState<RaPublishResultsTab> {
                         leading:
                             const Icon(Icons.calendar_today_rounded, size: 18),
                         title: Text(
-                            'Scheduled Release: ${_scheduledDate.toLocal().toString().substring(0, 16)}'),
+                            'Scheduled Release: ${DateFormatter.formatDateTime(_scheduledDate)}'),
                         trailing: OutlinedButton(
                           onPressed: () async {
                             final d = await showDatePicker(

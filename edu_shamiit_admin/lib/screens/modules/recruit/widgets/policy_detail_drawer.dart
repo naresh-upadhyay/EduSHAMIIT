@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'request_acknowledgement_dialog.dart';
 import 'create_policy_dialog.dart';
 import 'policy_acknowledgement_dialog.dart';
@@ -36,8 +36,6 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
   Map<String, dynamic> _ackSummary = {};
   String? _remindingAckId;
   bool _isRemindingAll = false;
-
-  final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
 
   @override
   void initState() {
@@ -928,8 +926,8 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
           if (_policyData?['submitted_for_review_at'] != null)
             _buildInfoRow(
                 'Submitted For Review',
-                _dateFormat.format(DateTime.parse(
-                    _policyData!['submitted_for_review_at'].toString()))),
+                DateFormatter.formatDateTime(
+                    _policyData!['submitted_for_review_at'])),
           if (_policyData?['approved_by_name'] != null)
             _buildInfoRow('Approved By', _policyData!['approved_by_name']),
           if (_policyData?['rejection_reason'] != null &&
@@ -938,14 +936,14 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
           _buildInfoRow(
               'Effective Date',
               _policyData?['effective_date'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_policyData!['effective_date'].toString()))
+                  ? DateFormatter.formatDate(_policyData!['effective_date'],
+                      fallback: 'Immediate')
                   : 'Immediate'),
           _buildInfoRow(
               'Next Review Date',
               _policyData?['review_date'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_policyData!['review_date'].toString()))
+                  ? DateFormatter.formatDate(_policyData!['review_date'],
+                      fallback: 'Not scheduled')
                   : 'Not scheduled'),
           _buildInfoRow(
               'Review Frequency',
@@ -960,8 +958,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
           _buildInfoRow(
               'Created Date',
               _policyData?['created_at'] != null
-                  ? _dateFormat.format(
-                      DateTime.parse(_policyData!['created_at'].toString()))
+                  ? DateFormatter.formatDateTime(_policyData!['created_at'])
                   : '-'),
         ],
       ),
@@ -1125,7 +1122,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                   ),
                   Text(
                     v['created_at'] != null
-                        ? _dateFormat.format(DateTime.parse(v['created_at']))
+                        ? DateFormatter.formatDateTime(v['created_at'], fallback: '')
                         : '',
                     style:
                         const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
@@ -1378,8 +1375,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                     ] else
                       Text(
                         a['acknowledged_at'] != null
-                            ? _dateFormat
-                                .format(DateTime.parse(a['acknowledged_at']))
+                            ? DateFormatter.formatDateTime(a['acknowledged_at'], fallback: 'Signed')
                             : 'Signed',
                         style: const TextStyle(
                             fontSize: 11,
@@ -1432,7 +1428,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                           fontWeight: FontWeight.w600, fontSize: 12)),
                   const SizedBox(height: 2),
                   Text(
-                    '${act['performer_name'] ?? 'System'} · ${act['created_at'] != null ? _dateFormat.format(DateTime.parse(act['created_at'])) : ''}',
+                    '${act['performer_name'] ?? 'System'} · ${act['created_at'] != null ? DateFormatter.formatDateTime(act['created_at'], fallback: '') : ''}',
                     style:
                         const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                   ),

@@ -2700,7 +2700,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               icon: const Icon(Icons.keyboard_arrow_down_rounded,
                   color: Colors.white, size: 18),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              constraints: const BoxConstraints(),
+              constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               onSelected: (t) => _handleCreateItem(type: t, parentId: pId),
               itemBuilder: (context) => [
                 _buildWorkTypePopupItem('STORY', 'User Story',
@@ -3076,7 +3077,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       color: isDark ? const Color(0xFF13182C) : Colors.white,
       elevation: 6,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(28, 28), fixedSize: const Size(28, 28), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(

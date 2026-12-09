@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/constants/student_colors.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1220,7 +1221,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      DateFormat('EEEE, dd MMM yyyy').format(dt),
+                      DateFormatter.formatDateWithWeekday(dt, shortWeekday: false),
                       style: TextStyle(
                         fontFamily: AppFonts.heading,
                         fontSize: 16,
@@ -2092,7 +2093,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                r.formattedDate ?? DateFormat('dd MMM yyyy').format(r.date),
+                r.formattedDate ?? DateFormatter.formatDate(r.date),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _txtPrimary(isDark)),
               ),
               Text(
@@ -2603,7 +2604,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                                 }
                               },
                               icon: const Icon(Icons.calendar_today_rounded, size: 16),
-                              label: Text(DateFormat('dd MMM yyyy').format(selectedDate)),
+                              label: Text(DateFormatter.formatDate(selectedDate)),
                             ),
                           ),
                           const SizedBox(width: 12),

@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/hostel_models.dart';
@@ -809,9 +810,8 @@ class HostelRightInspector extends ConsumerWidget {
                                     ),
                                     if (ev.createdAt != null)
                                       Text(
-                                        ev.createdAt!.length > 10
-                                            ? ev.createdAt!.substring(0, 10)
-                                            : ev.createdAt!,
+                                        DateFormatter.formatDate(ev.createdAt,
+                                            fallback: ev.createdAt!),
                                         style: const TextStyle(
                                             fontSize: 10.5,
                                             color: Color(0xFF94A3B8)),

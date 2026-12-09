@@ -405,7 +405,7 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
                 "class": cached.get("class"),
                 "email": cached.get("email"),
             },
-            raise_on_inactive=False,
+            raise_on_inactive=True,
         )
     # 2. Cache miss — decode JWT
     try:
@@ -428,7 +428,7 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
                 "class": payload.get("class"),
                 "email": payload.get("email"),
             },
-            raise_on_inactive=False,
+            raise_on_inactive=True,
         )
     except JWTError:
         return None

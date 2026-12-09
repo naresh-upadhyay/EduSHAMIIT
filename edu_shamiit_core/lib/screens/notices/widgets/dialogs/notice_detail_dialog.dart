@@ -6,6 +6,7 @@ import '../../models/notice_models.dart';
 import '../../providers/notice_provider.dart';
 import 'create_edit_notice_dialog.dart';
 import 'notice_acknowledgements_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class NoticeDetailDialog extends ConsumerStatefulWidget {
   final String noticeId;
@@ -89,7 +90,6 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final df = DateFormat('dd MMM yyyy, hh:mm a');
 
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -117,13 +117,13 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
                       ],
                     ),
                   )
-                : _buildContent(context, _notice!, isDark, df),
+                : _buildContent(context, _notice!, isDark),
       ),
     );
   }
 
   Widget _buildContent(
-      BuildContext context, NoticeModel notice, bool isDark, DateFormat df) {
+      BuildContext context, NoticeModel notice, bool isDark) {
     final isAuthor = notice.authorId == widget.currentUserId;
     final canManage = isAdmin || isAuthor;
 
@@ -248,8 +248,8 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
                       ),
                       Text(
                         notice.publishedAt != null
-                            ? 'Published on ${df.format(notice.publishedAt!.toLocal())}'
-                            : 'Created on ${df.format(notice.createdAt.toLocal())}',
+                            ? 'Published on ${DateFormatter.formatDateTime(notice.publishedAt!)}'
+                            : 'Created on ${DateFormatter.formatDateTime(notice.createdAt)}',
                         style: TextStyle(
                             fontSize: 10,
                             color: isDark

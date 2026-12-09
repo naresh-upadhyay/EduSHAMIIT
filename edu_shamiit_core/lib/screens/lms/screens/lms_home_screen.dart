@@ -679,12 +679,13 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                               const SizedBox(width: 4),
                               Switch.adaptive(
                                 value: _myLearningOnly,
-                                activeThumbColor: p.primary,
+                                activeThumbColor: Colors.white,
                                 onChanged: (v) {
                                   _myLearningOnly = v;
                                   _page = 1;
                                   _refreshCatalog();
                                 },
+                                activeTrackColor: p.primary,
                               ),
                             ],
                           ),

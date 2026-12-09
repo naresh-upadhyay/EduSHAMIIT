@@ -2,11 +2,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -544,7 +544,7 @@ class _OnboardingDocumentViewerDialogState
                                     const SizedBox(height: 2),
                                     Text(
                                       uploadedAt != null
-                                          ? 'Uploaded on ${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(uploadedAt.toString()))}'
+                                          ? 'Uploaded on ${DateFormatter.formatDateTime(uploadedAt)}'
                                           : (status == 'Pending'
                                               ? 'No document file uploaded yet'
                                               : 'Uploaded by HR'),
@@ -666,7 +666,7 @@ class _OnboardingDocumentViewerDialogState
                           if (verifiedBy != null) ...[
                             const SizedBox(height: 10),
                             Text(
-                              'Verified by $verifiedBy on ${_doc['verified_at'] != null ? DateFormat('dd MMM yyyy').format(DateTime.parse(_doc['verified_at'].toString())) : 'Compliance Check'}',
+                              'Verified by $verifiedBy on ${_doc['verified_at'] != null ? DateFormatter.formatDate(_doc['verified_at']) : 'Compliance Check'}',
                               style: const TextStyle(
                                   fontSize: 11,
                                   color: Color(0xFF10B981),

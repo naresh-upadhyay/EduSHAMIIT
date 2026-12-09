@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import BaseModel
 
 from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
@@ -146,10 +146,12 @@ async def create_announcement(announcement: AnnouncementCreate, user=Depends(req
     payload = {
         "title": announcement.title,
         "message": announcement.description or announcement.title,
+        "body": announcement.description or announcement.title,
+        "type": "announcement",
         "category": "announcement",
         "school_id": target_school,
         "is_read": False,
-        "created_at": datetime.utcnow().isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat()
     }
 
     try:
@@ -180,7 +182,7 @@ async def update_announcement(id: str, announcement: AnnouncementUpdate, user=De
     if announcement.school_id is not None and is_cross_inst:
         payload["school_id"] = announcement.school_id
 
-    payload["updated_at"] = datetime.utcnow().isoformat()
+    payload["updated_at"] = datetime.now(timezone.utc).isoformat()
 
     try:
         res = await sb.table("notifications").update(payload).eq("id", id).aexecute()

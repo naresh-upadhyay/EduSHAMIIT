@@ -3,7 +3,7 @@ import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
-import 'package:intl/intl.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class OnboardingActivityLogDialog extends StatefulWidget {
   const OnboardingActivityLogDialog({super.key});
@@ -292,7 +292,7 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
                             final desc = a['description']?.toString() ?? '';
                             final userName = a['user_name']?.toString() ?? 'System HR';
                             final createdAt = a['created_at'] != null
-                                ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(a['created_at'].toString()))
+                                ? DateFormatter.formatDateTime(a['created_at'], fallback: 'Recent')
                                 : 'Recent';
                             final actionColor = _getActionColor(action);
 

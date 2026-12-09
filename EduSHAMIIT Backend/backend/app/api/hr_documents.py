@@ -1703,12 +1703,29 @@ async def create_new_policy_version(
 @router.get("/documents/expiring")
 async def get_expiring_documents(
     days: int = Query(30, ge=1, le=365),
+    sort_by: str = "expiry_soon",
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
     """Retrieve documents that are expired or expiring within configured days."""
     check_hr_permission(user, "documents.view")
-    sql = """
+    sort_map = {
+        "name_asc": "LOWER(COALESCE(document_name, '')) ASC",
+        "name_desc": "LOWER(COALESCE(document_name, '')) DESC",
+        "category_asc": "LOWER(COALESCE(category_name, 'General')) ASC",
+        "category_desc": "LOWER(COALESCE(category_name, 'General')) DESC",
+        "type_asc": "LOWER(COALESCE(document_type, '')) ASC",
+        "type_desc": "LOWER(COALESCE(document_type, '')) DESC",
+        "version_asc": "COALESCE(current_version::text, '') ASC",
+        "version_desc": "COALESCE(current_version::text, '') DESC",
+        "updated_asc": "COALESCE(updated_at, created_at) ASC",
+        "updated_desc": "COALESCE(updated_at, created_at) DESC",
+        "status_asc": "LOWER(COALESCE(status, '')) ASC",
+        "status_desc": "LOWER(COALESCE(status, '')) DESC",
+        "expiry_soon": "expiry_date ASC NULLS LAST",
+    }
+    order_by = sort_map.get((sort_by or "expiry_soon").strip(), "expiry_date ASC NULLS LAST")
+    sql = f"""
         SELECT *,
                CASE 
                    WHEN expiry_date < CURRENT_DATE THEN 'EXPIRED'
@@ -1718,7 +1735,7 @@ async def get_expiring_documents(
         FROM public.hr_documents
         WHERE school_id = %s AND is_deleted = false AND expiry_date IS NOT NULL
           AND expiry_date <= CURRENT_DATE + (%s * INTERVAL '1 day')
-        ORDER BY expiry_date ASC;
+        ORDER BY {order_by}, id ASC;
     """
     rows = await exec_sql(sql, (school_id, days))
     for r in rows:
@@ -2615,6 +2632,16 @@ async def delete_document(
     return {"success": True, "message": "Document archived."}
 
 
+@router.post("/documents/{document_id}/archive")
+async def archive_document_post(
+    document_id: str,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id)
+):
+    """Archive HR document via POST."""
+    return await delete_document(document_id, user, school_id)
+
+
 # ============================================================================
 # 6. POLICY ACKNOWLEDGEMENTS & COMPLIANCE
 # ============================================================================
@@ -2831,16 +2858,35 @@ async def list_acknowledgements(
 
 @router.get("/acknowledgements/my")
 async def get_my_acknowledgements(
+    sort_by: str = "deadline",
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
     """Retrieve logged-in user's pending and completed policy acknowledgements."""
-    sql = """
+    sort_map = {
+        "name_asc": "LOWER(COALESCE(p.title, '')) ASC",
+        "name_desc": "LOWER(COALESCE(p.title, '')) DESC",
+        "category_asc": "LOWER(COALESCE(p.category_name, 'General')) ASC",
+        "category_desc": "LOWER(COALESCE(p.category_name, 'General')) DESC",
+        "type_asc": "LOWER(COALESCE(p.audience_type, '')) ASC",
+        "type_desc": "LOWER(COALESCE(p.audience_type, '')) DESC",
+        "version_asc": "COALESCE(a.version_number::text, '') ASC",
+        "version_desc": "COALESCE(a.version_number::text, '') DESC",
+        "updated_asc": "COALESCE(a.updated_at, a.created_at) ASC",
+        "updated_desc": "COALESCE(a.updated_at, a.created_at) DESC",
+        "status_asc": "LOWER(COALESCE(a.status, '')) ASC",
+        "status_desc": "LOWER(COALESCE(a.status, '')) DESC",
+    }
+    order_by = sort_map.get(
+        (sort_by or "deadline").strip(),
+        "CASE WHEN a.status = 'PENDING' THEN 1 WHEN a.status = 'OVERDUE' THEN 2 ELSE 3 END, a.deadline ASC",
+    )
+    sql = f"""
         SELECT a.*, p.title AS policy_title, p.category_name, p.description AS policy_description
         FROM public.hr_policy_acknowledgements a
         JOIN public.hr_policies p ON p.id = a.policy_id
         WHERE a.school_id = %s AND a.user_id = %s
-        ORDER BY CASE WHEN a.status = 'PENDING' THEN 1 WHEN a.status = 'OVERDUE' THEN 2 ELSE 3 END, a.deadline ASC;
+        ORDER BY {order_by}, a.id ASC;
     """
     rows = await exec_sql(sql, (school_id, user.get("id")))
     return {"success": True, "data": _serialize_datetime(rows)}
@@ -3081,6 +3127,7 @@ async def list_templates(
     category: Optional[str] = None,
     search: Optional[str] = None,
     is_preset: Optional[bool] = None,
+    sort_by: str = "newest",
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
@@ -3106,7 +3153,20 @@ async def list_templates(
         conditions.append("is_preset = %s")
         params.append(is_preset)
 
-    sql = f"SELECT * FROM public.hr_document_templates WHERE {' AND '.join(conditions)} ORDER BY is_preset DESC, created_at DESC;"
+    sort_map = {
+        "name_asc": "LOWER(COALESCE(template_name, '')) ASC",
+        "name_desc": "LOWER(COALESCE(template_name, '')) DESC",
+        "category_asc": "LOWER(COALESCE(category_name, 'General')) ASC",
+        "category_desc": "LOWER(COALESCE(category_name, 'General')) DESC",
+        "type_asc": "LOWER(COALESCE(template_type, '')) ASC",
+        "type_desc": "LOWER(COALESCE(template_type, '')) DESC",
+        "updated_asc": "COALESCE(updated_at, created_at) ASC",
+        "updated_desc": "COALESCE(updated_at, created_at) DESC",
+        "status_asc": "is_active ASC",
+        "status_desc": "is_active DESC",
+    }
+    order_by = sort_map.get((sort_by or "newest").strip(), "is_preset DESC, created_at DESC")
+    sql = f"SELECT * FROM public.hr_document_templates WHERE {' AND '.join(conditions)} ORDER BY {order_by}, id ASC;"
     rows = await exec_sql(sql, tuple(params))
     return {"success": True, "data": _serialize_datetime(rows)}
 

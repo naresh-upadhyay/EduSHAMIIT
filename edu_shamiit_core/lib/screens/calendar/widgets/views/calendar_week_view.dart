@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import '../../models/calendar_models.dart';
 import '../../utils/calendar_layout_engine.dart';
+import '../../../../utils/date_formatter.dart';
 
 class CalendarWeekViewWidget extends ConsumerWidget {
   final DateTime selectedDate;
@@ -220,10 +221,9 @@ class CalendarWeekViewWidget extends ConsumerWidget {
                               final timeBadge = e.isAllDay
                                   ? 'All Day'
                                   : (isStart
-                                      ? DateFormat('hh:mm a')
-                                          .format(e.startTime)
+                                      ? DateFormatter.formatTime(e.startTime)
                                       : (isEnd
-                                          ? 'ends ${DateFormat('hh:mm a').format(e.endTime)}'
+                                          ? 'ends ${DateFormatter.formatTime(e.endTime)}'
                                           : 'all day'));
 
                               return InkWell(
@@ -446,7 +446,7 @@ class CalendarWeekViewWidget extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                DateFormat('hh:mm a').format(now),
+                DateFormatter.formatTime(now),
                 style: const TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
@@ -484,7 +484,7 @@ class CalendarWeekViewWidget extends ConsumerWidget {
       double height, int totalLanes, String? currentUserId) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final timeSpan =
-        '${DateFormat('hh:mm a').format(event.startTime)} – ${DateFormat('hh:mm a').format(event.endTime)}';
+        '${DateFormatter.formatTime(event.startTime)} – ${DateFormatter.formatTime(event.endTime)}';
 
     // Google Calendar Solid Opaque Card Fills
     final cardBg = isDark
@@ -557,7 +557,7 @@ class CalendarWeekViewWidget extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                '${DateFormat('hh:mm a').format(event.startTime)} ${event.title}',
+                                '${DateFormatter.formatTime(event.startTime)} ${event.title}',
                                 style: TextStyle(
                                   fontSize: totalLanes > 2 ? 8.5 : 9.5,
                                   fontWeight: FontWeight.w800,

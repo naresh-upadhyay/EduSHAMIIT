@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/providers/system_config_provider.dart';
 import 'widgets/payment_configuration_center_widget.dart';
+import 'widgets/integrations_center_widget.dart';
+import 'widgets/backup_restore_center_widget.dart';
+import 'widgets/advanced_system_center_widget.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'dart:typed_data';
@@ -26,7 +29,7 @@ class _AdminSystemConfigScreenState
   bool _isLoading = true;
   bool _isSaving = false;
   int _activeTab =
-      0; // 0: General, 1: Security, 2: Email & SMS, 3: Modules, 4: Payments, 5: Integrations, 6: Backup, 7: Advanced, 8: Login Page, 9: Footer Settings
+      0; // 0: General, 1: Security, 2: Email & SMS, 3: Payments, 4: Integrations, 5: Backup, 6: Advanced, 7: Login Page, 8: Footer Settings
 
   bool get _isMobile => MediaQuery.of(context).size.width < 1024;
 
@@ -168,11 +171,19 @@ class _AdminSystemConfigScreenState
   Map<String, dynamic> _integrationsSettings = {};
   Map<String, dynamic> _backupRestoreSettings = {};
   Map<String, dynamic> _advancedSettings = {};
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
 
   @override
   void initState() {
     super.initState();
-    _activeTab = widget.initialTab.clamp(0, 11);
+    _activeTab = widget.initialTab.clamp(0, 8);
+    _tabSyncSub = listenTabSyncForPath('/admin/config', (tab) {
+      if (!mounted) return;
+      final clamped = tab.clamp(0, 8);
+      if (_activeTab != clamped) {
+        setState(() => _activeTab = clamped);
+      }
+    });
     final sid = ref.read(authProvider).userData?['school_id']?.toString();
     if (!ApiService.isPlatformMode && sid != null && sid.isNotEmpty) {
       _selectedSchoolId = sid;
@@ -192,7 +203,7 @@ class _AdminSystemConfigScreenState
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           setState(() {
-            _activeTab = widget.initialTab.clamp(0, 11);
+            _activeTab = widget.initialTab.clamp(0, 8);
           });
         }
       });
@@ -201,6 +212,7 @@ class _AdminSystemConfigScreenState
 
   @override
   void dispose() {
+    _tabSyncSub?.cancel();
     _systemNameController.dispose();
     _systemTitleController.dispose();
     _systemLogoController.dispose();
@@ -549,6 +561,11 @@ class _AdminSystemConfigScreenState
               data['default_timezone'] ?? '(UTC+05:30) Asia/Kolkata';
           _dateFormat = data['date_format'] ?? 'May 24, 2025 (MMM DD, YYYY)';
           _timeFormat = data['time_format'] ?? '12 Hour (hh:mm AM/PM)';
+          ref.read(systemConfigProvider.notifier).applyDateTimeSettings(
+                timezone: _defaultTimezone,
+                dateFormat: _dateFormat,
+                timeFormat: _timeFormat,
+              );
 
           _allowNewRegistrations = data['allow_new_registrations'] ?? true;
           _maintenanceMode = data['maintenance_mode'] ?? false;
@@ -817,7 +834,16 @@ class _AdminSystemConfigScreenState
         setState(() => _isSaving = false);
       }
       if (res['success'] == true) {
-        ref.read(systemConfigProvider.notifier).loadConfig();
+        ref.read(systemConfigProvider.notifier).applyDateTimeSettings(
+              timezone: _defaultTimezone,
+              dateFormat: _dateFormat,
+              timeFormat: _timeFormat,
+            );
+        ref.read(systemConfigProvider.notifier).loadConfig(
+              schoolId: _selectedSchoolId == "All Institutions"
+                  ? null
+                  : _selectedSchoolId,
+            );
         _fetchStats();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1068,11 +1094,9 @@ class _AdminSystemConfigScreenState
                               Divider(color: borderColor),
                           itemBuilder: (context, idx) {
                             final log = logs[idx];
-                            final time = DateTime.tryParse(
-                                    log['created_at']?.toString() ?? '') ??
-                                DateTime.now();
-                            final timeStr =
-                                DateFormat('yyyy-MM-dd HH:mm:ss').format(time);
+                            final timeStr = DateFormatter.formatDateTime(
+                                log['created_at'] ?? DateTime.now().toUtc(),
+                                withSeconds: true);
                             final email = log['user_email'] ?? 'System';
                             final event = log['event_type'] ?? 'Action';
                             final status = log['status'] ?? 'Success';
@@ -1601,7 +1625,6 @@ class _AdminSystemConfigScreenState
       {"label": "General Settings", "icon": Icons.tune_rounded},
       {"label": "Security", "icon": Icons.security_rounded},
       {"label": "Email & SMS", "icon": Icons.mail_outline_rounded},
-      {"label": "Modules", "icon": Icons.dashboard_customize_rounded},
       {"label": "Payments", "icon": Icons.payment_rounded},
       {
         "label": "Integrations",
@@ -1708,18 +1731,16 @@ class _AdminSystemConfigScreenState
       case 2:
         return _buildEmailSMSTab(isDark);
       case 3:
-        return _buildModulesTab(isDark);
-      case 4:
         return _buildPaymentsTab(isDark);
-      case 5:
+      case 4:
         return _buildIntegrationsTab(isDark);
-      case 6:
+      case 5:
         return _buildBackupRestoreTab(isDark);
-      case 7:
+      case 6:
         return _buildAdvancedTab(isDark);
-      case 8:
+      case 7:
         return _buildLoginPageTab(isDark);
-      case 9:
+      case 8:
         return _buildFooterTab(isDark);
       default:
         return _buildGeneralSettingsTab(isDark);
@@ -3241,146 +3262,51 @@ class _AdminSystemConfigScreenState
     );
   }
 
-  Widget _buildModulesTab(bool isDark) {
-    return _buildConfigCard(
-      isDark,
-      title: "Global Modules Registry",
-      subtitle: "Select which functional modules are activated for this scope.",
-      child: Column(
-        children: [
-          _buildSwitchRow(
-              "Academic & Curriculum Engine",
-              "Timetables, course paths, study plans, live learning",
-              _modulesSettings['academics'] ?? true, (val) {
-            setState(() => _modulesSettings['academics'] = val);
-          }, isDark),
-          const Divider(height: 24, color: Colors.white10),
-          _buildSwitchRow(
-              "Financial & Tuition Ledger",
-              "Fee collections, recurring plans, defaulters triggers",
-              _modulesSettings['finance'] ?? true, (val) {
-            setState(() => _modulesSettings['finance'] = val);
-          }, isDark),
-          const Divider(height: 24, color: Colors.white10),
-          _buildSwitchRow(
-              "HR & Payroll Registry",
-              "Teacher salaries, bio logins, attendance tracking, leave manager",
-              _modulesSettings['hr_payroll'] ?? true, (val) {
-            setState(() => _modulesSettings['hr_payroll'] = val);
-          }, isDark),
-          const Divider(height: 24, color: Colors.white10),
-          _buildSwitchRow(
-              "Logistics & Transport Dispatch",
-              "Bus routing, driver mapping, live GPS tracker",
-              _modulesSettings['transport'] ?? true, (val) {
-            setState(() => _modulesSettings['transport'] = val);
-          }, isDark),
-        ],
-      ),
-    );
-  }
-
   Widget _buildPaymentsTab(bool isDark) {
     return PaymentConfigurationCenterWidget(isDark: isDark);
   }
 
   Widget _buildIntegrationsTab(bool isDark) {
-    return _buildConfigCard(
-      isDark,
-      title: "Automation & Integrations",
-      subtitle:
-          "Toggle broker connections to live hardware terminals, video channels, and calendars.",
-      child: Column(
-        children: [
-          _buildSwitchRow(
-            "Biometric Sync Broker Service",
-            "Automatically synchronize biometric terminals daily between 9:00 - 10:00 AM.",
-            _integrationsSettings['biometric_sync'] ?? true,
-            (val) {
-              setState(() => _integrationsSettings['biometric_sync'] = val);
-            },
-            isDark,
-          ),
-          const Divider(height: 24, color: Colors.white10),
-          _buildSwitchRow(
-            "Zoom Virtual Classroom Engine",
-            "Enable scheduling Zoom links automatically inside live learning channels",
-            _integrationsSettings['zoom_integration'] ?? false,
-            (val) {
-              setState(() => _integrationsSettings['zoom_integration'] = val);
-            },
-            isDark,
-          ),
-        ],
-      ),
+    return IntegrationsCenterWidget(
+      schoolId: _selectedSchoolId,
+      isDark: isDark,
+      integrationsSettings: _integrationsSettings,
+      onSettingsChanged: (next) {
+        setState(() => _integrationsSettings = next);
+      },
+      onStatsRefresh: _fetchStats,
     );
   }
 
   Widget _buildBackupRestoreTab(bool isDark) {
-    return _buildConfigCard(
-      isDark,
-      title: "Data Backup & Recovery Policy",
-      subtitle:
-          "Configure automatic snapshots, backup destinations, and logs retention threshold.",
-      child: Column(
-        children: [
-          _buildSwitchRow(
-            "Automatic Snapshots",
-            "Perform daily full database and transaction logs backup",
-            _backupRestoreSettings['auto_backup'] ?? true,
-            (val) {
-              setState(() => _backupRestoreSettings['auto_backup'] = val);
-            },
-            isDark,
-          ),
-          const SizedBox(height: 16),
-          _buildDropdownField(
-            "Backup Snapshots Interval",
-            _backupRestoreSettings['backup_interval'] ?? "Daily",
-            ["Daily", "Weekly", "Monthly"],
-            (val) {
-              if (val != null) {
-                setState(() {
-                  _backupRestoreSettings['backup_interval'] = val;
-                });
-              }
-            },
-            isDark,
-          ),
-        ],
-      ),
+    return BackupRestoreCenterWidget(
+      schoolId: _selectedSchoolId,
+      isDark: isDark,
+      backupSettings: _backupRestoreSettings,
+      onSettingsChanged: (next) {
+        setState(() => _backupRestoreSettings = next);
+      },
+      onRefreshAll: () async {
+        await _fetchConfig();
+        await _fetchStats();
+      },
     );
   }
 
   Widget _buildAdvancedTab(bool isDark) {
-    return _buildConfigCard(
-      isDark,
-      title: "Advanced System Settings",
-      subtitle:
-          "Configure low-level debug parameters, caching brokers, and platform modes.",
-      child: Column(
-        children: [
-          _buildSwitchRow(
-            "Platform Debug Logging",
-            "Print verbose stack traces and debug output inside system log stream",
-            _advancedSettings['debug_mode'] ?? false,
-            (val) {
-              setState(() => _advancedSettings['debug_mode'] = val);
-            },
-            isDark,
-          ),
-          const Divider(height: 24, color: Colors.white10),
-          _buildSwitchRow(
-            "Query Result Cache Broker",
-            "Enable Redis query caching to boost listing latency speed",
-            _advancedSettings['query_caching'] ?? true,
-            (val) {
-              setState(() => _advancedSettings['query_caching'] = val);
-            },
-            isDark,
-          ),
-        ],
-      ),
+    return AdvancedSystemCenterWidget(
+      schoolId: _selectedSchoolId,
+      isDark: isDark,
+      maintenanceMode: _maintenanceMode,
+      advancedSettings: _advancedSettings,
+      onMaintenanceChanged: (v) {
+        setState(() => _maintenanceMode = v);
+      },
+      onSettingsChanged: (next) {
+        setState(() => _advancedSettings = next);
+      },
+      onSaveAll: _saveConfig,
+      onStatsRefresh: _fetchStats,
     );
   }
 
@@ -3597,11 +3523,10 @@ class _AdminSystemConfigScreenState
             ],
           ),
         ),
-        Switch(
+        AppGradientSwitch(
           value: value,
           onChanged: onChanged,
-          activeTrackColor: theme.primaryColor.withValues(alpha: 0.5),
-          activeThumbColor: theme.primaryColor,
+          activeColor: theme.primaryColor,
         ),
       ],
     );
@@ -3697,13 +3622,7 @@ class _AdminSystemConfigScreenState
   }
 
   String _formatLastUpdated(dynamic dateStr) {
-    if (dateStr == null || dateStr == "--") return "--";
-    try {
-      final date = DateTime.parse(dateStr.toString()).toLocal();
-      return DateFormat('MMM dd, yyyy hh:mm a').format(date);
-    } catch (_) {
-      return dateStr.toString();
-    }
+    return DateFormatter.formatDateTime(dateStr);
   }
 
   Widget _buildConfigurationOverviewCard(bool isDark) {

@@ -48,8 +48,8 @@ class JoinConductDashboardData {
       todaysClasses: kpis['todays_classes'] ?? 0,
       totalParticipantsLive: kpis['total_participants_live'] ?? 0,
       recordingInProgress: kpis['recording_in_progress'] ?? 0,
-      avgClassDurationMin: kpis['avg_class_duration_min'] ?? 45,
-      classQuality: kpis['class_quality'] ?? 'Excellent (98%)',
+      avgClassDurationMin: kpis['avg_class_duration_min'] ?? 0,
+      classQuality: kpis['class_quality'] ?? 'Standby',
       systemStatus: kpis['system_status'] ?? 'Online',
       activeSession: active != null ? ActiveLiveSession.fromJson(active) : null,
       participants: parts,
@@ -187,25 +187,27 @@ class ActiveLiveSession {
   }
 
   factory ActiveLiveSession.fromJson(Map<String, dynamic> json) {
+    final rawStatus = (json['status'] ?? 'scheduled').toString();
+    final stLower = rawStatus.toLowerCase().trim();
     return ActiveLiveSession(
       id: json['id'] ?? '',
-      title: json['title'] ?? 'Organic Compounds – Introduction',
+      title: json['title'] ?? '',
       description: json['description'] ?? '',
-      subject: json['subject'] ?? 'Chemistry',
-      subjectIcon: json['subject_icon'] ?? '🧪',
-      className: json['class_name'] ?? 'Class 12',
-      sectionName: json['section_name'] ?? 'A',
-      classSection: json['class_section'] ?? 'Class 12 - A',
+      subject: json['subject'] ?? '',
+      subjectIcon: json['subject_icon'] ?? '📚',
+      className: json['class_name'] ?? '',
+      sectionName: json['section_name'] ?? '',
+      classSection: json['class_section'] ?? '',
       teacherId: json['teacher_id'],
-      teacherName: json['teacher_name'] ?? 'Aarav Sharma',
+      teacherName: json['teacher_name'] ?? 'Instructor',
       teacherRole: json['teacher_role'] ?? 'teacher',
-      durationMinutes: json['duration_minutes'] ?? 45,
-      status: json['status'] ?? 'live',
-      isLive: json['is_live'] ?? true,
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 0,
+      status: rawStatus,
+      isLive: json['is_live'] ?? (stLower == 'live' || stLower == 'ongoing'),
       recordingStatus: json['recording_status'] ?? 'IDLE',
       recordingEnabled: json['recording_enabled'] ?? false,
-      roomCode: json['room_code'] ?? '12A-CHEM',
-      meetingLink: json['meeting_link'] ?? 'https://meet.edushamiit.com/c/12A-chem',
+      roomCode: json['room_code'] ?? '',
+      meetingLink: json['meeting_link'] ?? '',
       viewerCount: (json['viewer_count'] as num?)?.toInt() ?? 0,
       maxParticipants: (json['max_participants'] as num?)?.toInt() ?? 1,
       allowStudentMic: json['allow_student_mic'] ?? true,
@@ -215,21 +217,23 @@ class ActiveLiveSession {
       allowReactions: json['allow_reactions'] ?? true,
       waitingRoomEnabled: json['waiting_room_enabled'] ?? false,
       dateStr: json['date_str'] ?? '',
-      timeStr: json['time_str'] ?? '08:00 AM - 08:45 AM (45 min)',
-      recordingElapsedStr: json['recording_elapsed_str'] ?? '00:18:24',
+      timeStr: json['time_str'] ?? '',
+      recordingElapsedStr: json['recording_elapsed_str'] ?? '00:00:00',
     );
   }
 
   factory ActiveLiveSession.fromMyClassItem(MyClassItem item, [MyClassDetails? details]) {
     final parts = item.classSection.split('-');
-    final cls = parts.isNotEmpty ? parts[0].trim() : 'Class 12';
-    final sec = parts.length > 1 ? parts[1].trim() : 'A';
+    final cls = parts.isNotEmpty ? parts[0].trim() : '';
+    final sec = parts.length > 1 ? parts[1].trim() : '';
+    final stLower = item.status.toLowerCase().trim();
+    final reallyLive = stLower == 'live' || stLower == 'ongoing';
     return ActiveLiveSession(
       id: item.id,
       title: item.topic.isNotEmpty ? item.topic : (details?.topic ?? 'Class Session'),
       description: item.description.isNotEmpty ? item.description : (details?.description ?? ''),
-      subject: item.subjectName.isNotEmpty ? item.subjectName : (details?.subject ?? 'Chemistry'),
-      subjectIcon: item.subjectIcon.isNotEmpty ? item.subjectIcon : (details?.subjectIcon ?? '🧪'),
+      subject: item.subjectName.isNotEmpty ? item.subjectName : (details?.subject ?? ''),
+      subjectIcon: item.subjectIcon.isNotEmpty ? item.subjectIcon : (details?.subjectIcon ?? '📚'),
       className: cls,
       sectionName: sec,
       classSection: item.classSection.isNotEmpty ? item.classSection : (details?.classSection ?? '$cls - $sec'),
@@ -237,12 +241,12 @@ class ActiveLiveSession {
       teacherName: item.teacherName.isNotEmpty ? item.teacherName : (details?.hostName ?? 'Teacher'),
       teacherRole: details?.hostRole ?? 'Teacher',
       durationMinutes: item.durationMinutes > 0 ? item.durationMinutes : 45,
-      status: item.status.isNotEmpty ? item.status : 'live',
-      isLive: true,
-      recordingStatus: item.recordingStatus.isNotEmpty ? item.recordingStatus : 'RECORDING',
+      status: item.status.isNotEmpty ? item.status : 'scheduled',
+      isLive: reallyLive,
+      recordingStatus: item.recordingStatus.isNotEmpty ? item.recordingStatus : 'IDLE',
       recordingEnabled: item.recordingEnabled,
-      roomCode: item.roomCode.isNotEmpty ? item.roomCode : (details?.meetingCode ?? '12A-CHEM'),
-      meetingLink: item.meetingLink.isNotEmpty ? item.meetingLink : (details?.meetingLink ?? 'https://meet.edushamiit.com/c/12A-chem'),
+      roomCode: item.roomCode.isNotEmpty ? item.roomCode : (details?.meetingCode ?? ''),
+      meetingLink: item.meetingLink.isNotEmpty ? item.meetingLink : (details?.meetingLink ?? ''),
       viewerCount: item.viewerCount > 0 ? item.viewerCount : (details?.viewerCount ?? 0),
       maxParticipants: item.maxParticipants > 0 ? item.maxParticipants : (details?.maxParticipants ?? 1),
       allowStudentMic: true,
@@ -988,13 +992,15 @@ class JoinConductKPIs {
 
   factory JoinConductKPIs.fromJson(Map<String, dynamic> json) {
     return JoinConductKPIs(
-      liveNow: json['live_now'] ?? 1,
-      todaysClasses: json['todays_classes'] ?? 1,
-      totalParticipantsLive: json['total_participants_live'] ?? 43,
-      recordingInProgress: json['recording_in_progress'] ?? 1,
-      avgClassDurationMin: json['avg_class_duration_min'] ?? 45,
-      classQuality: json['class_quality'] ?? 'Excellent (98%)',
-      systemStatus: json['system_status'] ?? 'Online',
+      liveNow: (json['live_now'] as num?)?.toInt() ?? 0,
+      todaysClasses: (json['todays_classes'] as num?)?.toInt() ?? 0,
+      totalParticipantsLive: (json['total_participants_live'] as num?)?.toInt() ?? 0,
+      recordingInProgress: (json['recording_in_progress'] as num?)?.toInt() ?? 0,
+      avgClassDurationMin: (json['avg_class_duration_min'] as num?)?.toInt() ??
+          (json['avg_class_duration_mins'] as num?)?.toInt() ??
+          0,
+      classQuality: json['class_quality'] ?? json['class_quality_label'] ?? 'Standby',
+      systemStatus: json['system_status'] ?? json['system_status_label'] ?? 'Online',
     );
   }
 }
@@ -1044,7 +1050,7 @@ class LiveClassWaitingGuest {
 }
 
 class ConductClassSessionData {
-  final ActiveLiveSession activeSession;
+  final ActiveLiveSession? activeSession;
   final JoinConductKPIs stats;
   final List<LiveParticipant> participants;
   final List<ConductUpcomingClassItem> upcomingClasses;
@@ -1057,7 +1063,7 @@ class ConductClassSessionData {
   final List<LiveClassWaitingGuest> waitingRoom;
 
   ConductClassSessionData({
-    required this.activeSession,
+    this.activeSession,
     required this.stats,
     required this.participants,
     required this.upcomingClasses,
@@ -1072,6 +1078,7 @@ class ConductClassSessionData {
 
   ConductClassSessionData copyWith({
     ActiveLiveSession? activeSession,
+    bool clearActiveSession = false,
     JoinConductKPIs? stats,
     List<LiveParticipant>? participants,
     List<ConductUpcomingClassItem>? upcomingClasses,
@@ -1084,7 +1091,8 @@ class ConductClassSessionData {
     List<LiveClassWaitingGuest>? waitingRoom,
   }) {
     return ConductClassSessionData(
-      activeSession: activeSession ?? this.activeSession,
+      activeSession:
+          clearActiveSession ? null : (activeSession ?? this.activeSession),
       stats: stats ?? this.stats,
       participants: participants ?? this.participants,
       upcomingClasses: upcomingClasses ?? this.upcomingClasses,
@@ -1099,8 +1107,10 @@ class ConductClassSessionData {
   }
 
   factory ConductClassSessionData.fromJson(Map<String, dynamic> json) {
+    final activeMap = json['active_session'] as Map<String, dynamic>?;
     return ConductClassSessionData(
-      activeSession: ActiveLiveSession.fromJson(json['active_session'] ?? {}),
+      activeSession:
+          activeMap != null ? ActiveLiveSession.fromJson(activeMap) : null,
       stats: JoinConductKPIs.fromJson(json['stats'] ?? {}),
       participants: (json['participants'] as List? ?? [])
           .map((p) => LiveParticipant.fromJson(p))
@@ -1470,11 +1480,18 @@ class LiveClassEngagementMetrics {
 
   factory LiveClassEngagementMetrics.fromJson(Map<String, dynamic> json) {
     return LiveClassEngagementMetrics(
-      overallScore: json['overall_score'] ?? 92,
-      activeParticipantsPct: json['active_participants_pct'] ?? 92,
-      interactionPct: json['interaction_pct'] ?? 88,
-      pollResponsePct: json['poll_response_pct'] ?? 95,
-      contentFocusPct: json['content_focus_pct'] ?? 93,
+      overallScore: (json['overall_score'] as num?)?.toInt() ?? 0,
+      activeParticipantsPct:
+          (json['active_participants_pct'] as num?)?.toInt() ??
+              (json['attendance_rate'] as num?)?.toInt() ??
+              0,
+      interactionPct: (json['interaction_pct'] as num?)?.toInt() ?? 0,
+      pollResponsePct: (json['poll_response_pct'] as num?)?.toInt() ??
+          (json['poll_participation'] as num?)?.toInt() ??
+          0,
+      contentFocusPct: (json['content_focus_pct'] as num?)?.toInt() ??
+          (json['attention_score'] as num?)?.toInt() ??
+          0,
     );
   }
 }

@@ -201,6 +201,9 @@ async def list_safety_inspections(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    sort_by: Optional[str] = Query("inspection_date"),
+    sort_dir: str = Query("DESC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     school_id = get_school_id(current_user)
@@ -208,14 +211,15 @@ async def list_safety_inspections(
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     b_id = building_id if (building_id and str(building_id).strip().lower() not in ("all", "none", "")) else None
     q = search.strip() if (search and search.strip()) else None
+    eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
 
     sql = """
     SELECT total_count, records 
     FROM public.sp_list_safety_inspections(
-        %s::UUID, %s, %s, %s::UUID, %s, %s, %s
+        %s::UUID, %s, %s, %s::UUID, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, cat, st, b_id, q, page, page_size))
+    rows = await exec_sql(sql, (school_id, cat, st, b_id, q, page, page_size, sort_by or "inspection_date", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -283,20 +287,24 @@ async def list_safety_incidents(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    sort_by: Optional[str] = Query("incident_time"),
+    sort_dir: str = Query("DESC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     school_id = get_school_id(current_user)
     sev = severity if (severity and str(severity).strip().lower() not in ("all", "none", "")) else None
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     q = search.strip() if (search and search.strip()) else None
+    eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
 
     sql = """
     SELECT total_count, records 
     FROM public.sp_list_safety_incidents(
-        %s::UUID, %s, %s, %s, %s, %s
+        %s::UUID, %s, %s, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, sev, st, q, page, page_size))
+    rows = await exec_sql(sql, (school_id, sev, st, q, page, page_size, sort_by or "incident_time", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -379,20 +387,24 @@ async def list_compliance_certificates(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    sort_by: Optional[str] = Query("expiry_date"),
+    sort_dir: str = Query("ASC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     school_id = get_school_id(current_user)
     cat = category if (category and str(category).strip().lower() not in ("all", "none", "")) else None
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     q = search.strip() if (search and search.strip()) else None
+    eff_dir = "DESC" if (sort_order or sort_dir or "ASC").strip().upper() == "DESC" else "ASC"
 
     sql = """
     SELECT total_count, records 
     FROM public.sp_list_compliance_certificates(
-        %s::UUID, %s, %s, %s, %s, %s
+        %s::UUID, %s, %s, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, cat, st, q, page, page_size))
+    rows = await exec_sql(sql, (school_id, cat, st, q, page, page_size, sort_by or "expiry_date", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -456,18 +468,22 @@ async def list_safety_drills(
     status: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    sort_by: Optional[str] = Query("scheduled_date"),
+    sort_dir: str = Query("DESC"),
+    sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     school_id = get_school_id(current_user)
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
+    eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
 
     sql = """
     SELECT total_count, records 
     FROM public.sp_list_safety_drills(
-        %s::UUID, %s, %s, %s
+        %s::UUID, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, st, page, page_size))
+    rows = await exec_sql(sql, (school_id, st, page, page_size, sort_by or "scheduled_date", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1

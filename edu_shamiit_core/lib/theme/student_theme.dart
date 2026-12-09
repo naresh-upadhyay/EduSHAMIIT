@@ -173,15 +173,43 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
       linearTrackColor: activePrimary.withValues(alpha: 0.16),
     ),
 
-    // Switch Theme
+    // Switch Theme — crisp elevated white thumb on vibrant track when ON,
+    // clear outlined slate track + contrasting thumb when OFF (both Light & Dark)
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) return activePrimary;
-        return null;
+        if (states.contains(WidgetState.disabled)) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.white.withValues(alpha: 0.72);
+          }
+          return isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
+        }
+        if (states.contains(WidgetState.selected)) return Colors.white;
+        return isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          if (states.contains(WidgetState.selected)) {
+            return activePrimary.withValues(alpha: 0.45);
+          }
+          return isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+        }
+        if (states.contains(WidgetState.selected)) return activePrimary;
+        return isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return Colors.transparent;
+        return isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
+      }),
+      trackOutlineWidth: WidgetStateProperty.all(1.5),
+      thumbIcon: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return activePrimary.withValues(alpha: 0.45);
+          return Icon(
+            Icons.check_rounded,
+            size: 14,
+            color: states.contains(WidgetState.disabled)
+                ? activePrimary.withValues(alpha: 0.6)
+                : activePrimary,
+          );
         }
         return null;
       }),

@@ -6,7 +6,7 @@ smart conflict detection, resource reservations, participant assignments, RSVP w
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any, Union
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 import json
 import uuid
@@ -140,7 +140,7 @@ async def record_schedule_audit_log(
             "action": action,
             "old": old_data or {},
             "new": new_data or {},
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat()
         }
 
         # 2. Insert revision
@@ -595,331 +595,6 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             )
             res_map[r_name] = r_id
 
-        # 3. Seed Realistic Reference Schedules Matching the Visual Spec
-        # Base anchor: Current week or Monday 26 May
-        now = datetime.now()
-        # Find Monday of current week
-        monday = now - timedelta(days=now.weekday())
-        
-        sample_schedules = [
-            # Monday
-            {
-                "title": "Project Planning",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#4F46E5",
-                "day_offset": 0,
-                "start_h": 9, "start_m": 0, "end_h": 10, "end_m": 30,
-                "room": "Conference Room A",
-                "organizer_name": "Ramesh Kumar",
-                "desc": "Quarterly project sprint planning and milestone review",
-                "participants": ["Ramesh Kumar", "Neha Sharma"],
-                "resource": "Conference Room A"
-            },
-            {
-                "title": "Performance Review",
-                "cal": "HR & Staff",
-                "type": "Meeting",
-                "category": "HR",
-                "color": "#F97316",
-                "day_offset": 0,
-                "start_h": 12, "start_m": 0, "end_h": 13, "end_m": 0,
-                "room": "HR Cabin",
-                "organizer_name": "Suresh Patel",
-                "desc": "Annual teacher and staff appraisal discussion",
-                "participants": ["Suresh Patel", "Neha Sharma"],
-                "resource": "HR Cabin"
-            },
-            {
-                "title": "Report Submission",
-                "cal": "My Calendar",
-                "type": "Task",
-                "category": "Tasks",
-                "color": "#10B981",
-                "day_offset": 0,
-                "start_h": 17, "start_m": 0, "end_h": 18, "end_m": 0,
-                "room": "End of Day",
-                "organizer_name": "Ramesh Kumar",
-                "desc": "Submit consolidated department reports to the Principal",
-                "participants": ["Ramesh Kumar"],
-            },
-            # Tuesday
-            {
-                "title": "Client Meeting",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#10B981",
-                "day_offset": 1,
-                "start_h": 10, "start_m": 0, "end_h": 11, "end_m": 0,
-                "room": "Zoom Meeting",
-                "virtual_url": "https://zoom.us/j/987654321",
-                "virtual_provider": "zoom",
-                "organizer_name": "Neha Sharma",
-                "desc": "External institutional partnership conference call",
-                "participants": ["Neha Sharma", "Ramesh Kumar"],
-            },
-            {
-                "title": "Content Strategy",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#8B5CF6",
-                "day_offset": 1,
-                "start_h": 14, "start_m": 0, "end_h": 15, "end_m": 30,
-                "room": "Meeting Room 3",
-                "organizer_name": "Marketing Team",
-                "desc": "Academic year digital campaigns and website curriculum updates",
-                "participants": ["Marketing Team"],
-                "resource": "Meeting Room 3"
-            },
-            {
-                "title": "Yoga Session",
-                "cal": "School Events",
-                "type": "Event",
-                "category": "Events",
-                "color": "#F97316",
-                "day_offset": 1,
-                "start_h": 18, "start_m": 0, "end_h": 19, "end_m": 0,
-                "room": "Wellness Program",
-                "organizer_name": "Sports Head",
-                "desc": "Faculty and staff evening relaxation & yoga session",
-                "participants": ["All Staff"],
-            },
-            # Wednesday
-            {
-                "title": "Weekly Report Due",
-                "cal": "My Calendar",
-                "type": "Reminder",
-                "category": "Reminders",
-                "color": "#F59E0B",
-                "day_offset": 2,
-                "is_all_day": True,
-                "start_h": 0, "start_m": 0, "end_h": 23, "end_m": 59,
-                "desc": "Ensure all weekly attendance logs and vehicle trip reports are finalized",
-            },
-            {
-                "title": "Design Review",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#8B5CF6",
-                "day_offset": 2,
-                "start_h": 9, "start_m": 0, "end_h": 11, "end_m": 0,
-                "room": "Meeting Room 2",
-                "organizer_name": "Design Team",
-                "desc": "Review new ERP UI mockups and student portal redesign",
-                "participants": ["Design Team", "Ramesh Kumar"],
-                "resource": "Meeting Room 2"
-            },
-            {
-                "title": "One to One",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#10B981",
-                "day_offset": 2,
-                "start_h": 13, "start_m": 0, "end_h": 14, "end_m": 0,
-                "room": "Google Meet",
-                "virtual_url": "https://meet.google.com/abc-defg-hij",
-                "virtual_provider": "google_meet",
-                "organizer_name": "Ramesh Kumar",
-                "desc": "Bi-weekly mentoring and alignment check-in",
-                "participants": ["Ramesh Kumar", "Vikram Singh"],
-            },
-            # Thursday
-            {
-                "title": "Training Session",
-                "cal": "HR & Staff",
-                "type": "Training",
-                "category": "Training",
-                "color": "#F59E0B",
-                "day_offset": 3,
-                "start_h": 11, "start_m": 0, "end_h": 12, "end_m": 30,
-                "room": "Virtual",
-                "virtual_url": "https://meet.google.com/edu-shamiit-train",
-                "virtual_provider": "google_meet",
-                "organizer_name": "HR Department",
-                "desc": "New safety protocols and student welfare training session",
-                "participants": ["All Teachers", "HR Department"],
-            },
-            {
-                "title": "Vendor Call",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#3B82F6",
-                "day_offset": 3,
-                "start_h": 15, "start_m": 0, "end_h": 16, "end_m": 30,
-                "room": "Zoom Meeting",
-                "virtual_url": "https://zoom.us/j/123456789",
-                "virtual_provider": "zoom",
-                "organizer_name": "IT Team",
-                "desc": "IT infrastructure and campus hardware supplier negotiation",
-                "participants": ["IT Team"],
-            },
-            # Friday
-            {
-                "title": "Sprint Review",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#3B82F6",
-                "day_offset": 4,
-                "start_h": 10, "start_m": 0, "end_h": 11, "end_m": 30,
-                "room": "Meeting Room 1",
-                "organizer_name": "Development Team",
-                "desc": "Sprint 24 showcase and release validation",
-                "participants": ["Development Team"],
-                "resource": "Meeting Room 1"
-            },
-            {
-                "title": "Budget Planning",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Finance",
-                "color": "#8B5CF6",
-                "day_offset": 4,
-                "start_h": 14, "start_m": 0, "end_h": 16, "end_m": 0,
-                "room": "Conference Room A",
-                "organizer_name": "Finance Team",
-                "desc": "Next academic semester capital expenditures and grant distribution",
-                "participants": ["Finance Team", "Principal"],
-                "resource": "Conference Room A"
-            },
-            {
-                "title": "Weekly Wrap-up",
-                "cal": "My Calendar",
-                "type": "Meeting",
-                "category": "Meetings",
-                "color": "#F59E0B",
-                "day_offset": 4,
-                "start_h": 18, "start_m": 0, "end_h": 18, "end_m": 30,
-                "room": "Conference Room A",
-                "organizer_name": "All Team",
-                "desc": "Friday team accomplishments and highlights recap",
-                "participants": ["All Team"],
-                "resource": "Conference Room A"
-            },
-            # Sunday
-            {
-                "title": "Community Event",
-                "cal": "School Events",
-                "type": "Event",
-                "category": "Events",
-                "color": "#EF4444",
-                "day_offset": 6,
-                "start_h": 11, "start_m": 0, "end_h": 13, "end_m": 0,
-                "room": "City Center",
-                "organizer_name": "All Employees",
-                "desc": "Greenfield Annual Tree Plantation & Clean Campus Drive",
-                "participants": ["All Employees"],
-            },
-            # Transport Schedules
-            {
-                "title": "Route 101 Morning",
-                "cal": "Transport & Fleet",
-                "type": "Trip",
-                "category": "Transport",
-                "color": "#10B981",
-                "day_offset": 0,
-                "start_h": 6, "start_m": 20, "end_h": 8, "end_m": 0,
-                "room": "Bus UP16 ET 1234",
-                "organizer_name": "Ramesh Kumar",
-                "desc": "12 Stops • 32 Students • Sector 62 to Greenfield Campus",
-                "participants": ["Ramesh Kumar"],
-                "resource": "Bus UP16 ET 1234"
-            },
-            {
-                "title": "Mathematics Class 9-A",
-                "cal": "Academic Calendar",
-                "type": "Class",
-                "category": "Classes",
-                "color": "#3B82F6",
-                "day_offset": 1,
-                "start_h": 9, "start_m": 0, "end_h": 10, "end_m": 0,
-                "room": "Room 204 (Math Lab)",
-                "organizer_name": "Amit Sharma",
-                "desc": "Class 9-A Quadratic Equations and Algebra Chapter 4",
-                "participants": ["Amit Sharma"],
-                "resource": "Room 204 (Math Lab)"
-            },
-        ]
-
-        for item in sample_schedules:
-            s_id = str(uuid.uuid4())
-            target_date = monday + timedelta(days=item["day_offset"])
-            start_dt = target_date.replace(hour=item["start_h"], minute=item["start_m"], second=0, microsecond=0)
-            end_dt = target_date.replace(hour=item["end_h"], minute=item["end_m"], second=0, microsecond=0)
-            
-            cal_id = cal_ids.get(item["cal"], list(cal_ids.values())[0])
-
-            await exec_sql(
-                """
-                INSERT INTO public.schedules (
-                    id, school_id, calendar_id, title, description, schedule_type, category, color, priority,
-                    status, approval_status, start_time, end_time, is_all_day, timezone,
-                    location_name, virtual_meeting_url, virtual_meeting_provider,
-                    organizer_id, created_by, visibility, is_recurring, created_at
-                ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, 'normal',
-                    'confirmed', 'approved', %s, %s, %s, 'Asia/Kolkata',
-                    %s, %s, %s,
-                    %s, %s, 'shared', FALSE, NOW()
-                )
-                """,
-                (
-                    s_id, school_id, cal_id, item["title"], item.get("desc", ""), item["type"], item.get("category", "General"),
-                    item.get("color", "#4F46E5"), start_dt.isoformat(), end_dt.isoformat(), item.get("is_all_day", False),
-                    item.get("room"), item.get("virtual_url"), item.get("virtual_provider"),
-                    current_user_id, current_user_id
-                ),
-                fetch=False
-            )
-
-            # Link resource if applicable
-            res_name = item.get("resource")
-            if res_name and res_name in res_map:
-                await exec_sql(
-                    """
-                    INSERT INTO public.resource_bookings (
-                        id, schedule_id, resource_id, start_time, end_time, status, created_at
-                    ) VALUES (
-                        gen_random_uuid(), %s, %s, %s, %s, 'confirmed', NOW()
-                    )
-                    """,
-                    (s_id, res_map[res_name], start_dt.isoformat(), end_dt.isoformat()),
-                    fetch=False
-                )
-
-            # Add default reminder
-            await exec_sql(
-                """
-                INSERT INTO public.schedule_reminders (
-                    id, schedule_id, user_id, minutes_before, channel, is_sent, created_at
-                ) VALUES (
-                    gen_random_uuid(), %s, %s, 15, 'in_app', FALSE, NOW()
-                )
-                """,
-                (s_id, current_user_id),
-                fetch=False
-            )
-
-            # If user current_user_id exists, assign them as accepted participant
-            if current_user_id:
-                await exec_sql(
-                    """
-                    INSERT INTO public.schedule_participants (
-                        id, schedule_id, user_id, participant_type, participation_role, permission, rsvp_status, rsvp_at, created_at
-                    ) VALUES (
-                        gen_random_uuid(), %s, %s, 'individual', 'required', 'can_manage', 'accepted', NOW(), NOW()
-                    )
-                    """,
-                    (s_id, current_user_id),
-                    fetch=False
-                )
-
     except Exception as e:
         logger.error(f"[Calendar Seed Initialization Error]: {e}")
 
@@ -1248,7 +923,6 @@ async def get_assignable_classes(user=Depends(get_current_user)):
 
 
 @router.get("/calendar/transport-routes")
-@router.get("/transport-routes")
 async def get_calendar_transport_routes(user=Depends(get_current_user)):
     """Fetch active transport routes for assigning to calendar schedules."""
     school_id = user.get("school_id")
@@ -1259,7 +933,8 @@ async def get_calendar_transport_routes(user=Depends(get_current_user)):
         sql = """
             SELECT tr.id, tr.route_code, tr.route_name, tr.area_zone, tr.distance_km,
                    tr.start_time, tr.end_time, tr.vehicle_id, tr.driver_id, tr.status,
-                   v.bus_number, v.registration_no, v.capacity,
+                   v.bus_number, v.registration_no,
+                   COALESCE(v.seating_capacity, v.total_capacity, 40) AS capacity,
                    COALESCE(dp.full_name, d.driver_code, v.driver_name) AS driver_name,
                    COALESCE(dp.phone, v.driver_phone) AS driver_phone,
                    d.driver_code, d.profile_id AS driver_profile_id,
@@ -2959,7 +2634,6 @@ async def export_calendar(
         )
 
 
-@router.get("/calendar/transport-routes")
 @router.get("/transport-routes")
 async def get_assignable_transport_routes(user=Depends(get_current_user)):
     """

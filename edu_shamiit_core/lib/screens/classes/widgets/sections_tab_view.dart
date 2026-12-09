@@ -888,8 +888,13 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
           ),
           const Divider(height: 1),
 
+          if (state.isLoading && state.sections.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+            ),
           // Data Table
-          if (state.isLoading)
+          if (state.isLoading && state.sections.isEmpty)
             const Padding(
                 padding: EdgeInsets.all(48),
                 child: Center(child: CircularProgressIndicator()))
@@ -921,8 +926,8 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                               'class_name',
                               'students_count',
                               'capacity',
-                              '',
-                              '',
+                              'class_teacher',
+                              'room',
                               'status'
                             ].indexOf(state.sectionSortBy)
                           : null,
@@ -966,8 +971,14 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                             label: const Text('Capacity'),
                             onSort: (_, asc) =>
                                 notifier.setSectionSort('capacity', asc)),
-                        const DataColumn(label: Text('Class Teacher')),
-                        const DataColumn(label: Text('Room')),
+                        DataColumn(
+                            label: const Text('Class Teacher'),
+                            onSort: (_, asc) =>
+                                notifier.setSectionSort('class_teacher', asc)),
+                        DataColumn(
+                            label: const Text('Room'),
+                            onSort: (_, asc) =>
+                                notifier.setSectionSort('room', asc)),
                         DataColumn(
                             label: const Text('Status'),
                             onSort: (_, asc) =>

@@ -6,6 +6,7 @@ import '../../../services/payment_lookup_helper.dart';
 import '../../../services/payment_management_api_service.dart';
 import '../../../providers/student_fee_provider.dart';
 import '../../shared/notification_channel_selector.dart';
+import '../../../../../utils/date_formatter.dart';
 
 class GenerateStudentInvoiceDialog extends ConsumerStatefulWidget {
   final String? preselectedStudentId;
@@ -662,8 +663,7 @@ class _GenerateStudentInvoiceDialogState
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                      DateFormat('dd MMM yyyy')
-                                          .format(_dueDate),
+                                      DateFormatter.formatDate(_dueDate),
                                       style: const TextStyle(fontSize: 13)),
                                   const Icon(Icons.calendar_today_rounded,
                                       size: 16),

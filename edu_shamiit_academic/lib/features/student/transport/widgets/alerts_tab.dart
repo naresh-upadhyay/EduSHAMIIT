@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'transport_header_and_tabs.dart';
 
 class StudentAlertsTab extends StatelessWidget {
@@ -234,7 +234,7 @@ class _AlertNotificationCard extends StatelessWidget {
     }
 
     final timeLabel = item.createdAt != null
-        ? DateFormat('dd MMM, hh:mm a').format(item.createdAt!.toLocal())
+        ? DateFormatter.formatShortDateTime(item.createdAt!)
         : '';
 
     return InkWell(

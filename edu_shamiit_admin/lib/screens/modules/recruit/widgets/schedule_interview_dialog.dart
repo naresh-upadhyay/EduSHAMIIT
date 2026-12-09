@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 
 class ScheduleInterviewDialog extends StatefulWidget {
@@ -460,7 +461,7 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                           EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     child: Text(
-                      DateFormat('EEEE, MMM d, yyyy').format(_scheduledDate),
+                      DateFormatter.formatDateWithWeekday(_scheduledDate, shortWeekday: false),
                       style: const TextStyle(fontSize: 14),
                     ),
                   ),

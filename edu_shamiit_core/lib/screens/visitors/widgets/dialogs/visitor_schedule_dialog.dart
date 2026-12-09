@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../models/visitor_models.dart';
 import '../../providers/visitors_provider.dart';
 import '../../utils/visitor_avatar_helper.dart';
+import '../../../../utils/date_formatter.dart';
 
 class VisitorScheduleDialog extends ConsumerStatefulWidget {
   final VisitorProfileItem? initialProfile;
@@ -1417,8 +1418,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                                             0xFF64748B)),
                                               ),
                                               Text(
-                                                DateFormat('dd MMM yyyy')
-                                                    .format(_selectedDate),
+                                                DateFormatter.formatDate(_selectedDate),
                                                 style: TextStyle(
                                                     fontSize: 12.5,
                                                     fontWeight: FontWeight.w700,

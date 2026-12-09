@@ -25,6 +25,31 @@ class _PlatformAnnouncementsScreenState
   String _catFilter = 'all';
   String _prioFilter = 'all';
   String _statusFilter = 'all';
+  String _sortBy = 'created_at';
+  String _sortDir = 'DESC';
+
+  int? get _sortColIdx => switch (_sortBy) {
+        'title' => 0,
+        'category' => 1,
+        'priority' => 2,
+        'target_scope' => 3,
+        'status' => 4,
+        'author_name' => 5,
+        _ => null,
+      };
+
+  void _onSort(String sortKey, bool asc) {
+    setState(() {
+      if (_sortBy == sortKey) {
+        _sortDir = _sortDir == 'ASC' ? 'DESC' : 'ASC';
+      } else {
+        _sortBy = sortKey;
+        _sortDir = asc ? 'ASC' : 'DESC';
+      }
+      _page = 1;
+    });
+    _load();
+  }
 
   @override
   void initState() {
@@ -45,6 +70,8 @@ class _PlatformAnnouncementsScreenState
         if (_statusFilter != 'all') 'status=$_statusFilter',
         'page=$_page',
         'page_size=$_pageSize',
+        'sort_by=$_sortBy',
+        'sort_dir=$_sortDir',
       ].join('&');
       final res = await ApiService().get('/platform/announcements?$q', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
@@ -345,14 +372,16 @@ class _PlatformAnnouncementsScreenState
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: DataTable(
-                                  columns: const [
-                                    DataColumn(label: Text('Headline')),
-                                    DataColumn(label: Text('Category')),
-                                    DataColumn(label: Text('Priority')),
-                                    DataColumn(label: Text('Audience')),
-                                    DataColumn(label: Text('Status')),
-                                    DataColumn(label: Text('Author')),
-                                    DataColumn(label: Text('Actions')),
+                                  sortColumnIndex: _sortColIdx,
+                                  sortAscending: _sortDir == 'ASC',
+                                  columns: [
+                                    DataColumn(label: const Text('Headline'), onSort: (_, asc) => _onSort('title', asc)),
+                                    DataColumn(label: const Text('Category'), onSort: (_, asc) => _onSort('category', asc)),
+                                    DataColumn(label: const Text('Priority'), onSort: (_, asc) => _onSort('priority', asc)),
+                                    DataColumn(label: const Text('Audience'), onSort: (_, asc) => _onSort('target_scope', asc)),
+                                    DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('status', asc)),
+                                    DataColumn(label: const Text('Author'), onSort: (_, asc) => _onSort('author_name', asc)),
+                                    const DataColumn(label: Text('Actions')),
                                   ],
                                   rows: _items.map((a) => DataRow(cells: [
                                     DataCell(Column(

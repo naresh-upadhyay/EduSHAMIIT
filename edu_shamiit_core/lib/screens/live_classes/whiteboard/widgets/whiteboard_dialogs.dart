@@ -581,8 +581,9 @@ class _WhiteboardTemplatesDialogState
                         fontWeight: FontWeight.w600,
                         color: textPrimary)),
                 value: _collabEnabled,
-                activeThumbColor: Theme.of(context).colorScheme.primary,
+                activeThumbColor: Colors.white,
                 onChanged: (v) => setState(() => _collabEnabled = v),
+                activeTrackColor: Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(height: 8),
               Text('Subject & Layout Templates',
@@ -3089,9 +3090,10 @@ class _WhiteboardAssetDialogState extends ConsumerState<WhiteboardAssetDialog>
                                     color: textPrimary),
                               ),
                               value: _importPdfPages,
-                              activeThumbColor: accentBlue,
+                              activeThumbColor: Colors.white,
                               onChanged: (v) =>
                                   setState(() => _importPdfPages = v),
+                              activeTrackColor: accentBlue,
                             ),
                           if (_uploading) ...[
                             const SizedBox(height: 10),

@@ -21,8 +21,8 @@ class LiveClassApiService {
       todaysClasses: 0,
       totalParticipantsLive: 0,
       recordingInProgress: 0,
-      avgClassDurationMin: 45,
-      classQuality: 'Excellent (98%)',
+      avgClassDurationMin: 0,
+      classQuality: 'Standby',
       systemStatus: 'Online',
       engagement: ClassEngagement(
         overallPercentage: 0,

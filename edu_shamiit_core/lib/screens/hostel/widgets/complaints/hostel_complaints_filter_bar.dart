@@ -1,11 +1,12 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../providers/hostel_provider.dart';
 import '../../services/hostel_lookup_helper.dart';
 import 'dialogs/raise_complaint_dialog.dart';
+import '../../../../utils/date_formatter.dart';
 
 class HostelComplaintsFilterBar extends ConsumerStatefulWidget {
   const HostelComplaintsFilterBar({super.key});
@@ -121,7 +122,7 @@ class _HostelComplaintsFilterBarState extends ConsumerState<HostelComplaintsFilt
 
     // Date range display text
     final String dateRangeText = state.complaintsDateRange != null
-        ? '${DateFormat('dd MMM').format(state.complaintsDateRange!.start)} - ${DateFormat('dd MMM yyyy').format(state.complaintsDateRange!.end)}'
+        ? '${DateFormatter.formatShortDate(state.complaintsDateRange!.start)} - ${DateFormatter.formatDate(state.complaintsDateRange!.end)}'
         : 'Filter Dates';
 
     final subtabsWidget = SingleChildScrollView(
@@ -362,8 +363,8 @@ class _HostelComplaintsFilterBarState extends ConsumerState<HostelComplaintsFilt
               InkWell(
                 onTap: () async {
                   final now = DateTime.now();
-                  final picked = await showDateRangePicker(
-                    context: context,
+                  final res = await PremiumDateRangeDialog.show(
+                    context,
                     firstDate: DateTime(now.year - 2),
                     lastDate: DateTime(now.year + 2),
                     initialDateRange: state.complaintsDateRange ??
@@ -371,7 +372,14 @@ class _HostelComplaintsFilterBarState extends ConsumerState<HostelComplaintsFilt
                           start: now.subtract(const Duration(days: 30)),
                           end: now,
                         ),
+                    title: 'Complaints Date Range',
                   );
+                  if (res == null) return;
+                  if (res.isCleared) {
+                    notifier.setComplaintsDateRange(null);
+                    return;
+                  }
+                  final picked = res.toDateTimeRange();
                   if (picked != null) {
                     notifier.setComplaintsDateRange(picked);
                   }

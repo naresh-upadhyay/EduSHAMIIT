@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'transport_header_and_tabs.dart';
 
 class StudentRoutesTab extends StatelessWidget {
@@ -427,7 +428,7 @@ class StudentRoutesTab extends StatelessWidget {
             if (s.actualArrival != null)
               _InfoLine(
                 label: 'Actual Arrival',
-                value: DateFormat('hh:mm a').format(s.actualArrival!.toLocal()),
+                value: DateFormatter.formatTime(s.actualArrival!),
               ),
             if (s.landmark.isNotEmpty)
               _InfoLine(label: 'Landmark', value: s.landmark),
@@ -664,7 +665,7 @@ class _RouteStopTimelineRow extends StatelessWidget {
                   )
                 else if (stop.actualArrival != null)
                   Text(
-                    'Reached at ${DateFormat('hh:mm a').format(stop.actualArrival!.toLocal())}',
+                    'Reached at ${DateFormatter.formatTime(stop.actualArrival!)}',
                     style: GoogleFonts.inter(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
@@ -956,7 +957,7 @@ class _ChangeRouteRequestSheetState extends State<_ChangeRouteRequestSheet> {
                     suffixIcon: Icon(Icons.calendar_today_rounded, size: 18),
                   ),
                   child: Text(
-                    DateFormat('dd MMM yyyy').format(_effectiveDate),
+                    DateFormatter.formatDate(_effectiveDate),
                     style: GoogleFonts.inter(fontSize: 14),
                   ),
                 ),

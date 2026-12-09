@@ -1381,6 +1381,8 @@ async def list_documents(
         "updated_at": "d.updated_at",
         "file_type": "d.file_type",
         "category": "d.category",
+        "status": "d.approval_status",
+        "approval_status": "d.approval_status",
         "owner": "p.full_name",
         "owner_name": "p.full_name",
     }

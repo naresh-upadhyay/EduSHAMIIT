@@ -137,43 +137,65 @@ async def resolve_school_id(
     x_school_id: Optional[str] = None,
     x_device_id: Optional[str] = None,
 ) -> str:
-    """Resolves the school_id from auth token, device lookup, or super_admin header."""
+    """Resolves verified school_id from authenticated Bearer JWT or valid device API credential."""
+    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
+
+    explicit_school = x_school_id
     if request:
-        try:
-            user = await get_current_user_optional(request)
-            if user:
-                role_lower = str(user.get("role") or "").lower()
-                if role_lower != "super_admin" and user.get("school_id"):
-                    return str(user["school_id"])
-                if role_lower == "super_admin":
-                    hdr = x_school_id or request.headers.get("x-school-id") or request.headers.get("X-School-ID")
-                    if hdr:
-                        return str(hdr)
-                    if user.get("school_id"):
-                        return str(user["school_id"])
-        except Exception:
-            pass
-
-        hdr_device = request.headers.get("x-device-id") or request.headers.get("X-Device-ID")
-        if hdr_device and not x_device_id:
-            x_device_id = hdr_device
-
-    if x_device_id and isinstance(x_device_id, str):
-        rows = await exec_sql(
-            "SELECT school_id FROM public.payment_bridge_devices WHERE device_id = %s LIMIT 1",
-            (x_device_id,),
+        explicit_school = (
+            explicit_school
+            or request.headers.get("x-school-id")
+            or request.headers.get("X-School-ID")
         )
-        if rows and rows[0].get("school_id"):
-            return str(rows[0]["school_id"])
+        # 1. Check verified Payment Bridge device token / API key credential
+        dev_tok = (
+            request.headers.get("x-device-token")
+            or request.headers.get("X-Device-Token")
+            or request.headers.get("x-api-key")
+            or request.headers.get("X-API-Key")
+        )
+        eff_dev_id = (
+            x_device_id
+            or request.headers.get("x-device-id")
+            or request.headers.get("X-Device-ID")
+        )
+        if dev_tok and dev_tok.strip():
+            tok_hash = hashlib.sha256(dev_tok.strip().encode()).hexdigest()
+            if eff_dev_id and eff_dev_id.strip():
+                tok_rows = await exec_sql(
+                    """
+                    SELECT d.school_id
+                    FROM public.payment_bridge_device_credentials c
+                    JOIN public.payment_bridge_devices d ON d.id = c.device_pk
+                    WHERE d.device_id = %s
+                      AND c.is_active = TRUE
+                      AND (c.secret_token_hash = %s OR c.api_key_hash = %s)
+                    LIMIT 1
+                    """,
+                    (eff_dev_id.strip(), tok_hash, tok_hash),
+                )
+            else:
+                tok_rows = await exec_sql(
+                    """
+                    SELECT d.school_id
+                    FROM public.payment_bridge_device_credentials c
+                    JOIN public.payment_bridge_devices d ON d.id = c.device_pk
+                    WHERE c.is_active = TRUE
+                      AND (c.secret_token_hash = %s OR c.api_key_hash = %s)
+                    LIMIT 1
+                    """,
+                    (tok_hash, tok_hash),
+                )
+            if not tok_rows:
+                raise HTTPException(status_code=401, detail="Invalid or inactive Payment Bridge device credential")
+            return str(tok_rows[0]["school_id"])
 
-    if x_school_id and isinstance(x_school_id, str):
-        return x_school_id
-    if request:
-        hdr_school = request.headers.get("x-school-id") or request.headers.get("X-School-ID")
-        if hdr_school:
-            return hdr_school
+        # 2. Verified Bearer user session (with full tenant-isolation enforcement)
+        user = await get_current_user_optional(request)
+        if user:
+            return _auth_resolve_school_id(user, explicit_school_id=explicit_school)
 
-    raise HTTPException(status_code=403, detail="Institute context (school_id) is required")
+    raise HTTPException(status_code=401, detail="Authentication or valid Payment Bridge device credential is required")
 
 
 # ============================================================================
@@ -422,15 +444,15 @@ async def get_payment_bridge_school_info(
     request: Request,
     school_id: Optional[str] = Query(None),
 ):
-    """Retrieve school identity details."""
-    target_school_id = school_id or await resolve_school_id(request)
+    """Retrieve authenticated institute identity details."""
+    target_school_id = await resolve_school_id(request, x_school_id=school_id)
     rows = await exec_sql(
         "SELECT id, name FROM public.schools WHERE id = %s::UUID LIMIT 1",
         (target_school_id,),
     )
-    if rows:
-        return {"success": True, "school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
-    return {"success": True, "school_id": target_school_id, "school_name": "Shami Innovation Academy"}
+    if not rows:
+        raise HTTPException(status_code=404, detail="Institute not found")
+    return {"success": True, "school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
 
 
 @router.get("/devices/me", tags=["Device Management"])
@@ -439,6 +461,7 @@ async def get_device_me(
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
     device_id: Optional[str] = Query(None),
 ):
+    school_id = await resolve_school_id(request)
     target_id = x_device_id or device_id
     if target_id:
         rows = await exec_sql(
@@ -446,16 +469,14 @@ async def get_device_me(
             SELECT d.*, s.name as school_name
             FROM public.payment_bridge_devices d
             JOIN public.schools s ON s.id = d.school_id
-            WHERE d.device_id = %s
+            WHERE d.device_id = %s AND d.school_id = %s::UUID
             LIMIT 1
             """,
-            (target_id,),
+            (target_id, school_id),
         )
         if rows:
             return serialize_rows(rows)[0]
 
-    # Resolve school from user/context and find registered device
-    school_id = await resolve_school_id(request)
     dev_rows = await exec_sql(
         """
         SELECT d.*, s.name as school_name
@@ -470,69 +491,42 @@ async def get_device_me(
     if dev_rows:
         return serialize_rows(dev_rows)[0]
 
-    # Fallback with school name from DB
     s_rows = await exec_sql("SELECT name FROM public.schools WHERE id = %s::UUID LIMIT 1", (school_id,))
-    s_name = s_rows[0]["name"] if s_rows else "Shami Innovation Academy"
+    if not s_rows:
+        raise HTTPException(status_code=404, detail="Institute not found")
     return {
-        "device_id": target_id or "PB-DEV-WEB001",
+        "device_id": target_id or "",
         "school_id": school_id,
-        "school_name": s_name,
-        "is_online": True,
-        "status": "ACTIVE",
+        "school_name": s_rows[0]["name"],
+        "registered": False,
+        "is_online": False,
+        "status": "UNREGISTERED",
     }
 
 
 @router.get("/user-profile", tags=["User Profile"])
 async def get_payment_bridge_user_profile(
     request: Request,
-    user_id: Optional[str] = Query(None),
 ):
-    """Returns user profile information including full_name, email, role, institution, and avatar_url."""
-    target_user_id = user_id
-    email = None
-    if not target_user_id:
-        try:
-            user = await get_current_user_optional(request)
-            if user:
-                target_user_id = str(user.get("id") or user.get("sub") or "")
-                email = user.get("email")
-        except Exception:
-            pass
+    """Returns authenticated user profile information."""
+    user = await get_current_user_optional(request)
+    if not user or not (user.get("id") or user.get("sub")):
+        raise HTTPException(status_code=401, detail="Authentication required")
 
-    if not target_user_id:
-        auth_hdr = request.headers.get("authorization") or request.headers.get("Authorization")
-        if auth_hdr and "Bearer " in auth_hdr:
-            token = auth_hdr.split("Bearer ")[1].strip()
-            try:
-                import jwt
-                decoded = jwt.decode(token, options={"verify_signature": False})
-                target_user_id = str(decoded.get("sub") or decoded.get("id") or "")
-                email = decoded.get("email")
-            except Exception:
-                pass
+    target_user_id = str(user.get("id") or user.get("sub"))
+    email = user.get("email")
 
-    if target_user_id:
-        rows = await exec_sql(
-            """
-            SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as school_name
-            FROM public.profiles p
-            LEFT JOIN public.schools s ON s.id = p.school_id
-            WHERE p.id::text = %s OR p.user_id::text = %s
-            LIMIT 1
-            """,
-            (target_user_id, target_user_id),
-        )
-        if rows:
-            r = rows[0]
-            return {
-                "name": r.get("full_name") or "Authorized User",
-                "email": r.get("email") or email or "",
-                "role": r.get("role") or "admin",
-                "institution": r.get("school_name") or "SHAMIIT Technologies",
-                "photo_url": r.get("avatar_url") or "",
-            }
-
-    if email:
+    rows = await exec_sql(
+        """
+        SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as school_name
+        FROM public.profiles p
+        LEFT JOIN public.schools s ON s.id = p.school_id
+        WHERE p.id::text = %s OR p.user_id::text = %s
+        LIMIT 1
+        """,
+        (target_user_id, target_user_id),
+    )
+    if not rows and email:
         rows = await exec_sql(
             """
             SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as school_name
@@ -543,22 +537,16 @@ async def get_payment_bridge_user_profile(
             """,
             (email,),
         )
-        if rows:
-            r = rows[0]
-            return {
-                "name": r.get("full_name") or "Authorized User",
-                "email": r.get("email") or email,
-                "role": r.get("role") or "admin",
-                "institution": r.get("school_name") or "SHAMIIT Technologies",
-                "photo_url": r.get("avatar_url") or "",
-            }
+    if not rows:
+        raise HTTPException(status_code=404, detail="User profile not found")
 
+    r = rows[0]
     return {
-        "name": "Naresh King",
-        "email": "naresh.king88898@gmail.com",
-        "role": "student",
-        "institution": "Shami Innovation Academy",
-        "photo_url": "",
+        "name": r.get("full_name") or "",
+        "email": r.get("email") or email or "",
+        "role": r.get("role") or "user",
+        "institution": r.get("school_name") or "",
+        "photo_url": r.get("avatar_url") or "",
     }
 
 
@@ -2633,8 +2621,48 @@ async def test_sync_connectivity():
 # 8. WEBSOCKET REAL-TIME ENDPOINT
 # ============================================================================
 @router.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket, school_id: Optional[str] = Query(None)):
-    sid = school_id or DEFAULT_SCHOOL_ID
+async def websocket_endpoint(
+    websocket: WebSocket,
+    school_id: Optional[str] = Query(None),
+    token: Optional[str] = Query(None),
+    device_token: Optional[str] = Query(None),
+):
+    from jose import jwt as jose_jwt, JWTError
+    from app.middleware.auth import _is_valid_uuid
+
+    resolved_sid = None
+    if token:
+        try:
+            jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
+            claims = jose_jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
+            resolved_sid = claims.get("school_id") or school_id
+        except JWTError:
+            await websocket.close(code=1008)
+            return
+    elif device_token:
+        tok_hash = hashlib.sha256(device_token.strip().encode()).hexdigest()
+        rows = await exec_sql(
+            """
+            SELECT d.school_id
+            FROM public.payment_bridge_device_credentials c
+            JOIN public.payment_bridge_devices d ON d.id = c.device_pk
+            WHERE c.is_active = TRUE AND (c.secret_token_hash = %s OR c.api_key_hash = %s)
+            LIMIT 1
+            """,
+            (tok_hash, tok_hash),
+        )
+        if not rows:
+            await websocket.close(code=1008)
+            return
+        resolved_sid = str(rows[0]["school_id"])
+    else:
+        await websocket.close(code=1008)
+        return
+
+    if not resolved_sid or not _is_valid_uuid(str(resolved_sid)):
+        await websocket.close(code=1008)
+        return
+    sid = str(resolved_sid)
     await ws_manager.connect(websocket, sid)
     try:
         while True:

@@ -3,7 +3,6 @@ import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'dart:math' as math;
 import '../../../../config/app_config.dart';
 import '../../../../constants/app_fonts.dart';
@@ -11,6 +10,7 @@ import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 import '../../classes/services/academic_lookup_helper.dart';
 import 'leave_dialogs.dart';
+import '../../../../utils/date_formatter.dart';
 
 class LeavePermissionsTab extends ConsumerStatefulWidget {
   const LeavePermissionsTab({super.key});
@@ -31,7 +31,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   String _leaveType = 'ALL';
   DateTime? _fromDate;
   DateTime? _toDate;
-  bool _balanceViewAsCards = false;
+  bool _balanceViewAsCards = true;
   bool _isSwitchingSubTab = false;
   final Set<String> _selectedRequestIds = <String>{};
   final Set<String> _selectedPermissionIds = <String>{};
@@ -504,7 +504,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           // From Date Picker
           _buildDatePickerPill(
             label: _fromDate != null
-                ? DateFormat('dd MMM yyyy').format(_fromDate!)
+                ? DateFormatter.formatDate(_fromDate!)
                 : 'From Date',
             isDark: isDark,
             icon: Icons.calendar_today_rounded,
@@ -528,7 +528,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           // To Date Picker
           _buildDatePickerPill(
             label: _toDate != null
-                ? DateFormat('dd MMM yyyy').format(_toDate!)
+                ? DateFormatter.formatDate(_toDate!)
                 : 'To Date',
             isDark: isDark,
             icon: Icons.calendar_today_rounded,
@@ -759,17 +759,11 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
   // ==========================================================================
   Widget _buildLeftPane(
       AttendanceState state, AttendanceNotifier notifier, bool isDark) {
-    final totalRequests = state.leaveDashboard.totalCount > 0
-        ? state.leaveDashboard.totalCount
-        : (state.leaveDashboard.kpi.totalRequests > 0
-            ? state.leaveDashboard.kpi.totalRequests
-            : state.leaveRequests.length);
+    final totalRequests = state.leaveDashboard.totalCount;
 
     final totalBalances = state.balancesTotalCount > 0
         ? state.balancesTotalCount
-        : (state.employeeLeaveBalances.isNotEmpty
-            ? state.employeeLeaveBalances.length
-            : 0);
+        : state.employeeLeaveBalances.length;
 
     return Container(
       decoration: BoxDecoration(
@@ -1120,6 +1114,20 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
                     child: DataTable(
                       showCheckboxColumn: true,
+                      sortColumnIndex: switch (state.leaveSortBy) {
+                        'request_code' => 0,
+                        'applicant_name' => 1,
+                        'department' => 2,
+                        'leave_type' => 3,
+                        'start_date' => 4,
+                        'end_date' => 5,
+                        'billable_days' || 'days_count' => 6,
+                        'created_at' => 7,
+                        'status' => 8,
+                        'remarks' || 'reason' => 9,
+                        _ => null,
+                      },
+                      sortAscending: state.leaveSortOrder == 'ASC',
                       onSelectAll: (val) {
                         setState(() {
                           if (val == true) {
@@ -1139,78 +1147,99 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       headingRowColor: WidgetStateProperty.all(isDark
                           ? const Color(0xFF0F172A)
                           : const Color(0xFFF8FAFC)),
-                      columns: const [
+                      columns: [
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('request_code', asc),
+                            label: const SizedBox(
                                 width: 85,
                                 child: Text('ID',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('applicant_name', asc),
+                            label: const SizedBox(
                                 width: 155,
                                 child: Text('Employee',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('department', asc),
+                            label: const SizedBox(
                                 width: 95,
                                 child: Text('Department',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('leave_type', asc),
+                            label: const SizedBox(
                                 width: 95,
                                 child: Text('Leave Type',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('start_date', asc),
+                            label: const SizedBox(
                                 width: 85,
                                 child: Text('From Date',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('end_date', asc),
+                            label: const SizedBox(
                                 width: 85,
                                 child: Text('To Date',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            numeric: true,
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('billable_days', asc),
+                            label: const SizedBox(
                                 width: 45,
                                 child: Text('Days',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('created_at', asc),
+                            label: const SizedBox(
                                 width: 85,
                                 child: Text('Applied On',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('status', asc),
+                            label: const SizedBox(
                                 width: 90,
                                 child: Text('Status',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
                         DataColumn(
-                            label: SizedBox(
+                            onSort: (_, asc) =>
+                                notifier.setLeaveSort('remarks', asc),
+                            label: const SizedBox(
                                 width: 105,
                                 child: Text('Remarks',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 12)))),
-                        DataColumn(
+                        const DataColumn(
                             label: SizedBox(
                                 width: 85,
                                 child: Text('Actions',
@@ -1375,8 +1404,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                               SizedBox(
                                 width: 85,
                                 child: Text(
-                                    DateFormat('dd MMM yyyy')
-                                        .format(req.startDate),
+                                    DateFormatter.formatDate(req.startDate),
                                     style: const TextStyle(fontSize: 11.5),
                                     maxLines: 1),
                               ),
@@ -1386,8 +1414,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                               SizedBox(
                                 width: 85,
                                 child: Text(
-                                    DateFormat('dd MMM yyyy')
-                                        .format(req.endDate),
+                                    DateFormatter.formatDate(req.endDate),
                                     style: const TextStyle(fontSize: 11.5),
                                     maxLines: 1),
                               ),
@@ -1421,8 +1448,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                               SizedBox(
                                 width: 85,
                                 child: Text(
-                                    DateFormat('dd MMM yyyy')
-                                        .format(req.appliedAt),
+                                    DateFormatter.formatDate(req.appliedAt),
                                     style: TextStyle(
                                         fontSize: 11,
                                         color: isDark
@@ -1479,8 +1505,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                       icon:
                                           const Icon(Icons.more_vert, size: 17),
                                       padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(
-                                          minWidth: 26, minHeight: 26),
+                                      constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(26, 26), fixedSize: const Size(26, 26), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                       onSelected: (val) async {
                                         if (val == 'VIEW') {
                                           _openLeaveDrawer(req);
@@ -2551,6 +2577,17 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                         width: tableWidth,
                         child: DataTable(
                           showCheckboxColumn: true,
+                          sortColumnIndex: switch (state.permSortBy) {
+                            'request_code' => 0,
+                            'applicant_name' => 1,
+                            'permission_type' => 2,
+                            'permission_date' => 3,
+                            'start_time' || 'time_range' => 4,
+                            'duration_hours' => 5,
+                            'status' => 6,
+                            _ => null,
+                          },
+                          sortAscending: state.permSortOrder == 'ASC',
                           onSelectAll: (val) {
                             setState(() {
                               if (val == true) {
@@ -2570,57 +2607,86 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                           headingRowColor: WidgetStateProperty.all(isDark
                               ? const Color(0xFF0F172A)
                               : const Color(0xFFF8FAFC)),
-                          columns: const [
+                          columns: [
                             DataColumn(
-                                label: SizedBox(
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('request_code', asc);
+                                },
+                                label: const SizedBox(
                                     width: 100,
                                     child: Text('Code',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
                             DataColumn(
-                                label: SizedBox(
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('applicant_name', asc);
+                                },
+                                label: const SizedBox(
                                     width: 180,
                                     child: Text('Employee',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
                             DataColumn(
-                                label: SizedBox(
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('permission_type', asc);
+                                },
+                                label: const SizedBox(
                                     width: 130,
                                     child: Text('Type',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
                             DataColumn(
-                                label: SizedBox(
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('permission_date', asc);
+                                },
+                                label: const SizedBox(
                                     width: 100,
                                     child: Text('Date',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
                             DataColumn(
-                                label: SizedBox(
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('start_time', asc);
+                                },
+                                label: const SizedBox(
                                     width: 110,
                                     child: Text('Time Range',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
                             DataColumn(
-                                label: SizedBox(
+                                numeric: true,
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('duration_hours', asc);
+                                },
+                                label: const SizedBox(
                                     width: 70,
                                     child: Text('Duration',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
                             DataColumn(
-                                label: SizedBox(
+                                onSort: (_, asc) {
+                                  setState(() => _permsPage = 1);
+                                  notifier.setPermSort('status', asc);
+                                },
+                                label: const SizedBox(
                                     width: 100,
                                     child: Text('Status',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12)))),
-                            DataColumn(
+                            const DataColumn(
                                 label: SizedBox(
                                     width: 85,
                                     child: Text('Actions',
@@ -2764,8 +2830,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                 DataCell(SizedBox(
                                     width: 100,
                                     child: Text(
-                                        DateFormat('dd MMM yyyy')
-                                            .format(p.permissionDate),
+                                        DateFormatter.formatDate(p.permissionDate),
                                         style: const TextStyle(fontSize: 12),
                                         maxLines: 1))),
                                 DataCell(SizedBox(
@@ -2820,8 +2885,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                           icon: const Icon(Icons.more_vert,
                                               size: 17),
                                           padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(
-                                              minWidth: 26, minHeight: 26),
+                                          constraints: const BoxConstraints(minWidth: 168, maxWidth: 280),
+                  style: IconButton.styleFrom(minimumSize: const Size(26, 26), fixedSize: const Size(26, 26), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                                           onSelected: (val) async {
                                             if (val == 'VIEW') {
                                               _openPermissionDrawer(p);
@@ -3439,18 +3504,26 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: isDark
                         ? const Color(0xFFCBD5E1)
                         : const Color(0xFF475569))),
           ),
-          Text(
-            '$count (${percentage.toStringAsFixed(1)}%)',
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              '$count (${percentage.toStringAsFixed(1)}%)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A)),
+            ),
           ),
         ],
       ),

@@ -421,60 +421,8 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.of(context).size.width >= 900;
     final name = _institution['name']?.toString() ?? widget.systemName ?? 'School ERP';
     final bgColor = _isDarkForm ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-
-    final bodyContent = isDesktop
-        ? SingleChildScrollView(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [const Color(0xFF1B1D3A), bgColor],
-                  stops: const [0.44, 0.44],
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 5, child: _buildLeftBanner()),
-                  Expanded(flex: 6, child: _buildRightForm(isMobile: false)),
-                ],
-              ),
-            ),
-          )
-        : Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF0F1026), Color(0xFF1B1D3A)],
-              ),
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: _isDarkForm ? const Color(0xFF1E293B) : Colors.white,
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24)],
-                        ),
-                        child: _buildRightForm(isMobile: true),
-                      ),
-                      const SizedBox(height: 20),
-                      _buildLeftBanner(compact: true),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
 
     final formTheme = Theme.of(context).copyWith(
       brightness: _isDarkForm ? Brightness.dark : Brightness.light,
@@ -488,61 +436,172 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
       ),
     );
 
-    if (widget.previewMode) {
-      return Theme(data: formTheme, child: Material(color: bgColor, child: bodyContent));
+    Widget buildResponsiveBody(BuildContext ctx) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final availWidth = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : MediaQuery.sizeOf(context).width;
+          final isDesktop = availWidth >= 900;
+
+          if (isDesktop) {
+            final desktopBody = Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [const Color(0xFF1B1D3A), bgColor],
+                  stops: const [0.44, 0.44],
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 5, child: _buildLeftBanner()),
+                  Expanded(flex: 6, child: _buildRightForm(isMobile: false)),
+                ],
+              ),
+            );
+            return widget.previewMode
+                ? desktopBody
+                : SingleChildScrollView(child: desktopBody);
+          }
+
+          final isNarrow = availWidth < 460;
+          final mobileBody = Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0F1026), Color(0xFF1B1D3A)],
+              ),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: isNarrow ? 12 : 16,
+              vertical: isNarrow ? 16 : 24,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 540),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: _isDarkForm ? const Color(0xFF1E293B) : Colors.white,
+                        borderRadius: BorderRadius.circular(isNarrow ? 18 : 24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.25),
+                            blurRadius: 24,
+                          ),
+                        ],
+                      ),
+                      child: _buildRightForm(isMobile: true),
+                    ),
+                    const SizedBox(height: 18),
+                    _buildLeftBanner(compact: true),
+                    const SizedBox(height: 16),
+                    _buildPrivacyAndHelpRow(Colors.white70),
+                    SizedBox(height: widget.previewMode ? 12 : 72),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          return widget.previewMode
+              ? mobileBody
+              : SingleChildScrollView(child: mobileBody);
+        },
+      );
     }
 
+    if (widget.previewMode) {
+      return Theme(
+        data: formTheme,
+        child: Material(color: bgColor, child: Builder(builder: buildResponsiveBody)),
+      );
+    }
+
+    final viewportIsDesktop = MediaQuery.sizeOf(context).width >= 900;
     return Theme(
       data: formTheme,
       child: Scaffold(
         backgroundColor: bgColor,
-        appBar: PreferredSize(preferredSize: const Size.fromHeight(70), child: _buildNavbar(isDesktop, name)),
-        drawer: isDesktop ? null : PublicDrawer(systemName: name, systemLogo: widget.systemLogo),
-        body: bodyContent,
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(70),
+          child: _buildNavbar(viewportIsDesktop, name),
+        ),
+        drawer: viewportIsDesktop
+            ? null
+            : PublicDrawer(systemName: name, systemLogo: widget.systemLogo),
+        body: Builder(builder: buildResponsiveBody),
       ),
     );
   }
 
   Widget _buildNavbar(bool isDesktop, String name) {
     final logoUrl = widget.systemLogo;
+    final canGoBack = context.canPop();
     return Container(
       decoration: BoxDecoration(
         color: _isDarkForm ? const Color(0xFF0B1120) : Colors.white,
         border: Border(bottom: BorderSide(color: _isDarkForm ? Colors.white12 : const Color(0xFFE2E8F0))),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 24 : 12, vertical: 10),
       child: SafeArea(
         child: Row(
           children: [
-            InkWell(
-              onTap: () => context.go('/'),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
+            if (canGoBack) ...[
+              IconButton(
+                tooltip: 'Back',
+                onPressed: () => context.pop(),
+                icon: Icon(Icons.arrow_back_rounded, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A), size: 20),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Expanded(
+              child: InkWell(
+                onTap: () => context.go('/'),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: (logoUrl != null && logoUrl.isNotEmpty)
+                          ? Image.network(AppConfig.resolveUrl(logoUrl), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.school_outlined, color: Color(0xFF6366F1), size: 20))
+                          : const Icon(Icons.school_outlined, color: Color(0xFF6366F1), size: 20),
                     ),
-                    child: (logoUrl != null && logoUrl.isNotEmpty)
-                        ? Image.network(AppConfig.resolveUrl(logoUrl), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.school_outlined, color: Color(0xFF6366F1), size: 20))
-                        : const Icon(Icons.school_outlined, color: Color(0xFF6366F1), size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(name, style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A))),
-                      Text('Smart Management. Better Education.', style: GoogleFonts.outfit(fontSize: 9, color: _isDarkForm ? Colors.white60 : const Color(0xFF64748B))),
-                    ],
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A)),
+                          ),
+                          Text(
+                            'Smart Management. Better Education.',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(fontSize: 9, color: _isDarkForm ? Colors.white60 : const Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const Spacer(),
             if (isDesktop) ...[
               TextButton(onPressed: () => context.go('/'), child: Text('Home', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
               TextButton(onPressed: () => context.go('/help-center'), child: Text('Help Center', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w600, color: _isDarkForm ? Colors.white70 : const Color(0xFF475569)))),
@@ -730,7 +789,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
     final borderColor = _isDarkForm ? Colors.white12 : const Color(0xFFE2E8F0);
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 20 : 40, vertical: 24),
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 40, vertical: isMobile ? 20 : 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
@@ -751,11 +810,11 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: borderColor),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    child: Wrap(
+                      spacing: 2,
                       children: [
-                        _segmentBtn(_tr('send_tab'), !_isTrackMode, () => setState(() => _isTrackMode = false)),
-                        _segmentBtn(_tr('track_tab'), _isTrackMode, () => setState(() => _isTrackMode = true)),
+                        _segmentBtn(_tr('send_tab'), !_isTrackMode, () => setState(() => _isTrackMode = false), compact: isMobile),
+                        _segmentBtn(_tr('track_tab'), _isTrackMode, () => setState(() => _isTrackMode = true), compact: isMobile),
                       ],
                     ),
                   ),
@@ -816,12 +875,12 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
     );
   }
 
-  Widget _segmentBtn(String label, bool active, VoidCallback onTap) {
+  Widget _segmentBtn(String label, bool active, VoidCallback onTap, {bool compact = false}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12, vertical: compact ? 6 : 7),
         decoration: BoxDecoration(
           color: active ? const Color(0xFF4F46E5) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -829,7 +888,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
         child: Text(
           label,
           style: GoogleFonts.dmSans(
-            fontSize: 12,
+            fontSize: compact ? 11.5 : 12,
             fontWeight: FontWeight.bold,
             color: active ? Colors.white : (_isDarkForm ? Colors.white70 : const Color(0xFF475569)),
           ),
@@ -839,219 +898,239 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
   }
 
   Widget _buildSubmissionForm(Color textPrimary, Color textMuted, Color cardBg, Color borderColor) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final nameField = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_tr('title'), style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: textPrimary)),
-        const SizedBox(height: 4),
-        Text(_tr('subtitle'), style: GoogleFonts.dmSans(fontSize: 13, color: textMuted)),
-        const SizedBox(height: 16),
+        _buildInputLabel('Full Name *', textPrimary),
+        const SizedBox(height: 6),
+        _buildTextField(
+          controller: _nameController,
+          hint: 'Your full name',
+          icon: Icons.person_outline,
+          cardBg: cardBg,
+          borderColor: borderColor,
+          textPrimary: textPrimary,
+          validator: (v) => (v == null || v.trim().isEmpty) ? 'Full name is required' : null,
+        ),
+      ],
+    );
 
-        if (_duplicatePrompt != null)
-          Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.amber.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.amber.shade600),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_duplicatePrompt!['message'].toString(), style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () => _submitForm(allowDuplicate: true),
-                      child: const Text('Submit Again Anyway'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _duplicatePrompt = null),
-                      child: const Text('Dismiss'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+    final emailField = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildInputLabel('Email Address *', textPrimary),
+        const SizedBox(height: 6),
+        _buildTextField(
+          controller: _emailController,
+          hint: 'you@example.com',
+          icon: Icons.email_outlined,
+          cardBg: cardBg,
+          borderColor: borderColor,
+          textPrimary: textPrimary,
+          keyboardType: TextInputType.emailAddress,
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return 'Email is required';
+            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'Enter a valid email';
+            return null;
+          },
+        ),
+      ],
+    );
 
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildInputLabel('Full Name *', textPrimary),
-                        const SizedBox(height: 6),
-                        _buildTextField(
-                          controller: _nameController,
-                          hint: 'Your full name',
-                          icon: Icons.person_outline,
-                          cardBg: cardBg,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Full name is required' : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildInputLabel('Email Address *', textPrimary),
-                        const SizedBox(height: 6),
-                        _buildTextField(
-                          controller: _emailController,
-                          hint: 'you@example.com',
-                          icon: Icons.email_outlined,
-                          cardBg: cardBg,
-                          borderColor: borderColor,
-                          textPrimary: textPrimary,
-                          keyboardType: TextInputType.emailAddress,
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) return 'Email is required';
-                            if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'Enter a valid email';
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    Widget buildDialDropdown() {
+      final dialList = <ContactLookupOption>[];
+      final seenCodes = <String>{};
+      for (final d in (_dialCodes.isNotEmpty
+          ? _dialCodes
+          : const [ContactLookupOption(code: '+91', name: '+91 (IN)')])) {
+        if (seenCodes.add(d.code)) dialList.add(d);
+      }
+      final safeDial = dialList.any((d) => d.code == _selectedCountryCode)
+          ? _selectedCountryCode
+          : (dialList.isNotEmpty ? dialList.first.code : '+91');
+      return AppSearchableDropdownFormField<String>.fromMenuItems(
+        value: safeDial,
+        initialValue: safeDial,
+        style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w500, color: textPrimary),
+        dropdownColor: cardBg,
+        items: dialList
+            .map((d) => DropdownMenuItem(value: d.code, child: Text(d.name, style: GoogleFonts.dmSans(fontSize: 12.5, color: textPrimary), overflow: TextOverflow.ellipsis)))
+            .toList(),
+        onChanged: (v) => setState(() => _selectedCountryCode = v ?? safeDial),
+        decoration: _dropdownDecoration(cardBg, borderColor, prefixIcon: Icons.flag_outlined, compactPrefix: true),
+      );
+    }
+
+    final mobileInputField = _buildTextField(
+      controller: _mobileController,
+      hint: '10-digit mobile number',
+      icon: Icons.phone_android_outlined,
+      cardBg: cardBg,
+      borderColor: borderColor,
+      textPrimary: textPrimary,
+      keyboardType: TextInputType.phone,
+      validator: (v) {
+        final trimmed = (v ?? '').trim();
+        if (_fieldRequired('mobile_number') && trimmed.isEmpty) return 'Mobile number is required';
+        if (trimmed.isNotEmpty) {
+          final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+          if (digits.length < 7 || digits.length > 15) return 'Enter 7-15 digits';
+        }
+        return null;
+      },
+    );
+
+    final categoryField = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildInputLabel(
+          '${_fieldLabel('category', 'Enquiry Category')}${_fieldRequired('category') ? ' *' : ''}',
+          textPrimary,
+        ),
+        const SizedBox(height: 6),
+        _isLoadingMetadata
+            ? const LinearProgressIndicator(minHeight: 2)
+            : AppSearchableDropdownFormField<String>.fromMenuItems(
+                value: _categories.any((c) => c.code == _selectedCategoryCode) ? _selectedCategoryCode : null,
+                initialValue: _selectedCategoryCode,
+                style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
+                dropdownColor: cardBg,
+                items: _categories
+                    .map((c) => DropdownMenuItem(value: c.code, child: Text(c.name, style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary), overflow: TextOverflow.ellipsis)))
+                    .toList(),
+                onChanged: (v) {
+                  setState(() {
+                    _selectedCategoryCode = v;
+                    if (v != null) _syncDepartmentForCategory(v);
+                  });
+                },
+                validator: (v) => (_fieldRequired('category') && (v == null || v.isEmpty)) ? 'Category required' : null,
+                decoration: _dropdownDecoration(cardBg, borderColor, prefixIcon: Icons.category_outlined),
               ),
-              if (_fieldVisible('mobile_number')) ...[
-                const SizedBox(height: 14),
-                _buildInputLabel(
-                  '${_fieldLabel('mobile_number', 'Mobile Number')}${_fieldRequired('mobile_number') ? ' *' : ''}',
-                  textPrimary,
+      ],
+    );
+
+    final departmentField = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildInputLabel(
+          '${_fieldLabel('department', 'Related Department')}${_fieldRequired('department') ? ' *' : ''}',
+          textPrimary,
+        ),
+        const SizedBox(height: 6),
+        AppSearchableDropdownFormField<String>.fromMenuItems(
+          value: _departments.any((d) => d.code == _selectedDepartmentCode) ? _selectedDepartmentCode : null,
+          initialValue: _selectedDepartmentCode,
+          style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
+          dropdownColor: cardBg,
+          items: _departments
+              .map((d) => DropdownMenuItem(value: d.code, child: Text(d.name, style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary), overflow: TextOverflow.ellipsis)))
+              .toList(),
+          onChanged: (v) => setState(() => _selectedDepartmentCode = v),
+          validator: (v) => (_fieldRequired('department') && (v == null || v.isEmpty)) ? 'Department required' : null,
+          decoration: _dropdownDecoration(cardBg, borderColor, prefixIcon: Icons.apartment_outlined),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, formConstraints) {
+        final stackTwoCol = formConstraints.maxWidth < 460;
+        final stackPhone = formConstraints.maxWidth < 340;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_tr('title'), style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold, color: textPrimary)),
+            const SizedBox(height: 4),
+            Text(_tr('subtitle'), style: GoogleFonts.dmSans(fontSize: 13, color: textMuted)),
+            const SizedBox(height: 16),
+
+            if (_duplicatePrompt != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber.shade600),
                 ),
-                const SizedBox(height: 6),
-                Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 152,
-                      child: Builder(builder: (_) {
-                        final dialList = <ContactLookupOption>[];
-                        final seenCodes = <String>{};
-                        for (final d in (_dialCodes.isNotEmpty
-                            ? _dialCodes
-                            : const [ContactLookupOption(code: '+91', name: '+91 (IN)')])) {
-                          if (seenCodes.add(d.code)) dialList.add(d);
-                        }
-                        final safeDial = dialList.any((d) => d.code == _selectedCountryCode)
-                            ? _selectedCountryCode
-                            : (dialList.isNotEmpty ? dialList.first.code : '+91');
-                        return AppSearchableDropdownFormField<String>.fromMenuItems(
-                          value: safeDial,
-                          initialValue: safeDial,
-                          style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w500, color: textPrimary),
-                          dropdownColor: cardBg,
-                          items: dialList
-                              .map((d) => DropdownMenuItem(value: d.code, child: Text(d.name, style: GoogleFonts.dmSans(fontSize: 12.5, color: textPrimary), overflow: TextOverflow.ellipsis)))
-                              .toList(),
-                          onChanged: (v) => setState(() => _selectedCountryCode = v ?? safeDial),
-                          decoration: _dropdownDecoration(cardBg, borderColor, prefixIcon: Icons.flag_outlined, compactPrefix: true),
-                        );
-                      }),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildTextField(
-                        controller: _mobileController,
-                        hint: '10-digit mobile number',
-                        icon: Icons.phone_android_outlined,
-                        cardBg: cardBg,
-                        borderColor: borderColor,
-                        textPrimary: textPrimary,
-                        keyboardType: TextInputType.phone,
-                        validator: (v) {
-                          final trimmed = (v ?? '').trim();
-                          if (_fieldRequired('mobile_number') && trimmed.isEmpty) return 'Mobile number is required';
-                          if (trimmed.isNotEmpty) {
-                            final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
-                            if (digits.length < 7 || digits.length > 15) return 'Enter 7-15 digits';
-                          }
-                          return null;
-                        },
-                      ),
+                    Text(_duplicatePrompt!['message'].toString(), style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600, color: textPrimary)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: () => _submitForm(allowDuplicate: true),
+                          child: const Text('Submit Again Anyway'),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(() => _duplicatePrompt = null),
+                          child: const Text('Dismiss'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-              if (_fieldVisible('category') || _fieldVisible('department')) ...[
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    if (_fieldVisible('category'))
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildInputLabel(
-                              '${_fieldLabel('category', 'Enquiry Category')}${_fieldRequired('category') ? ' *' : ''}',
-                              textPrimary,
-                            ),
-                            const SizedBox(height: 6),
-                            _isLoadingMetadata
-                                ? const LinearProgressIndicator(minHeight: 2)
-                                : AppSearchableDropdownFormField<String>.fromMenuItems(
-                                    value: _categories.any((c) => c.code == _selectedCategoryCode) ? _selectedCategoryCode : null,
-                                    initialValue: _selectedCategoryCode,
-                                    style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
-                                    dropdownColor: cardBg,
-                                    items: _categories
-                                        .map((c) => DropdownMenuItem(value: c.code, child: Text(c.name, style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary))))
-                                        .toList(),
-                                    onChanged: (v) {
-                                      setState(() {
-                                        _selectedCategoryCode = v;
-                                        if (v != null) _syncDepartmentForCategory(v);
-                                      });
-                                    },
-                                    validator: (v) => (_fieldRequired('category') && (v == null || v.isEmpty)) ? 'Category required' : null,
-                                    decoration: _dropdownDecoration(cardBg, borderColor, prefixIcon: Icons.category_outlined),
-                                  ),
-                          ],
-                        ),
-                      ),
-                    if (_fieldVisible('category') && _fieldVisible('department')) const SizedBox(width: 12),
-                    if (_fieldVisible('department'))
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildInputLabel(
-                              '${_fieldLabel('department', 'Related Department')}${_fieldRequired('department') ? ' *' : ''}',
-                              textPrimary,
-                            ),
-                            const SizedBox(height: 6),
-                            AppSearchableDropdownFormField<String>.fromMenuItems(
-                              value: _departments.any((d) => d.code == _selectedDepartmentCode) ? _selectedDepartmentCode : null,
-                              initialValue: _selectedDepartmentCode,
-                              style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
-                              dropdownColor: cardBg,
-                              items: _departments
-                                  .map((d) => DropdownMenuItem(value: d.code, child: Text(d.name, style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary))))
-                                  .toList(),
-                              onChanged: (v) => setState(() => _selectedDepartmentCode = v),
-                              validator: (v) => (_fieldRequired('department') && (v == null || v.isEmpty)) ? 'Department required' : null,
-                              decoration: _dropdownDecoration(cardBg, borderColor, prefixIcon: Icons.apartment_outlined),
-                            ),
-                          ],
-                        ),
+              ),
+
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (stackTwoCol) ...[
+                    nameField,
+                    const SizedBox(height: 12),
+                    emailField,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: nameField),
+                        const SizedBox(width: 12),
+                        Expanded(child: emailField),
+                      ],
+                    ),
+                  if (_fieldVisible('mobile_number')) ...[
+                    const SizedBox(height: 14),
+                    _buildInputLabel(
+                      '${_fieldLabel('mobile_number', 'Mobile Number')}${_fieldRequired('mobile_number') ? ' *' : ''}',
+                      textPrimary,
+                    ),
+                    const SizedBox(height: 6),
+                    if (stackPhone) ...[
+                      buildDialDropdown(),
+                      const SizedBox(height: 8),
+                      mobileInputField,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(width: 136, child: buildDialDropdown()),
+                          const SizedBox(width: 10),
+                          Expanded(child: mobileInputField),
+                        ],
                       ),
                   ],
-                ),
-              ],
+                  if (_fieldVisible('category') || _fieldVisible('department')) ...[
+                    const SizedBox(height: 14),
+                    if (stackTwoCol) ...[
+                      if (_fieldVisible('category')) categoryField,
+                      if (_fieldVisible('category') && _fieldVisible('department')) const SizedBox(height: 12),
+                      if (_fieldVisible('department')) departmentField,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_fieldVisible('category')) Expanded(child: categoryField),
+                          if (_fieldVisible('category') && _fieldVisible('department')) const SizedBox(width: 12),
+                          if (_fieldVisible('department')) Expanded(child: departmentField),
+                        ],
+                      ),
+                  ],
               if (_fieldVisible('campus') && _campuses.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 _buildInputLabel('${_fieldLabel('campus', 'Related Campus')}${_fieldRequired('campus') ? ' *' : ''}', textPrimary),
@@ -1116,15 +1195,23 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                       activeColor: const Color(0xFF4F46E5),
                     ),
                     Expanded(
-                      child: Wrap(
-                        children: [
-                          Text(_fieldLabel('consent', 'I agree to receive updates about my enquiry. '), style: GoogleFonts.dmSans(fontSize: 11.5, color: textMuted)),
-                          InkWell(
-                            onTap: () => context.go(_effectiveConfig['privacy_policy_url']?.toString() ?? '/privacy-policy'),
-                            child: Text('Privacy Policy', style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF6366F1), fontWeight: FontWeight.w600)),
-                          ),
-                        ],
-                      ),
+                      child: Builder(builder: (_) {
+                        final consentLabel = _fieldLabel('consent', 'I agree to receive updates about my enquiry.');
+                        final hasPolicyWord = consentLabel.toLowerCase().contains('privacy policy');
+                        return Wrap(
+                          spacing: 4,
+                          children: [
+                            Text(consentLabel, style: GoogleFonts.dmSans(fontSize: 11.5, color: textMuted)),
+                            InkWell(
+                              onTap: () => context.push(_effectiveConfig['privacy_policy_url']?.toString() ?? '/privacy-policy'),
+                              child: Text(
+                                hasPolicyWord ? '(Read Policy)' : 'Privacy Policy',
+                                style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF6366F1), fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
                     ),
                   ],
                 ),
@@ -1144,10 +1231,12 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
-            ],
-          ),
-        ),
-      ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1164,18 +1253,27 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              const Icon(Icons.attach_file, size: 17, color: Color(0xFF6366F1)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_fieldLabel('attachments', 'Attachments'), style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.bold, color: textPrimary)),
-                    Text('Allowed: $allowed (max ${maxMb}MB each)', style: GoogleFonts.dmSans(fontSize: 10.5, color: textMuted)),
-                  ],
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.attach_file, size: 17, color: Color(0xFF6366F1)),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_fieldLabel('attachments', 'Attachments'), style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.bold, color: textPrimary)),
+                        Text('Allowed: $allowed (max ${maxMb}MB each)', style: GoogleFonts.dmSans(fontSize: 10.5, color: textMuted)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               OutlinedButton.icon(
                 onPressed: _isUploadingAttachment ? null : _pickAndUploadAttachments,
@@ -1241,7 +1339,13 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Reference: $refNo', style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5))),
+                Flexible(
+                  child: Text(
+                    'Reference: $refNo',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5)),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 IconButton(
                   tooltip: 'Copy Reference',
@@ -1406,18 +1510,20 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
   }
 
   Widget _buildPrivacyAndHelpRow(Color textMuted) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 4,
       children: [
         Icon(Icons.headset_mic_outlined, size: 13, color: textMuted),
-        const SizedBox(width: 6),
         InkWell(
-          onTap: () => context.go('/help-center'),
+          onTap: () => context.push('/help-center'),
           child: Text('Need help faster? Visit Help Center', style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF6366F1), fontWeight: FontWeight.w600)),
         ),
-        Text('  •  ', style: TextStyle(color: textMuted, fontSize: 11)),
+        Text('•', style: TextStyle(color: textMuted, fontSize: 11)),
         InkWell(
-          onTap: () => context.go('/privacy-policy'),
+          onTap: () => context.push('/privacy-policy'),
           child: Text('Privacy Policy', style: GoogleFonts.dmSans(fontSize: 11.5, color: textMuted)),
         ),
       ],

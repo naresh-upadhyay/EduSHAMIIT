@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 import asyncio
 import uuid
 import psycopg2
@@ -338,13 +338,14 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
             "title": request.title,
             "message": request.description or request.title,
             "body": request.description or request.title,
+            "type": (request.category or "system_alert").strip() or "system_alert",
             "category": "system_alert",
             "school_id": eff_school,
             "priority": priority_val,
             "status": request.status or "New",
             "is_read": is_read_val,
             "created_by": user.get("id"),
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         res = await sb.table("notifications").insert(insert_data).aexecute()
 

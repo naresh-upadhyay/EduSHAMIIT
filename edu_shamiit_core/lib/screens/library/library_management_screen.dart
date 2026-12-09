@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
@@ -32,6 +33,8 @@ class LibraryManagementScreen extends ConsumerStatefulWidget {
 }
 
 class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScreen> {
+  StreamSubscription<TabSyncEvent>? _tabSyncSub;
+
   static const List<Map<String, dynamic>> _tabs = [
     {'title': 'Books', 'tabIndex': 1, 'adminOnly': false},
     {'title': 'Members', 'tabIndex': 2, 'adminOnly': true},
@@ -67,6 +70,13 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
   void initState() {
     super.initState();
     _syncInitialTab();
+    _tabSyncSub = listenTabSyncForPath('/admin/library', (tab) {
+      if (!mounted) return;
+      final targetTab = (tab + 1).clamp(1, 4);
+      if (ref.read(bookProvider).activeTab != targetTab) {
+        ref.read(bookProvider.notifier).setActiveTab(targetTab);
+      }
+    });
   }
 
   @override
@@ -75,6 +85,12 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
     if (widget.initialTab != oldWidget.initialTab) {
       _syncInitialTab();
     }
+  }
+
+  @override
+  void dispose() {
+    _tabSyncSub?.cancel();
+    super.dispose();
   }
 
   @override

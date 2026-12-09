@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
+import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class HireCandidateDialog extends StatefulWidget {
   final String candidateId;
@@ -237,7 +238,7 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                               horizontal: 12, vertical: 10),
                         ),
                         child: Text(
-                          DateFormat('dd MMM yyyy').format(_joiningDate),
+                          DateFormatter.formatDate(_joiningDate),
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),

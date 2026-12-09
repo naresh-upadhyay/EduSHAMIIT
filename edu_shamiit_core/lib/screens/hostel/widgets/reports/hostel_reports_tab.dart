@@ -1,10 +1,12 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../providers/hostel_provider.dart';
 import 'hostel_report_print_preview_dialog.dart';
 import 'hostel_turnover_forecast_card.dart';
+import '../../../../utils/date_formatter.dart';
 
 class HostelReportsTab extends ConsumerStatefulWidget {
   const HostelReportsTab({super.key});
@@ -92,34 +94,12 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
       _sortColumnKey = columnKey;
       _sortColumnIndex = columnIndex;
       _sortAscending = ascending;
+      _currentPage = 1;
     });
-  }
-
-  List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> list) {
-    if (_sortColumnKey.isEmpty) return list;
-    final sorted = List<Map<String, dynamic>>.from(list);
-    sorted.sort((a, b) {
-      final aVal = a[_sortColumnKey];
-      final bVal = b[_sortColumnKey];
-      if (aVal == null && bVal == null) return 0;
-      if (aVal == null) return _sortAscending ? -1 : 1;
-      if (bVal == null) return _sortAscending ? 1 : -1;
-
-      int cmp;
-      if (aVal is num && bVal is num) {
-        cmp = aVal.compareTo(bVal);
-      } else {
-        final aNum = num.tryParse(aVal.toString());
-        final bNum = num.tryParse(bVal.toString());
-        if (aNum != null && bNum != null) {
-          cmp = aNum.compareTo(bNum);
-        } else {
-          cmp = aVal.toString().toLowerCase().compareTo(bVal.toString().toLowerCase());
-        }
-      }
-      return _sortAscending ? cmp : -cmp;
-    });
-    return sorted;
+    ref.read(hostelProvider.notifier).loadReportsData(
+          sortBy: columnKey,
+          sortOrder: ascending ? 'ASC' : 'DESC',
+        );
   }
 
   @override
@@ -449,7 +429,6 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
     HostelNotifier notifier,
     bool isDark,
   ) {
-    final dateFormat = DateFormat('dd MMM yyyy');
     final hasDateFilter = state.reportsStartDate != null || state.reportsEndDate != null;
 
     return LayoutBuilder(
@@ -496,14 +475,22 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
 
         final dateButton = OutlinedButton.icon(
           onPressed: () async {
-            final range = await showDateRangePicker(
-              context: context,
+            final res = await PremiumDateRangeDialog.show(
+              context,
               firstDate: DateTime(2020),
               lastDate: DateTime(2030),
               initialDateRange: state.reportsStartDate != null && state.reportsEndDate != null
                   ? DateTimeRange(start: state.reportsStartDate!, end: state.reportsEndDate!)
                   : null,
+              title: 'Hostel Reports Date Range',
             );
+            if (res == null) return;
+            if (res.isCleared) {
+              notifier.setReportDateRange(null, null);
+              _resetPagination();
+              return;
+            }
+            final range = res.toDateTimeRange();
             if (range != null) {
               notifier.setReportDateRange(range.start, range.end);
               _resetPagination();
@@ -512,7 +499,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
           icon: const Icon(Icons.date_range_rounded, size: 16),
           label: Text(
             hasDateFilter
-                ? '${dateFormat.format(state.reportsStartDate!)} - ${dateFormat.format(state.reportsEndDate!)}'
+                ? '${DateFormatter.formatDate(state.reportsStartDate!)} - ${DateFormatter.formatDate(state.reportsEndDate!)}'
                 : 'Filter by Date Range',
             style: const TextStyle(fontSize: 12),
           ),
@@ -583,7 +570,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
     bool isLoading,
     bool isDark,
   ) {
-    if (isLoading) {
+    if (isLoading && records.isEmpty) {
       return Container(
         height: 350,
         decoration: BoxDecoration(
@@ -637,18 +624,15 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
       );
     }
 
-    // Apply client-side column sort
-    final sortedRecords = _applySort(records);
-
-    // Apply client-side pagination
-    final totalRecords = sortedRecords.length;
+    // Records arrive pre-sorted from Postgres via fn_hostel_get_reports_data
+    final totalRecords = records.length;
     final totalPages = (totalRecords / _pageSize).ceil().clamp(1, 999999);
     final currentPage = _currentPage.clamp(1, totalPages);
     final startIndex = totalRecords == 0 ? 0 : (currentPage - 1) * _pageSize;
     final endIndex = (startIndex + _pageSize).clamp(0, totalRecords);
     final pageRecords = totalRecords == 0
         ? <Map<String, dynamic>>[]
-        : sortedRecords.sublist(startIndex, endIndex);
+        : records.sublist(startIndex, endIndex);
 
     return Container(
       decoration: BoxDecoration(
@@ -659,6 +643,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isLoading) const LinearProgressIndicator(minHeight: 2.5),
           // Subheader bar with row counts & sort indicator
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),

@@ -29,6 +29,8 @@ class _PlatformSupportSessionsScreenState
   List<Map<String, dynamic>> _schools = [];
   Map<String, dynamic>? _detail;
   String _statusFilter = 'All';
+  String _sortBy = 'created_at';
+  String _sortDir = 'DESC';
 
   @override
   void initState() {
@@ -44,7 +46,11 @@ class _PlatformSupportSessionsScreenState
     try {
       final res = await ApiService().get(
         '/platform/support-sessions',
-        query: {if (_statusFilter != 'All') 'status': _statusFilter},
+        query: {
+          if (_statusFilter != 'All') 'status': _statusFilter,
+          'sort_by': _sortBy,
+          'sort_dir': _sortDir,
+        },
         useCache: false,
       );
       final sRes = await ApiService().get('/platform/schools', query: {'page_size': 100}, useCache: false);
@@ -334,6 +340,15 @@ class _PlatformSupportSessionsScreenState
               items: _sessions,
               loading: _loading,
               onRefresh: _load,
+              onSortChanged: (colIdx, sortKey, asc) {
+                if (sortKey != null) {
+                  setState(() {
+                    _sortBy = sortKey;
+                    _sortDir = asc ? 'ASC' : 'DESC';
+                  });
+                  _load();
+                }
+              },
               extraCommandFilters: [
                 SizedBox(
                   width: 170,
@@ -351,12 +366,12 @@ class _PlatformSupportSessionsScreenState
                 ),
               ],
               columns: [
-                AzureGridColumn(label: 'Code', width: 120, cellBuilder: (s) => Text('${s['session_code']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                AzureGridColumn(label: 'School', width: 200, cellBuilder: (s) => Text('${s['school_name']}')),
-                AzureGridColumn(label: 'Actor', width: 180, cellBuilder: (s) => Text('${s['actor_name']}')),
-                AzureGridColumn(label: 'Reason', width: 220, cellBuilder: (s) => Text('${s['reason']}', maxLines: 1, overflow: TextOverflow.ellipsis)),
-                AzureGridColumn(label: 'Status', width: 140, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
-                AzureGridColumn(label: 'Events', width: 80, cellBuilder: (s) => Text('${s['events_count'] ?? 0}')),
+                AzureGridColumn(label: 'Code', sortKey: 'session_code', width: 120, cellBuilder: (s) => Text('${s['session_code']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                AzureGridColumn(label: 'School', sortKey: 'school_name', width: 200, cellBuilder: (s) => Text('${s['school_name']}')),
+                AzureGridColumn(label: 'Actor', sortKey: 'actor_name', width: 180, cellBuilder: (s) => Text('${s['actor_name']}')),
+                AzureGridColumn(label: 'Reason', sortKey: 'reason', width: 220, cellBuilder: (s) => Text('${s['reason']}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                AzureGridColumn(label: 'Status', sortKey: 'status', width: 140, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
+                AzureGridColumn(label: 'Events', sortKey: 'events_count', width: 80, cellBuilder: (s) => Text('${s['events_count'] ?? 0}')),
                 AzureGridColumn(
                   label: 'Actions',
                   width: 240,

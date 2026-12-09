@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Optional, List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import random
 import uuid
 import httpx
@@ -51,6 +51,9 @@ async def list_tickets(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    sort_by: str = Query("created_at"),
+    sort_dir: Optional[str] = Query(None),
+    sort_order: str = Query("DESC"),
     user=Depends(require_super_admin_or_director)
 ):
     sb = get_supabase()
@@ -90,7 +93,7 @@ async def list_tickets(
 
     # 2. Build Query
     q = sb.table("it_support_tickets").select(
-        "*, requested_by:profiles!requested_by_id(full_name, role, email, avatar_url), assigned_to:profiles!assigned_to_id(full_name, role, email, avatar_url), school:schools(name)"
+        "*, school:schools(name)"
     ).count("exact")
 
     if status and status != "All Status":
@@ -106,11 +109,26 @@ async def list_tickets(
         search_escaped = f"%{search}%"
         q = q.or_(f"ticket_code.ilike.{search_escaped},subject.ilike.{search_escaped},description.ilike.{search_escaped},category.ilike.{search_escaped}")
 
+    sort_col_map = {
+        "ticket_code": "ticket_code",
+        "subject": "subject",
+        "priority": "priority",
+        "status": "status",
+        "category": "category",
+        "updated_at": "updated_at",
+        "created_at": "created_at",
+    }
+    sort_col = sort_col_map.get((sort_by or "created_at").lower(), "created_at")
+    eff_asc = (sort_dir or sort_order or "DESC").upper() == "ASC"
     offset = (page - 1) * page_size
-    q = q.order("created_at", ascending=False).limit(page_size).offset(offset)
+    q = q.order(sort_col, ascending=eff_asc).limit(page_size).offset(offset)
 
     res = await q.aexecute()
-    tickets = res.data or []
+    tickets = await _attach_user_summaries(
+        sb,
+        res.data or [],
+        [("requested_by_id", "requested_by"), ("assigned_to_id", "assigned_to")],
+    )
     total_records = res.count or len(tickets)
 
     return {
@@ -137,13 +155,18 @@ def _assert_ticket_tenant_access(user: dict, ticket_school_id: Optional[str]) ->
 async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
     res = await sb.table("it_support_tickets").select(
-        "*, requested_by:profiles!requested_by_id(*), assigned_to:profiles!assigned_to_id(*), school:schools(*)"
+        "*, school:schools(*)"
     ).eq("id", ticket_id).maybe_single().aexecute()
 
     if not res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
     _assert_ticket_tenant_access(user, res.data.get("school_id"))
-    return {"success": True, "data": res.data}
+    enriched = await _attach_user_summaries(
+        sb,
+        [res.data],
+        [("requested_by_id", "requested_by"), ("assigned_to_id", "assigned_to")],
+    )
+    return {"success": True, "data": enriched[0]}
 
 @router.post("/tickets")
 async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_or_director)):
@@ -155,13 +178,39 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
     random_seq = random.randint(1000, 9999)
     ticket_code = f"TKT-{year}-{random_seq}"
 
+    allowed_categories = {
+        "login / access": "Login / Access",
+        "academics": "Academics",
+        "fees": "Fees",
+        "documents": "Documents",
+        "notifications": "Notifications",
+        "library": "Library",
+        "transport": "Transport",
+        "performance": "Performance",
+        "user management": "User Management",
+        "system": "System",
+        "technical": "System",
+        "others": "Others",
+        "other": "Others",
+    }
+    raw_cat = (ticket.category or "System").strip().lower()
+    norm_category = allowed_categories.get(raw_cat)
+    if not norm_category:
+        raise HTTPException(status_code=422, detail=f"Invalid ticket category: {ticket.category}")
+
+    allowed_priorities = {"low": "Low", "medium": "Medium", "high": "High", "critical": "Critical"}
+    raw_pri = (ticket.priority or "Medium").strip().lower()
+    norm_priority = allowed_priorities.get(raw_pri)
+    if not norm_priority:
+        raise HTTPException(status_code=422, detail=f"Invalid ticket priority: {ticket.priority}")
+
     payload = {
         "ticket_code": ticket_code,
         "school_id": scoped_school_id,
         "subject": ticket.subject,
         "description": ticket.description,
-        "category": ticket.category,
-        "priority": ticket.priority,
+        "category": norm_category,
+        "priority": norm_priority,
         "requested_by_id": ticket.requested_by_id,
         "assigned_to_id": ticket.assigned_to_id,
         "status": "Open"
@@ -183,6 +232,50 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
 
     return {"success": True, "data": created_ticket}
 
+
+async def _attach_user_summaries(sb, rows: List[dict], field_pairs: List[tuple]) -> List[dict]:
+    """Hydrate nested user dicts from profiles/platform_users without PostgREST FK hints."""
+    if not rows:
+        return rows
+    user_ids = set()
+    for r in rows:
+        for id_key, _ in field_pairs:
+            val = r.get(id_key)
+            if val:
+                user_ids.add(str(val))
+    users_by_id: dict = {}
+    if user_ids:
+        id_list = list(user_ids)
+        try:
+            prof_res = await sb.table("profiles").select("id, full_name, role, email, avatar_url").in_("id", id_list).aexecute()
+            for u in (prof_res.data or []):
+                users_by_id[str(u["id"])] = {
+                    "full_name": u.get("full_name"),
+                    "role": u.get("role"),
+                    "email": u.get("email"),
+                    "avatar_url": u.get("avatar_url"),
+                }
+        except Exception:
+            pass
+        missing = [uid for uid in id_list if uid not in users_by_id]
+        if missing:
+            try:
+                plat_res = await sb.table("platform_users").select("id, full_name, email, avatar_url").in_("id", missing).aexecute()
+                for u in (plat_res.data or []):
+                    users_by_id[str(u["id"])] = {
+                        "full_name": u.get("full_name"),
+                        "role": "platform",
+                        "email": u.get("email"),
+                        "avatar_url": u.get("avatar_url"),
+                    }
+            except Exception:
+                pass
+    for r in rows:
+        for id_key, out_key in field_pairs:
+            uid = r.get(id_key)
+            r[out_key] = users_by_id.get(str(uid)) if uid else None
+    return rows
+
 @router.put("/tickets/{ticket_id}")
 async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
@@ -203,7 +296,7 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
     if ticket.assigned_to_id is not None:
         update_payload["assigned_to_id"] = ticket.assigned_to_id if ticket.assigned_to_id != "" else None
     
-    update_payload["updated_at"] = datetime.utcnow().isoformat()
+    update_payload["updated_at"] = datetime.now(timezone.utc).isoformat()
 
     res = await sb.table("it_support_tickets").update(update_payload).eq("id", ticket_id).aexecute()
     if not res.data:
@@ -234,11 +327,12 @@ async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
     _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
-    res = await sb.table("it_support_ticket_messages").select(
-        "*, sender:profiles!sender_id(full_name, role, email, avatar_url)"
-    ).eq("ticket_id", ticket_id).order("created_at", ascending=True).aexecute()
+    res = await sb.table("it_support_ticket_messages").select("*").eq(
+        "ticket_id", ticket_id
+    ).order("created_at", ascending=True).aexecute()
 
-    return {"success": True, "data": res.data or []}
+    msgs = await _attach_user_summaries(sb, res.data or [], [("sender_id", "sender")])
+    return {"success": True, "data": msgs}
 
 @router.post("/tickets/{ticket_id}/messages")
 async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(require_super_admin_or_director)):
@@ -261,16 +355,17 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
 
     # Update ticket's updated_at timestamp
     await sb.table("it_support_tickets").update({
-        "updated_at": datetime.utcnow().isoformat()
+        "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", ticket_id).aexecute()
 
     # Query message with sender details to return
     created_msg = res.data[0]
-    msg_res = await sb.table("it_support_ticket_messages").select(
-        "*, sender:profiles!sender_id(full_name, role, email, avatar_url)"
-    ).eq("id", created_msg["id"]).maybe_single().aexecute()
+    msg_res = await sb.table("it_support_ticket_messages").select("*").eq(
+        "id", created_msg["id"]
+    ).maybe_single().aexecute()
+    rows = await _attach_user_summaries(sb, [msg_res.data] if msg_res.data else [], [("sender_id", "sender")])
 
-    return {"success": True, "data": msg_res.data}
+    return {"success": True, "data": rows[0] if rows else created_msg}
 
 
 # ===========================================================

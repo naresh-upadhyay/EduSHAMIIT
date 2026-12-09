@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../utils/tab_url_sync.dart';
 import '../providers/class_provider.dart';
 
 class ClassTabsBar extends ConsumerWidget {
@@ -74,7 +75,10 @@ class ClassTabsBar extends ConsumerWidget {
                   final t = tabs[index];
 
                   return InkWell(
-                    onTap: () => notifier.setActiveTab(index),
+                    onTap: () {
+                      notifier.setActiveTab(index);
+                      updateTabUrl('/admin/classes', index);
+                    },
                     borderRadius: BorderRadius.circular(8),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),

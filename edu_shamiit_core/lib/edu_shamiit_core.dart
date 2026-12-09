@@ -9,7 +9,6 @@ export 'constants/app_fonts.dart';
 export 'constants/app_gradients.dart';
 export 'constants/student_colors.dart';
 export 'constants/teacher_colors.dart';
-export 'constants/mock_data.dart';
 
 // Theme
 export 'theme/responsive_dialog_padding.dart';
@@ -68,6 +67,7 @@ export 'widgets/bulk_data_transfer_dialog.dart';
 export 'widgets/desktop_viewport_scale.dart';
 export 'widgets/support_session_banner.dart';
 export 'widgets/pagination/app_pagination_bar.dart';
+export 'widgets/app_gradient_switch.dart';
 
 // Shared Auth Screens
 export 'screens/auth/login_screen.dart';
@@ -214,8 +214,9 @@ export 'screens/payment_management/services/payment_lookup_helper.dart';
 export 'services/call_service.dart';
 export 'widgets/call_notification_overlay.dart';
 
-// Universal Searchable Dropdowns
+// Universal Searchable Dropdowns & Common Date Range Dialog
 export 'widgets/dropdowns/dropdowns.dart';
+export 'screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 
 // Leaderboard & XP Platform Module
 export 'screens/leaderboard_xp/models/leaderboard_xp_models.dart';

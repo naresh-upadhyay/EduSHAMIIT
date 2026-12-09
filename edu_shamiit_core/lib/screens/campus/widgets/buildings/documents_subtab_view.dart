@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/campus_models.dart';
 import '../common/campus_pagination_bar.dart';
+import '../../../../utils/date_formatter.dart';
 
 class DocumentsSubtabView extends StatefulWidget {
   final BuildingModel building;
@@ -197,13 +198,15 @@ class _DocumentsSubtabViewState extends State<DocumentsSubtabView> {
         const SizedBox(height: 8),
 
         // 3. Documents Data Table
+        if (widget.isLoading && filtered.isNotEmpty)
+          const LinearProgressIndicator(minHeight: 2.5),
         Container(
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
-          child: widget.isLoading
+          child: widget.isLoading && filtered.isEmpty
               ? const Padding(
                   padding: EdgeInsets.all(40),
                   child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
@@ -306,10 +309,10 @@ class _DocumentsSubtabViewState extends State<DocumentsSubtabView> {
                                   Text(item.issuingAuthority ?? '—', style: const TextStyle(fontSize: 11.5)),
                                 ),
                                 DataCell(
-                                  Text(item.issueDate?.substring(0, 10) ?? '—', style: const TextStyle(fontSize: 11)),
+                                  Text(DateFormatter.formatDate(item.issueDate, fallback: '—'), style: const TextStyle(fontSize: 11)),
                                 ),
                                 DataCell(
-                                  Text(item.expiryDate?.substring(0, 10) ?? 'Permanent', style: const TextStyle(fontSize: 11)),
+                                  Text(DateFormatter.formatDate(item.expiryDate, fallback: 'Permanent'), style: const TextStyle(fontSize: 11)),
                                 ),
                                 DataCell(
                                   Container(
