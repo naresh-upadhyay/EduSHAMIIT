@@ -36,7 +36,7 @@ async def get_tenant_by_host(
     host: Optional[str] = Query(None, description="Optional explicit hostname override when calling cross-origin"),
 ):
     resolved_host, source = extract_request_hostname(request, explicit_host=host)
-    if not resolved_host or is_local_or_ip_host(resolved_host) or is_reserved_platform_host(resolved_host):
+    if not resolved_host or is_local_or_ip_host(resolved_host):
         return {
             "success": True,
             "data": {
@@ -48,7 +48,10 @@ async def get_tenant_by_host(
         }
 
     tenant = await resolve_tenant_by_host(resolved_host)
-    if not tenant:
+    is_partner_entry = bool(
+        tenant and (tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
+    )
+    if not tenant or (not is_partner_entry and is_reserved_platform_host(resolved_host)):
         return {
             "success": True,
             "data": {
@@ -122,12 +125,12 @@ async def caddy_tls_ask(domain: str = Query(...)):
     if not clean or is_local_or_ip_host(clean):
         raise HTTPException(status_code=403, detail="TLS disallowed for local/IP host")
 
-    # Always allow configured platform/API hosts & shamiit platform subdomains
-    if is_reserved_platform_host(clean) or clean in ("edu.shamiit.com", "academic.shamiit.com", "eduapi.shamiit.com"):
-        return PlainTextResponse("OK", status_code=200)
-
     tenant = await resolve_tenant_by_host(clean)
     if tenant and tenant.get("is_active", True) and tenant.get("enforce_https", True):
+        return PlainTextResponse("OK", status_code=200)
+
+    # Allow explicit configured platform/API hosts (but not arbitrary unregistered subdomains)
+    if clean in ("edu.shamiit.com", "academic.shamiit.com", "eduapi.shamiit.com"):
         return PlainTextResponse("OK", status_code=200)
 
     raise HTTPException(status_code=403, detail="Unregistered TLS domain")
