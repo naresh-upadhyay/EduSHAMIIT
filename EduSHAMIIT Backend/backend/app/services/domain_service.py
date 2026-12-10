@@ -30,9 +30,11 @@ from app.services.db_pool import call_sp, exec_sql_sync
 _HOST_CACHE: Dict[str, Tuple[Dict[str, Any], float]] = {}
 _ALLOWED_ORIGINS_CACHE: Dict[str, Any] = {"ts": 0.0, "hosts": set()}
 _PUBLIC_IP_CACHE: Dict[str, Any] = {"ts": 0.0, "ip": ""}
+_PARTNER_MANIFEST_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
 
 _TENANT_CACHE_TTL = 15.0
 _PUBLIC_IP_TTL = 600.0
+_PARTNER_MANIFEST_TTL = 30.0
 
 _DOMAIN_RE = re.compile(
     r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
@@ -542,8 +544,41 @@ async def verify_domain_dns_and_tls(
     }
 
 
+def _master_control_plane_url() -> str:
+    return (os.environ.get("MASTER_CONTROL_PLANE_URL") or "https://shamiit.com").rstrip("/")
+
+
+def fetch_partner_domains_manifest_sync(force: bool = False) -> List[Dict[str, Any]]:
+    """Fetch active Partner custom domains from SHAMIIT Master Control Plane."""
+    if os.environ.get("TESTING") == "1" and not _PARTNER_MANIFEST_CACHE.get("items"):
+        return []
+    now = time.time()
+    if not force and (now - float(_PARTNER_MANIFEST_CACHE.get("ts") or 0.0) < _PARTNER_MANIFEST_TTL):
+        return list(_PARTNER_MANIFEST_CACHE.get("items") or [])
+    base = _master_control_plane_url()
+    if not base:
+        return list(_PARTNER_MANIFEST_CACHE.get("items") or [])
+    try:
+        with httpx.Client(timeout=2.5) as client:
+            r = client.get(f"{base}/api/public/partner-domains-manifest")
+        if r.status_code == 200:
+            items = ((r.json().get("data") or {}).get("domains")) or []
+            if isinstance(items, list):
+                _PARTNER_MANIFEST_CACHE["items"] = items
+                _PARTNER_MANIFEST_CACHE["ts"] = now
+                return items
+    except Exception:
+        pass
+    return list(_PARTNER_MANIFEST_CACHE.get("items") or [])
+
+
+def set_partner_manifest_cache(items: List[Dict[str, Any]]) -> None:
+    _PARTNER_MANIFEST_CACHE["items"] = list(items or [])
+    _PARTNER_MANIFEST_CACHE["ts"] = time.time()
+
+
 def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Synchronously resolve an incoming host to a registered school domain (with 15s TTL cache)."""
+    """Synchronously resolve an incoming host to a registered School or Partner domain (15s TTL cache)."""
     host = normalize_hostname(raw_host)
     if not host or is_local_or_ip_host(host):
         return None
@@ -553,6 +588,7 @@ def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, A
     if cached and (now - cached[1] < _TENANT_CACHE_TTL):
         return cached[0] if cached[0].get("matched") else None
 
+    res: Dict[str, Any] = {"matched": False}
     try:
         rows = exec_sql_sync(
             "SELECT public.fn_public_resolve_domain_tenant(%s) AS res;",
@@ -561,7 +597,23 @@ def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, A
         )
         res = (rows[0].get("res") if rows else None) or {"matched": False}
     except Exception:
-        return None
+        res = {"matched": False}
+
+    if not res.get("matched") and os.environ.get("TESTING") != "1":
+        # Check federated Partner custom domains from SHAMIIT Company Control Plane
+        base = _master_control_plane_url()
+        if base:
+            try:
+                with httpx.Client(timeout=2.5) as client:
+                    r = client.get(f"{base}/api/public/partner-by-host", params={"host": host})
+                if r.status_code == 200:
+                    payload = r.json().get("data") or {}
+                    if payload.get("is_tenant_domain") and (
+                        payload.get("is_partner_domain") or payload.get("portal_type") == "partner"
+                    ):
+                        res = {**payload, "matched": True}
+            except Exception:
+                pass
 
     _HOST_CACHE[host] = (res, now)
     return res if isinstance(res, dict) and res.get("matched") else None
@@ -595,7 +647,11 @@ def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
                 (),
                 fetch=True,
             )
-            _ALLOWED_ORIGINS_CACHE["hosts"] = {str(r["d"]) for r in (rows or []) if r.get("d")}
+            _ALLOWED_ORIGINS_CACHE["hosts"] = {str(r["d"]) for r in (rows or []) if r.get("d")} | {
+                normalize_hostname(item.get("domain"))
+                for item in fetch_partner_domains_manifest_sync()
+                if item.get("domain")
+            }
             _ALLOWED_ORIGINS_CACHE["ts"] = now
         except Exception:
             pass
@@ -632,6 +688,24 @@ def assert_domain_tenant_match(
             status_code=403,
             detail=f"Portal domain '{host}' is currently disabled. Contact your platform administrator.",
         )
+
+    is_partner_dom = bool(
+        tenant.get("is_partner_domain")
+        or str(tenant.get("portal_type") or "").lower() in ("partner", "partners_console")
+    )
+    if is_partner_dom:
+        partner_status = str(tenant.get("subscription_status") or "active").lower()
+        if partner_status in ("suspended", "terminated"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Partner portal '{host}' is currently {partner_status}. Contact SHAMIIT Support.",
+            )
+        if not is_platform_login:
+            raise HTTPException(
+                status_code=403,
+                detail=f"'{host}' is a dedicated Partner Management Portal. Please sign in through the Partner Portal.",
+            )
+        return tenant
 
     if is_platform_login:
         raise HTTPException(
@@ -675,18 +749,27 @@ def sync_nginx_portal_map_sync() -> bool:
 
     try:
         _PORTAL_MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
-        partner_hosts = get_partner_portal_hosts()
+        partner_hosts = set(get_partner_portal_hosts())
         partner_entries = [
             f"    {p_dom} /usr/share/nginx/html/partners;"
-            for p_dom in partner_hosts
+            for p_dom in sorted(partner_hosts)
             if _DOMAIN_RE.match(p_dom)
         ]
         domain_entries: List[str] = []
+        seen_hosts = set(partner_hosts)
+        for p_item in fetch_partner_domains_manifest_sync():
+            p_dom = normalize_hostname(p_item.get("domain"))
+            if not p_dom or not _DOMAIN_RE.match(p_dom) or p_dom in seen_hosts:
+                continue
+            seen_hosts.add(p_dom)
+            domain_entries.append(f"    {p_dom} /usr/share/nginx/html/partners;")
         for r in (rows or []):
             dom = normalize_hostname(r.get("domain"))
-            if not dom or not _DOMAIN_RE.match(dom):
+            if not dom or not _DOMAIN_RE.match(dom) or dom in seen_hosts:
                 continue
-            domain_entries.append(f"    {dom} /usr/share/nginx/html/admin;")
+            ptype = str(r.get("portal_type") or "admin").lower()
+            root_path = "/usr/share/nginx/html/partners" if ptype in ("partner", "partners_console") else "/usr/share/nginx/html/admin"
+            domain_entries.append(f"    {dom} {root_path};")
 
         content_lines = [
             "# Auto-generated by domain_service — routes Partner Portal hosts to /partners & Institute domains to /admin",

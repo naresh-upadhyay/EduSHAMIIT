@@ -11,17 +11,20 @@ Public Domain Context & Caddy On-Demand TLS Verification Endpoints
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
 from app.services.domain_service import (
     extract_request_hostname,
+    invalidate_domain_cache,
     is_local_or_ip_host,
     is_reserved_platform_host,
     normalize_hostname,
     resolve_tenant_by_host,
+    set_partner_manifest_cache,
+    sync_nginx_portal_map,
 )
 
 router = APIRouter(prefix="/public", tags=["Public Tenant Domains"])
@@ -56,22 +59,29 @@ async def get_tenant_by_host(
             },
         }
 
+    ptype = tenant.get("portal_type") or "admin"
+    is_partner = bool(tenant.get("is_partner_domain") or ptype in ("partner", "partners_console"))
     return {
         "success": True,
         "data": {
             "is_tenant_domain": True,
+            "is_partner_domain": is_partner,
             "is_platform_host": False,
             "host": tenant.get("domain") or resolved_host,
             "source": source,
             "domain_id": tenant.get("domain_id"),
-            "portal_type": tenant.get("portal_type") or "admin",
+            "portal_type": "partner" if is_partner else ptype,
             "enforce_https": bool(tenant.get("enforce_https", True)),
             "is_active": bool(tenant.get("is_active", True)),
             "dns_status": tenant.get("dns_status") or "pending",
             "tls_status": tenant.get("tls_status") or "pending",
-            "school_id": tenant.get("school_id"),
-            "school_name": tenant.get("school_name"),
-            "school_code": tenant.get("school_code"),
+            "partner_id": tenant.get("partner_id"),
+            "partner_code": tenant.get("partner_code"),
+            "company_name": tenant.get("company_name"),
+            "max_schools_quota": tenant.get("max_schools_quota"),
+            "school_id": tenant.get("school_id") or tenant.get("partner_id"),
+            "school_name": tenant.get("school_name") or tenant.get("company_name"),
+            "school_code": tenant.get("school_code") or tenant.get("partner_code"),
             "logo_url": tenant.get("logo_url"),
             "address": tenant.get("address"),
             "phone": tenant.get("phone"),
@@ -81,6 +91,24 @@ async def get_tenant_by_host(
             "system_config": tenant.get("system_config"),
         },
     }
+
+
+@router.post("/sync-partner-domains")
+async def sync_federated_partner_domains(
+    payload: Dict[str, Any],
+    x_master_sync_secret: Optional[str] = Header(None),
+):
+    """Receives live Partner Custom Domain updates from shamiit.com & updates Nginx portal_map.conf."""
+    import os
+    expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
+    if expected and (x_master_sync_secret or "").strip() != expected:
+        raise HTTPException(status_code=403, detail="Invalid sync secret")
+    domains = payload.get("domains") or []
+    if isinstance(domains, list):
+        set_partner_manifest_cache(domains)
+    invalidate_domain_cache()
+    synced = await sync_nginx_portal_map()
+    return {"success": True, "synced_count": len(domains), "nginx_synced": synced}
 
 
 @router.get("/tls-check", response_class=PlainTextResponse)

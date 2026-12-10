@@ -15,8 +15,13 @@ class TenantDomainService {
   bool _initialized = false;
   bool _testHostForced = false;
   bool isTenantDomain = false;
+  bool isPartnerDomain = false;
   bool isPlatformHost = false;
   String activeHost = '';
+  String? partnerId;
+  String? partnerCode;
+  String? companyName;
+  int? maxSchoolsQuota;
   String? schoolId;
   String? schoolName;
   String? logoUrl;
@@ -62,7 +67,12 @@ class TenantDomainService {
 
     if (activeHost.isEmpty) {
       isTenantDomain = false;
+      isPartnerDomain = false;
       isPlatformHost = false;
+      partnerId = null;
+      partnerCode = null;
+      companyName = null;
+      maxSchoolsQuota = null;
       schoolId = null;
       schoolName = null;
       logoUrl = null;
@@ -95,15 +105,24 @@ class TenantDomainService {
   }
 
   void applyResolution(Map<String, dynamic> data) {
+    final rawPartnerId = data['partner_id']?.toString().trim() ?? '';
     final rawSchoolId = data['school_id']?.toString().trim() ?? '';
-    isTenantDomain = data['is_tenant_domain'] == true && rawSchoolId.isNotEmpty;
+    final rawPortal = data['portal_type']?.toString().trim() ?? '';
+    isPartnerDomain = data['is_partner_domain'] == true || rawPortal == 'partner';
+    isTenantDomain = data['is_tenant_domain'] == true &&
+        (rawSchoolId.isNotEmpty || rawPartnerId.isNotEmpty);
     isPlatformHost = data['is_platform_host'] == true;
-    schoolId = rawSchoolId.isNotEmpty ? rawSchoolId : null;
+    partnerId = rawPartnerId.isNotEmpty ? rawPartnerId : null;
+    final rawPartnerCode = data['partner_code']?.toString().trim() ?? '';
+    partnerCode = rawPartnerCode.isNotEmpty ? rawPartnerCode : null;
+    final rawComp = data['company_name']?.toString().trim() ?? '';
+    companyName = rawComp.isNotEmpty ? rawComp : null;
+    maxSchoolsQuota = (data['max_schools_quota'] as num?)?.toInt();
+    schoolId = rawSchoolId.isNotEmpty ? rawSchoolId : partnerId;
     final rawName = data['school_name']?.toString().trim() ?? '';
-    schoolName = rawName.isNotEmpty ? rawName : null;
+    schoolName = rawName.isNotEmpty ? rawName : companyName;
     final rawLogo = data['logo_url']?.toString().trim() ?? '';
     logoUrl = rawLogo.isNotEmpty ? rawLogo : null;
-    final rawPortal = data['portal_type']?.toString().trim() ?? '';
     portalType = rawPortal.isNotEmpty ? rawPortal : null;
     branding = data['branding'] is Map
         ? Map<String, dynamic>.from(data['branding'] as Map)
@@ -144,8 +163,13 @@ class TenantDomainService {
     _initialized = false;
     _testHostForced = false;
     isTenantDomain = false;
+    isPartnerDomain = false;
     isPlatformHost = false;
     activeHost = '';
+    partnerId = null;
+    partnerCode = null;
+    companyName = null;
+    maxSchoolsQuota = null;
     schoolId = null;
     schoolName = null;
     logoUrl = null;

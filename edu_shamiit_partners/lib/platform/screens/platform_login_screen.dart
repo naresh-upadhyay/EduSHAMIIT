@@ -96,40 +96,63 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Theme.of(context).colorScheme.primary, const Color(0xFF059669)],
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(Icons.public_rounded, color: Colors.white, size: 22),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'EDUSHAMIIT PARTNERS CONSOLE',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.2,
-                                    color: Theme.of(context).colorScheme.primary,
+                      Builder(
+                        builder: (context) {
+                          final td = TenantDomainService.instance;
+                          final brandTitle = (td.isPartnerDomain &&
+                                  (td.companyName ?? '').isNotEmpty)
+                              ? td.companyName!
+                              : 'EduSHAMIIT Partners';
+                          final brandEyebrow = (td.isPartnerDomain &&
+                                  (td.partnerCode ?? '').isNotEmpty)
+                              ? 'WHITE-LABEL PARTNER PORTAL • ${td.partnerCode}'
+                              : 'EDUSHAMIIT PARTNERS CONSOLE';
+                          return Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Theme.of(context).colorScheme.primary,
+                                      const Color(0xFF059669),
+                                    ],
                                   ),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                                Text(
-                                  'EduSHAMIIT Partners',
-                                  style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.w700),
+                                child: const Icon(
+                                  Icons.public_rounded,
+                                  color: Colors.white,
+                                  size: 22,
                                 ),
-                              ],
-                            ),
-                          ),
-                        ],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      brandEyebrow,
+                                      style: GoogleFonts.dmSans(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.2,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
+                                    ),
+                                    Text(
+                                      brandTitle,
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
                       Text(
