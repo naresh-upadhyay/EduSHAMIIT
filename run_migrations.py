@@ -368,6 +368,56 @@ def get_applied_migrations(conn):
         return {row[0] for row in cur.fetchall()}
 
 
+CONSOLIDATED_BASELINE_FILES = [
+    "001_extensions_schemas_types_and_helpers.sql",
+    "002_core_tenants_auth_rbac_and_lookups.sql",
+    "003_academics_lms_exams_and_results.sql",
+    "004_finance_fees_salary_subscriptions_and_payments.sql",
+    "005_campus_hostel_library_inventory_and_transport.sql",
+    "006_collaboration_chat_work_hr_and_ops.sql",
+    "007_constraints_and_indexes.sql",
+    "008a_core_and_platform_functions.sql",
+    "008b_domain_stored_procedures.sql",
+    "008c_views_triggers_storage_and_realtime.sql",
+    "009_rls_policies_and_grants.sql",
+    "010_system_configuration_lookups_and_examples.sql",
+]
+
+
+def reconcile_legacy_baseline(conn, applied: set) -> set:
+    """
+    When running against an existing database initialized before migration consolidation,
+    detect legacy migration history (001_enable_extensions.sql .. 710_...) + existing core
+    tables and stamp the consolidated baseline files cleanly without re-executing them.
+    """
+    if "001_extensions_schemas_types_and_helpers.sql" in applied:
+        return applied
+
+    has_legacy = (
+        "001_enable_extensions.sql" in applied
+        or "658_platform_identity_and_rbac_schema.sql" in applied
+        or len(applied) >= 20
+    )
+    if not has_legacy:
+        return applied
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.schools') IS NOT NULL AND to_regclass('public.profiles') IS NOT NULL;")
+        schema_present = bool(cur.fetchone()[0])
+        if not schema_present:
+            return applied
+        for fname in CONSOLIDATED_BASELINE_FILES:
+            if os.path.isfile(os.path.join(MIGRATIONS_DIR, fname)):
+                cur.execute(
+                    "INSERT INTO public.schema_migrations (version) VALUES (%s) ON CONFLICT (version) DO NOTHING",
+                    (fname,),
+                )
+        cur.execute("SELECT version FROM public.schema_migrations")
+        updated = {row[0] for row in cur.fetchall()}
+    print("[OK] Reconciled legacy migration history with consolidated baseline files.")
+    return updated
+
+
 def apply_migration(conn, filepath: str, record: bool = True) -> tuple:
     """Apply a single migration file. Returns (bool: success, str: error_message)."""
     filename = os.path.basename(filepath)
@@ -421,6 +471,8 @@ def main():
 
     ensure_tracking_table(conn)
     applied = get_applied_migrations(conn)
+    if not reapply:
+        applied = reconcile_legacy_baseline(conn, applied)
 
     import re
     def _natural_sort_key(path: str):
@@ -436,9 +488,10 @@ def main():
         print(f"[ERROR] No migration files found in {MIGRATIONS_DIR}")
         sys.exit(1)
 
+    pending_count = sum(1 for fp in migration_files if os.path.basename(fp) not in applied)
     print(f"\n[INFO] Found {len(migration_files)} migration files")
-    print(f"[INFO] Already applied: {len(applied)}")
-    print(f"[INFO] Pending: {len(migration_files) - len(applied)}\n")
+    print(f"[INFO] Already applied (recorded): {len(applied)}")
+    print(f"[INFO] Pending: {0 if not reapply else len(migration_files)}\n" if not reapply and pending_count == 0 else f"[INFO] Pending: {pending_count}\n")
 
     results = {"skipped": 0, "applied": 0, "failed": 0, "errors": []}
 

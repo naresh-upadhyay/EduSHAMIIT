@@ -102,12 +102,12 @@ verify_setup() {
     FUNCTION_COUNT=$(docker exec edushamiit-postgres psql -U $POSTGRES_USER -d $POSTGRES_DB -t -c "SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = 'public';" 2>/dev/null | tr -d ' ')
     echo -e "${GREEN}✓ Functions created: ${FUNCTION_COUNT}${NC}"
     
-    # Check sample data
+    # Check initial system setup
     SCHOOL_COUNT=$(docker exec edushamiit-postgres psql -U $POSTGRES_USER -d $POSTGRES_DB -t -c "SELECT COUNT(*) FROM schools;" 2>/dev/null | tr -d ' ')
-    echo -e "${GREEN}✓ Schools in database: ${SCHOOL_COUNT}${NC}"
+    echo -e "${GREEN}✓ Template organizations in database: ${SCHOOL_COUNT}${NC}"
     
-    STUDENT_COUNT=$(docker exec edushamiit-postgres psql -U $POSTGRES_USER -d $POSTGRES_DB -t -c "SELECT COUNT(*) FROM profiles WHERE role = 'student';" 2>/dev/null | tr -d ' ')
-    echo -e "${GREEN}✓ Students in database: ${STUDENT_COUNT}${NC}"
+    LOOKUP_COUNT=$(docker exec edushamiit-postgres psql -U $POSTGRES_USER -d $POSTGRES_DB -t -c "SELECT COUNT(*) FROM lookup_keys;" 2>/dev/null | tr -d ' ')
+    echo -e "${GREEN}✓ System lookup keys in database: ${LOOKUP_COUNT}${NC}"
 }
 
 # Function to display connection info
