@@ -447,8 +447,10 @@ services:
       - ${NGINX_SSL_CERT_PATH:-./nginx/certs/live/edushamiitapi.shamiit.com/fullchain.pem}:/etc/letsencrypt/live/eduapi.shamiit.com/fullchain.pem:ro
       - ${NGINX_SSL_KEY_PATH:-./nginx/certs/live/edushamiitapi.shamiit.com/privkey.pem}:/etc/letsencrypt/live/eduapi.shamiit.com/privkey.pem:ro
     depends_on:
-      - api
-      - kong
+      api:
+        condition: service_healthy
+      kong:
+        condition: service_started
     networks:
       - edushamiit-net
 

@@ -49,20 +49,51 @@ jobs:
             find /root/app -type f -name "*.sh" -exec chmod +x {} +
             find /root/app -type f \( -name "*.sh" -o -name "*.exs" -o -name "*.sql" -o -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -exec sed -i "s/\r$//" {} +
 
+            echo "=== [2.5/6] Ensuring required production secrets exist in .env ==="
+            if [ -f /root/app/.env ]; then
+              if ! grep -q "^APP_SECRET_KEY=" /root/app/.env || grep -qE "^APP_SECRET_KEY=\"?(eduSHAMIIT-secret-key-2026)?\"?$" /root/app/.env; then
+                NEW_APP_SECRET=$(openssl rand -hex 32 2>/dev/null || python3 -c "import secrets; print(secrets.token_hex(32))")
+                sed -i "/^APP_SECRET_KEY=/d" /root/app/.env
+                echo "APP_SECRET_KEY=${NEW_APP_SECRET}" >> /root/app/.env
+              fi
+              if ! grep -q "^JWT_SECRET=" /root/app/.env; then
+                SUPA_JWT=$(grep "^SUPABASE_JWT_SECRET=" /root/app/.env | head -n1 | cut -d= -f2-)
+                if [ -n "$SUPA_JWT" ]; then
+                  echo "JWT_SECRET=${SUPA_JWT}" >> /root/app/.env
+                fi
+              fi
+            fi
+
             echo "=== [3/6] Setting SSL paths and restarting Docker containers ==="
             export NGINX_SSL_CERT_PATH=/home/user/conf/web/eduapi.shamiit.com/ssl/eduapi.shamiit.com.pem
             export NGINX_SSL_KEY_PATH=/home/user/conf/web/eduapi.shamiit.com/ssl/eduapi.shamiit.com.key
             docker compose up -d --build --remove-orphans
 
-            echo "=== [4/6] Waiting for edushamiit-api container to be running ==="
-            for i in $(seq 1 30); do
-              if docker ps --format "{{.Names}}" | grep -q "^edushamiit-api$"; then
-                echo "edushamiit-api container is running."
+            echo "=== [4/6] Waiting for edushamiit-api /health to respond 200 OK ==="
+            API_READY=0
+            for i in $(seq 1 45); do
+              if docker exec edushamiit-api curl -fsS --max-time 3 http://localhost:8000/health >/dev/null 2>&1; then
+                echo "edushamiit-api /health is 200 OK."
+                API_READY=1
                 break
               fi
-              echo "Waiting for edushamiit-api to start (attempt $i/30)..."
+              echo "Waiting for edushamiit-api /health (attempt $i/45)..."
               sleep 2
             done
+            if [ "$API_READY" != "1" ]; then
+              echo "=== [ERROR] edushamiit-api failed /health check! Container logs: ==="
+              docker logs --tail 120 edushamiit-api || true
+              exit 1
+            fi
+
+            echo "=== [4.5/6] Refreshing edushamiit-nginx upstream DNS ==="
+            docker compose restart nginx
+            sleep 2
+            curl -fsS --max-time 5 http://127.0.0.1:8082/health >/dev/null || {
+              echo "=== [ERROR] edushamiit-nginx failed gateway /health check ==="
+              docker logs --tail 60 edushamiit-nginx || true
+              exit 1
+            }
 
             echo "=== [5/6] Syncing migration runner and migration scripts ==="
             docker cp /root/app/run_migrations.py edushamiit-api:/app/run_migrations.py

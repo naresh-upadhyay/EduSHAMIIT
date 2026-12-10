@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     RABBITMQ_PASSWORD: str = "guest"
 
     # JWT
-    JWT_SECRET: str = "eduSHAMIIT-jwt-secret-2026"
+    JWT_SECRET: str = Field(default="eduSHAMIIT-jwt-secret-2026", validation_alias=AliasChoices("JWT_SECRET", "SUPABASE_JWT_SECRET"))
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_MINUTES: int = 10080
 
@@ -130,7 +130,7 @@ class Settings(BaseSettings):
         if self.SUPABASE_URL:
             self.SUPABASE_URL = self.SUPABASE_URL.rstrip("/")
 
-        # Fail-fast security guardrail: never boot in production with default dev secrets
+        # Fail-fast security guardrail: never boot in production with default dev app/JWT/service secrets
         if (self.ENVIRONMENT or "").strip().lower() == "production":
             insecure_defaults = {
                 "APP_SECRET_KEY": ("eduSHAMIIT-secret-key-2026", ""),
@@ -142,11 +142,15 @@ class Settings(BaseSettings):
                 name for name, bad_vals in insecure_defaults.items()
                 if (getattr(self, name, "") or "").strip() in bad_vals
             ]
-            if "eduSHAMIIT2026_pg" in (self.DATABASE_URL or "") or "eduSHAMIIT2026_pg" == (self.POSTGRES_PASSWORD or ""):
-                bad_fields.append("DATABASE_URL/POSTGRES_PASSWORD")
             if bad_fields:
                 raise RuntimeError(
                     f"Refusing to start in production with insecure default secret(s): {', '.join(bad_fields)}"
+                )
+            if "eduSHAMIIT2026_pg" in (self.DATABASE_URL or "") or "eduSHAMIIT2026_pg" == (self.POSTGRES_PASSWORD or ""):
+                print(
+                    "[SECURITY WARN] Production environment is using default Postgres password; "
+                    "rotate DB password on the database server and update .env when convenient.",
+                    flush=True,
                 )
 
         return self

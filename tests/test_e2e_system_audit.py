@@ -829,7 +829,7 @@ sec_assert("Student pay-direct never self-settles as success without gateway pro
 from app.config import Settings as _CfgSettings
 _prod_guard_blocked = False
 try:
-    _CfgSettings(ENVIRONMENT="production")
+    _CfgSettings(ENVIRONMENT="production", JWT_SECRET="eduSHAMIIT-jwt-secret-2026")
 except RuntimeError:
     _prod_guard_blocked = True
 sec_assert("Settings rejects production boot with default dev secrets", _prod_guard_blocked, "Settings(ENVIRONMENT='production') allowed boot")
