@@ -1,0 +1,37 @@
+# Standalone LiveKit Egress Worker Microservice Stack
+# Deploy on a separate compute/GPU/CPU node for video recording/compositing
+# without starving the core API or database servers.
+services:
+  egress:
+    image: livekit/egress:latest
+    container_name: edushamiit-livekit-egress
+    restart: unless-stopped
+    cap_add:
+      - SYS_ADMIN
+    shm_size: ${EGRESS_SHM_SIZE:-1gb}
+    entrypoint: ["/bin/sh", "/entrypoint_egress.sh"]
+    environment:
+      EGRESS_CONFIG_FILE: /tmp/egress.yaml
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}
+      LIVEKIT_WS_URL: ${LIVEKIT_WS_URL:?Set LIVEKIT_WS_URL e.g. wss://livekit.example.com}
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL e.g. redis:6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: ${S3_ENDPOINT:?Set S3_ENDPOINT e.g. https://storage.example.com/s3}
+      S3_BUCKET: ${S3_BUCKET:-live-recordings}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      EGRESS_HEALTH_PORT: ${EGRESS_HEALTH_PORT:-7980}
+    volumes:
+      - ../../livekit/entrypoint_egress.sh:/entrypoint_egress.sh:ro
+    ports:
+      - "127.0.0.1:${EGRESS_HEALTH_PORT:-7980}:7980"
+    deploy:
+      resources:
+        limits:
+          memory: ${EGRESS_MEMORY_LIMIT:-1536M}
+          cpus: "${EGRESS_CPU_LIMIT:-2.0}"
+        reservations:
+          memory: 512M

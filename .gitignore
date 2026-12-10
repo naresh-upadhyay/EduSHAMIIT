@@ -22,8 +22,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Uploaded assets
+# Uploaded assets & runtime/generated web/caddy volumes
 volumes/assets
+volumes/web/
+volumes/caddy_data/
+volumes/caddy_config/
 
 # Scratch & Local Certs
 scratch/

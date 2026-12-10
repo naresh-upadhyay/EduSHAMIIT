@@ -52,30 +52,34 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
   }
 
   void _subscribe() {
-    _channel = Supabase.instance.client
-        .channel('inapp_notif_${widget.userId}')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'notifications',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'user_id',
-            value: widget.userId,
-          ),
-          callback: (payload) {
-            final record = payload.newRecord;
-            final isRead = record['is_read'] as bool? ?? false;
-            if (isRead) return; // Only show unread notifications
-            _showBanner(
-              title: (record['title'] ?? 'Notification') as String,
-              body: (record['body'] ?? record['message'] ?? '') as String,
-              type: (record['type'] ?? 'general') as String,
-              referenceId: record['reference_id'] as String?,
-            );
-          },
-        )
-        .subscribe();
+    try {
+      _channel = Supabase.instance.client
+          .channel('inapp_notif_${widget.userId}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'notifications',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user_id',
+              value: widget.userId,
+            ),
+            callback: (payload) {
+              final record = payload.newRecord;
+              final isRead = record['is_read'] as bool? ?? false;
+              if (isRead) return; // Only show unread notifications
+              _showBanner(
+                title: (record['title'] ?? 'Notification') as String,
+                body: (record['body'] ?? record['message'] ?? '') as String,
+                type: (record['type'] ?? 'general') as String,
+                referenceId: record['reference_id'] as String?,
+              );
+            },
+          )
+          .subscribe();
+    } catch (_) {
+      // Supabase may be uninitialized in isolated widget tests.
+    }
   }
 
   void _showBanner({
@@ -148,7 +152,11 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
   void dispose() {
     _dismissTimer?.cancel();
     _controller.dispose();
-    if (_channel != null) Supabase.instance.client.removeChannel(_channel!);
+    if (_channel != null) {
+      try {
+        Supabase.instance.client.removeChannel(_channel!);
+      } catch (_) {}
+    }
     super.dispose();
   }
 

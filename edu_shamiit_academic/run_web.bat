@@ -1,3 +1,0 @@
-@echo off
-echo Starting EduSHAMIIT Web Server...
-flutter run -d web-server --web-launch-url http://127.0.0.1:63307

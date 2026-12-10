@@ -44,29 +44,19 @@ jobs:
         working-directory: edu_shamiit_admin
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
-      - name: Build Admin Flutter Web
+      - name: Build Admin Flutter Web (Self-Hosted Multi-Tenant Edge)
         working-directory: edu_shamiit_admin
-        run: |
-          flutter build web --release --base-href=/
-          cp build/web/index.html build/web/404.html
+        run: flutter build web --release --base-href=/ --no-tree-shake-icons
 
-      - name: Deploy to External Repository (EduSHAMIIT-Admin)
-        env:
-          TOKEN: ${{ secrets.ADMIN_DEPLOY_TOKEN }}
+      - name: Set up SSH for Self-Hosted Server
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+
+      - name: Deploy Admin Web to Self-Hosted Server
         run: |
-          cd edu_shamiit_admin/build/web
-          echo "edu.shamiit.com" > CNAME
-          git init
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "deploy: Admin Flutter web build ${{ github.sha }}"
-          git branch -M gh-pages
-          if [ -n "$TOKEN" ]; then
-            echo "Publishing using ADMIN_DEPLOY_TOKEN..."
-            git remote add origin "https://x-access-token:${TOKEN}@github.com/naresh-upadhyay/EduSHAMIIT-Admin.git"
-          else
-            echo "Publishing using GITHUB_TOKEN..."
-            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/naresh-upadhyay/EduSHAMIIT-Admin.git"
-          fi
-          git push -f origin gh-pages
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          ssh root@${{ secrets.VPS_HOST }} "mkdir -p /root/app/volumes/web/admin /root/app/volumes/assets/nginx_domains"
+          rsync -avz --delete edu_shamiit_admin/build/web/ root@${{ secrets.VPS_HOST }}:/root/app/volumes/web/admin/
+          ssh root@${{ secrets.VPS_HOST }} "docker exec edushamiit-nginx nginx -s reload >/dev/null 2>&1 || true"

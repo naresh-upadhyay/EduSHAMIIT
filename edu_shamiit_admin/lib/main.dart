@@ -6,7 +6,6 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_admin/app_router.dart';
-import 'package:edu_shamiit_admin/platform/platform_providers.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 void main() async {
@@ -15,6 +14,7 @@ void main() async {
 
   // Resolve live vs local API URL flexibly before any network/Supabase init
   await AppConfig.initialize();
+  await TenantDomainService.instance.initialize();
 
   // Initialize Supabase
   await SupabaseService.initialize();
@@ -43,7 +43,7 @@ void main() async {
   CallNotificationOverlay.globalNavigatorKey = rootNavigatorKey;
 
   final container = ProviderContainer();
-  // Hydrate user's saved theme/color immediately, then restore both school & platform sessions before first frame
+  // Hydrate user's saved theme/color and restore institute session before first frame
   await container.read(userAppearanceProvider.notifier).initialize();
   await container.read(authProvider.notifier).initialize();
   final authState = container.read(authProvider);
@@ -54,7 +54,6 @@ void main() async {
         .read(userAppearanceProvider.notifier)
         .syncFromProfile(authState.userData!);
   }
-  await container.read(platformAuthProvider.notifier).ensureRestored();
   if (authState.role != UserRole.unknown) {
     container.read(roleProvider.notifier).setRole(authState.role);
   } else if (authState.userData?['role'] != null) {

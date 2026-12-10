@@ -116,6 +116,9 @@ def _mint_platform_jwt(
 
 @router.post("/login")
 async def platform_login(body: PlatformLoginRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+
     email = body.email.strip().lower()
     if not email or not body.password:
         raise HTTPException(status_code=400, detail="Email and password are required")
@@ -213,6 +216,9 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
 
 @router.post("/verify-mfa")
 async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+
     import json
     payload = decode_jwt_payload(body.mfa_token)
     user_id = str(payload["sub"])

@@ -6,12 +6,8 @@ import 'package:edu_shamiit_admin/screens/dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/super_admin_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart';
-// MyProfileScreen is now universally imported from edu_shamiit_core
-import 'package:edu_shamiit_admin/screens/modules/schools/schools_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/infra/infra_monitor_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/users/users_screen.dart';
+// MyProfileScreen, AdminUsersScreen, AdminRolesScreen & SchoolActivationScreen are imported from edu_shamiit_core
 import 'package:edu_shamiit_admin/screens/modules/config/system_config_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/roles/admin_roles_screen.dart';
 import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
@@ -24,24 +20,57 @@ import 'package:edu_shamiit_admin/screens/modules/recruit/hr_overview_screen.dar
 import 'package:edu_shamiit_admin/screens/modules/recruit/hr_onboarding_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/hr_training_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/recruit/hr_policies_screen.dart';
-import 'package:edu_shamiit_admin/platform/platform_providers.dart';
-import 'package:edu_shamiit_admin/platform/platform_shell_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_login_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/school_activation_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_dashboard_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_school_register_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_school_detail_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_subscriptions_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_analytics_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_support_sessions_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_config_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_data_backups_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_tickets_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_compliance_screen.dart';
+import 'package:edu_shamiit_admin/student/shared/screens/in_app_live_room_screen.dart';
+import 'package:edu_shamiit_admin/student/shared/widgets/student_shell_scaffold.dart';
+import 'package:edu_shamiit_admin/student/features/shared/leave/screens/leave_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/achievements/screens/student_achievements_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/attendance/screens/student_attendance.dart';
+import 'package:edu_shamiit_admin/student/features/student/dashboard/screens/student_dashboard.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_details_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_instructions_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_result_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/exam_submission_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/identity_verification_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/live_exam_taking_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/online_exam_screen.dart';
+import 'package:edu_shamiit_admin/student/features/student/exams/screens/student_exams.dart';
+import 'package:edu_shamiit_admin/student/features/student/fees/screens/student_fees.dart';
+import 'package:edu_shamiit_admin/student/features/student/results/screens/student_results.dart';
+import 'package:edu_shamiit_admin/student/features/student/transport/screens/student_transport_screen.dart';
 
 final adminShellKey = GlobalKey<NavigatorState>(debugLabel: 'adminShell');
-final platformShellKey = GlobalKey<NavigatorState>(debugLabel: 'platformShell');
+final studentShellKey = GlobalKey<NavigatorState>(debugLabel: 'studentShell');
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'adminRoot');
+
+bool _isStudentPortalUser(Ref ref) {
+  final authState = ref.read(authProvider);
+  final role = (authState.userData?['role']?.toString() ?? authState.role.value)
+      .trim()
+      .toLowerCase();
+  if (role == 'student' || role == 'parent') return true;
+  final perm = ref.read(permissionProvider);
+  if (perm.isLoaded &&
+      !perm.isSystemRoot &&
+      perm.portalAccess.toUpperCase() == 'ACADEMIC' &&
+      role != 'teacher') {
+    return true;
+  }
+  return false;
+}
+
+String _resolveHomeRoute(Ref ref) {
+  if (_isStudentPortalUser(ref)) return '/student/dashboard';
+  final perm = ref.read(permissionProvider);
+  if (perm.isLoaded &&
+      !perm.isSystemRoot &&
+      perm.canAccessRoute('/driver/dashboard') &&
+      !perm.canAccessRoute('/admin/dashboard')) {
+    return '/driver/dashboard';
+  }
+  final role = ref.read(authProvider).userData?['role']?.toString().toLowerCase();
+  if (role == 'driver') return '/driver/dashboard';
+  return '/admin/dashboard';
+}
 
 class RouterNotifier extends ChangeNotifier {
   final Ref _ref;
@@ -50,15 +79,6 @@ class RouterNotifier extends ChangeNotifier {
       authProvider,
       (previous, next) {
         if (previous?.isAuthenticated != next.isAuthenticated) {
-          notifyListeners();
-        }
-      },
-    );
-    _ref.listen<PlatformAuthState>(
-      platformAuthProvider,
-      (previous, next) {
-        if (previous?.isAuthenticated != next.isAuthenticated ||
-            previous?.permissions.length != next.permissions.length) {
           notifyListeners();
         }
       },
@@ -96,46 +116,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         return Uri.base.fragment;
       }
       final authState = ref.read(authProvider);
-      final platformAuth = ref.read(platformAuthProvider);
       final supportSess = ref.read(supportSessionProvider);
       final loggedIn = authState.isAuthenticated;
       final path = state.uri.path;
-      ApiService.isPlatformMode = path.startsWith('/platform');
-      ApiService.platformUser = platformAuth.user;
+      ApiService.isPlatformMode = false;
+      ApiService.platformUser = null;
 
-      // Dedicated Platform Owner Administration Route Guard (strictly isolated)
       if (path == '/activate-school-admin') {
         return null;
       }
-      if (path == '/platform/login') {
-        if (platformAuth.isAuthenticated) return '/platform/dashboard';
-        return null;
-      }
+      // Platform console now runs as separate app edu_shamiit_partners; block /platform* routes on institute portals
       if (path.startsWith('/platform')) {
-        if (!platformAuth.isAuthenticated) return '/platform/login';
-        return null;
+        return loggedIn ? _resolveHomeRoute(ref) : '/login';
       }
-      if (path == '/admin/schools' || path == '/admin/infra' || path == '/admin/apis') {
-        if (platformAuth.isAuthenticated) {
-          return '/platform/${path.split('/').last}';
-        }
-        return loggedIn ? '/admin/dashboard' : '/login';
-      }
-      if (path == '/admin/modules') {
-        if (platformAuth.isAuthenticated) {
-          return state.uri.hasQuery ? '/platform/modules?${state.uri.query}' : '/platform/modules';
-        }
-        return loggedIn ? '/admin/dashboard' : '/login';
-      }
-      if (path == '/admin/support') {
-        if (platformAuth.isAuthenticated) {
-          return '/platform/tickets';
-        }
+      if (path == '/admin/schools' ||
+          path == '/admin/infra' ||
+          path == '/admin/apis' ||
+          path == '/admin/modules' ||
+          path == '/admin/support') {
         return loggedIn ? '/admin/dashboard' : '/login';
       }
 
       // Allow active audited support session into School ERP routes
-      if (supportSess.isActive && platformAuth.isAuthenticated && path.startsWith('/admin')) {
+      if (supportSess.isActive && path.startsWith('/admin')) {
         return null;
       }
 
@@ -175,41 +178,35 @@ final routerProvider = Provider<GoRouter>((ref) {
             path == '/user-guides') {
           return null; // Allow authenticated users to preview / view public informational portals
         }
-        final perm = ref.read(permissionProvider);
-        if (perm.isLoaded) {
-          if (!perm.isSystemRoot &&
-              perm.canAccessRoute('/driver/dashboard') &&
-              !perm.canAccessRoute('/admin/dashboard')) {
-            return '/driver/dashboard';
-          }
-          return '/admin/dashboard';
-        }
-        final role = authState.userData?['role']?.toString().toLowerCase();
-        if (role == 'driver') {
-          return '/driver/dashboard';
-        }
-        return '/admin/dashboard';
+        return _resolveHomeRoute(ref);
       }
       if (loggedIn && !isPublic) {
+        final isStudentUser = _isStudentPortalUser(ref);
+        final preferredHome = _resolveHomeRoute(ref);
         final perm = ref.read(permissionProvider);
         if (perm.isLoaded) {
           if (!perm.isSystemRoot) {
             if ((path.startsWith('/admin') || path == '/dashboard') &&
-                perm.portalAccess.toUpperCase() == 'ACADEMIC') {
-              return '/unauthorized';
+                (perm.portalAccess.toUpperCase() == 'ACADEMIC' || isStudentUser)) {
+              return path == '/dashboard' ? '/student/dashboard' : '/unauthorized';
+            }
+            if (isStudentUser &&
+                (path.startsWith('/student') ||
+                    path == '/live-room' ||
+                    path.startsWith('/meet/') ||
+                    path.startsWith('/careers') ||
+                    path == '/calendar' ||
+                    path == '/unauthorized')) {
+              return null;
             }
             if (path != '/unauthorized' &&
                 !path.startsWith('/meet/') &&
+                path != '/live-room' &&
                 !path.startsWith('/careers') &&
                 path != '/dashboard' &&
                 !perm.canAccessRoute(path)) {
-              if (perm.canAccessRoute('/driver/dashboard') &&
-                  !perm.canAccessRoute('/admin/dashboard')) {
-                return '/driver/dashboard';
-              }
-              if (path != '/admin/dashboard' &&
-                  perm.canAccessRoute('/admin/dashboard')) {
-                return '/admin/dashboard';
+              if (path != preferredHome && perm.canAccessRoute(preferredHome)) {
+                return preferredHome;
               }
               return '/unauthorized';
             }
@@ -220,7 +217,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (role == 'driver' && !path.startsWith('/driver') && !path.startsWith('/meet/') && !path.startsWith('/careers')) {
           return '/driver/dashboard';
         }
-        if ((role == 'student' || role == 'parent' || role == 'teacher') &&
+        if ((role == 'student' || role == 'parent') &&
+            !path.startsWith('/student') &&
+            path != '/live-room' &&
+            !path.startsWith('/meet/') &&
+            !path.startsWith('/careers') &&
+            path != '/calendar' &&
+            path != '/unauthorized') {
+          if (path == '/dashboard') return '/student/dashboard';
+          if (path.startsWith('/admin')) return '/unauthorized';
+          return '/student/dashboard';
+        }
+        if (role == 'teacher' &&
             (path.startsWith('/admin') || path == '/dashboard')) {
           return '/unauthorized';
         }
@@ -382,148 +390,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AdminLoginScreen(),
       ),
       GoRoute(
-        path: '/platform/login',
-        builder: (context, state) => const PlatformLoginScreen(),
-      ),
-      GoRoute(
         path: '/activate-school-admin',
         builder: (context, state) => SchoolActivationScreen(
           initialToken: state.uri.queryParameters['token'],
         ),
-      ),
-      ShellRoute(
-        navigatorKey: platformShellKey,
-        builder: (context, state, child) => PlatformShellScreen(child: child),
-        routes: [
-          GoRoute(path: '/platform', redirect: (_, __) => '/platform/dashboard'),
-          GoRoute(path: '/platform/dashboard', pageBuilder: (_, __) => const NoTransitionPage(child: PlatformDashboardScreen())),
-          GoRoute(path: '/platform/schools', pageBuilder: (_, __) => const NoTransitionPage(child: AdminSchoolsScreen())),
-          GoRoute(path: '/platform/schools/register', pageBuilder: (_, __) => const NoTransitionPage(child: PlatformSchoolRegisterScreen())),
-          GoRoute(
-            path: '/platform/schools/:id',
-            pageBuilder: (_, state) => NoTransitionPage(
-              child: PlatformSchoolDetailScreen(schoolId: state.pathParameters['id']!),
-            ),
-          ),
-          GoRoute(path: '/platform/school-users', redirect: (_, __) => '/platform/schools'),
-          GoRoute(path: '/platform/users', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_users'), child: AdminUsersScreen())),
-          GoRoute(
-            path: '/platform/roles',
-            pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(key: ValueKey('plat_roles_$tab'), child: AdminRolesScreen(initialTab: tab));
-            },
-          ),
-          GoRoute(path: '/platform/roles/matrix', redirect: (_, __) => '/platform/roles?tab=2'),
-          GoRoute(path: '/platform/subscriptions/plans', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_sub_plans'), child: PlatformSubscriptionsScreen(initialTab: 0))),
-          GoRoute(
-            path: '/platform/subscriptions',
-            pageBuilder: (_, state) => NoTransitionPage(
-              key: ValueKey('plat_sub_list_${state.uri.queryParameters['school_id'] ?? ''}_${state.uri.queryParameters['plan'] ?? ''}'),
-              child: PlatformSubscriptionsScreen(
-                initialTab: 1,
-                initialSchoolId: state.uri.queryParameters['school_id'],
-                initialPlanCode: state.uri.queryParameters['plan'],
-              ),
-            ),
-          ),
-          GoRoute(
-            path: '/platform/billing',
-            pageBuilder: (_, state) => NoTransitionPage(
-              key: ValueKey('plat_sub_billing_${state.uri.queryParameters['school_id'] ?? ''}'),
-              child: PlatformSubscriptionsScreen(
-                initialTab: 2,
-                initialSchoolId: state.uri.queryParameters['school_id'],
-              ),
-            ),
-          ),
-          GoRoute(
-            path: '/platform/analytics',
-            pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(
-                key: ValueKey('plat_analytics_$tab'),
-                child: PlatformAnalyticsScreen(initialTab: tab),
-              );
-            },
-          ),
-          GoRoute(path: '/platform/analytics/revenue', redirect: (_, __) => '/platform/analytics?tab=0'),
-          GoRoute(path: '/platform/analytics/usage', redirect: (_, __) => '/platform/analytics?tab=1'),
-          GoRoute(
-            path: '/platform/support-sessions',
-            pageBuilder: (_, state) => NoTransitionPage(
-              key: ValueKey('plat_ss_${state.uri.queryParameters['school_id'] ?? ''}'),
-              child: PlatformSupportSessionsScreen(preselectedSchoolId: state.uri.queryParameters['school_id']),
-            ),
-          ),
-          GoRoute(
-            path: '/platform/support-sessions/:id',
-            pageBuilder: (_, state) => NoTransitionPage(
-              key: ValueKey('plat_ss_det_${state.pathParameters['id']}'),
-              child: PlatformSupportSessionsScreen(detailSessionId: state.pathParameters['id']!),
-            ),
-          ),
-          GoRoute(path: '/platform/audit-logs', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_audit'), child: AuditLogScreen())),
-          GoRoute(path: '/platform/config', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_config'), child: PlatformConfigScreen())),
-          GoRoute(path: '/platform/data-management', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_data_0'), child: PlatformDataBackupsScreen(initialTab: 0))),
-          GoRoute(path: '/platform/backups', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_data_1'), child: PlatformDataBackupsScreen(initialTab: 1))),
-          GoRoute(path: '/platform/data-management/deletions', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_data_2'), child: PlatformDataBackupsScreen(initialTab: 2))),
-          GoRoute(path: '/platform/data-management/integrity', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_data_3'), child: PlatformDataBackupsScreen(initialTab: 3))),
-          GoRoute(path: '/platform/tickets', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_tickets'), child: PlatformTicketsScreen())),
-          GoRoute(path: '/platform/support', redirect: (_, __) => '/platform/tickets'),
-          GoRoute(
-            path: '/platform/modules',
-            pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(
-                key: ValueKey('plat_modules_$tab'),
-                child: ModuleToggleScreen(initialTab: tab),
-              );
-            },
-          ),
-          GoRoute(path: '/platform/compliance', redirect: (_, __) => '/platform/compliance/documents'),
-          GoRoute(path: '/platform/compliance/documents', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_0'), child: PlatformComplianceScreen(initialTab: 0))),
-          GoRoute(path: '/platform/compliance/agreements', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_1'), child: PlatformComplianceScreen(initialTab: 1))),
-          GoRoute(path: '/platform/compliance/data-requests', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_2'), child: PlatformComplianceScreen(initialTab: 2))),
-          GoRoute(path: '/platform/compliance/retention', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_3'), child: PlatformComplianceScreen(initialTab: 3))),
-          GoRoute(path: '/platform/compliance/governance', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_comp_4'), child: PlatformComplianceScreen(initialTab: 4))),
-          GoRoute(path: '/platform/notifications', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_notif'), child: AlertsNotificationsScreen())),
-          GoRoute(path: '/platform/infra', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_infra'), child: AdminInfraMonitorScreen())),
-          GoRoute(path: '/platform/apis', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_apis'), child: ApisScreen())),
-          GoRoute(path: '/platform/lookups', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_lookups'), child: LookupManagementScreen())),
-          GoRoute(
-            path: '/platform/work',
-            pageBuilder: (_, state) {
-              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(key: ValueKey('plat_work_$tab'), child: WorkManagementScreen(initialTabIndex: tab));
-            },
-          ),
-          GoRoute(path: '/platform/work/board', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_work_0'), child: WorkManagementScreen(initialTabIndex: 0))),
-          GoRoute(path: '/platform/work/list', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_work_1'), child: WorkManagementScreen(initialTabIndex: 1))),
-          GoRoute(path: '/platform/work/backlog', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_work_2'), child: WorkManagementScreen(initialTabIndex: 2))),
-          GoRoute(path: '/platform/work/sprints', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_work_3'), child: WorkManagementScreen(initialTabIndex: 3))),
-          GoRoute(path: '/platform/work/team', pageBuilder: (_, __) => const NoTransitionPage(key: ValueKey('plat_work_4'), child: WorkManagementScreen(initialTabIndex: 4))),
-          GoRoute(path: '/platform/vault', pageBuilder: (_, __) => const NoTransitionPage(child: VaultSecretsScreen())),
-          GoRoute(path: '/platform/calendar', pageBuilder: (_, __) => const NoTransitionPage(child: UniversalCalendarScreen())),
-          GoRoute(path: '/platform/announcements', pageBuilder: (_, __) => const NoTransitionPage(child: AnnouncementsScreen())),
-          GoRoute(path: '/platform/messages', pageBuilder: (_, state) => NoTransitionPage(child: MessagingScreen(initialChatId: state.uri.queryParameters['chat_id'], role: 'platform_owner'))),
-          GoRoute(path: '/platform/ai-chat', pageBuilder: (_, __) => const NoTransitionPage(child: AiChatScreen(launchedFrom: 'platform'))),
-          GoRoute(path: '/platform/security', redirect: (_, __) => '/platform/profile'),
-          GoRoute(
-            path: '/platform/profile',
-            pageBuilder: (_, __) => NoTransitionPage(
-              key: const ValueKey('plat_profile'),
-              child: Consumer(
-                builder: (context, ref, _) => MyProfileScreen(
-                  onSignOut: () async {
-                    await ref.read(platformAuthProvider.notifier).logout();
-                    if (context.mounted) context.go('/platform/login');
-                  },
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
       GoRoute(
         path: '/meet/:meetingRef',
@@ -599,22 +469,290 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SharedPasswordResetSuccessScreen(isAdmin: true),
       ),
       GoRoute(
+        path: '/unauthorized',
+        builder: (_, __) => const SharedUnauthorizedRoleScreen(
+          appName: 'EduSHAMIIT Portal',
+          allowedRolesDescription: 'Authorized Roles',
+        ),
+      ),
+      GoRoute(
         path: '/dashboard',
-        redirect: (context, state) {
-          final perm = ref.read(permissionProvider);
-          if (perm.isLoaded &&
-              !perm.isSystemRoot &&
-              perm.canAccessRoute('/driver/dashboard') &&
-              !perm.canAccessRoute('/admin/dashboard')) {
-            return '/driver/dashboard';
+        redirect: (context, state) => _resolveHomeRoute(ref),
+      ),
+      GoRoute(
+        path: '/live-room',
+        builder: (context, state) {
+          final extra = state.extra is Map<String, dynamic>
+              ? state.extra as Map<String, dynamic>
+              : null;
+          if (extra == null) {
+            return SharedNotFoundScreen(
+              path: state.uri.path,
+              appName: 'EduSHAMIIT Portal',
+              isAcademicApp: false,
+            );
           }
-          final authState = ref.read(authProvider);
-          final role = authState.userData?['role']?.toString().toLowerCase();
-          if (role == 'driver') {
-            return '/driver/dashboard';
-          }
-          return '/admin/dashboard';
+          return InAppLiveRoomScreen(
+            liveClassId: (extra['liveClassId'] ?? '').toString(),
+            currentUserId: (extra['currentUserId'] ?? '').toString(),
+            currentUserName: (extra['currentUserName'] ?? '').toString(),
+            currentUserRole: (extra['currentUserRole'] ?? '').toString(),
+            title: (extra['title'] ?? 'Live Class').toString(),
+          );
         },
+      ),
+      // ─────────────── STUDENT / PARENT PORTAL SHELL ───────────────
+      ShellRoute(
+        navigatorKey: studentShellKey,
+        builder: (context, state, child) => StudentShellScaffold(
+          location: state.uri.toString(),
+          child: child,
+        ),
+        routes: [
+          GoRoute(
+            path: '/student/dashboard',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentDashboard()),
+          ),
+          GoRoute(
+            path: '/student/lms',
+            pageBuilder: (_, state) {
+              final mode = state.uri.queryParameters['mode'] ?? 'general';
+              return NoTransitionPage(
+                child: LmsHomeScreen(
+                  initialMode: mode,
+                  courseRoutePrefix: '/student/lms/courses',
+                  xpRoute: '/student/achievements',
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/student/lms/courses/:id',
+            pageBuilder: (context, state) {
+              final cid = state.pathParameters['id']!;
+              final tid = state.uri.queryParameters['topicId'];
+              return NoTransitionPage(
+                child: LmsCourseDetailScreen(courseId: cid, initialTopicId: tid),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/student/calendar',
+            pageBuilder: (_, __) => const NoTransitionPage(child: UniversalCalendarScreen()),
+          ),
+          GoRoute(
+            path: '/student/timetable',
+            redirect: (_, __) => '/student/calendar',
+          ),
+          GoRoute(
+            path: '/student/results',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentResults()),
+          ),
+          GoRoute(
+            path: '/student/fees',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentFees()),
+          ),
+          GoRoute(
+            path: '/student/notices',
+            pageBuilder: (_, __) => const NoTransitionPage(child: UniversalNoticesScreen()),
+          ),
+          GoRoute(
+            path: '/student/homework',
+            pageBuilder: (_, state) {
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: WorkManagementScreen(initialTabIndex: tab));
+            },
+          ),
+          GoRoute(
+            path: '/student/work',
+            pageBuilder: (_, state) {
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: WorkManagementScreen(initialTabIndex: tab));
+            },
+          ),
+          GoRoute(
+            path: '/student/transport',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentTransport()),
+          ),
+          GoRoute(
+            path: '/student/attendance',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentAttendance()),
+          ),
+          GoRoute(
+            path: '/student/achievements',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentAchievements()),
+          ),
+          GoRoute(
+            path: '/student/profile',
+            pageBuilder: (_, __) => const NoTransitionPage(child: MyProfileScreen()),
+          ),
+          GoRoute(
+            path: '/student/leave-application',
+            pageBuilder: (_, __) => const NoTransitionPage(child: LeaveScreen()),
+          ),
+          GoRoute(
+            path: '/student/library',
+            pageBuilder: (_, __) => const NoTransitionPage(child: LibraryManagementScreen()),
+          ),
+          GoRoute(
+            path: '/student/alerts-notifications',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: AlertsNotificationsScreen(
+                isAcademicPortal: true,
+                supportRoute: '/student/ai-chat',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/student/notifications',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: AlertsNotificationsScreen(
+                isAcademicPortal: true,
+                supportRoute: '/student/ai-chat',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/student/live-classes',
+            pageBuilder: (_, state) {
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(
+                key: ValueKey('student_live_classes_$tab'),
+                child: LiveClassManagementScreen(initialTabIndex: tab),
+              );
+            },
+            routes: [
+              GoRoute(
+                path: 'recordings',
+                pageBuilder: (_, __) => const NoTransitionPage(
+                  key: ValueKey('student_live_classes_recordings'),
+                  child: LiveClassManagementScreen(initialTabIndex: 1),
+                ),
+              ),
+              GoRoute(
+                path: 'whiteboard',
+                pageBuilder: (_, __) => const NoTransitionPage(
+                  key: ValueKey('student_live_classes_whiteboard'),
+                  child: LiveClassManagementScreen(initialTabIndex: 2),
+                ),
+              ),
+              GoRoute(
+                path: 'play/:id',
+                pageBuilder: (_, __) => const NoTransitionPage(
+                  key: ValueKey('student_live_classes_play'),
+                  child: LiveClassManagementScreen(initialTabIndex: 1),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/student/leaderboard',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: StudentAchievements(initialTabIndex: 1, initialRecipientType: 'STUDENT'),
+            ),
+          ),
+          GoRoute(
+            path: '/student/messaging',
+            pageBuilder: (context, state) {
+              final chatId = state.uri.queryParameters['chat_id'];
+              return NoTransitionPage(
+                child: MessagingScreen(
+                  role: 'student',
+                  initialChatId: chatId,
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/student/exams',
+            pageBuilder: (_, __) => const NoTransitionPage(child: StudentExamsScreen()),
+          ),
+          GoRoute(
+            path: '/student/exams/details/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return NoTransitionPage(child: ExamDetailsScreen(examId: id));
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/verify/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final passcode = state.uri.queryParameters['passcode'];
+              return NoTransitionPage(child: IdentityVerificationScreen(examId: id, passcode: passcode));
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/instructions/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final passcode = state.uri.queryParameters['passcode'];
+              return NoTransitionPage(child: ExamInstructionsScreen(examId: id, passcode: passcode));
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/live/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final passcode = state.uri.queryParameters['passcode'];
+              return NoTransitionPage(child: LiveExamTakingScreen(examId: id, passcode: passcode));
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/submit/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final autoStr = state.uri.queryParameters['auto'];
+              return NoTransitionPage(
+                child: ExamSubmissionScreen(examId: id, autoSubmitted: autoStr == 'true'),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/result/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return NoTransitionPage(child: ExamResultScreen(examId: id));
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/review/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: ExamReviewEcosystemScreen(examId: id, initialTab: tab));
+            },
+          ),
+          GoRoute(
+            path: '/student/online-exam',
+            pageBuilder: (_, __) => const NoTransitionPage(child: OnlineExamScreen()),
+          ),
+          GoRoute(
+            path: '/student/exams/instructions',
+            pageBuilder: (context, state) {
+              final examId = state.uri.queryParameters['examId'] ?? state.uri.queryParameters['exam_id'];
+              return NoTransitionPage(child: ExamPrestartScreen(examId: examId));
+            },
+          ),
+          GoRoute(
+            path: '/student/exams/take',
+            pageBuilder: (context, state) {
+              final examId = state.uri.queryParameters['examId'] ?? state.uri.queryParameters['exam_id'];
+              return NoTransitionPage(child: TakeExamScreen(examId: examId));
+            },
+          ),
+          GoRoute(
+            path: '/student/ai-chat',
+            pageBuilder: (context, state) {
+              final from = state.uri.queryParameters['from'];
+              return NoTransitionPage(child: AiChatScreen(launchedFrom: from));
+            },
+          ),
+          GoRoute(
+            path: '/student/documents',
+            pageBuilder: (_, __) => const NoTransitionPage(child: DocumentsScreen()),
+          ),
+        ],
       ),
       ShellRoute(
         navigatorKey: adminShellKey,
@@ -634,7 +772,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/calendar',
-            pageBuilder: (_, __) => const NoTransitionPage(child: UniversalCalendarScreen()),
+            redirect: (_, __) => _isStudentPortalUser(ref) ? '/student/calendar' : '/admin/calendar',
           ),
           GoRoute(
             path: '/admin/messaging',
@@ -1220,7 +1358,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/support',
-            redirect: (_, __) => ref.read(platformAuthProvider).isAuthenticated ? '/platform/tickets' : '/admin/dashboard',
+            redirect: (_, __) => '/admin/dashboard',
           ),
           GoRoute(
             path: '/admin/live-chat',
@@ -1292,12 +1430,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
           GoRoute(
             path: '/admin/modules',
-            redirect: (_, state) {
-              if (ref.read(platformAuthProvider).isAuthenticated) {
-                return state.uri.hasQuery ? '/platform/modules?${state.uri.query}' : '/platform/modules';
-              }
-              return '/admin/dashboard';
-            },
+            redirect: (_, __) => '/admin/dashboard',
           ),
 
           GoRoute(

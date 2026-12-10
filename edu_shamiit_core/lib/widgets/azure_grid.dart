@@ -6,7 +6,7 @@ import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Column definition for the [AzureGrid] / [ShamiitGrid] table view.
+/// Column definition for the [AzureGrid] table view.
 class AzureGridColumn<T> {
   final String label;
   final Widget Function(T item) cellBuilder;
@@ -23,7 +23,7 @@ class AzureGridColumn<T> {
   });
 }
 
-/// Filter definition for the [AzureGrid] / [ShamiitGrid] command bar.
+/// Filter definition for the [AzureGrid] command bar.
 class AzureGridFilter<T> {
   final String label;
   final List<String> options;
@@ -36,7 +36,7 @@ class AzureGridFilter<T> {
   });
 }
 
-/// A highly dense, premium responsive data grid modeled after the SHAMIIT Enterprise Platform UI.
+/// A highly dense, premium responsive data grid modeled after the Azure Cloud Platform UI.
 ///
 /// Features:
 /// - Dense tabular layout for desktop and tablet screens.
@@ -44,7 +44,7 @@ class AzureGridFilter<T> {
 /// - Command bar with search, multi-filters, bulk actions, and count tags.
 /// - Multiselect checkboxes.
 /// - Dynamic interactive column sorting.
-/// - SHAMIIT-style pagination controls with configurable page sizes.
+/// - Azure-style pagination controls with configurable page sizes.
 /// - Proportional column stretching when columns fit within the viewport.
 /// - Custom horizontal and vertical scrollbars for smooth desktop/web navigation.
 class AzureGrid<T> extends StatefulWidget {
@@ -72,6 +72,7 @@ class AzureGrid<T> extends StatefulWidget {
       onSortChanged;
   final void Function(int page)? onPageChanged;
   final void Function(int pageSize)? onPageSizeChanged;
+  final void Function(T item)? onRowTap;
 
   const AzureGrid({
     super.key,
@@ -97,16 +98,12 @@ class AzureGrid<T> extends StatefulWidget {
     this.onSortChanged,
     this.onPageChanged,
     this.onPageSizeChanged,
+    this.onRowTap,
   });
 
   @override
   State<AzureGrid<T>> createState() => _AzureGridState<T>();
 }
-
-/// Typedef aliases so the component is seamlessly accessible as [ShamiitGrid].
-typedef ShamiitGrid<T> = AzureGrid<T>;
-typedef ShamiitGridColumn<T> = AzureGridColumn<T>;
-typedef ShamiitGridFilter<T> = AzureGridFilter<T>;
 
 class _AzureGridState<T> extends State<AzureGrid<T>> {
   final TextEditingController _searchController = TextEditingController();
@@ -228,45 +225,74 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
           color: isDark ? const Color(0xFF2E2E38) : Colors.grey.shade200,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Command Bar (Header + Search + Filters + Actions)
-          _buildCommandBar(context, isMobile),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompactHeight = !widget.disableVerticalScroll &&
+              constraints.hasBoundedHeight &&
+              constraints.maxHeight < 260;
+          final gridContent = totalItems == 0
+              ? _buildEmptyState(isDark)
+              : isMobile
+                  ? _buildMobileListView(pagedItems)
+                  : _buildDesktopGrid(pagedItems, context, isDark);
 
-          if (widget.loading)
-            const LinearProgressIndicator(
-                minHeight: 2, backgroundColor: Colors.transparent),
+          if (isCompactHeight) {
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildCommandBar(context, isMobile),
+                  if (widget.loading)
+                    const LinearProgressIndicator(
+                        minHeight: 2, backgroundColor: Colors.transparent),
+                  const Divider(height: 1, thickness: 1),
+                  if (widget.subHeader != null) ...[
+                    widget.subHeader!,
+                    const Divider(height: 1, thickness: 1),
+                  ],
+                  totalItems == 0
+                      ? gridContent
+                      : SizedBox(height: 240, child: gridContent),
+                  const Divider(height: 1, thickness: 1),
+                  _buildPaginationFooter(totalItems, startIndex, endIndex,
+                      totalPages, isDark, activePage, activePageSize),
+                ],
+              ),
+            );
+          }
 
-          const Divider(height: 1, thickness: 1),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Command Bar (Header + Search + Filters + Actions)
+              _buildCommandBar(context, isMobile),
 
-          // Sub-header (e.g. stats row)
-          if (widget.subHeader != null) ...[
-            widget.subHeader!,
-            const Divider(height: 1, thickness: 1),
-          ],
+              if (widget.loading)
+                const LinearProgressIndicator(
+                    minHeight: 2, backgroundColor: Colors.transparent),
 
-          // 2. Content (Table or Mobile Cards list)
-          widget.disableVerticalScroll
-              ? (totalItems == 0
-                  ? _buildEmptyState(isDark)
-                  : isMobile
-                      ? _buildMobileListView(pagedItems)
-                      : _buildDesktopGrid(pagedItems, context, isDark))
-              : Expanded(
-                  child: totalItems == 0
-                      ? _buildEmptyState(isDark)
-                      : isMobile
-                          ? _buildMobileListView(pagedItems)
-                          : _buildDesktopGrid(pagedItems, context, isDark),
-                ),
+              const Divider(height: 1, thickness: 1),
 
-          const Divider(height: 1, thickness: 1),
+              // Sub-header (e.g. stats row)
+              if (widget.subHeader != null) ...[
+                widget.subHeader!,
+                const Divider(height: 1, thickness: 1),
+              ],
 
-          // 3. Pagination Controls (Footer)
-          _buildPaginationFooter(totalItems, startIndex, endIndex, totalPages,
-              isDark, activePage, activePageSize),
-        ],
+              // 2. Content (Table or Mobile Cards list)
+              widget.disableVerticalScroll
+                  ? gridContent
+                  : Expanded(child: gridContent),
+
+              const Divider(height: 1, thickness: 1),
+
+              // 3. Pagination Controls (Footer)
+              _buildPaginationFooter(totalItems, startIndex, endIndex,
+                  totalPages, isDark, activePage, activePageSize),
+            ],
+          );
+        },
       ),
     );
   }
@@ -293,17 +319,20 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Row 1: Title & Extra Actions
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+          LayoutBuilder(
+            builder: (ctx, c) {
+              final titleWidget = Row(
                 children: [
-                  Text(
-                    widget.title,
-                    style: GoogleFonts.outfit(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  Flexible(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF1E293B),
+                      ),
                     ),
                   ),
                   if (_selectedItems.isNotEmpty) ...[
@@ -312,8 +341,7 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color:
-                            theme.colorScheme.primary.withValues(alpha: 0.15),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                             color: theme.colorScheme.primary
@@ -330,13 +358,20 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                     ),
                   ],
                 ],
-              ),
-              Row(
+              );
+
+              final actionsWidget = Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.end,
                 children: [
                   if (widget.onRefresh != null)
                     IconButton(
                       icon: const Icon(Icons.refresh, size: 18),
                       tooltip: 'Refresh',
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                      padding: EdgeInsets.zero,
                       onPressed: () {
                         setState(() {
                           _selectedItems.clear();
@@ -347,8 +382,27 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
                   if (widget.extraCommandActions != null)
                     ...widget.extraCommandActions!,
                 ],
-              ),
-            ],
+              );
+
+              if (c.maxWidth < 460 && (widget.extraCommandActions?.isNotEmpty ?? false)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    titleWidget,
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerRight, child: actionsWidget),
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: titleWidget),
+                  const SizedBox(width: 8),
+                  Flexible(child: Align(alignment: Alignment.centerRight, child: actionsWidget)),
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 8),
@@ -614,6 +668,59 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
         final double finalSelectionWidth = selectionWidth * scale;
 
         final isDesktop = EduShamiitScrollBehavior.isDesktopScreen(context);
+        final tightHeight = !widget.disableVerticalScroll &&
+            constraints.hasBoundedHeight &&
+            constraints.maxHeight < 92;
+        final tableContent = SizedBox(
+          width: max(viewportWidth, totalMinWidth),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Table Header
+              _buildTableHeader(
+                  pagedItems, finalSelectionWidth, scale, isDark),
+
+              const Divider(height: 1, thickness: 1),
+
+              // Table Body
+              (widget.disableVerticalScroll || tightHeight)
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(pagedItems.length, (index) {
+                        final item = pagedItems[index];
+                        return _buildTableRow(
+                          item: item,
+                          index: index,
+                          selectionWidth: finalSelectionWidth,
+                          scale: scale,
+                          isDark: isDark,
+                        );
+                      }),
+                    )
+                  : Expanded(
+                      child: Scrollbar(
+                        controller: _verticalController,
+                        thumbVisibility: isDesktop ? true : null,
+                        child: ListView.builder(
+                          controller: _verticalController,
+                          itemCount: pagedItems.length,
+                          itemBuilder: (context, index) {
+                            final item = pagedItems[index];
+                            return _buildTableRow(
+                              item: item,
+                              index: index,
+                              selectionWidth: finalSelectionWidth,
+                              scale: scale,
+                              isDark: isDark,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+            ],
+          ),
+        );
+
         return DesktopHorizontalScrollbar(
           controller: _horizontalController,
           trackVisibility: true,
@@ -621,56 +728,10 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
             controller: _horizontalController,
             scrollDirection: Axis.horizontal,
             child: Padding(
-              padding: EdgeInsets.only(bottom: isDesktop ? 16 : 0),
-              child: SizedBox(
-                width: max(viewportWidth, totalMinWidth),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Table Header
-                    _buildTableHeader(
-                        pagedItems, finalSelectionWidth, scale, isDark),
-
-                    const Divider(height: 1, thickness: 1),
-
-                    // Table Body
-                    widget.disableVerticalScroll
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(pagedItems.length, (index) {
-                              final item = pagedItems[index];
-                              return _buildTableRow(
-                                item: item,
-                                index: index,
-                                selectionWidth: finalSelectionWidth,
-                                scale: scale,
-                                isDark: isDark,
-                              );
-                            }),
-                          )
-                        : Expanded(
-                            child: Scrollbar(
-                              controller: _verticalController,
-                              thumbVisibility: isDesktop ? true : null,
-                              child: ListView.builder(
-                                controller: _verticalController,
-                                itemCount: pagedItems.length,
-                                itemBuilder: (context, index) {
-                                  final item = pagedItems[index];
-                                  return _buildTableRow(
-                                    item: item,
-                                    index: index,
-                                    selectionWidth: finalSelectionWidth,
-                                    scale: scale,
-                                    isDark: isDark,
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                  ],
-                ),
-              ),
+              padding: EdgeInsets.only(bottom: (isDesktop && !tightHeight) ? 14 : 0),
+              child: tightHeight
+                  ? SingleChildScrollView(child: tableContent)
+                  : tableContent,
             ),
           ),
         );
@@ -837,6 +898,10 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          if (widget.onRowTap != null) {
+            widget.onRowTap!(item);
+            return;
+          }
           if (widget.enableSelection) {
             setState(() {
               if (isSelected) {
@@ -1042,7 +1107,7 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
         onPageSizeChanged: (val) {
           setState(() {
             _pageSize = val;
-            _currentPage = 0;
+            _currentPage = 0; // reset
           });
           widget.onPageSizeChanged?.call(val);
         },
@@ -1052,24 +1117,28 @@ class _AzureGridState<T> extends State<AzureGrid<T>> {
 
   Widget _buildEmptyState(bool isDark) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.grid_off_outlined,
-            size: 40,
-            color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'No matching records found',
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.grid_off_outlined,
+              size: 36,
+              color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            Text(
+              'No matching records found',
+              style: GoogleFonts.dmSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

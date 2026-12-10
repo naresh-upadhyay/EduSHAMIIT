@@ -302,6 +302,12 @@ async def update_school_profile(
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "School update failed"))
 
     await record_platform_audit(actor, "SCHOOL_UPDATED", "schools", school_id, target_school_id=school_id, request=request)
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 
@@ -382,7 +388,13 @@ async def update_school_configuration(
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=404, detail=(res or {}).get("error", "School configuration update failed"))
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 404), detail=(res or {}).get("error", "School configuration update failed"))
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
     await record_platform_audit(actor, "SCHOOL_CONFIGURATION_UPDATED", "system_configurations", school_id, target_school_id=school_id, request=request)
     return {"success": True, "data": res}
 

@@ -31,6 +31,7 @@ export 'services/tts_service.dart';
 export 'services/notification_service.dart';
 export 'services/lookup_event_bus.dart';
 export 'services/screen_share_service.dart';
+export 'services/tenant_domain_service.dart';
 
 // Providers
 export 'providers/settings_provider.dart';
@@ -266,7 +267,26 @@ export 'screens/live_chat/widgets/live_chat_admin_subtabs.dart';
 // Shared Alerts & Notifications Module
 export 'screens/alerts/alerts_notifications_screen.dart';
 
+// Shared Web & File Helpers
+export 'utils/admin_web_helper.dart';
+export 'utils/file_download_helper.dart';
 
+// Shared Platform & Grid Design System
+export 'widgets/azure_grid.dart';
+export 'widgets/platform_widgets.dart';
 
-
-
+// Shared Multi-Portal Auth / Onboarding & Operations Screens
+export 'screens/auth/school_activation_screen.dart';
+export 'screens/shared_admin/infra/infra_monitor_screen.dart';
+export 'screens/shared_admin/quick_access/announcements_screen.dart';
+export 'screens/shared_admin/quick_access/apis_screen.dart';
+export 'screens/shared_admin/quick_access/audit_log_screen.dart';
+export 'screens/shared_admin/quick_access/module_toggle_screen.dart';
+export 'screens/shared_admin/quick_access/vault_secrets_screen.dart';
+export 'screens/shared_admin/roles/admin_roles_screen.dart';
+export 'screens/shared_admin/roles/rbac_matrix_editor.dart';
+export 'screens/shared_admin/roles/rbac_draft_diff_and_tools.dart';
+export 'screens/shared_admin/schools/schools_screen.dart';
+export 'screens/shared_admin/schools/institute_onboarding_wizard_dialog.dart';
+export 'screens/shared_admin/users/users_screen.dart';
+export 'screens/shared_admin/tabs/support_tab.dart';

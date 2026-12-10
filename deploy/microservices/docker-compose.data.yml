@@ -1,0 +1,45 @@
+# Standalone Data Plane Microservice Stack (Redis + Eclipse Mosquitto MQTT)
+# Note: Postgres/Supabase Auth/REST/Storage typically run via Supabase stack or managed Postgres.
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: edushamiit-data-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-256mb}
+      - --maxmemory-policy
+      - volatile-lru
+      - --save
+      - "60"
+      - "100"
+    ports:
+      - "${REDIS_BIND_IP:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: ${REDIS_MEMORY_LIMIT:-320M}
+          cpus: "${REDIS_CPU_LIMIT:-0.5}"
+
+  mqtt:
+    image: eclipse-mosquitto:2-alpine
+    container_name: edushamiit-data-mqtt
+    restart: unless-stopped
+    ports:
+      - "${MQTT_BIND_IP:-0.0.0.0}:1883:1883"
+      - "${MQTT_BIND_IP:-0.0.0.0}:9001:9001"
+    volumes:
+      - ../../mosquitto/config:/mosquitto/config:ro
+      - mqtt_data:/mosquitto/data
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.25"
+
+volumes:
+  redis_data:
+  mqtt_data:

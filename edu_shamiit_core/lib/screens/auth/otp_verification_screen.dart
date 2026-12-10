@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
 class SharedOtpVerificationScreen extends ConsumerStatefulWidget {
   final String email;
@@ -249,7 +250,10 @@ class _SharedOtpVerificationScreenState
       final path = widget.isLogin ? 'send-login-otp' : 'send-otp';
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/auth/$path'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'identifier': widget.email,
         }),

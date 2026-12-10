@@ -1,12 +1,19 @@
-/// Fallback stub for environments without dart:io or dart:html.
-String getWebHostname() => '127.0.0.1';
-
-bool get isAndroidNative => false;
+import 'dart:async';
 
 Future<bool> isAndroidEmulatorPlatform() async => false;
 
+bool get isAndroidNative => false;
+
+String getWebHostname() => '';
+
+String getWebOrigin() => '';
+
 Future<bool> probeLocalServer(
   String baseUrl, {
-  Duration timeout = const Duration(milliseconds: 650),
-}) async =>
-    false;
+  Duration timeout = const Duration(milliseconds: 1200),
+}) async => false;
+
+Future<bool> probeEduShamiitGateway(
+  String baseOrigin, {
+  Duration timeout = const Duration(milliseconds: 1500),
+}) async => false;

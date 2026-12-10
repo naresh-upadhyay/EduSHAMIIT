@@ -12,6 +12,7 @@ import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/services/cache_service.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:edu_shamiit_core/screens/lms/widgets/lms_palette.dart';
 
 /// Auth provider state — no longer holds a Supabase User object,
@@ -87,6 +88,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (userDataStr != null) {
           userData = jsonDecode(userDataStr) as Map<String, dynamic>;
         }
+        final storedSchoolId =
+            (userData?['school_id'] ?? userData?['effective_school_id'] ?? prefs.getString('school_id'))
+                ?.toString();
+        if (!TenantDomainService.instance.matchesSchoolId(storedSchoolId)) {
+          debugPrint('[AuthProvider] Cleared stale session from wrong school domain.');
+          await _clearSession();
+          state = AuthState(isLoading: false);
+          return;
+        }
         
         // Restore Supabase session for realtime to work
         final supabaseRefreshToken = prefs.getString('supabase_refresh_token');
@@ -158,7 +168,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/login');
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'email': email,
           'password': password,
@@ -186,8 +200,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
           );
           return false;
         }
-        await _finalizeAuthenticatedSession(data);
-        return true;
+        final ok = await _finalizeAuthenticatedSession(data);
+        return ok;
       }
 
       // Server returned an error
@@ -216,7 +230,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/verify-mfa');
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'mfa_token': mfaToken,
           'code': code.trim(),
@@ -225,8 +243,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && body['success'] == true && body['data'] is Map) {
-        await _finalizeAuthenticatedSession(Map<String, dynamic>.from(body['data'] as Map));
-        return true;
+        final ok = await _finalizeAuthenticatedSession(Map<String, dynamic>.from(body['data'] as Map));
+        return ok;
       }
 
       final detail = body['detail'] as String? ?? 'Invalid verification code';
@@ -258,11 +276,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = AuthState();
   }
 
-  Future<void> _finalizeAuthenticatedSession(Map<String, dynamic> data) async {
+  Future<bool> _finalizeAuthenticatedSession(Map<String, dynamic> data) async {
     final token = data['token'] as String;
     final supabaseAccessToken = data['supabase_access_token'] as String?;
     final refreshToken = data['refresh_token'] as String?;
     final user = Map<String, dynamic>.from(data['user'] as Map);
+    final userSchoolId = (user['school_id'] ?? user['effective_school_id'])?.toString();
+    if (!TenantDomainService.instance.matchesSchoolId(userSchoolId)) {
+      await _clearSession();
+      final domainLabel = TenantDomainService.instance.schoolName ??
+          (TenantDomainService.instance.activeHost.isNotEmpty
+              ? TenantDomainService.instance.activeHost
+              : 'this institute portal');
+      state = AuthState(
+        isLoading: false,
+        isAuthenticated: false,
+        error: 'Access denied: this account is not registered under $domainLabel.',
+      );
+      return false;
+    }
     final roleStr = user['role'] as String? ?? 'unknown';
     final role = UserRoleExtension.fromString(roleStr);
 
@@ -311,6 +343,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (userId.isNotEmpty) {
       onLogin?.call(userId, AppConfig.baseUrl);
     }
+    return true;
   }
 
   /// Sign in with OTP
@@ -324,7 +357,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/verify-login-otp');
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'identifier': email,
           'otp': otp,
@@ -349,8 +386,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
           );
           return false;
         }
-        await _finalizeAuthenticatedSession(data);
-        return true;
+        final ok = await _finalizeAuthenticatedSession(data);
+        return ok;
       }
 
       final detail = body['detail'] as String? ?? 'OTP login failed';

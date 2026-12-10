@@ -1,0 +1,59 @@
+# Standalone Edge / UI + On-Demand TLS Microservice Stack
+# Deploy on one or more geo-distributed edge servers (only needs ~220MB RAM).
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: edushamiit-edge-caddy
+    restart: unless-stopped
+    ports:
+      - "${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_HTTPS_PORT:-443}:443"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-admin@shamiit.com}
+      TLS_ASK_URL: ${TLS_ASK_URL:?Set TLS_ASK_URL e.g. http://10.0.1.20:8000/api/public/tls-check}
+      NGINX_EDGE_UPSTREAM: nginx:80
+    volumes:
+      - ../../infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_edge_data:/data
+      - caddy_edge_config:/config
+    depends_on:
+      - nginx
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+
+  nginx:
+    image: nginx:alpine
+    container_name: edushamiit-edge-nginx
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-api:8000}
+      KONG_UPSTREAM: ${KONG_UPSTREAM:-supabase-kong:8000}
+      LIVEKIT_UPSTREAM: ${LIVEKIT_UPSTREAM:-livekit:7882}
+    command:
+      - /bin/sh
+      - -c
+      - |
+        sed \
+          -e "s/server api:8000;/server $${API_UPSTREAM};/g" \
+          -e "s/server supabase-kong:8000;/server $${KONG_UPSTREAM};/g" \
+          -e "s/server livekit:7882;/server $${LIVEKIT_UPSTREAM};/g" \
+          /etc/nginx/conf.d/default.conf.src > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'
+    volumes:
+      - ../../nginx/nginx.conf:/etc/nginx/conf.d/default.conf.src:ro
+      - ${PORTAL_MAP_DIR:-../../volumes/assets/nginx_domains}:/etc/nginx/edushamiit_maps:ro
+      - ${WEB_ADMIN_DIR:-../../volumes/web/admin}:/usr/share/nginx/html/admin:ro
+      - ${WEB_PARTNERS_DIR:-../../volumes/web/partners}:/usr/share/nginx/html/partners:ro
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+          cpus: "0.5"
+
+volumes:
+  caddy_edge_data:
+  caddy_edge_config:

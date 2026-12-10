@@ -785,7 +785,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           children: [
             SupportSessionBanner(
               onEnded: () {
-                if (context.mounted) context.go('/platform/support-sessions');
+                if (context.mounted) context.go('/admin/dashboard');
               },
             ),
             Expanded(
@@ -892,7 +892,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           children: [
             SupportSessionBanner(
               onEnded: () {
-                if (context.mounted) context.go('/platform/support-sessions');
+                if (context.mounted) context.go('/admin/dashboard');
               },
             ),
             _buildMobileTopBar(

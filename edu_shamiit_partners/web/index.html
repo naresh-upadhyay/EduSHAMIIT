@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="EduSHAMIIT Partners — Multi-Tenant SaaS Platform Control Plane.">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="EduSHAMIIT Partners">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>EduSHAMIIT Partners Console</title>
+  <link rel="manifest" href="manifest.json">
+
+  <script src="bundle.js"></script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    window.shamiFetchStream = async function(url, headers, body, onChunk, onDone, onError) {
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(body)
+        });
+        if (!response.ok) {
+          const text = await response.text();
+          throw new Error('HTTP ' + response.status + ': ' + text);
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          buffer += chunk;
+          let lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            onChunk(line);
+          }
+        }
+        if (buffer.length > 0) {
+          onChunk(buffer);
+        }
+        onDone();
+      } catch (e) {
+        onError(e.message || e.toString());
+      }
+    }
+  </script>
+</body>
+</html>

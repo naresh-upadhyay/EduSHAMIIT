@@ -2,9 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:edu_shamiit_admin/platform/platform_providers.dart';
-import 'package:edu_shamiit_admin/platform/platform_shell_screen.dart';
-import 'package:edu_shamiit_admin/platform/screens/platform_messages_screen.dart';
 import 'package:edu_shamiit_admin/screens/dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
 import 'package:edu_shamiit_admin/widgets/admin_bottom_nav.dart';
@@ -257,34 +254,6 @@ class _RegressionHttpResponse extends Stream<List<int>>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakePlatformAuthNotifier extends PlatformAuthNotifier {
-  _FakePlatformAuthNotifier() : super() {
-    state = PlatformAuthState(
-      isAuthenticated: true,
-      token: 'test-token',
-      user: const {
-        'id': 'u-1',
-        'full_name': 'Platform Owner',
-        'email': 'owner@edushamiit.in',
-        'role': 'platform_owner',
-      },
-      permissions: const {'*'},
-    );
-  }
-
-  @override
-  Future<void> restore() async {}
-}
-
-class _FakeSupportSessionNotifier extends SupportSessionNotifier {
-  _FakeSupportSessionNotifier() : super() {
-    state = const SupportSessionState();
-  }
-
-  @override
-  Future<void> restoreFromStorage() async {}
-}
-
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -357,61 +326,6 @@ void main() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
         }
-      },
-    );
-
-    testWidgets(
-      '2. PlatformShellScreen clears bottom 3-button nav bar on mobile',
-      (tester) async {
-        const size = Size(360, 780);
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        final router = GoRouter(
-          initialLocation: '/platform',
-          routes: [
-            ShellRoute(
-              builder: (_, __, child) => PlatformShellScreen(child: child),
-              routes: [
-                GoRoute(
-                  path: '/platform',
-                  builder: (_, __) => Container(
-                    key: const ValueKey('platform-child-outlet'),
-                    alignment: Alignment.bottomCenter,
-                    child: const Text('Platform Bottom Content'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              platformAuthProvider.overrideWith((_) => _FakePlatformAuthNotifier()),
-              supportSessionProvider.overrideWith((_) => _FakeSupportSessionNotifier()),
-            ],
-            child: MediaQuery(
-              data: const MediaQueryData(
-                size: size,
-                padding: EdgeInsets.only(top: 24, bottom: 48),
-                viewPadding: EdgeInsets.only(top: 24, bottom: 48),
-              ),
-              child: MaterialApp.router(routerConfig: router),
-            ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 250));
-
-        final outletFinder = find.byKey(const ValueKey('platform-child-outlet'));
-        expect(outletFinder, findsOneWidget);
-        final rect = tester.getRect(outletFinder);
-        expect(rect.bottom, lessThanOrEqualTo(size.height - 48.0));
       },
     );
 
@@ -748,68 +662,6 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 250));
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets(
-      '7. PlatformMessagesScreen switches to full-screen thread on mobile and clears IME cleanly',
-      (tester) async {
-        const size = Size(360, 780);
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              platformAuthProvider.overrideWith((_) => _FakePlatformAuthNotifier()),
-            ],
-            child: const MediaQuery(
-              data: MediaQueryData(
-                size: size,
-                padding: EdgeInsets.only(top: 24, bottom: 48),
-                viewPadding: EdgeInsets.only(top: 24, bottom: 48),
-              ),
-              child: MaterialApp(
-                home: Scaffold(body: PlatformMessagesScreen()),
-              ),
-            ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 350));
-
-        expect(find.text('Platform Team Direct Messages'), findsOneWidget);
-        expect(find.text('Incident Bridge #42'), findsOneWidget);
-
-        await tester.tap(find.text('Incident Bridge #42'));
-        await tester.pumpAndSettle();
-
-        // Full-screen mobile chat hides page header
-        expect(find.text('Platform Team Direct Messages'), findsNothing);
-        expect(tester.takeException(), isNull);
-
-        // Simulate keyboard open inside active mobile thread
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              platformAuthProvider.overrideWith((_) => _FakePlatformAuthNotifier()),
-            ],
-            child: const MediaQuery(
-              data: MediaQueryData(
-                size: size,
-                viewInsets: EdgeInsets.only(bottom: 280),
-              ),
-              child: MaterialApp(
-                home: Scaffold(body: PlatformMessagesScreen()),
-              ),
-            ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 200));
         expect(tester.takeException(), isNull);
       },
     );

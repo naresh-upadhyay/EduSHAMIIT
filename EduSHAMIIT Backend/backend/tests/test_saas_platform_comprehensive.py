@@ -453,6 +453,7 @@ def saas_env():
                 cur.execute("DELETE FROM public.data_deletion_requests WHERE school_id = ANY(%s::uuid[])", (all_schools,))
                 cur.execute("DELETE FROM public.data_access_requests WHERE school_id = ANY(%s::uuid[])", (all_schools,))
                 cur.execute("DELETE FROM public.backup_records WHERE school_id = ANY(%s::uuid[])", (all_schools,))
+                cur.execute("DELETE FROM public.school_domains WHERE school_id = ANY(%s::uuid[])", (all_schools,))
                 cur.execute("DELETE FROM public.it_support_tickets WHERE school_id = ANY(%s::uuid[])", (all_schools,))
                 cur.execute("DELETE FROM public.audit_logs WHERE school_id = ANY(%s::uuid[])", (all_schools,))
                 cur.execute("DELETE FROM public.platform_user_school_scopes WHERE platform_user_id = ANY(%s::uuid[])", (all_users,))
@@ -2444,6 +2445,255 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
                     conn.commit()
 
 
+class TestCustomDomainsAndTenantIsolationE2E:
+    """E2E tests for multi-school custom domains, dynamic DNS/CNAME, On-Demand TLS, CORS, and domain-scoped login lock."""
+
+    def test_custom_domains_dynamic_dns_portal_map_and_strict_tenant_lock(self, client: TestClient, saas_env: dict):
+        from pathlib import Path
+        from app.services.domain_service import (
+            _PORTAL_MAP_PATH,
+            invalidate_domain_cache,
+            sync_nginx_portal_map_sync,
+        )
+
+        suffix = saas_env["suffix"]
+        school_a = saas_env["school_a"]
+        school_b = saas_env["school_b"]
+        admin_a_email = saas_env["admin_a_email"]
+        admin_b_email = f"admin_b_{suffix}@example.edu"
+        owner_email = f"plat_owner_{suffix}@edushamiit.test"
+
+        owner_hdrs = {
+            "Authorization": f"Bearer {saas_env['owner_tok']}",
+            "Origin": "http://localhost:50136",
+        }
+
+        admin_dom = f"school-a-{suffix}.edu.shamiit.com"
+        acad_dom = f"study-a-{suffix}.edu.shamiit.com"
+        apex_dom = f"schoola-{suffix}.org"
+        school_b_dom = f"school-b-{suffix}.edu.shamiit.com"
+        created_ids = []
+
+        try:
+            # 1. Dynamic hosting info must derive CNAME target from active Host / X-Forwarded-Host
+            hi_res = client.get(
+                "/api/platform/domains/hosting-info",
+                headers={**owner_hdrs, "X-Forwarded-Host": "control.customhost.io"},
+            )
+            assert hi_res.status_code == 200
+            hi = hi_res.json()["data"]
+            assert hi["cname_target"]
+            assert hi["platform_host"] == "control.customhost.io"
+
+            # 2. Centralized domain creation: Admin subdomain, Academic subdomain, Apex domain, and School B domain
+            r1 = client.post(
+                "/api/platform/domains",
+                headers=owner_hdrs,
+                json={
+                    "school_id": school_a,
+                    "domain": f"HTTPS://{admin_dom}/login",
+                    "portal_type": "admin",
+                    "is_primary": True,
+                },
+            )
+            assert r1.status_code == 200 and r1.json()["data"]["domain"] == admin_dom
+            d1 = r1.json()["data"]
+            created_ids.append(d1["id"])
+            recs1 = d1["dns_instructions"]["records"]
+            assert any(rec["type"] == "CNAME" for rec in recs1)
+            assert any(rec["type"] == "TXT" for rec in recs1)
+
+            r2 = client.post(
+                "/api/platform/domains",
+                headers=owner_hdrs,
+                json={
+                    "school_id": school_a,
+                    "domain": acad_dom,
+                    "portal_type": "academic",
+                    "is_primary": False,
+                },
+            )
+            assert r2.status_code == 200
+            d2 = r2.json()["data"]
+            created_ids.append(d2["id"])
+            assert d2["portal_type"] == "academic"
+
+            r_apex = client.post(
+                "/api/platform/domains",
+                headers=owner_hdrs,
+                json={
+                    "school_id": school_a,
+                    "domain": apex_dom,
+                    "portal_type": "admin",
+                },
+            )
+            assert r_apex.status_code == 200
+            d_apex = r_apex.json()["data"]
+            created_ids.append(d_apex["id"])
+            # Apex domains receive A record + TXT instructions (never apex CNAME)
+            assert any(rec["type"] == "A" for rec in d_apex["dns_instructions"]["records"])
+
+            r_b = client.post(
+                "/api/platform/domains",
+                headers=owner_hdrs,
+                json={
+                    "school_id": school_b,
+                    "domain": school_b_dom,
+                    "portal_type": "admin",
+                    "is_primary": True,
+                },
+            )
+            assert r_b.status_code == 200
+            created_ids.append(r_b.json()["data"]["id"])
+
+            # Duplicate hostname across School B must fail with conflict (409)
+            dup_res = client.post(
+                "/api/platform/domains",
+                headers=owner_hdrs,
+                json={"school_id": school_b, "domain": admin_dom, "portal_type": "admin"},
+            )
+            assert dup_res.status_code == 409
+
+            # Reserved global platform hostname cannot be claimed as a tenant domain (400)
+            resv_res = client.post(
+                "/api/platform/domains",
+                headers=owner_hdrs,
+                json={"school_id": school_a, "domain": "edu.shamiit.com", "portal_type": "admin"},
+            )
+            assert resv_res.status_code == 400
+
+            # List across schools with filter
+            lst_a = client.get(f"/api/platform/domains?school_id={school_a}", headers=owner_hdrs)
+            assert lst_a.status_code == 200
+            assert len(lst_a.json()["data"]["domains"]) >= 3
+
+            # 3. Public tenant resolution & Caddy On-Demand TLS ask endpoint
+            pub_a = client.get(f"/api/public/tenant-by-host?host={admin_dom}")
+            assert pub_a.status_code == 200
+            pa_data = pub_a.json()["data"]
+            assert pa_data["is_tenant_domain"] is True
+            assert pa_data["school_id"] == school_a
+            assert pa_data["portal_type"] == "admin"
+
+            pub_plat = client.get("/api/public/tenant-by-host?host=edu.shamiit.com")
+            assert pub_plat.status_code == 200
+            assert pub_plat.json()["data"]["is_tenant_domain"] is False
+            assert pub_plat.json()["data"]["is_platform_host"] is True
+
+            assert client.get(f"/api/public/tls-check?domain={admin_dom}").status_code == 200
+            assert client.get(f"/api/public/tls-check?domain={acad_dom}").status_code == 200
+            assert client.get("/api/public/tls-check?domain=edu.shamiit.com").status_code == 200
+            assert client.get("/api/public/tls-check?domain=unregistered-rogue-123.example.net").status_code in (403, 404)
+
+            # Verify live DNS verification endpoint runs cleanly (unpointed host marks pending cleanly without 500)
+            ver_res = client.post(f"/api/platform/domains/{d1['id']}/verify", headers=owner_hdrs)
+            assert ver_res.status_code == 200 and ver_res.json()["data"]["domain"] == admin_dom
+
+            # 4. Nginx portal_map.conf generation maps Partner hosts to /partners and Institute domains to /admin accurately
+            sync_nginx_portal_map_sync()
+            map_text = Path(_PORTAL_MAP_PATH).read_text(encoding="utf-8")
+            assert "partners.shamiit.com /usr/share/nginx/html/partners;" in map_text
+            assert f"{acad_dom} /usr/share/nginx/html/admin;" in map_text
+            assert not any(ln.lstrip().startswith("map ") for ln in map_text.splitlines())
+
+            # CORS also allows standalone Partner Portal origins dynamically
+            preflight_partner = client.options(
+                "/api/public/tenant-by-host",
+                headers={
+                    "Origin": "https://partners.shamiit.com",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+            assert preflight_partner.headers.get("access-control-allow-origin") == "https://partners.shamiit.com"
+
+            # 5. Dynamic CORS honors newly registered tenant domain without restart, blocks rogue origins
+            preflight_ok = client.options(
+                "/api/public/tenant-by-host",
+                headers={
+                    "Origin": f"https://{admin_dom}",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+            assert preflight_ok.headers.get("access-control-allow-origin") == f"https://{admin_dom}"
+
+            preflight_bad = client.options(
+                "/api/public/tenant-by-host",
+                headers={
+                    "Origin": "https://evil-phishing.example.com",
+                    "Access-Control-Request-Method": "GET",
+                },
+            )
+            assert preflight_bad.headers.get("access-control-allow-origin") != "https://evil-phishing.example.com"
+
+            # 6. STRICT TENANT LOGIN & SESSION LOCK (Password + OTP + MFA + Stolen JWT Origin Replay + Platform)
+            tenant_hdrs_a = {"Origin": f"https://{admin_dom}", "X-Tenant-Host": admin_dom}
+
+            # School A admin succeeds on School A domain
+            ok_login = client.post(
+                "/api/auth/login",
+                headers=tenant_hdrs_a,
+                json={"email": admin_a_email, "password": "SaaS_Test#2026!"},
+            )
+            assert ok_login.status_code == 200 and ok_login.json()["success"] is True
+
+            # School B admin MUST be rejected on School A domain (403)
+            cross_login = client.post(
+                "/api/auth/login",
+                headers=tenant_hdrs_a,
+                json={"email": admin_b_email, "password": "SaaS_Test#2026!"},
+            )
+            assert cross_login.status_code == 403
+
+            # School B OTP send on School A domain MUST be rejected (403)
+            cross_otp_send = client.post(
+                "/api/auth/send-login-otp",
+                headers=tenant_hdrs_a,
+                json={"identifier": admin_b_email},
+            )
+            assert cross_otp_send.status_code == 403
+
+            # Verify-login-otp cross-school check (replaying Admin B on School A domain MUST return 403 before OTP check)
+            cross_otp_verify = client.post(
+                "/api/auth/verify-login-otp",
+                headers=tenant_hdrs_a,
+                json={"identifier": admin_b_email, "otp": "123456"},
+            )
+            assert cross_otp_verify.status_code == 403
+
+            # Platform owner MUST NOT log in via a school's custom domain (403)
+            plat_on_tenant = client.post(
+                "/api/platform/auth/login",
+                headers=tenant_hdrs_a,
+                json={"email": owner_email, "password": "SaaS_Test#2026!"},
+            )
+            assert plat_on_tenant.status_code == 403
+
+            # Stolen School B JWT replayed against School A custom domain Origin MUST be blocked (403)
+            stolen_replay = client.get(
+                "/api/auth/my-institute",
+                headers={
+                    "Authorization": f"Bearer {saas_env['admin_b_tok']}",
+                    "Origin": f"https://{admin_dom}",
+                },
+            )
+            assert stolen_replay.status_code == 403
+
+            # School A JWT on School A custom domain works cleanly
+            legit_req = client.get(
+                "/api/auth/my-institute",
+                headers={
+                    "Authorization": f"Bearer {saas_env['admin_a_tok']}",
+                    "Origin": f"https://{admin_dom}",
+                },
+            )
+            assert legit_req.status_code == 200
+        finally:
+            for did in created_ids:
+                client.delete(f"/api/platform/domains/{did}", headers=owner_hdrs)
+            invalidate_domain_cache()
+            sync_nginx_portal_map_sync()
+
+
 if __name__ == "__main__":
     import inspect
     passed = []
@@ -2470,6 +2720,7 @@ if __name__ == "__main__":
                 TestPlatformDataStorageDrAndIsolationE2E,
                 TestPlatformGlobalConfigControlPlaneE2E,
                 TestPlatformModulesAndSupportHelpdeskE2E,
+                TestCustomDomainsAndTenantIsolationE2E,
             ]
             for cls in classes:
                 inst = cls()

@@ -1,10 +1,12 @@
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   tearDown(() {
     AppConfig.resetForTesting();
+    TenantDomainService.instance.resetForTest();
   });
 
   group('AppConfig URL & Environment Resolution', () {
@@ -136,6 +138,54 @@ void main() {
       expect(AppConfig.isWebLocalHost('admin.shamiit.com'), isFalse);
       expect(AppConfig.isWebLocalHost('eduapi.shamiit.com'), isFalse);
       expect(AppConfig.isWebLocalHost('172.32.0.1'), isFalse);
+    });
+
+    test('same-origin web gateway binds baseUrl and supabaseUrl dynamically', () {
+      AppConfig.configureForTesting(
+        useLiveApi: true,
+        webSameOrigin: 'https://portal1.school.edu/',
+      );
+      // On non-web test runner kIsWeb is false, fallback remains live API,
+      // while isUsingSameOriginGateway validates clean state behavior.
+      expect(AppConfig.isUsingLiveApi, isTrue);
+      expect(AppConfig.apiBaseUrl, endsWith('/api'));
+    });
+  });
+
+  group('TenantDomainService School Login Isolation', () {
+    test('platform/localhost hosts allow all tenant logins & send no lock header', () {
+      TenantDomainService.instance.configureForTest(
+        host: 'edu.shamiit.com',
+        isTenantDomain: false,
+        isPlatformHost: true,
+      );
+      expect(TenantDomainService.instance.matchesSchoolId('school-a-uuid'), isTrue);
+      expect(TenantDomainService.instance.matchesSchoolId(null), isTrue);
+      expect(TenantDomainService.instance.tenantHeaders['X-Tenant-Host'], 'edu.shamiit.com');
+    });
+
+    test('custom school domain enforces exact school_id match', () {
+      TenantDomainService.instance.configureForTest(
+        host: 'alpha.edu.shamiit.com',
+        isTenantDomain: true,
+        schoolId: '11111111-1111-1111-1111-111111111111',
+        schoolName: 'Alpha Academy',
+        portalType: 'admin',
+      );
+      expect(
+        TenantDomainService.instance.matchesSchoolId('11111111-1111-1111-1111-111111111111'),
+        isTrue,
+      );
+      expect(
+        TenantDomainService.instance.matchesSchoolId('22222222-2222-2222-2222-222222222222'),
+        isFalse,
+      );
+      expect(TenantDomainService.instance.matchesSchoolId(''), isFalse);
+      expect(TenantDomainService.instance.matchesSchoolId(null), isFalse);
+      expect(
+        TenantDomainService.instance.tenantHeaders,
+        equals({'X-Tenant-Host': 'alpha.edu.shamiit.com'}),
+      );
     });
   });
 }

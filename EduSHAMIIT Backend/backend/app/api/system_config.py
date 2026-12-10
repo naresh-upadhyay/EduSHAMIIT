@@ -107,22 +107,77 @@ class SystemConfigSave(BaseModel):
 # ===========================================================
 
 @router.get("/public")
-async def get_public_system_config(request: Request, school_id: Optional[str] = Query(None)):
+async def get_public_system_config(
+    request: Request,
+    school_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
     sb = get_supabase()
     try:
         eff_sid = school_id
+        resolved_tenant = None
         if not eff_sid or eff_sid == "All Institutions":
             hdr_sid = (request.headers.get("X-School-Id") or "").strip()
             if hdr_sid and hdr_sid != "All Institutions":
                 eff_sid = hdr_sid
+
+        if not eff_sid or eff_sid == "All Institutions":
+            try:
+                from app.services.domain_service import (
+                    extract_request_hostname,
+                    is_local_or_ip_host,
+                    is_reserved_platform_host,
+                    resolve_tenant_by_host,
+                )
+                req_host, _ = extract_request_hostname(request, explicit_host=host)
+                if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+                    resolved_tenant = await resolve_tenant_by_host(req_host)
+                    if resolved_tenant and resolved_tenant.get("school_id"):
+                        eff_sid = str(resolved_tenant["school_id"])
+            except Exception:
+                pass
+
         pub_cols = "system_name, system_title, system_logo, favicon, login_page_message, appearance_settings, default_language, default_timezone, date_format, time_format, contact_email, contact_phone, contact_address, live_chat_info"
         if eff_sid and eff_sid != "All Institutions":
             res = await sb.table("system_configurations").select(
                 pub_cols
             ).eq("school_id", eff_sid).maybe_single().aexecute()
             if res.data:
-                return {"success": True, "data": res.data}
-        
+                data_out = dict(res.data)
+                if resolved_tenant:
+                    if not data_out.get("system_logo") and resolved_tenant.get("logo_url"):
+                        data_out["system_logo"] = resolved_tenant["logo_url"]
+                    if not data_out.get("system_name") and resolved_tenant.get("school_name"):
+                        data_out["system_name"] = resolved_tenant["school_name"]
+                return {"success": True, "data": data_out}
+
+            if resolved_tenant:
+                branding = resolved_tenant.get("branding") or {}
+                return {
+                    "success": True,
+                    "data": {
+                        "system_name": resolved_tenant.get("school_name") or "School ERP",
+                        "system_title": f"{resolved_tenant.get('school_name') or 'School'} Portal",
+                        "system_logo": resolved_tenant.get("logo_url"),
+                        "favicon": resolved_tenant.get("logo_url"),
+                        "login_page_message": "",
+                        "appearance_settings": {
+                            "primary_color": branding.get("primary_color") or "#10B981",
+                            "theme": "Light",
+                            "login_title": f"Welcome to {resolved_tenant.get('school_name') or 'Campus Portal'}",
+                            "login_subtitle": "your institute portal",
+                        },
+                        "default_language": "en",
+                        "default_timezone": "(UTC+05:30) Asia/Kolkata",
+                        "date_format": "May 24, 2025 (MMM DD, YYYY)",
+                        "time_format": "12-hour",
+                        "contact_email": resolved_tenant.get("school_email") or "",
+                        "contact_phone": resolved_tenant.get("phone") or "",
+                        "contact_address": resolved_tenant.get("address") or "",
+                        "live_chat_info": "",
+                    },
+                }
+
         res = await sb.table("system_configurations").select(
             pub_cols
         ).is_("school_id", "null").maybe_single().aexecute()

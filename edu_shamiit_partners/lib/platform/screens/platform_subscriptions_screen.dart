@@ -1,0 +1,1142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+
+
+
+import 'platform_compliance_dialogs.dart';
+import 'platform_school_detail_dialogs.dart';
+
+class PlatformSubscriptionsScreen extends ConsumerStatefulWidget {
+  final int initialTab;
+  final String? initialSchoolId;
+  final String? initialPlanCode;
+  const PlatformSubscriptionsScreen({
+    super.key,
+    this.initialTab = 1,
+    this.initialSchoolId,
+    this.initialPlanCode,
+  });
+
+  @override
+  ConsumerState<PlatformSubscriptionsScreen> createState() =>
+      _PlatformSubscriptionsScreenState();
+}
+
+class _PlatformSubscriptionsScreenState
+    extends ConsumerState<PlatformSubscriptionsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabCtrl;
+  bool _loading = true;
+  String? _error;
+
+  Map<String, dynamic> _subKpis = {};
+  Map<String, dynamic> _billKpis = {};
+  List<Map<String, dynamic>> _plans = [];
+  List<Map<String, dynamic>> _subs = [];
+  List<Map<String, dynamic>> _invoices = [];
+  List<Map<String, dynamic>> _payments = [];
+  List<Map<String, dynamic>> _featuresCatalog = [];
+
+  // Interactive UI controls
+  String _planCatalogFilter = 'all'; // all | erp | mail
+  bool _showYearlyPricing = true;
+  bool _showComparisonMatrix = false;
+  int _billingSubView = 0; // 0: Invoices, 1: Payments & Webhooks
+  String? _schoolFilterId;
+  String? _planFilterCode;
+  String _subSortBy = 'current_period_end';
+  String _subSortDir = 'ASC';
+  String _invSortBy = 'created_at';
+  String _invSortDir = 'DESC';
+  String _paySortBy = 'created_at';
+  String _paySortDir = 'DESC';
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 3, vsync: this, initialIndex: widget.initialTab.clamp(0, 2));
+    _schoolFilterId = widget.initialSchoolId;
+    _planFilterCode = widget.initialPlanCode;
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(PlatformSubscriptionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tabCtrl.animateTo(widget.initialTab.clamp(0, 2));
+    }
+    if (oldWidget.initialSchoolId != widget.initialSchoolId ||
+        oldWidget.initialPlanCode != widget.initialPlanCode) {
+      setState(() {
+        _schoolFilterId = widget.initialSchoolId;
+        _planFilterCode = widget.initialPlanCode;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _mapList(dynamic raw) {
+    return (raw as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final subRes = await ApiService().get(
+        '/platform/subscriptions',
+        query: {
+          'sort_by': _subSortBy,
+          'sort_dir': _subSortDir,
+        },
+        useCache: false,
+      );
+      final billRes = await ApiService().get(
+        '/platform/billing',
+        query: {
+          'inv_sort_by': _invSortBy,
+          'inv_sort_dir': _invSortDir,
+          'pay_sort_by': _paySortBy,
+          'pay_sort_dir': _paySortDir,
+        },
+        useCache: false,
+      );
+      setState(() {
+        _subKpis = Map<String, dynamic>.from(subRes['data']?['kpis'] as Map? ?? {});
+        _subs = _mapList(subRes['data']?['subscriptions']);
+        _plans = _mapList(subRes['data']?['plans']);
+        _featuresCatalog = _mapList(subRes['data']?['features_catalog']);
+        _billKpis = Map<String, dynamic>.from(billRes['data']?['kpis'] as Map? ?? {});
+        _invoices = _mapList(billRes['data']?['invoices']);
+        _payments = _mapList(billRes['data']?['payments']);
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _exportBillingCsv() async {
+    try {
+      final buf = StringBuffer();
+      buf.writeln('Invoice #,School,Plan,Cycle,Subtotal INR,GST Tax INR,Total INR,Status,Due Date,Paid At');
+      for (final inv in _invoices) {
+        if (_schoolFilterId != null && '${inv['school_id']}' != _schoolFilterId) continue;
+        buf.writeln('"${inv['invoice_number']}","${inv['school_name']}","${inv['plan_name'] ?? '-'}","${inv['billing_cycle']}",${inv['subtotal'] ?? 0},${inv['tax_amount'] ?? 0},${inv['total_amount'] ?? 0},"${inv['status']}","${inv['due_date'] ?? ''}","${inv['paid_at'] ?? ''}"');
+      }
+      downloadFile(buf.toString(), 'edushamiit_billing_ledger.csv');
+      if (mounted) showPlatformToast(context, 'Billing ledger exported.');
+    } catch (e) {
+      if (mounted) showPlatformToast(context, 'Export failed: $e', isError: true);
+    }
+  }
+
+  Future<void> _openPlanDialog({Map<String, dynamic>? existing}) async {
+    final isEdit = existing != null;
+    final nameCtrl = TextEditingController(text: '${existing?['name'] ?? ''}');
+    final codeCtrl = TextEditingController(text: '${existing?['code'] ?? ''}');
+    final descCtrl = TextEditingController(text: '${existing?['description'] ?? ''}');
+    final offerCtrl = TextEditingController(text: '${existing?['offer_text'] ?? ''}');
+    final moCtrl = TextEditingController(text: '${existing?['price_per_month'] ?? 999}');
+    final yrCtrl = TextEditingController(text: '${existing?['price_per_year'] ?? 9999}');
+    final stuCtrl = TextEditingController(text: '${existing?['max_students'] ?? 500}');
+    final teaCtrl = TextEditingController(text: '${existing?['max_teachers'] ?? 50}');
+    final stoCtrl = TextEditingController(text: '${existing?['max_storage_mb'] ?? 5120}');
+    final graceCtrl = TextEditingController(text: '${existing?['grace_period_days'] ?? 7}');
+    final trialCtrl = TextEditingController(text: '${existing?['trial_days'] ?? 14}');
+    String planType = '${existing?['plan_type'] ?? 'erp'}';
+
+    final enabledFeatures = <String>{
+      for (final pf in (existing?['plan_features'] as List<dynamic>? ?? []))
+        if (pf['is_enabled'] == true) pf['feature_key'].toString()
+    };
+    if (!isEdit) {
+      for (final f in _featuresCatalog) {
+        enabledFeatures.add(f['feature_key'].toString());
+      }
+    }
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 580),
+          title: Text(isEdit ? 'Edit Plan • ${existing['name']}' : 'Create SaaS Subscription Plan', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+          content: SizedBox(
+            width: 580,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(child: TextField(controller: nameCtrl, decoration: complianceInputDecoration(ctx, 'Plan Name *'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: codeCtrl, enabled: !isEdit, decoration: complianceInputDecoration(ctx, 'Slug Code *'))),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 130,
+                      child: AppSearchableDropdown<String>(
+                        label: 'Type',
+                        value: planType,
+                        items: const ['erp', 'mail'],
+                        itemLabel: (v) => v.toUpperCase(),
+                        compact: false,
+                        pinAllOption: false,
+                        onChanged: (v) => setS(() => planType = v ?? planType),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(flex: 2, child: TextField(controller: descCtrl, decoration: complianceInputDecoration(ctx, 'Value Proposition Description'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: offerCtrl, decoration: complianceInputDecoration(ctx, 'Offer Ribbon (e.g. Save 17%)'))),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: TextField(controller: moCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Monthly INR *'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: yrCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Yearly INR *'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: trialCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Trial Days'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: graceCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Grace Days'))),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: TextField(controller: stuCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Max Students'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: teaCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Max Teachers'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: stoCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(ctx, 'Storage MB'))),
+                  ]),
+                  const SizedBox(height: 12),
+                  Text('Included Platform Modules & Entitlements', style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _featuresCatalog.where((f) => f['value_type'] == 'boolean').map((f) {
+                      final fk = f['feature_key'].toString();
+                      return FilterChip(
+                        label: Text('${f['feature_name']}', style: GoogleFonts.dmSans(fontSize: 11.5)),
+                        selected: enabledFeatures.contains(fk),
+                        onSelected: (v) => setS(() => v ? enabledFeatures.add(fk) : enabledFeatures.remove(fk)),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton.icon(
+              onPressed: () async {
+                try {
+                  final maxStu = int.tryParse(stuCtrl.text) ?? 500;
+                  final maxTea = int.tryParse(teaCtrl.text) ?? 50;
+                  final maxSto = int.tryParse(stoCtrl.text) ?? 5120;
+                  final pfList = [
+                    for (final f in _featuresCatalog)
+                      {
+                        'feature_key': f['feature_key'],
+                        'is_enabled': f['value_type'] == 'limit' ? true : enabledFeatures.contains(f['feature_key']),
+                        'limit_value': f['feature_key'] == 'limit.max_students'
+                            ? maxStu
+                            : (f['feature_key'] == 'limit.max_teachers'
+                                ? maxTea
+                                : (f['feature_key'] == 'limit.max_storage_mb' ? maxSto : null)),
+                      }
+                  ];
+                  await ApiService().post('/platform/subscriptions/plans', {
+                    if (isEdit) 'plan_id': existing['id'],
+                    'name': nameCtrl.text.trim(),
+                    'code': codeCtrl.text.trim(),
+                    'plan_type': planType,
+                    'description': descCtrl.text.trim(),
+                    'offer_text': offerCtrl.text.trim().isEmpty ? null : offerCtrl.text.trim(),
+                    'price_per_month': double.tryParse(moCtrl.text) ?? 0,
+                    'price_per_year': double.tryParse(yrCtrl.text) ?? 0,
+                    'trial_days': int.tryParse(trialCtrl.text) ?? 14,
+                    'grace_period_days': int.tryParse(graceCtrl.text) ?? 7,
+                    'max_students': maxStu,
+                    'max_teachers': maxTea,
+                    'max_users': maxStu + maxTea + 100,
+                    'max_storage_mb': maxSto,
+                    'is_active': existing?['is_active'] != false,
+                    'features': enabledFeatures.toList(),
+                    'plan_features': pfList,
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (e) {
+                  if (ctx.mounted) showPlatformToast(ctx, e.toString(), isError: true);
+                }
+              },
+              icon: const Icon(Icons.save_rounded, size: 17),
+              label: const Text('Save Plan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true) {
+      if (mounted) showPlatformToast(context, 'Subscription plan saved.');
+      _load();
+    }
+  }
+
+  Future<void> _clonePlan(Map<String, dynamic> p) async {
+    try {
+      await ApiService().post('/platform/subscriptions/plans/${p['id']}/clone', {});
+      if (mounted) showPlatformToast(context, 'Cloned plan "${p['name']}".');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _togglePlanStatus(Map<String, dynamic> p) async {
+    final next = p['is_active'] != true;
+    try {
+      await ApiService().patch('/platform/subscriptions/plans/${p['id']}/status', {'is_active': next});
+      if (mounted) showPlatformToast(context, next ? 'Plan activated.' : 'Plan paused/archived.');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _deletePlan(Map<String, dynamic> p) async {
+    final ok = await showPlatformConfirmDialog(
+      context,
+      title: 'Delete Plan "${p['name']}"?',
+      message: 'Unused subscription plans can be permanently deleted.',
+      confirmLabel: 'Delete Plan',
+    );
+    if (!ok) return;
+    try {
+      await ApiService().delete('/platform/subscriptions/plans/${p['id']}');
+      if (mounted) showPlatformToast(context, 'Plan deleted.');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _transitionSub(Map<String, dynamic> sub) async {
+    final saved = await showChangeSubscriptionPlanDialog(
+      context,
+      schoolId: '${sub['school_id']}',
+      currentPlanCode: '${sub['plan_code'] ?? 'premium'}',
+      currentCycle: '${sub['billing_cycle'] ?? 'yearly'}',
+    );
+    if (saved) {
+      if (mounted) showPlatformToast(context, 'Subscription updated.');
+      await _load();
+    }
+  }
+
+  Future<void> _openCreateInvoiceDialog({String? preselectedSchoolId}) async {
+    if (_subs.isEmpty) return;
+    String schoolId = preselectedSchoolId ?? _schoolFilterId ?? _subs.first['school_id'].toString();
+    if (!_subs.any((s) => '${s['school_id']}' == schoolId)) {
+      schoolId = _subs.first['school_id'].toString();
+    }
+    final sub = _subs.firstWhere((s) => '${s['school_id']}' == schoolId);
+    final ok = await showIssueSchoolInvoiceDialog(
+      context,
+      schoolId: schoolId,
+      schoolName: '${sub['school_name']}',
+      planId: sub['plan_id']?.toString(),
+    );
+    if (ok) {
+      if (mounted) showPlatformToast(context, 'Invoice issued with GST tax calculation.');
+      await _load();
+    }
+  }
+
+  Future<void> _recordManualPayment(Map<String, dynamic> inv) async {
+    final refCtrl = TextEditingController();
+    String gateway = 'bank_transfer';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
+          title: Text('Record Payment • ${inv['invoice_number']}', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSearchableDropdown<String>(
+                    label: 'Payment Channel',
+                    value: gateway,
+                    items: const ['bank_transfer', 'upi', 'razorpay', 'manual'],
+                    itemLabel: (g) => g.replaceAll('_', ' ').toUpperCase(),
+                    compact: false,
+                    pinAllOption: false,
+                    onChanged: (v) => setS(() => gateway = v ?? gateway),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: refCtrl,
+                    decoration: complianceInputDecoration(ctx, 'UTR / Bank Reference / Razorpay ID *'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (refCtrl.text.trim().isEmpty) return;
+                try {
+                  await ApiService().post('/platform/billing/payments/manual', {
+                    'school_id': inv['school_id'],
+                    'invoice_id': inv['id'],
+                    'gateway': gateway,
+                    'reference_id': refCtrl.text.trim(),
+                    'amount': double.tryParse('${inv['total_amount']}') ?? 0,
+                    'status': 'captured',
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (e) {
+                  if (ctx.mounted) showPlatformToast(ctx, e.toString(), isError: true);
+                }
+              },
+              child: const Text('Mark Paid'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      if (mounted) showPlatformToast(context, 'Payment recorded & subscription renewed.');
+      await _load();
+    }
+  }
+
+  Future<void> _sendDunningReminder(Map<String, dynamic> inv) async {
+    try {
+      await ApiService().post('/platform/billing/invoices/${inv['id']}/remind', {});
+      if (mounted) showPlatformToast(context, 'Payment dunning notice dispatched to ${inv['school_name']}.');
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _setInvoiceStatus(Map<String, dynamic> inv, String status) async {
+    try {
+      await ApiService().patch('/platform/billing/invoices/${inv['id']}/status', {'status': status});
+      if (mounted) showPlatformToast(context, 'Invoice ${inv['invoice_number']} marked $status.');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    final filteredSubs = _subs.where((s) {
+      if (_schoolFilterId != null && '${s['school_id']}' != _schoolFilterId) return false;
+      if (_planFilterCode != null && '${s['plan_code']}'.toLowerCase() != _planFilterCode!.toLowerCase()) return false;
+      return true;
+    }).toList();
+
+    final filteredInvoices = _invoices.where((i) {
+      if (_schoolFilterId != null && '${i['school_id']}' != _schoolFilterId) return false;
+      return true;
+    }).toList();
+
+    final filteredPayments = _payments.where((p) {
+      if (_schoolFilterId != null && '${p['school_id']}' != _schoolFilterId) return false;
+      return true;
+    }).toList();
+
+    String? filteredSchoolName;
+    if (_schoolFilterId != null) {
+      for (final s in _subs) {
+        if ('${s['school_id']}' == _schoolFilterId) {
+          filteredSchoolName = '${s['school_name']}';
+          break;
+        }
+      }
+    }
+
+    return PlatformTabbedScaffold(
+      loading: _loading && _plans.isEmpty && _subs.isEmpty,
+      error: (_plans.isEmpty && _subs.isEmpty) ? _error : null,
+      onRetry: _load,
+      headerWidgets: [
+                PlatformPageHeader(
+                  eyebrow: 'SAAS COMMERCIALS, BILLING & DUNNING',
+                  title: 'Subscriptions, Plans & Billing',
+                  subtitle:
+                      'Configure SaaS pricing tiers, track MRR/ARR & seat utilization, automate trial/grace dunning, and reconcile GST invoices & Razorpay webhooks.',
+                  icon: Icons.workspace_premium_rounded,
+                  isLoading: _loading,
+                  onRefresh: _load,
+                  actions: [
+                    PlatformPageHeader.secondaryButton(
+                      context: context,
+                      onPressed: () => context.go('/platform/schools'),
+                      icon: Icons.apartment_rounded,
+                      label: 'School Directory',
+                    ),
+                    PlatformPageHeader.secondaryButton(
+                      context: context,
+                      onPressed: _exportBillingCsv,
+                      icon: Icons.download_rounded,
+                      label: 'Export Billing CSV',
+                    ),
+                    PlatformPageHeader.secondaryButton(
+                      context: context,
+                      onPressed: () => _openCreateInvoiceDialog(),
+                      icon: Icons.receipt_long_outlined,
+                      label: 'Issue Invoice',
+                    ),
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _openPlanDialog(),
+                      icon: Icons.add_rounded,
+                      label: 'New Plan',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _buildKpiStrip(primary),
+                if (_schoolFilterId != null || _planFilterCode != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: primary.withValues(alpha: 0.35)),
+                    ),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Icon(Icons.filter_alt_rounded, size: 17, color: primary),
+                        if (_schoolFilterId != null)
+                          Text('Scoped to School: ${filteredSchoolName ?? _schoolFilterId}',
+                              style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                        if (_planFilterCode != null)
+                          Text('Plan Filter: ${_planFilterCode!.toUpperCase()}',
+                              style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                        if (_schoolFilterId != null)
+                          TextButton(
+                            onPressed: () => context.go('/platform/schools/$_schoolFilterId'),
+                            child: const Text('Open School Tenant 360 →'),
+                          ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _schoolFilterId = null;
+                              _planFilterCode = null;
+                            });
+                          },
+                          child: const Text('Clear Filters'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+      ],
+      tabBar: PlatformTabBar(
+        controller: _tabCtrl,
+        onTap: (idx) {
+          const routes = [
+            '/platform/subscriptions/plans',
+            '/platform/subscriptions',
+            '/platform/billing',
+          ];
+          if (idx >= 0 && idx < routes.length) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) context.go(routes[idx]);
+            });
+          }
+        },
+        tabs: const [
+          PlatformTabItem('Subscription Plans'),
+          PlatformTabItem('School Subscriptions'),
+          PlatformTabItem('Invoices & Payments'),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [
+          _buildPlansTab(isDark, primary),
+          _buildSchoolSubscriptionsTab(filteredSubs, isDark, primary),
+          _buildBillingTab(filteredInvoices, filteredPayments, isDark, primary),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiStrip(Color primary) {
+    final mrr = (_subKpis['mrr_inr'] as num?) ?? 0;
+    final arr = (_subKpis['arr_inr'] as num?) ?? 0;
+    final active = (_subKpis['active_count'] as num?)?.toInt() ?? 0;
+    final total = (_subKpis['total_subscriptions'] as num?)?.toInt() ?? _subs.length;
+    final trial = (_subKpis['trial_count'] as num?)?.toInt() ?? 0;
+    final exp7 = (_subKpis['trials_expiring_7d'] as num?)?.toInt() ?? 0;
+    final collected = (_billKpis['collected_inr'] as num?) ?? 0;
+    final outstanding = (_billKpis['outstanding_inr'] as num?) ?? 0;
+    final overdue = (_billKpis['overdue_inr'] as num?) ?? 0;
+    final grace = (_subKpis['grace_period_count'] as num?)?.toInt() ?? 0;
+
+    return LayoutBuilder(
+      builder: (ctx, c) {
+        final cols = c.maxWidth >= 1150 ? 5 : (c.maxWidth >= 700 ? 3 : 1);
+        final w = cols == 1 ? c.maxWidth : (c.maxWidth - (cols - 1) * 12) / cols;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            SizedBox(width: w, child: PlatformKpiCard(label: 'Monthly Recurring (MRR)', value: formatInr(mrr), sublabel: 'ARR: ${formatInr(arr)}', icon: Icons.trending_up_rounded, color: primary)),
+            SizedBox(width: w, child: PlatformKpiCard(label: 'Active Subscriptions', value: '$active / $total', sublabel: '$trial in trial • $exp7 expiring ≤7d', icon: Icons.school_rounded, color: const Color(0xFF3B82F6))),
+            SizedBox(width: w, child: PlatformKpiCard(label: 'Collected Revenue', value: formatInr(collected), sublabel: '${_billKpis['paid_count'] ?? 0} settled invoices', icon: Icons.payments_rounded, color: const Color(0xFF10B981))),
+            SizedBox(width: w, child: PlatformKpiCard(label: 'Open / Overdue A/R', value: formatInr(outstanding), sublabel: '${formatInr(overdue)} overdue (${_billKpis['overdue_count'] ?? 0})', icon: Icons.receipt_long_rounded, color: overdue > 0 ? const Color(0xFFEF4444) : const Color(0xFFF59E0B))),
+            SizedBox(width: w, child: PlatformKpiCard(label: 'Grace & Plans', value: '$grace Grace', sublabel: '${_subKpis['active_plans_count'] ?? _plans.length} active catalog tiers', icon: Icons.shield_outlined, color: const Color(0xFF8B5CF6))),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPlansTab(bool isDark, Color primary) {
+    final visiblePlans = _plans.where((p) {
+      if (_planCatalogFilter == 'all') return true;
+      return '${p['plan_type'] ?? 'erp'}'.toLowerCase() == _planCatalogFilter;
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(selected: _planCatalogFilter == 'all', label: Text('All Plans (${_plans.length})'), onSelected: (_) => setState(() => _planCatalogFilter = 'all')),
+                ChoiceChip(selected: _planCatalogFilter == 'erp', label: const Text('School ERP Tiers'), onSelected: (_) => setState(() => _planCatalogFilter = 'erp')),
+                ChoiceChip(selected: _planCatalogFilter == 'mail', label: const Text('Mail Add-ons'), onSelected: (_) => setState(() => _planCatalogFilter = 'mail')),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilterChip(
+                  selected: _showYearlyPricing,
+                  label: Text(_showYearlyPricing ? 'Showing Yearly Pricing' : 'Showing Monthly Pricing'),
+                  onSelected: (v) => setState(() => _showYearlyPricing = v),
+                ),
+                ChoiceChip(
+                  selected: _showComparisonMatrix,
+                  label: Text(_showComparisonMatrix ? 'Matrix View' : 'Pricing Cards View'),
+                  onSelected: (v) => setState(() => _showComparisonMatrix = !_showComparisonMatrix),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: SingleChildScrollView(
+            child: _showComparisonMatrix
+                ? _buildPlanComparisonMatrix(visiblePlans, isDark, primary)
+                : LayoutBuilder(
+                    builder: (ctx, c) {
+                      final cols = c.maxWidth >= 1060 ? 3 : (c.maxWidth >= 680 ? 2 : 1);
+                      final w = cols == 1 ? c.maxWidth : (c.maxWidth - (cols - 1) * 14) / cols;
+                      return Wrap(
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: visiblePlans.map((p) => _buildPricingTierCard(p, w, isDark, primary)).toList(),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPricingTierCard(Map<String, dynamic> p, double width, bool isDark, Color primary) {
+    final active = p['is_active'] != false;
+    final price = _showYearlyPricing ? (p['price_per_year'] as num?) : (p['price_per_month'] as num?);
+    final pFeatures = (p['plan_features'] as List<dynamic>? ?? []).whereType<Map>().toList();
+    final isPopular = '${p['code']}'.toLowerCase() == 'premium';
+
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isPopular ? primary : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+          width: isPopular ? 1.8 : 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${p['name']}', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Text('${p['code']} • ${'${p['plan_type'] ?? 'erp'}'.toUpperCase()}', style: GoogleFonts.jetBrainsMono(fontSize: 11, color: primary, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+              PlatformStatusBadge(active ? 'active' : 'suspended'),
+            ],
+          ),
+          if ('${p['offer_text'] ?? ''}'.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
+              child: Text('${p['offer_text']}', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFFD97706))),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(formatInr(price), style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.w800, color: primary)),
+              const SizedBox(width: 4),
+              Text(_showYearlyPricing ? '/ year' : '/ month', style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('${p['description'] ?? 'Multi-tenant campus license'}', maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: () {
+              setState(() => _planFilterCode = '${p['code']}');
+              _tabCtrl.animateTo(1);
+            },
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _tag('${p['schools_count'] ?? 0} Schools →', primary),
+                _tag('${p['max_students'] ?? 500} Stu', const Color(0xFF3B82F6)),
+                _tag('${p['max_storage_mb'] ?? 5120} MB', const Color(0xFF8B5CF6)),
+                _tag('${p['trial_days'] ?? 14}d Trial', const Color(0xFF10B981)),
+              ],
+            ),
+          ),
+          const Divider(height: 20),
+          ...pFeatures.take(6).map((pf) {
+            final on = pf['is_enabled'] == true;
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2.5),
+              child: Row(
+                children: [
+                  Icon(on ? Icons.check_circle_rounded : Icons.cancel_outlined, size: 15, color: on ? const Color(0xFF10B981) : Colors.grey),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      '${pf['feature_name']}${pf['limit_value'] != null ? ' (${pf['limit_value']})' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.dmSans(fontSize: 12, color: on ? null : Colors.grey),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PlatformPageHeader.secondaryButton(context: context, onPressed: () => _openPlanDialog(existing: p), icon: Icons.edit_outlined, label: 'Edit'),
+              PlatformPageHeader.secondaryButton(context: context, onPressed: () => _clonePlan(p), icon: Icons.copy_rounded, label: 'Clone'),
+              IconButton(
+                tooltip: active ? 'Archive / Pause Plan' : 'Activate Plan',
+                icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 20),
+                onPressed: () => _togglePlanStatus(p),
+              ),
+              IconButton(
+                tooltip: 'Delete Unused Plan',
+                icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
+                onPressed: () => _deletePlan(p),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlanComparisonMatrix(List<Map<String, dynamic>> visiblePlans, bool isDark, Color primary) {
+    if (visiblePlans.isEmpty) return const PlatformEmptyState(title: 'No Plans Found', subtitle: 'Create a plan tier to compare features.');
+    return PlatformSectionCard(
+      title: 'Plan Entitlement Comparison Matrix',
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: [
+            const DataColumn(label: Text('Feature / Entitlement')),
+            ...visiblePlans.map((p) => DataColumn(label: Text('${p['name']} (${p['code']})'))),
+          ],
+          rows: _featuresCatalog.map((f) {
+            final fk = '${f['feature_key']}';
+            return DataRow(
+              cells: [
+                DataCell(Text('${f['feature_name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                ...visiblePlans.map((p) {
+                  final list = (p['plan_features'] as List<dynamic>? ?? []).whereType<Map>();
+                  Map? match;
+                  for (final x in list) {
+                    if ('${x['feature_key']}' == fk) {
+                      match = x;
+                      break;
+                    }
+                  }
+                  final on = match?['is_enabled'] == true;
+                  final lim = match?['limit_value'];
+                  return DataCell(
+                    on
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.check_circle, size: 16, color: Color(0xFF10B981)),
+                              if (lim != null) Text(' $lim', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            ],
+                          )
+                        : const Icon(Icons.remove, size: 16, color: Colors.grey),
+                  );
+                }),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSchoolSubscriptionsTab(List<Map<String, dynamic>> filteredSubs, bool isDark, Color primary) {
+    return AzureGrid<Map<String, dynamic>>(
+      title: 'School Subscriptions & Contract Health (${filteredSubs.length})',
+      items: filteredSubs,
+      onRefresh: _load,
+      onSortChanged: (colIdx, sortKey, asc) {
+        if (sortKey != null) {
+          setState(() {
+            _subSortBy = sortKey;
+            _subSortDir = asc ? 'ASC' : 'DESC';
+          });
+          _load();
+        }
+      },
+      onRowTap: (s) => context.go('/platform/schools/${s['school_id']}'),
+      searchMatcher: (s) => '${s['school_name']} ${s['school_code']} ${s['plan_name']} ${s['status']} ${s['owner_email']}',
+      filters: [
+        AzureGridFilter<Map<String, dynamic>>(
+          label: 'Status',
+          options: const ['active', 'trial', 'grace_period', 'suspended', 'expired'],
+          filterFn: (s, opt) => '${s['status']}'.toLowerCase() == opt,
+        ),
+        AzureGridFilter<Map<String, dynamic>>(
+          label: 'Cycle',
+          options: const ['monthly', 'yearly', 'trial'],
+          filterFn: (s, opt) => '${s['billing_cycle']}'.toLowerCase() == opt,
+        ),
+      ],
+      columns: [
+        AzureGridColumn(
+          label: 'School (Click for 360)',
+          sortKey: 'school_name',
+          width: 230,
+          cellBuilder: (s) => InkWell(
+            onTap: () => context.go('/platform/schools/${s['school_id']}'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${s['school_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
+                Text('${s['school_code'] ?? '-'} • ${s['owner_email'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              ],
+            ),
+          ),
+        ),
+        AzureGridColumn(label: 'Plan', sortKey: 'plan_name', width: 135, cellBuilder: (s) => Text('${s['plan_name'] ?? s['plan_code']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+        AzureGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (s) => _tag('${s['billing_cycle']}'.toUpperCase(), const Color(0xFF3B82F6))),
+        AzureGridColumn(label: 'Status', sortKey: 'status', width: 120, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
+        AzureGridColumn(
+          label: 'Seat Usage',
+          sortKey: 'students_count',
+          width: 150,
+          cellBuilder: (s) {
+            final cur = (s['students_count'] as num?)?.toInt() ?? 0;
+            final max = (s['max_students'] as num?)?.toInt() ?? 500;
+            final ratio = max > 0 ? (cur / max).clamp(0.0, 1.0) : 0.0;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$cur / $max stu', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                LinearProgressIndicator(value: ratio, minHeight: 4, color: ratio >= 0.9 ? const Color(0xFFEF4444) : primary),
+              ],
+            );
+          },
+        ),
+        AzureGridColumn(label: 'Period End', sortKey: 'current_period_end', width: 115, cellBuilder: (s) => Text('${s['current_period_end'] ?? '-'}'.split('T').first)),
+        AzureGridColumn(
+          label: 'Actions',
+          width: 285,
+          cellBuilder: (s) => Wrap(
+            spacing: 2,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: () => _transitionSub(s),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.sync_alt, size: 15),
+                label: const Text('Change'),
+              ),
+              IconButton(
+                tooltip: 'Extend Trial / Period',
+                icon: const Icon(Icons.more_time_rounded, size: 18),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: const EdgeInsets.all(6),
+                onPressed: () async {
+                  if (await showExtendTrialDialog(context, schoolId: '${s['school_id']}', schoolName: '${s['school_name']}')) await _load();
+                },
+              ),
+              IconButton(
+                tooltip: 'View School Invoices',
+                icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: const EdgeInsets.all(6),
+                onPressed: () {
+                  setState(() => _schoolFilterId = '${s['school_id']}');
+                  _tabCtrl.animateTo(2);
+                },
+              ),
+              IconButton(
+                tooltip: 'Open School Tenant 360',
+                icon: Icon(Icons.open_in_new_rounded, size: 17, color: primary),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: const EdgeInsets.all(6),
+                onPressed: () => context.go('/platform/schools/${s['school_id']}'),
+              ),
+            ],
+          ),
+        ),
+      ],
+      mobileCardBuilder: (ctx, s) => PlatformSectionCard(
+        title: '${s['school_name']}',
+        subtitle: '${s['plan_name']} • ${s['billing_cycle']} • ${s['students_count']}/${s['max_students']} stu',
+        trailing: [PlatformStatusBadge('${s['status']}')],
+        child: Wrap(
+          spacing: 8,
+          children: [
+            PlatformPageHeader.secondaryButton(context: ctx, onPressed: () => _transitionSub(s), icon: Icons.sync_alt, label: 'Manage'),
+            PlatformPageHeader.primaryButton(onPressed: () => context.go('/platform/schools/${s['school_id']}'), icon: Icons.open_in_new, label: 'Open 360'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBillingTab(List<Map<String, dynamic>> filteredInvoices, List<Map<String, dynamic>> filteredPayments, bool isDark, Color primary) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(selected: _billingSubView == 0, label: Text('Invoices & Dunning (${filteredInvoices.length})'), onSelected: (_) => setState(() => _billingSubView = 0)),
+            ChoiceChip(selected: _billingSubView == 1, label: Text('Payments & Razorpay Webhooks (${filteredPayments.length})'), onSelected: (_) => setState(() => _billingSubView = 1)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: _billingSubView == 0
+              ? AzureGrid<Map<String, dynamic>>(
+                  title: 'GST Subscription Invoices & Overdue Dunning Queue',
+                  items: filteredInvoices,
+                  onRefresh: _load,
+                  onSortChanged: (colIdx, sortKey, asc) {
+                    if (sortKey != null) {
+                      setState(() {
+                        _invSortBy = sortKey;
+                        _invSortDir = asc ? 'ASC' : 'DESC';
+                      });
+                      _load();
+                    }
+                  },
+                  onRowTap: (inv) => context.go('/platform/schools/${inv['school_id']}'),
+                  searchMatcher: (i) => '${i['invoice_number']} ${i['school_name']} ${i['status']}',
+                  filters: [
+                    AzureGridFilter<Map<String, dynamic>>(
+                      label: 'Status',
+                      options: const ['issued', 'paid', 'overdue', 'void', 'draft'],
+                      filterFn: (i, opt) => '${i['status']}'.toLowerCase() == opt,
+                    ),
+                  ],
+                  extraCommandActions: [
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _openCreateInvoiceDialog(),
+                      icon: Icons.add_rounded,
+                      label: 'Create Invoice',
+                    ),
+                  ],
+                  columns: [
+                    AzureGridColumn(label: 'Invoice #', sortKey: 'invoice_number', width: 145, cellBuilder: (i) => Text('${i['invoice_number']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                    AzureGridColumn(
+                      label: 'School (Click for 360)',
+                      sortKey: 'school_name',
+                      width: 215,
+                      cellBuilder: (i) => InkWell(
+                        onTap: () => context.go('/platform/schools/${i['school_id']}'),
+                        child: Text('${i['school_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
+                      ),
+                    ),
+                    AzureGridColumn(label: 'Total (incl. GST)', sortKey: 'total_amount', width: 135, cellBuilder: (i) => Text(formatInr(i['total_amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    AzureGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (i) => Text('${i['billing_cycle']}'.toUpperCase())),
+                    AzureGridColumn(label: 'Due Date', sortKey: 'due_date', width: 115, cellBuilder: (i) => Text('${i['due_date'] ?? '-'}'.split('T').first)),
+                    AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (i) => PlatformStatusBadge('${i['status']}')),
+                    AzureGridColumn(
+                      label: 'Actions',
+                      width: 225,
+                      cellBuilder: (i) {
+                        final st = '${i['status']}'.toLowerCase();
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (st != 'paid' && st != 'void')
+                              TextButton(
+                                onPressed: () => _recordManualPayment(i),
+                                child: const Text('Pay'),
+                              ),
+                            if (st == 'issued' || st == 'overdue')
+                              IconButton(
+                                tooltip: 'Send Dunning Reminder',
+                                icon: const Icon(Icons.notifications_active_outlined, size: 18, color: Color(0xFFF59E0B)),
+                                onPressed: () => _sendDunningReminder(i),
+                              ),
+                            if (st == 'issued')
+                              IconButton(
+                                tooltip: 'Mark Overdue',
+                                icon: const Icon(Icons.schedule_outlined, size: 18, color: Color(0xFFEF4444)),
+                                onPressed: () => _setInvoiceStatus(i, 'overdue'),
+                              ),
+                            if (st != 'void' && st != 'paid')
+                              IconButton(
+                                tooltip: 'Void Invoice',
+                                icon: const Icon(Icons.block_rounded, size: 18, color: Colors.grey),
+                                onPressed: () => _setInvoiceStatus(i, 'void'),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                  mobileCardBuilder: (ctx, i) => PlatformSectionCard(
+                    title: '${i['invoice_number']} • ${i['school_name']}',
+                    subtitle: '${formatInr(i['total_amount'] as num?)} • Due: ${'${i['due_date'] ?? ''}'.split('T').first}',
+                    trailing: [PlatformStatusBadge('${i['status']}')],
+                    child: i['status'] != 'paid'
+                        ? PlatformPageHeader.primaryButton(onPressed: () => _recordManualPayment(i), icon: Icons.payments_outlined, label: 'Record Payment')
+                        : const SizedBox.shrink(),
+                  ),
+                )
+              : AzureGrid<Map<String, dynamic>>(
+                  title: 'Payment Transactions & Verified Razorpay Webhook Log',
+                  items: filteredPayments,
+                  onRefresh: _load,
+                  onSortChanged: (colIdx, sortKey, asc) {
+                    if (sortKey != null) {
+                      setState(() {
+                        _paySortBy = sortKey;
+                        _paySortDir = asc ? 'ASC' : 'DESC';
+                      });
+                      _load();
+                    }
+                  },
+                  onRowTap: (p) => context.go('/platform/schools/${p['school_id']}'),
+                  searchMatcher: (p) => '${p['school_name']} ${p['gateway']} ${p['gateway_payment_id']} ${p['idempotency_key']}',
+                  columns: [
+                    AzureGridColumn(label: 'School', sortKey: 'school_name', width: 215, cellBuilder: (p) => Text('${p['school_name']}', style: TextStyle(fontWeight: FontWeight.w700, color: primary))),
+                    AzureGridColumn(label: 'Amount', sortKey: 'amount', width: 120, cellBuilder: (p) => Text(formatInr(p['amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    AzureGridColumn(label: 'Gateway', sortKey: 'gateway', width: 120, cellBuilder: (p) => _tag('${p['gateway']}'.toUpperCase(), const Color(0xFF3B82F6))),
+                    AzureGridColumn(label: 'Reference / Payment ID', sortKey: 'gateway_payment_id', width: 210, cellBuilder: (p) => Text('${p['gateway_payment_id'] ?? p['idempotency_key']}', style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
+                    AzureGridColumn(label: 'Webhook', sortKey: 'webhook_verified', width: 110, cellBuilder: (p) => _tag(p['webhook_verified'] == true ? 'VERIFIED' : 'MANUAL', p['webhook_verified'] == true ? const Color(0xFF10B981) : const Color(0xFF64748B))),
+                    AzureGridColumn(label: 'Status', sortKey: 'status', width: 115, cellBuilder: (p) => PlatformStatusBadge('${p['status']}')),
+                  ],
+                  mobileCardBuilder: (ctx, p) => PlatformSectionCard(
+                    title: '${p['school_name']} • ${formatInr(p['amount'] as num?)}',
+                    subtitle: '${p['gateway']} • ${p['gateway_payment_id'] ?? p['idempotency_key']}',
+                    trailing: [PlatformStatusBadge('${p['status']}')],
+                    child: const SizedBox.shrink(),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tag(String text, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Text(text, style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+      );
+}

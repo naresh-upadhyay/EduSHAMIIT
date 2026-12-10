@@ -271,6 +271,14 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
 
     await _enrich_user_profile_context(user, raise_on_inactive=True)
 
+    try:
+        from app.services.domain_service import assert_domain_tenant_match
+        assert_domain_tenant_match(request, user.get("school_id"))
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
     eff = await get_effective_permissions(
         user_id=user.get("id"),
         school_id=user.get("school_id"),

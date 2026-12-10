@@ -1,16 +1,18 @@
 #!/bin/sh
 
-# Start the simple health check server in the background
-python3 /health.py &
+# Start the optional health check server in the background if present
+if [ -f /health.py ]; then
+  python3 /health.py &
+fi
 
 # Default keys
 API_KEY="${LIVEKIT_API_KEY:-devkey}"
 API_SECRET="${LIVEKIT_API_SECRET:-secretkey_edushamiit_livekit_2026_secure}"
 
 # Defaults for Redis
-REDIS_HOST="redis"
-REDIS_PORT="6379"
-REDIS_PASSWORD="redis_password_2026"
+REDIS_HOST="${REDIS_HOST:-redis}"
+REDIS_PORT="${REDIS_PORT:-6379}"
+REDIS_PASSWORD="${REDIS_PASSWORD:-redis_password_2026}"
 IS_TLS="false"
 
 # Parse Redis URL if provided
@@ -59,18 +61,19 @@ if [ ! -z "$REDIS_URL" ]; then
   esac
 fi
 
-# Write dynamic egress.yaml configuration
-cat <<EOF > /egress.yaml
+# Write dynamic egress config in writable /tmp
+cat <<EOF > /tmp/egress.yaml
 api_key: "${API_KEY}"
 api_secret: "${API_SECRET}"
-ws_url: "${LIVEKIT_WS_URL:-ws://livekit:7880}"
-insecure: true
-log_level: "info"
+ws_url: "${LIVEKIT_WS_URL:-ws://livekit:7882}"
+health_port: ${EGRESS_HEALTH_PORT:-7980}
+insecure: ${LIVEKIT_INSECURE:-true}
+log_level: "${EGRESS_LOG_LEVEL:-info}"
 enable_chrome_sandbox: false
 template_base: "${TEMPLATE_BASE:-http://localhost:7980}"
 
 cpu_cost:
-  room_composite_cpu_cost: 3.0
+  room_composite_cpu_cost: ${EGRESS_CPU_COST:-3.0}
 
 chrome_extra_args:
   - "--no-sandbox"
@@ -87,20 +90,20 @@ chrome_extra_args:
 EOF
 
 if [ ! -z "$REDIS_PASSWORD" ]; then
-cat <<EOF >> /egress.yaml
+cat <<EOF >> /tmp/egress.yaml
 redis:
   address: "${REDIS_HOST}:${REDIS_PORT}"
   password: "${REDIS_PASSWORD}"
 EOF
 else
-cat <<EOF >> /egress.yaml
+cat <<EOF >> /tmp/egress.yaml
 redis:
   address: "${REDIS_HOST}:${REDIS_PORT}"
 EOF
 fi
 
 if [ "$IS_TLS" = "true" ]; then
-cat <<EOF >> /egress.yaml
+cat <<EOF >> /tmp/egress.yaml
   use_tls: true
   tls:
     enabled: true
@@ -109,7 +112,7 @@ fi
 
 # Add S3 storage settings if configured
 if [ ! -z "$S3_BUCKET" ] || [ ! -z "$AWS_BUCKET" ]; then
-cat <<EOF >> /egress.yaml
+cat <<EOF >> /tmp/egress.yaml
 s3:
   access_key: "${S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-625729a08b95bf1b7ff351a663f3a23c}}"
   secret: "${S3_SECRET:-${AWS_SECRET_ACCESS_KEY:-850181e4652dd023b7a98c58ae0d2d34bd487ee0cc3254aed6eda37307425907}}"
@@ -121,4 +124,4 @@ EOF
 fi
 
 echo "Starting LiveKit Egress Service..."
-exec egress --config /egress.yaml
+exec egress --config /tmp/egress.yaml

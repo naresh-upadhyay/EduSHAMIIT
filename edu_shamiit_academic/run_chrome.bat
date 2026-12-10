@@ -1,3 +1,0 @@
-@echo off
-echo Starting EduSHAMIIT Chrome (Forced IPv4)...
-flutter run -d chrome --web-launch-url http://127.0.0.1:63307

@@ -557,6 +557,10 @@ async def login(request: LoginRequest, raw_req: Request):
         # profile.data is a dict (due to maybe_single in aexecute)
         p = profile.data
 
+        # Enforce strict custom-domain tenant binding at login
+        from app.services.domain_service import assert_domain_tenant_match
+        assert_domain_tenant_match(raw_req, p.get("school_id"))
+
         # Check school subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
         role_lower = p.get("role", "").lower()
         school_id = p.get("school_id")
@@ -672,6 +676,9 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
     p = prof_res.data
     if not p:
         raise HTTPException(status_code=404, detail="User profile not found")
+
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(raw_req, p.get("school_id"))
 
     mfa_kind = await _verify_tenant_mfa_code(sb, user_id, p, submitted_code)
     if not mfa_kind:
@@ -1600,7 +1607,7 @@ async def delete_user(identifier: str, user=Depends(get_current_user)):
 # ──────────────────────────────────────────────────────────────
 
 @router.post("/send-login-otp")
-async def send_login_otp(request: SendLoginOtpRequest):
+async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
     try:
         sb = get_supabase()
         email_service = get_email_service()
@@ -1608,6 +1615,9 @@ async def send_login_otp(request: SendLoginOtpRequest):
         user = await find_user_by_identifier(sb, request.identifier)
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+
+        from app.services.domain_service import assert_domain_tenant_match
+        assert_domain_tenant_match(raw_req, user.get("school_id"))
             
         # Check school subscription status
         role_lower = user.get("role", "").lower()
@@ -1670,6 +1680,9 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
         user = await find_user_by_identifier(sb, request.identifier)
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+
+        from app.services.domain_service import assert_domain_tenant_match
+        assert_domain_tenant_match(raw_req, user.get("school_id"))
             
         # Check school subscription status
         role_lower = user.get("role", "").lower()

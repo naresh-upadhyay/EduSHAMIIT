@@ -69,9 +69,12 @@ class AppConfig {
   // so physical phones never accidentally target 127.0.0.1.
   static bool _useLiveRuntime = !kIsWeb;
   static String? _runtimeLocalSupabaseUrl;
+  static String? _runtimeWebSameOrigin;
 
   static bool get isEmulator => _isEmulator;
   static bool get isUsingLiveApi => _isProduction;
+  static bool get isUsingSameOriginGateway =>
+      kIsWeb && _runtimeWebSameOrigin != null && _runtimeWebSameOrigin!.isNotEmpty;
 
   /// Resolves the backend URL dynamically at app startup:
   /// - Explicit `--dart-define=API_BASE_URL` / `USE_LIVE_API` / `USE_LOCAL_API` always win.
@@ -129,13 +132,24 @@ class AppConfig {
 
     // Flutter Web: route by browser host dynamically.
     final host = getWebHostname();
+    final webOrigin = getWebOrigin().replaceAll(RegExp(r'/+$'), '');
     if (!isWebLocalHost(host)) {
       _useLiveRuntime = true;
+      // When served by our own Nginx/Caddy gateway (custom domains & self-hosted UI),
+      // `/api/health` returns JSON from the same origin, avoiding CORS and hardcoded API URLs.
+      if (webOrigin.isNotEmpty && await probeEduShamiitGateway(webOrigin)) {
+        _runtimeWebSameOrigin = webOrigin;
+      } else {
+        _runtimeWebSameOrigin = null;
+      }
       _initialized = true;
-      debugPrint('[AppConfig] Live web host detected (host=$host) -> $baseUrl');
+      debugPrint(
+        '[AppConfig] Live web host detected (host=$host, sameOrigin=$_runtimeWebSameOrigin) -> $baseUrl',
+      );
       return;
     }
 
+    _runtimeWebSameOrigin = null;
     _useLiveRuntime = false;
     await _resolveLocalSupabaseUrl(hostOverride: host);
     _initialized = true;
@@ -168,10 +182,12 @@ class AppConfig {
     required bool useLiveApi,
     bool isEmulator = false,
     String? supabaseUrl,
+    String? webSameOrigin,
   }) {
     _useLiveRuntime = useLiveApi;
     _isEmulator = isEmulator;
     _runtimeLocalSupabaseUrl = supabaseUrl;
+    _runtimeWebSameOrigin = webSameOrigin?.replaceAll(RegExp(r'/+$'), '');
     _initialized = true;
   }
 
@@ -181,9 +197,9 @@ class AppConfig {
     _isEmulator = false;
     _useLiveRuntime = !kIsWeb;
     _runtimeLocalSupabaseUrl = null;
+    _runtimeWebSameOrigin = null;
   }
 
-  @visibleForTesting
   static bool isWebLocalHost(String host) {
     final h = host.trim().toLowerCase();
     if (h == 'localhost' ||
@@ -231,6 +247,14 @@ class AppConfig {
   // ─── API Configuration ───────────────────────────────────────────────────
   /// Base URL for the backend API
   static String get baseUrl {
+    if (_envApiBaseUrl.isNotEmpty) {
+      return _envApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    if (kIsWeb &&
+        _runtimeWebSameOrigin != null &&
+        _runtimeWebSameOrigin!.isNotEmpty) {
+      return _runtimeWebSameOrigin!;
+    }
     if (_isProduction) {
       return _productionApiUrl.replaceAll(RegExp(r'/+$'), '');
     }
@@ -240,10 +264,15 @@ class AppConfig {
   /// API base URL with /api prefix
   static String get apiBaseUrl => '$baseUrl/api';
 
-  /// Supabase URL — uses cloud Supabase in production, local Kong/Nginx in dev
+  /// Supabase URL — uses same-origin gateway or cloud Supabase in production, local Kong/Nginx in dev
   static String get supabaseUrl {
     if (_envSupabaseUrl.isNotEmpty) {
       return _envSupabaseUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    if (kIsWeb &&
+        _runtimeWebSameOrigin != null &&
+        _runtimeWebSameOrigin!.isNotEmpty) {
+      return _runtimeWebSameOrigin!;
     }
     if (_isProduction) {
       return _productionSupabaseUrl.replaceAll(RegExp(r'/+$'), '');

@@ -1,0 +1,156 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting, debugPrint;
+import 'package:http/http.dart' as http;
+import '../config/app_config.dart';
+import '../config/app_config_host.dart';
+
+/// Resolves and holds the active custom-domain tenant binding for the current host.
+/// When running on a registered institute custom domain (e.g. `portal.school.edu`),
+/// `isTenantDomain` is true and all auth/session checks strictly bind logins to
+/// [schoolId], blocking cross-tenant sessions and platform admin access.
+class TenantDomainService {
+  TenantDomainService._();
+  static final TenantDomainService instance = TenantDomainService._();
+
+  bool _initialized = false;
+  bool _testHostForced = false;
+  bool isTenantDomain = false;
+  bool isPlatformHost = false;
+  String activeHost = '';
+  String? schoolId;
+  String? schoolName;
+  String? logoUrl;
+  String? portalType;
+  Map<String, dynamic> branding = const {};
+  Map<String, dynamic>? systemConfig;
+
+  bool get isInitialized => _initialized;
+
+  /// Headers attached to HTTP calls so backend tenant lock can inspect the
+  /// frontend domain consistently even across dev/proxy topologies.
+  Map<String, String> get tenantHeaders {
+    if (activeHost.isEmpty) return const {};
+    if (!_testHostForced && AppConfig.isWebLocalHost(activeHost)) {
+      return const {};
+    }
+    return {'X-Tenant-Host': activeHost};
+  }
+
+  /// Checks whether an authenticated user's [userSchoolId] is allowed on the
+  /// current host. Always true on platform/localhost hosts; requires exact match
+  /// on custom school domains.
+  bool matchesSchoolId(String? userSchoolId) {
+    if (!isTenantDomain || schoolId == null || schoolId!.isEmpty) {
+      return true;
+    }
+    final normalizedUserSchool = (userSchoolId ?? '').trim().toLowerCase();
+    return normalizedUserSchool.isNotEmpty &&
+        normalizedUserSchool == schoolId!.trim().toLowerCase();
+  }
+
+  /// Resolves tenant metadata from `/api/public/tenant-by-host`.
+  /// Never throws — falls back gracefully so offline/dev launches still boot.
+  Future<void> initialize({
+    String? hostOverride,
+    bool forceRefresh = false,
+  }) async {
+    if (_initialized && !forceRefresh && hostOverride == null) return;
+
+    final rawHost = hostOverride ?? (kIsWeb ? getWebHostname() : '');
+    activeHost = rawHost.trim().toLowerCase();
+    _testHostForced = hostOverride != null && hostOverride.trim().isNotEmpty;
+
+    if (activeHost.isEmpty) {
+      isTenantDomain = false;
+      isPlatformHost = false;
+      schoolId = null;
+      schoolName = null;
+      logoUrl = null;
+      portalType = null;
+      branding = const {};
+      systemConfig = null;
+      _initialized = true;
+      return;
+    }
+
+    try {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/public/tenant-by-host')
+          .replace(queryParameters: {'host': activeHost});
+      final response = await http
+          .get(uri, headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 3));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['success'] == true && decoded['data'] is Map) {
+          final data = Map<String, dynamic>.from(decoded['data'] as Map);
+          applyResolution(data);
+        }
+      }
+    } catch (e) {
+      debugPrint('[TenantDomainService] Domain lookup skipped: $e');
+    } finally {
+      _initialized = true;
+    }
+  }
+
+  void applyResolution(Map<String, dynamic> data) {
+    final rawSchoolId = data['school_id']?.toString().trim() ?? '';
+    isTenantDomain = data['is_tenant_domain'] == true && rawSchoolId.isNotEmpty;
+    isPlatformHost = data['is_platform_host'] == true;
+    schoolId = rawSchoolId.isNotEmpty ? rawSchoolId : null;
+    final rawName = data['school_name']?.toString().trim() ?? '';
+    schoolName = rawName.isNotEmpty ? rawName : null;
+    final rawLogo = data['logo_url']?.toString().trim() ?? '';
+    logoUrl = rawLogo.isNotEmpty ? rawLogo : null;
+    final rawPortal = data['portal_type']?.toString().trim() ?? '';
+    portalType = rawPortal.isNotEmpty ? rawPortal : null;
+    branding = data['branding'] is Map
+        ? Map<String, dynamic>.from(data['branding'] as Map)
+        : const {};
+    systemConfig = data['system_config'] is Map
+        ? Map<String, dynamic>.from(data['system_config'] as Map)
+        : null;
+    if (data['host'] != null && data['host'].toString().trim().isNotEmpty) {
+      activeHost = data['host'].toString().trim().toLowerCase();
+    }
+  }
+
+  @visibleForTesting
+  void configureForTest({
+    required String host,
+    bool isTenantDomain = false,
+    bool isPlatformHost = false,
+    String? schoolId,
+    String? schoolName,
+    String? logoUrl,
+    String? portalType,
+    Map<String, dynamic> branding = const {},
+  }) {
+    _initialized = true;
+    _testHostForced = true;
+    activeHost = host.trim().toLowerCase();
+    this.isTenantDomain = isTenantDomain;
+    this.isPlatformHost = isPlatformHost;
+    this.schoolId = schoolId;
+    this.schoolName = schoolName;
+    this.logoUrl = logoUrl;
+    this.portalType = portalType;
+    this.branding = branding;
+  }
+
+  @visibleForTesting
+  void resetForTest() {
+    _initialized = false;
+    _testHostForced = false;
+    isTenantDomain = false;
+    isPlatformHost = false;
+    activeHost = '';
+    schoolId = null;
+    schoolName = null;
+    logoUrl = null;
+    portalType = null;
+    branding = const {};
+    systemConfig = null;
+  }
+}

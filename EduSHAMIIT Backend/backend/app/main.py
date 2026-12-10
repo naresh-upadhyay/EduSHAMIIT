@@ -6,7 +6,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains
 from app.platform.router import router as platform_router
 
 
@@ -130,6 +130,7 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         not path.startswith("/api/auth")
         and not path.startswith("/api/admin/system-config")
         and not path.startswith("/api/platform")
+        and not path.startswith("/api/public")
         and not path.startswith("/api/health")
     ):
         now_t = time.time()
@@ -310,6 +311,7 @@ async def enforce_modules_middleware(request: Request, call_next):
         for p in [
             "/api/platform",
             "/api/v1/platform",
+            "/api/public",
             "/api/auth/login",
             "/api/auth/verify-mfa",
             "/api/auth/verify-login-otp",
@@ -460,13 +462,77 @@ _CORS_ORIGIN_REGEX = re.compile(
 )
 
 
+def _is_dynamic_origin_allowed(origin: str | None) -> bool:
+    if not origin:
+        return False
+    if _CORS_ORIGIN_REGEX.match(origin) or origin in _cors_origins:
+        return True
+    try:
+        from app.services.domain_service import is_origin_allowed_by_domain_registry_sync
+        return is_origin_allowed_by_domain_registry_sync(origin)
+    except Exception:
+        return False
+
+
 def _with_cors_headers(request: Request, response: JSONResponse) -> JSONResponse:
     origin = request.headers.get("origin")
-    if origin and (_CORS_ORIGIN_REGEX.match(origin) or origin in _cors_origins):
+    if _is_dynamic_origin_allowed(origin):
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Vary"] = "Origin"
     return response
+
+
+class DynamicCustomDomainCorsMiddleware:
+    """Allow registered custom school domains in CORS dynamically without API restarts."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers_dict = {k.decode("latin1").lower(): v.decode("latin1") for k, v in (scope.get("headers") or [])}
+        origin = headers_dict.get("origin")
+        is_dynamic = bool(
+            origin
+            and not _CORS_ORIGIN_REGEX.match(origin)
+            and origin not in _cors_origins
+            and _is_dynamic_origin_allowed(origin)
+        )
+        if not is_dynamic:
+            await self.app(scope, receive, send)
+            return
+
+        if scope.get("method") == "OPTIONS":
+            req_headers = headers_dict.get("access-control-request-headers") or "*"
+            resp_headers = [
+                (b"access-control-allow-origin", origin.encode("latin1")),
+                (b"access-control-allow-credentials", b"true"),
+                (b"access-control-allow-methods", b"GET, POST, PUT, PATCH, DELETE, OPTIONS"),
+                (b"access-control-allow-headers", req_headers.encode("latin1")),
+                (b"access-control-max-age", b"600"),
+                (b"vary", b"Origin"),
+                (b"content-length", b"0"),
+            ]
+            await send({"type": "http.response.start", "status": 204, "headers": resp_headers})
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        async def wrapped_send(message):
+            if message["type"] == "http.response.start":
+                hdrs = list(message.get("headers") or [])
+                existing = {k.lower() for k, _ in hdrs}
+                if b"access-control-allow-origin" not in existing:
+                    hdrs.append((b"access-control-allow-origin", origin.encode("latin1")))
+                    hdrs.append((b"access-control-allow-credentials", b"true"))
+                    hdrs.append((b"vary", b"Origin"))
+                message = {**message, "headers": hdrs}
+            await send(message)
+
+        await self.app(scope, receive, wrapped_send)
 
 
 @app.exception_handler(HTTPException)
@@ -582,8 +648,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(DynamicCustomDomainCorsMiddleware)
 
 
+app.include_router(public_domains.router, prefix="/api", tags=["Public Tenant Domains"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(student.router, prefix="/api/student", tags=["Student"])
 app.include_router(teacher.router, prefix="/api/teacher", tags=["Teacher"])
@@ -768,6 +836,7 @@ async def ws_transport_route(websocket: WebSocket, route_id: str):
 
 
 @app.get("/health")
+@app.get("/api/health")
 async def health_check():
     return {"status": "healthy", "service": "EduSHAMIIT API", "ai": "Shami"}
 
@@ -843,6 +912,12 @@ async def start_automated_archiving_loop():
         await start_message_queue_workers()
     except Exception as e:
         print(f"[Message Queue] Startup failed: {e}", flush=True)
+
+    try:
+        from app.services.domain_service import sync_nginx_portal_map
+        await sync_nginx_portal_map()
+    except Exception as e:
+        print(f"[DomainSync] Portal map init skipped: {e}", flush=True)
 
     try:
         from app.services.contact_sla_worker import start_contact_sla_worker

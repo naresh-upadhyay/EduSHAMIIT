@@ -1,0 +1,42 @@
+# Standalone FastAPI Backend Microservice Stack (horizontally scalable)
+# Configure API_WORKERS based on vCPU count (2 workers ~= 450MB RAM).
+services:
+  api:
+    build:
+      context: ../../EduSHAMIIT Backend/backend
+      dockerfile: Dockerfile
+    image: ${API_IMAGE:-edushamiit-api:latest}
+    container_name: edushamiit-api-service
+    restart: unless-stopped
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:${API_PORT:-8000}:8000"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      API_WORKERS: ${API_WORKERS:-2}
+      SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?Set SUPABASE_ANON_KEY}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:?Set SUPABASE_JWT_SECRET}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+      LIVEKIT_API_URL: ${LIVEKIT_API_URL:-http://livekit:7880}
+      LIVEKIT_WS_URL: ${LIVEKIT_WS_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      PLATFORM_HOSTNAMES: ${PLATFORM_HOSTNAMES:-edu.shamiit.com,academic.shamiit.com}
+      PLATFORM_EDGE_CNAME: ${PLATFORM_EDGE_CNAME:-}
+      PLATFORM_PUBLIC_IP: ${PLATFORM_PUBLIC_IP:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/api/health\", timeout=3)'"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${API_MEMORY_LIMIT:-768M}
+          cpus: "${API_CPU_LIMIT:-1.5}"
+        reservations:
+          memory: 256M

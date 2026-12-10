@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import 'tenant_domain_service.dart';
 
 /// API service for communicating with Python FastAPI backend
 class ApiService {
@@ -83,6 +84,7 @@ class ApiService {
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      ...TenantDomainService.instance.tenantHeaders,
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
       if (!isPlatformMode && supportSessionId != null && supportSessionId.isNotEmpty)

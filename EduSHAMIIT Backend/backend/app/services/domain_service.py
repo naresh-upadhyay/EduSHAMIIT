@@ -1,0 +1,721 @@
+"""
+Multi-Tenant Custom Domain Service, Dynamic Hosting Detector & DNS/TLS Prober
+=============================================================================
+- Detects the active server IPv4 and hosting domain dynamically (zero hardcoded
+  host/IP assumptions, so the stack can move cleanly across servers/domains).
+- Generates GitHub-Pages-style DNS instructions (CNAME/A + TXT) per domain.
+- Resolves live DNS records (system resolver + DoH fallback) and probes HTTPS/TLS.
+- Synchronizes Nginx static portal routing maps without container rebuilds.
+- Enforces strict domain-to-school login & session isolation across tenants.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import os
+import re
+import socket
+import ssl
+import time
+import urllib.parse
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+from fastapi import HTTPException, Request
+
+from app.services.db_pool import call_sp, exec_sql_sync
+
+_HOST_CACHE: Dict[str, Tuple[Dict[str, Any], float]] = {}
+_ALLOWED_ORIGINS_CACHE: Dict[str, Any] = {"ts": 0.0, "hosts": set()}
+_PUBLIC_IP_CACHE: Dict[str, Any] = {"ts": 0.0, "ip": ""}
+
+_TENANT_CACHE_TTL = 15.0
+_PUBLIC_IP_TTL = 600.0
+
+_DOMAIN_RE = re.compile(
+    r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
+_PARENTS = Path(__file__).resolve().parents
+_DEFAULT_LOCAL_MAP = (
+    (_PARENTS[4] if len(_PARENTS) > 4 else _PARENTS[-1])
+    / "volumes"
+    / "assets"
+    / "nginx_domains"
+    / "portal_map.conf"
+)
+_PORTAL_MAP_PATH = Path(
+    os.environ.get(
+        "NGINX_PORTAL_MAP_PATH",
+        "/app/assets/nginx_domains/portal_map.conf"
+        if os.path.exists("/app/assets")
+        else str(_DEFAULT_LOCAL_MAP),
+    )
+)
+
+
+def normalize_hostname(raw: Optional[str]) -> str:
+    """Normalize a URL, origin, or host header into a clean lowercase hostname."""
+    if not raw:
+        return ""
+    val = str(raw).strip().lower()
+    if "," in val:
+        val = val.split(",")[0].strip()
+    if "://" in val:
+        try:
+            parsed = urllib.parse.urlparse(val)
+            val = parsed.hostname or val
+        except Exception:
+            val = val.split("://", 1)[1]
+    val = val.split("/", 1)[0].split("?", 1)[0].strip()
+    if val.startswith("[") and "]" in val:
+        val = val[1 : val.index("]")]
+    elif ":" in val:
+        val = val.split(":", 1)[0]
+    return val.rstrip(".")
+
+
+def is_local_or_ip_host(host: str) -> bool:
+    """Return True for localhost, testserver, loopback, or raw IP literals."""
+    h = normalize_hostname(host)
+    if not h or h in ("localhost", "testserver", "edushamiit-api", "api", "nginx", "caddy"):
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        return False
+
+
+def get_partner_portal_hosts() -> List[str]:
+    """
+    Return normalized hostnames dedicated to the standalone `edu_shamiit_partners` UI.
+    Reads `PARTNER_PORTAL_HOSTS` (plus `PLATFORM_UI_HOSTS` / `PLATFORM_HOSTNAMES`),
+    defaulting to `partners.shamiit.com` and `platform.shamiit.com`.
+    """
+    hosts = {"partners.shamiit.com", "platform.shamiit.com"}
+    for env_key in ("PARTNER_PORTAL_HOSTS", "PLATFORM_UI_HOSTS", "PLATFORM_HOSTNAMES"):
+        for raw in (os.environ.get(env_key, "")).split(","):
+            nh = normalize_hostname(raw)
+            if nh and not is_local_or_ip_host(nh):
+                hosts.add(nh)
+    return sorted(hosts)
+
+
+def is_reserved_platform_host(host: str) -> bool:
+    """Block binding localhost, raw IPs, API hostnames, or configured primary/partner platform hosts to a single school."""
+    h = normalize_hostname(host)
+    if not h or is_local_or_ip_host(h):
+        return True
+    if (
+        h.startswith("eduapi.")
+        or h.startswith("api.")
+        or h.startswith("panel.")
+        or h.startswith("partners.")
+        or h.startswith("platform.")
+    ):
+        return True
+    explicit_platform_hosts = {
+        "edu.shamiit.com",
+        "academic.shamiit.com",
+        "eduapi.shamiit.com",
+        *get_partner_portal_hosts(),
+    }
+    for env_key in ("PARTNER_PORTAL_HOSTS", "PLATFORM_HOSTNAMES", "PLATFORM_UI_HOSTS", "PLATFORM_PUBLIC_DOMAIN"):
+        for x in (os.environ.get(env_key, "")).split(","):
+            nx = normalize_hostname(x)
+            if nx:
+                explicit_platform_hosts.add(nx)
+    for env_url in (
+        os.environ.get("SITE_URL"),
+        os.environ.get("SUPABASE_PUBLIC_URL"),
+        os.environ.get("API_EXTERNAL_URL"),
+        os.environ.get("LIVEKIT_PUBLIC_URL"),
+    ):
+        if env_url:
+            nh = normalize_hostname(env_url)
+            if nh:
+                explicit_platform_hosts.add(nh)
+    return h in explicit_platform_hosts
+
+
+def extract_request_hostname(request: Request, explicit_host: Optional[str] = None) -> Tuple[str, str]:
+    """
+    Determine the UI domain initiating a request.
+    Returns (hostname, source) where browser-controlled `origin` / `referer`
+    take strict precedence over spoofable custom headers for security checks.
+    """
+    origin = normalize_hostname(request.headers.get("origin"))
+    if origin and not is_local_or_ip_host(origin):
+        return origin, "origin"
+
+    referer = normalize_hostname(request.headers.get("referer"))
+    if referer and not is_local_or_ip_host(referer):
+        return referer, "referer"
+
+    if explicit_host:
+        eh = normalize_hostname(explicit_host)
+        if eh:
+            return eh, "explicit"
+
+    tenant_hdr = normalize_hostname(
+        request.headers.get("x-tenant-host") or request.headers.get("X-Tenant-Host")
+    )
+    if tenant_hdr and not is_local_or_ip_host(tenant_hdr):
+        return tenant_hdr, "x-tenant-host"
+
+    fwd_host = normalize_hostname(request.headers.get("x-forwarded-host"))
+    if fwd_host:
+        return fwd_host, "x-forwarded-host"
+
+    host_hdr = normalize_hostname(request.headers.get("host"))
+    if host_hdr:
+        return host_hdr, "host"
+
+    return origin or referer or "", "fallback"
+
+
+def invalidate_domain_cache() -> None:
+    _HOST_CACHE.clear()
+    _ALLOWED_ORIGINS_CACHE["ts"] = 0.0
+    _ALLOWED_ORIGINS_CACHE["hosts"] = set()
+
+
+def _detect_server_public_ip_sync() -> str:
+    """Detect the server's live public IPv4 dynamically without hardcoding."""
+    env_ip = (os.environ.get("PLATFORM_PUBLIC_IP") or "").strip()
+    if env_ip:
+        return env_ip
+
+    now = time.time()
+    if _PUBLIC_IP_CACHE["ip"] and (now - _PUBLIC_IP_CACHE["ts"] < _PUBLIC_IP_TTL):
+        return _PUBLIC_IP_CACHE["ip"]
+
+    detected = ""
+    # Skip external network echo during isolated pytest runs when TESTING=1
+    if os.environ.get("TESTING") != "1":
+        for endpoint in ("https://api.ipify.org", "https://ifconfig.me/ip", "https://checkip.amazonaws.com"):
+            try:
+                with httpx.Client(timeout=1.5) as client:
+                    resp = client.get(endpoint)
+                cand = (resp.text or "").strip()
+                ip_obj = ipaddress.ip_address(cand)
+                if ip_obj.version == 4 and not ip_obj.is_private and not ip_obj.is_loopback:
+                    detected = cand
+                    break
+            except Exception:
+                continue
+
+    if not detected:
+        # Try resolving configured public URLs (e.g. SUPABASE_PUBLIC_URL / API_EXTERNAL_URL)
+        for candidate_url in (
+            os.environ.get("PLATFORM_PUBLIC_DOMAIN"),
+            os.environ.get("LIVEKIT_PUBLIC_URL"),
+            os.environ.get("SUPABASE_PUBLIC_URL"),
+            os.environ.get("API_EXTERNAL_URL"),
+        ):
+            host = normalize_hostname(candidate_url)
+            if host and not is_local_or_ip_host(host):
+                try:
+                    ips = socket.gethostbyname_ex(host)[2]
+                    for ip_str in ips:
+                        ip_obj = ipaddress.ip_address(ip_str)
+                        if ip_obj.version == 4 and not ip_obj.is_private:
+                            detected = ip_str
+                            break
+                    if detected:
+                        break
+                except Exception:
+                    continue
+
+    if not detected:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("8.8.8.8", 80))
+                detected = s.getsockname()[0]
+        except Exception:
+            detected = "127.0.0.1"
+
+    _PUBLIC_IP_CACHE["ip"] = detected
+    _PUBLIC_IP_CACHE["ts"] = now
+    return detected
+
+
+def _resolve_a_records_sync(host: str) -> List[str]:
+    if not host:
+        return []
+    try:
+        infos = socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)
+        ips = sorted({item[4][0] for item in infos if item[4]})
+        return ips
+    except Exception:
+        return []
+
+
+def _doh_lookup_sync(domain: str, rtype: str) -> List[str]:
+    """Query public DNS-over-HTTPS (no extra binary dependencies) for live CNAME/A/TXT records."""
+    if os.environ.get("TESTING") == "1" or not domain:
+        return []
+    for url in (
+        f"https://cloudflare-dns.com/dns-query?name={urllib.parse.quote(domain)}&type={rtype}",
+        f"https://dns.google/resolve?name={urllib.parse.quote(domain)}&type={rtype}",
+    ):
+        try:
+            with httpx.Client(timeout=2.5) as client:
+                r = client.get(url, headers={"Accept": "application/dns-json"})
+            if r.status_code == 200:
+                answers = r.json().get("Answer") or []
+                vals: List[str] = []
+                for ans in answers:
+                    data = str(ans.get("data") or "").strip().strip('"').rstrip(".")
+                    if data:
+                        vals.append(data)
+                if vals:
+                    return vals
+        except Exception:
+            continue
+    return []
+
+
+def get_dynamic_hosting_info(request: Optional[Request] = None) -> Dict[str, Any]:
+    """
+    Compute live platform hosting coordinates dynamically from the active HTTP
+    request and server environment, never hardcoding a fixed domain or IP.
+    """
+    server_ip = _detect_server_public_ip_sync()
+
+    req_host = ""
+    req_scheme = "https"
+    if request is not None:
+        req_host, _ = extract_request_hostname(request)
+        req_scheme = (
+            (request.headers.get("x-forwarded-proto") or request.url.scheme or "https")
+            .split(",")[0]
+            .strip()
+            .lower()
+        )
+
+    env_domain = normalize_hostname(os.environ.get("PLATFORM_PUBLIC_DOMAIN"))
+    gateway_host = normalize_hostname(
+        os.environ.get("PLATFORM_CNAME_TARGET")
+        or os.environ.get("PLATFORM_EDGE_CNAME")
+        or os.environ.get("SUPABASE_PUBLIC_URL")
+        or os.environ.get("API_EXTERNAL_URL")
+    )
+
+    platform_host = (
+        env_domain
+        or (req_host if req_host and not is_local_or_ip_host(req_host) else "")
+        or gateway_host
+        or req_host
+        or server_ip
+    )
+
+    platform_ips = _resolve_a_records_sync(platform_host) if platform_host and not is_local_or_ip_host(platform_host) else []
+    gateway_ips = _resolve_a_records_sync(gateway_host) if gateway_host and not is_local_or_ip_host(gateway_host) else []
+
+    platform_points_to_this_server = bool(server_ip and server_ip in platform_ips)
+    gateway_points_to_this_server = bool(server_ip and server_ip in gateway_ips)
+
+    explicit_cname = normalize_hostname(
+        os.environ.get("PLATFORM_CNAME_TARGET") or os.environ.get("PLATFORM_EDGE_CNAME")
+    )
+    if explicit_cname:
+        cname_target = explicit_cname
+    elif platform_host and not is_local_or_ip_host(platform_host) and (
+        platform_points_to_this_server or not platform_ips or not gateway_points_to_this_server
+    ):
+        cname_target = platform_host
+    elif gateway_host and not is_local_or_ip_host(gateway_host) and gateway_points_to_this_server:
+        cname_target = gateway_host
+    else:
+        cname_target = platform_host or server_ip
+
+    cname_target_points_to_server = bool(
+        (cname_target == platform_host and platform_points_to_this_server)
+        or (cname_target == gateway_host and gateway_points_to_this_server)
+    )
+
+    return {
+        "platform_host": platform_host,
+        "platform_origin": f"{req_scheme}://{platform_host}" if platform_host else "",
+        "gateway_host": gateway_host,
+        "server_public_ip": server_ip,
+        "platform_resolved_ips": platform_ips,
+        "cname_target": cname_target,
+        "platform_points_to_server": platform_points_to_this_server,
+        "cname_target_points_to_server": cname_target_points_to_server,
+        "https_automation": "caddy_on_demand_tls",
+        "portal_endpoints": {
+            "admin_login_path": "/login",
+            "academic_login_path": "/login",
+            "health_path": "/health",
+        },
+    }
+
+
+def split_domain_parts(domain: str) -> Tuple[str, str, bool]:
+    """
+    Split domain into (record_name, root_domain, is_apex).
+    Handles both standard TLDs (school.com) and 2-level ccTLDs (school.edu.in, school.co.uk).
+    """
+    clean = normalize_hostname(domain)
+    labels = clean.split(".") if clean else []
+    if len(labels) <= 2:
+        return "@", clean, True
+    second_level_suffixes = {
+        "co.in", "edu.in", "ac.in", "org.in", "net.in", "gov.in",
+        "co.uk", "ac.uk", "org.uk", "edu.au", "com.au", "co.za",
+    }
+    tail2 = ".".join(labels[-2:])
+    if tail2 in second_level_suffixes and len(labels) == 3:
+        return "@", clean, True
+    if tail2 in second_level_suffixes and len(labels) > 3:
+        return ".".join(labels[:-3]), ".".join(labels[-3:]), False
+    return ".".join(labels[:-2]), ".".join(labels[-2:]), False
+
+
+def build_dns_instructions(
+    domain: str,
+    hosting_info: Dict[str, Any],
+    verification_token: str = "",
+) -> Dict[str, Any]:
+    """Return dynamic, provider-ready DNS records tailored for subdomain vs apex domains."""
+    clean = normalize_hostname(domain)
+    record_host, root_domain, is_apex = split_domain_parts(clean)
+    server_ip = hosting_info.get("server_public_ip") or ""
+    cname_target = hosting_info.get("cname_target") or ""
+    cname_ready = bool(hosting_info.get("cname_target_points_to_server"))
+    gateway_host = hosting_info.get("gateway_host") or ""
+    gateway_differs = bool(gateway_host and gateway_host != cname_target and hosting_info.get("platform_points_to_server") is False)
+
+    records: List[Dict[str, Any]] = []
+    if is_apex:
+        records.append({
+            "role": "primary",
+            "type": "A",
+            "name": "@",
+            "fqdn": clean,
+            "value": server_ip or "<server-ip>",
+            "ttl": "300 / Auto",
+            "note": f"Points your apex domain directly to the EduSHAMIIT ingress server ({server_ip}).",
+        })
+        records.append({
+            "role": "recommended_www",
+            "type": "CNAME",
+            "name": "www",
+            "fqdn": f"www.{clean}",
+            "value": clean,
+            "ttl": "300 / Auto",
+            "note": "Optional alias so www traffic routes identically.",
+        })
+    else:
+        primary_cname = gateway_host if (gateway_differs and server_ip in _resolve_a_records_sync(gateway_host)) else cname_target
+        records.append({
+            "role": "primary",
+            "type": "CNAME",
+            "name": record_host,
+            "fqdn": clean,
+            "value": primary_cname or server_ip,
+            "ttl": "300 / Auto",
+            "note": (
+                f"Point subdomain '{record_host}' to {primary_cname}. Works across DNS moves without updating every school."
+                if cname_ready or primary_cname == gateway_host
+                else f"Once {primary_cname} points to {server_ip}, CNAME resolves automatically; or use the A record below immediately."
+            ),
+        })
+        if server_ip:
+            records.append({
+                "role": "fallback_a" if cname_ready else "recommended_immediate_a",
+                "type": "A",
+                "name": record_host,
+                "fqdn": clean,
+                "value": server_ip,
+                "ttl": "300 / Auto",
+                "note": f"Direct IPv4 mapping to current host ({server_ip}). Activates HTTPS immediately even with Cloudflare proxy off.",
+            })
+
+    if verification_token:
+        txt_name = "_edushamiit-verify" if is_apex else f"_edushamiit-verify.{record_host}"
+        records.append({
+            "role": "ownership_txt",
+            "type": "TXT",
+            "name": txt_name,
+            "fqdn": f"_edushamiit-verify.{clean}",
+            "value": f"edushamiit-verify={verification_token}",
+            "ttl": "300 / Auto",
+            "note": "Verifies domain ownership even when proxied behind Cloudflare/CDN.",
+        })
+
+    return {
+        "domain": clean,
+        "root_domain": root_domain,
+        "record_host": record_host,
+        "is_apex": is_apex,
+        "server_public_ip": server_ip,
+        "cname_target": cname_target,
+        "cname_target_ready": cname_ready,
+        "records": records,
+    }
+
+
+async def verify_domain_dns_and_tls(
+    domain_row: Dict[str, Any],
+    hosting_info: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Run live DNS (A, CNAME, TXT) + HTTPS handshake probes and persist result."""
+    domain = normalize_hostname(domain_row.get("domain"))
+    domain_id = str(domain_row.get("id") or "")
+    server_ip = str(hosting_info.get("server_public_ip") or "").strip()
+    cname_target = normalize_hostname(hosting_info.get("cname_target"))
+    gateway_host = normalize_hostname(hosting_info.get("gateway_host"))
+    token = str(domain_row.get("verification_token") or "").strip()
+    enforce_https = bool(domain_row.get("enforce_https", True))
+
+    def _probe_sync() -> Tuple[str, str, List[str], Optional[str], Optional[str]]:
+        ips = _resolve_a_records_sync(domain)
+        doh_ips = _doh_lookup_sync(domain, "A")
+        for ip in doh_ips:
+            if ip not in ips:
+                ips.append(ip)
+        cnames = [normalize_hostname(c) for c in _doh_lookup_sync(domain, "CNAME") if normalize_hostname(c)]
+        resolved_cname = cnames[0] if cnames else None
+        txts = _doh_lookup_sync(f"_edushamiit-verify.{domain}", "TXT")
+        txt_matched = bool(token and any(f"edushamiit-verify={token}" in t for t in txts))
+
+        dns_points_here = bool(
+            (server_ip and server_ip in ips)
+            or (resolved_cname and resolved_cname in {c for c in (cname_target, gateway_host) if c})
+        )
+
+        last_error = None
+        if dns_points_here or txt_matched:
+            dns_status = "verified"
+            if not dns_points_here and txt_matched:
+                last_error = f"TXT verified (CDN/Proxy active), awaiting direct origin traffic to {server_ip}"
+        elif ips or resolved_cname:
+            dns_status = "error"
+            got = ", ".join(ips) if ips else resolved_cname
+            last_error = f"DNS resolves to {got}, expected {server_ip or cname_target}"
+        else:
+            dns_status = "pending"
+            last_error = f"Waiting for DNS propagation (no A/CNAME record found yet for {domain})"
+
+        # Attempt HTTPS certificate verification or trigger local Caddy On-Demand TLS
+        tls_status = "pending"
+        if dns_points_here and enforce_https and os.environ.get("TESTING") != "1":
+            caddy_https_port = int(os.environ.get("CADDY_HTTPS_INTERNAL_PORT", "8448"))
+            for host_addr, port_num in (("caddy", 443), ("127.0.0.1", caddy_https_port), (domain, 443)):
+                try:
+                    ctx = ssl.create_default_context() if host_addr == domain else ssl._create_unverified_context()
+                    sock_timeout = 4.0 if host_addr == domain else 12.0
+                    with socket.create_connection((host_addr, port_num), timeout=sock_timeout) as sock:
+                        with ctx.wrap_socket(sock, server_hostname=domain) as ssock:
+                            cert = ssock.getpeercert()
+                            if host_addr == domain or cert is not None:
+                                tls_status = "active"
+                                break
+                except Exception:
+                    continue
+
+        return dns_status, tls_status, ips, resolved_cname, last_error
+
+    dns_status, tls_status, ips, resolved_cname, last_error = await asyncio.to_thread(_probe_sync)
+
+    if domain_id:
+        import json as _json
+        await asyncio.to_thread(
+            exec_sql_sync,
+            "SELECT public.fn_platform_domain_update_probe(%s::UUID, %s, %s, %s::JSONB, %s, %s)",
+            (domain_id, dns_status, tls_status, _json.dumps(ips), resolved_cname, last_error),
+            True,
+        )
+        invalidate_domain_cache()
+
+    return {
+        "dns_status": dns_status,
+        "tls_status": tls_status,
+        "resolved_ips": ips,
+        "resolved_cname": resolved_cname,
+        "last_error": last_error,
+    }
+
+
+def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Synchronously resolve an incoming host to a registered school domain (with 15s TTL cache)."""
+    host = normalize_hostname(raw_host)
+    if not host or is_local_or_ip_host(host):
+        return None
+
+    now = time.time()
+    cached = _HOST_CACHE.get(host)
+    if cached and (now - cached[1] < _TENANT_CACHE_TTL):
+        return cached[0] if cached[0].get("matched") else None
+
+    try:
+        rows = exec_sql_sync(
+            "SELECT public.fn_public_resolve_domain_tenant(%s) AS res;",
+            (host,),
+            fetch=True,
+        )
+        res = (rows[0].get("res") if rows else None) or {"matched": False}
+    except Exception:
+        return None
+
+    _HOST_CACHE[host] = (res, now)
+    return res if isinstance(res, dict) and res.get("matched") else None
+
+
+async def resolve_tenant_by_host(raw_host: Optional[str]) -> Optional[Dict[str, Any]]:
+    return await asyncio.to_thread(resolve_tenant_by_host_sync, raw_host)
+
+
+def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
+    """Allow CORS dynamically for partner portal hosts and any active registered custom school domain."""
+    host = normalize_hostname(origin)
+    if not host:
+        return False
+    if host in get_partner_portal_hosts() or host.startswith("partners.") or host.startswith("platform."):
+        return True
+    now = time.time()
+    if now - float(_ALLOWED_ORIGINS_CACHE.get("ts") or 0.0) > 30.0:
+        try:
+            rows = exec_sql_sync(
+                """
+                SELECT LOWER(TRIM(domain)) AS d
+                FROM public.school_domains d
+                JOIN public.schools s ON s.id = d.school_id
+                WHERE d.is_active = TRUE AND s.deleted_at IS NULL
+                UNION
+                SELECT LOWER(REGEXP_REPLACE(SPLIT_PART(REGEXP_REPLACE(TRIM(COALESCE(custom_domain, '')), '^https?://', '', 'i'), '/', 1), ':\\d+$', '')) AS d
+                FROM public.schools
+                WHERE deleted_at IS NULL AND NULLIF(TRIM(COALESCE(custom_domain, '')), '') IS NOT NULL
+                """,
+                (),
+                fetch=True,
+            )
+            _ALLOWED_ORIGINS_CACHE["hosts"] = {str(r["d"]) for r in (rows or []) if r.get("d")}
+            _ALLOWED_ORIGINS_CACHE["ts"] = now
+        except Exception:
+            pass
+    return host in _ALLOWED_ORIGINS_CACHE.get("hosts", set())
+
+
+def assert_domain_tenant_match(
+    request: Optional[Request],
+    user_school_id: Optional[str],
+    *,
+    is_platform_login: bool = False,
+    explicit_host: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Enforce strict tenant-domain isolation on login & authenticated requests:
+    - If request arrives from an unregistered/global/platform host -> permitted.
+    - If request arrives from a custom domain registered to School A:
+      * Platform Admin login is blocked (`403`).
+      * Disabled custom domains are blocked (`403`).
+      * Any user whose home school_id != School A is rejected (`403`).
+    """
+    if request is None:
+        return None
+    host, source = extract_request_hostname(request, explicit_host=explicit_host)
+    if not host or is_local_or_ip_host(host) or is_reserved_platform_host(host):
+        return None
+
+    tenant = resolve_tenant_by_host_sync(host)
+    if not tenant:
+        return None
+
+    if not tenant.get("is_active", True):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Portal domain '{host}' is currently disabled. Contact your platform administrator.",
+        )
+
+    if is_platform_login:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Platform Administrator login is not permitted on school portal domain '{host}'.",
+        )
+
+    expected_sid = str(tenant.get("school_id") or "").strip().lower()
+    actual_sid = str(user_school_id or "").strip().lower()
+    if not expected_sid or actual_sid != expected_sid:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Access denied: Your account does not belong to {tenant.get('school_name') or 'this institution'} "
+                f"(registered for domain '{host}'). Please sign in from your own school's portal URL."
+            ),
+        )
+    return tenant
+
+
+def sync_nginx_portal_map_sync() -> bool:
+    """
+    Generate dynamic Nginx map file (`/app/assets/nginx_domains/portal_map.conf`)
+    mapping custom domains to `/usr/share/nginx/html/admin` vs `/academic`,
+    and reload edushamiit-nginx cleanly if running via Docker socket.
+    """
+    try:
+        rows = exec_sql_sync(
+            """
+            SELECT LOWER(TRIM(d.domain)) AS domain, d.portal_type
+            FROM public.school_domains d
+            JOIN public.schools s ON s.id = d.school_id
+            WHERE d.is_active = TRUE AND s.deleted_at IS NULL
+            ORDER BY d.domain ASC
+            """,
+            (),
+            fetch=True,
+        )
+    except Exception:
+        return False
+
+    try:
+        _PORTAL_MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
+        partner_hosts = get_partner_portal_hosts()
+        partner_entries = [
+            f"    {p_dom} /usr/share/nginx/html/partners;"
+            for p_dom in partner_hosts
+            if _DOMAIN_RE.match(p_dom)
+        ]
+        domain_entries: List[str] = []
+        for r in (rows or []):
+            dom = normalize_hostname(r.get("domain"))
+            if not dom or not _DOMAIN_RE.match(dom):
+                continue
+            domain_entries.append(f"    {dom} /usr/share/nginx/html/admin;")
+
+        content_lines = [
+            "# Auto-generated by domain_service — routes Partner Portal hosts to /partners & Institute domains to /admin",
+            "~^(partners|platform)\\. /usr/share/nginx/html/partners;",
+            *partner_entries,
+            *domain_entries,
+            "",
+        ]
+        _PORTAL_MAP_PATH.write_text("\n".join(content_lines), encoding="utf-8")
+    except Exception:
+        return False
+
+    # Send HUP reload to nginx container via mounted docker.sock if available (zero downtime)
+    sock_path = "/var/run/docker.sock"
+    if os.path.exists(sock_path):
+        try:
+            transport = httpx.HTTPTransport(uds=sock_path)
+            with httpx.Client(transport=transport, timeout=2.5) as client:
+                containers = client.get("http://localhost/containers/json").json()
+                for c in containers:
+                    names = [n.lstrip("/") for n in (c.get("Names") or [])]
+                    if "edushamiit-nginx" in names:
+                        cid = c["Id"]
+                        client.post(f"http://localhost/containers/{cid}/kill?signal=HUP")
+                        break
+        except Exception:
+            pass
+    return True
+
+
+async def sync_nginx_portal_map() -> bool:
+    return await asyncio.to_thread(sync_nginx_portal_map_sync)

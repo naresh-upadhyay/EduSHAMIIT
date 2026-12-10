@@ -10,6 +10,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/providers/system_config_provider.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
 /// Shared, responsive login screen supporting both Admin and Academic applications.
 /// Features:
@@ -306,7 +307,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     try {
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/auth/send-login-otp'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({'identifier': email}),
       );
 
@@ -905,6 +909,38 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (TenantDomainService.instance.isTenantDomain &&
+                            !authState.mfaRequired) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEEF2FF),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: const Color(0xFFC7D2FE)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.verified_user_outlined,
+                                    size: 14, color: Color(0xFF4F46E5)),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    '${TenantDomainService.instance.schoolName ?? TenantDomainService.instance.activeHost} • Dedicated Portal',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF3730A3),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         Text(
                           authState.mfaRequired
                               ? 'Two-Factor Verification'
@@ -1268,43 +1304,19 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                   ),
                                 ),
                               ),
-                              if (widget.isAdmin) ...[
+                              if (widget.isAdmin &&
+                                  !TenantDomainService.instance.isTenantDomain) ...[
                                 const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    OutlinedButton.icon(
-                                      onPressed: () => context.go('/platform/login'),
-                                      icon: const Icon(Icons.public_rounded, size: 15, color: Color(0xFF4F46E5)),
-                                      label: Text(
-                                        'Platform Owner Console',
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: const Color(0xFF4F46E5),
-                                        ),
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                        side: const BorderSide(color: Color(0xFFC7D2FE)),
-                                        backgroundColor: const Color(0xFFEEF2FF),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                      ),
+                                TextButton(
+                                  onPressed: () => context.go('/activate-school-admin'),
+                                  child: Text(
+                                    'Activate Invited School',
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF0F766E),
                                     ),
-                                    TextButton(
-                                      onPressed: () => context.go('/activate-school-admin'),
-                                      child: Text(
-                                        'Activate Invited School',
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF0F766E),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ],
                             ],

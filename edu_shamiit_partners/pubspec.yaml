@@ -1,0 +1,55 @@
+name: edu_shamiit_partners
+description: EduSHAMIIT Partners & SaaS Platform Operations Console
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Local Shared Package
+  edu_shamiit_core:
+    path: ../edu_shamiit_core
+
+  # State Management
+  flutter_riverpod: ^2.4.9
+
+  # Navigation
+  go_router: ^13.0.0
+
+  # UI & Charting
+  flutter_animate: ^4.3.0
+  shimmer: ^3.0.0
+  cached_network_image: ^3.3.1
+  fl_chart: ^0.66.0
+  font_awesome_flutter: ^11.0.0
+  cupertino_icons: ^1.0.6
+  google_fonts: ^6.1.0
+  flutter_markdown: ^0.6.18
+
+  # Utilities
+  intl: ^0.19.0
+  uuid: ^4.2.2
+  qr_flutter: ^4.1.0
+  image_picker: ^1.0.7
+  file_picker: ^8.0.0+1
+  url_launcher: ^6.2.5
+  http: ^1.1.0
+  shared_preferences: any
+
+  flutter_web_plugins:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

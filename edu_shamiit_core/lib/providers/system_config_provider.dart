@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 class SystemConfig {
@@ -198,11 +199,23 @@ class SystemConfigNotifier extends StateNotifier<SystemConfig?> {
 
   Future<void> loadConfig({String? schoolId}) async {
     try {
-      final q = (schoolId != null &&
+      final effectiveSchoolId = (schoolId != null &&
               schoolId.isNotEmpty &&
               schoolId != 'All Institutions')
-          ? '?school_id=${Uri.encodeComponent(schoolId)}'
-          : '';
+          ? schoolId
+          : (TenantDomainService.instance.isTenantDomain
+              ? TenantDomainService.instance.schoolId
+              : null);
+      final params = <String, String>{};
+      if (effectiveSchoolId != null && effectiveSchoolId.isNotEmpty) {
+        params['school_id'] = effectiveSchoolId;
+      }
+      if (TenantDomainService.instance.activeHost.isNotEmpty) {
+        params['host'] = TenantDomainService.instance.activeHost;
+      }
+      final q = params.isEmpty
+          ? ''
+          : '?${Uri(queryParameters: params).query}';
       final res =
           await ApiService().get('/admin/system-config/public$q', useCache: false);
       if (res['success'] == true && res['data'] != null) {

@@ -1,0 +1,26 @@
+# Standalone LiveKit SFU Media Server Microservice Stack
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: edushamiit-livekit-sfu
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/entrypoint_livekit.sh"]
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?Set LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET}
+      REDIS_URL: ${REDIS_URL:?Set REDIS_URL e.g. 10.0.1.10:6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      LIVEKIT_NODE_IP: ${LIVEKIT_NODE_IP:-}
+      LIVEKIT_USE_EXTERNAL_IP: ${LIVEKIT_USE_EXTERNAL_IP:-true}
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882"
+      - "50000-50100:50000-50100/udp"
+    volumes:
+      - ../../livekit/entrypoint_livekit.sh:/entrypoint_livekit.sh:ro
+    deploy:
+      resources:
+        limits:
+          memory: ${LIVEKIT_MEMORY_LIMIT:-1024M}
+          cpus: "${LIVEKIT_CPU_LIMIT:-2.0}"

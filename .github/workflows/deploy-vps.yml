@@ -41,7 +41,11 @@ jobs:
 
             echo "=== [1/6] Extracting project files ==="
             cd /root/app
-            rm -rf "EduSHAMIIT Database" "EduSHAMIIT Backend" "nginx"
+            mkdir -p /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains
+            if [ ! -f /root/app/volumes/assets/nginx_domains/portal_map.conf ]; then
+              echo "default /usr/share/nginx/html/admin;" > /root/app/volumes/assets/nginx_domains/portal_map.conf
+            fi
+            rm -rf "EduSHAMIIT Database" "EduSHAMIIT Backend" "nginx" "infrastructure" "livekit" "deploy"
             unzip -q -o project.zip
             rm -f project.zip
 
@@ -86,11 +90,11 @@ jobs:
               exit 1
             fi
 
-            echo "=== [4.5/6] Refreshing edushamiit-nginx upstream DNS ==="
+            echo "=== [4.5/6] Refreshing edushamiit-nginx and verifying edge health ==="
             docker compose restart nginx
             sleep 2
-            curl -fsS --max-time 5 http://127.0.0.1:8082/health >/dev/null || {
-              echo "=== [ERROR] edushamiit-nginx failed gateway /health check ==="
+            curl -fsS --max-time 5 http://127.0.0.1:8082/api/health >/dev/null || {
+              echo "=== [ERROR] edushamiit-nginx failed gateway /api/health check ==="
               docker logs --tail 60 edushamiit-nginx || true
               exit 1
             }
