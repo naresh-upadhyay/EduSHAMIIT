@@ -502,6 +502,23 @@ jobs:
       - name: Disable Flutter analytics
         run: flutter config --no-analytics
 
+      - name: Ensure Android SDK 36, NDK 28.2, CMake & Licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKM="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n1 || true)"
+          echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT SDKM=$SDKM"
+          if [ -n "$SDKM" ]; then
+            chmod +x "$SDKM" || true
+            yes | "$SDKM" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            "$SDKM" --sdk_root="$SDK_ROOT" --install \
+              "platform-tools" \
+              "platforms;android-36" \
+              "build-tools;35.0.0" \
+              "build-tools;36.0.0" \
+              "ndk;28.2.13676358" \
+              "cmake;3.22.1"
+          fi
+
       - name: Install Flutter packages (edu_shamiit_core & edu_shamiit_admin)
         run: |
           (cd edu_shamiit_core && flutter pub get)
@@ -527,9 +544,14 @@ jobs:
       - name: Build EduSHAMIIT Admin Release APK
         working-directory: edu_shamiit_admin
         run: |
-          flutter build apk --release --no-tree-shake-icons \
+          set -o pipefail
+          if ! flutter build apk --release --no-tree-shake-icons \
             --dart-define=API_BASE_URL=https://eduapi.shamiit.com \
-            --dart-define=USE_LIVE_API=true
+            --dart-define=USE_LIVE_API=true 2>&1 | tee ../apk_build.log; then
+            echo "### Android APK Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 ../apk_build.log >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           APK_OUT="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK_OUT"
           mkdir -p ../apk_release
@@ -537,6 +559,14 @@ jobs:
           cp "$APK_OUT" "../apk_release/edushamiit-admin-v1.0.${{ github.run_number }}.apk"
           (cd ../apk_release && sha256sum *.apk > edushamiit-admin-checksums.sha256)
           ls -lh ../apk_release
+
+      - name: Upload APK Build Log on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edushamiit-admin-apk-build-log
+          path: apk_build.log
+          retention-days: 7
 
       - name: Upload Downloadable APK Artifact
         uses: actions/upload-artifact@v4
